@@ -1,0 +1,343 @@
+// Force-directed graph on a canvas: pan, zoom, drag nodes, hover to highlight neighbours, click to open.
+// Used full-size by the graph view and small by the connections panel.
+import {
+  forceCollide,
+  forceLink,
+  forceManyBody,
+  forceSimulation,
+  forceX,
+  forceY,
+  type Simulation,
+  type SimulationLinkDatum,
+  type SimulationNodeDatum,
+} from "d3-force";
+import { useEffect, useRef } from "react";
+import type { Graph, GraphNode } from "../../core/api";
+
+interface SimNode extends SimulationNodeDatum, GraphNode {
+  r: number;
+}
+type SimLink = SimulationLinkDatum<SimNode> & { source: SimNode; target: SimNode };
+
+function palette(el: Element): Record<string, string> {
+  const css = getComputedStyle(el);
+  const read = (name: string) => css.getPropertyValue(name).trim() || "#cdd5d0";
+  return {
+    idea: read("--kind-idea"),
+    source: read("--kind-source"),
+    "source-text": read("--kind-source"),
+    concept: read("--kind-concept"),
+    journal: read("--kind-journal"),
+    note: read("--kind-note"),
+    missing: read("--kind-missing"),
+    text: read("--text"),
+    muted: read("--muted"),
+    accent: read("--accent"),
+  };
+}
+
+export function GraphCanvas(props: {
+  graph: Graph;
+  /** Node drawn as the centre of attention. */
+  focus?: string | null;
+  /** Lowercased text; nodes whose name does not contain it are dimmed. */
+  dim?: string;
+  compact?: boolean;
+  onOpen: (node: GraphNode) => void;
+  onHover?: (node: GraphNode | null) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const live = useRef(props);
+  live.current = props;
+  // Positions survive data updates so the picture does not jump when a note is saved.
+  const positions = useRef(new Map<string, { x: number; y: number }>());
+  const redraw = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const ctx = el.getContext("2d");
+    if (!ctx) return;
+    const compact = !!props.compact;
+    const colors = palette(el);
+    const nodes: SimNode[] = props.graph.nodes.map((n, i) => {
+      const known = positions.current.get(n.id);
+      const angle = i * 2.399963;
+      const spread = 18 * Math.sqrt(i + 1);
+      return {
+        ...n,
+        r: (compact ? 3.5 : 4) + Math.min(9, Math.sqrt(n.degree) * 1.6),
+        x: known?.x ?? Math.cos(angle) * spread,
+        y: known?.y ?? Math.sin(angle) * spread,
+      };
+    });
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const links: SimLink[] = props.graph.edges
+      .filter(([a, b]) => byId.has(a) && byId.has(b))
+      .map(([a, b]) => ({ source: byId.get(a)!, target: byId.get(b)! }));
+    const near = new Map<string, Set<string>>();
+    for (const l of links) {
+      (near.get(l.source.id) ?? near.set(l.source.id, new Set()).get(l.source.id)!).add(l.target.id);
+      (near.get(l.target.id) ?? near.set(l.target.id, new Set()).get(l.target.id)!).add(l.source.id);
+    }
+
+    const sim: Simulation<SimNode, SimLink> = forceSimulation(nodes)
+      .force(
+        "link",
+        forceLink<SimNode, SimLink>(links)
+          .distance(compact ? 46 : 92)
+          .strength(0.45),
+      )
+      .force(
+        "charge",
+        forceManyBody<SimNode>()
+          .strength(compact ? -110 : -260)
+          .distanceMax(420),
+      )
+      .force("x", forceX<SimNode>(0).strength(0.045))
+      .force("y", forceY<SimNode>(0).strength(0.045))
+      .force(
+        "collide",
+        forceCollide<SimNode>((n) => n.r + (compact ? 3 : 12)),
+      )
+      .stop();
+    const fresh = nodes.some((n) => !positions.current.has(n.id));
+    if (fresh) sim.tick(Math.min(260, 60 + nodes.length));
+
+    const view = { x: 0, y: 0, k: 1 };
+    let width = 0;
+    let height = 0;
+    let hovered: SimNode | null = null;
+    let frame = 0;
+
+    const fit = () => {
+      if (nodes.length === 0 || width === 0) return;
+      const xs = nodes.map((n) => n.x ?? 0);
+      const ys = nodes.map((n) => n.y ?? 0);
+      const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const pad = compact ? 34 : 90;
+      const k = Math.min(
+        compact ? 1.4 : 1.6,
+        (width - pad) / Math.max(40, maxX - minX),
+        (height - pad) / Math.max(40, maxY - minY),
+      );
+      view.k = Math.max(0.08, k);
+      view.x = width / 2 - ((minX + maxX) / 2) * view.k;
+      view.y = height / 2 - ((minY + maxY) / 2) * view.k;
+    };
+
+    const draw = () => {
+      frame = 0;
+      const { dim, focus } = live.current;
+      const ratio = window.devicePixelRatio || 1;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.translate(view.x, view.y);
+      ctx.scale(view.k, view.k);
+      const active = hovered?.id ?? null;
+      const around = active ? near.get(active) : null;
+      const faded = (n: SimNode) =>
+        active ? n.id !== active && !around?.has(n.id) : !!dim && !n.name.toLowerCase().includes(dim);
+
+      ctx.lineWidth = 1 / view.k;
+      for (const l of links) {
+        const lit = active && (l.source.id === active || l.target.id === active);
+        ctx.strokeStyle = lit ? colors.accent : "#ffffff";
+        ctx.globalAlpha = lit ? 0.75 : active || (dim && (faded(l.source) || faded(l.target))) ? 0.04 : 0.13;
+        ctx.beginPath();
+        ctx.moveTo(l.source.x!, l.source.y!);
+        ctx.lineTo(l.target.x!, l.target.y!);
+        ctx.stroke();
+      }
+      for (const n of nodes) {
+        ctx.globalAlpha = faded(n) ? 0.16 : 1;
+        ctx.beginPath();
+        ctx.arc(n.x!, n.y!, n.r, 0, Math.PI * 2);
+        if (n.missing) {
+          ctx.strokeStyle = colors.missing;
+          ctx.lineWidth = 1.4 / view.k;
+          ctx.setLineDash([3 / view.k, 3 / view.k]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = colors[n.kind] ?? colors.note;
+          ctx.fill();
+        }
+        if (n.id === focus || n.id === active) {
+          ctx.strokeStyle = colors.text;
+          ctx.lineWidth = 2 / view.k;
+          ctx.beginPath();
+          ctx.arc(n.x!, n.y!, n.r + 3 / view.k, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      // Labels: always for the focus, the hovered node and its neighbours; for the rest when zoomed in
+      // far enough that they do not pile up.
+      const size = 11.5 / view.k;
+      ctx.font = `${size}px "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const roomy = view.k > (compact ? 0.75 : 1.15) || nodes.length <= (compact ? 16 : 40);
+      for (const n of nodes) {
+        const special = n.id === focus || n.id === active || around?.has(n.id);
+        // Zoomed out, only well-connected notes keep a label.
+        if (!special && (faded(n) || (!roomy && n.degree < 6))) continue;
+        ctx.globalAlpha = faded(n) ? 0.2 : special ? 1 : 0.82;
+        const label = n.name.length > 34 ? `${n.name.slice(0, 32)}…` : n.name;
+        ctx.lineWidth = 3 / view.k;
+        ctx.strokeStyle = "#101312";
+        ctx.strokeText(label, n.x!, n.y! + n.r + 3 / view.k);
+        ctx.fillStyle = special ? colors.text : colors.muted;
+        ctx.fillText(label, n.x!, n.y! + n.r + 3 / view.k);
+      }
+      ctx.globalAlpha = 1;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
+    redraw.current = schedule;
+
+    const resize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const first = width === 0;
+      width = rect.width;
+      height = rect.height;
+      const ratio = window.devicePixelRatio || 1;
+      el.width = Math.round(width * ratio);
+      el.height = Math.round(height * ratio);
+      if (first) fit();
+      schedule();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    resize();
+
+    sim.on("tick", () => {
+      for (const n of nodes) positions.current.set(n.id, { x: n.x!, y: n.y! });
+      schedule();
+    });
+    if (fresh) sim.alpha(0.12).restart();
+    for (const n of nodes) positions.current.set(n.id, { x: n.x!, y: n.y! });
+
+    const toWorld = (e: MouseEvent) => {
+      const rect = el.getBoundingClientRect();
+      return { x: (e.clientX - rect.left - view.x) / view.k, y: (e.clientY - rect.top - view.y) / view.k };
+    };
+    const pick = (e: MouseEvent): SimNode | null => {
+      const p = toWorld(e);
+      let best: SimNode | null = null;
+      let bestD = Infinity;
+      for (const n of nodes) {
+        const d = Math.hypot(n.x! - p.x, n.y! - p.y);
+        if (d < n.r + 6 / view.k && d < bestD) {
+          best = n;
+          bestD = d;
+        }
+      }
+      return best;
+    };
+
+    let drag: {
+      node: SimNode | null;
+      startX: number;
+      startY: number;
+      moved: boolean;
+      vx: number;
+      vy: number;
+    } | null = null;
+    const onDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      drag = { node: pick(e), startX: e.clientX, startY: e.clientY, moved: false, vx: view.x, vy: view.y };
+      el.classList.add("dragging");
+    };
+    const onMove = (e: MouseEvent) => {
+      if (drag) {
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+        if (drag.node && drag.moved) {
+          const p = toWorld(e);
+          drag.node.fx = p.x;
+          drag.node.fy = p.y;
+          sim.alphaTarget(0.25).restart();
+        } else if (!drag.node) {
+          view.x = drag.vx + dx;
+          view.y = drag.vy + dy;
+          schedule();
+        }
+        return;
+      }
+      if (e.target !== el) return;
+      const over = pick(e);
+      if (over !== hovered) {
+        hovered = over;
+        el.style.cursor = over ? "pointer" : "";
+        live.current.onHover?.(over);
+        schedule();
+      }
+    };
+    const onUp = (e: MouseEvent) => {
+      if (!drag) return;
+      const { node, moved } = drag;
+      drag = null;
+      el.classList.remove("dragging");
+      if (node) {
+        node.fx = null;
+        node.fy = null;
+        sim.alphaTarget(0);
+        if (!moved && e.target === el) live.current.onOpen(node);
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const [mx, my] = [e.clientX - rect.left, e.clientY - rect.top];
+      const k = Math.min(5, Math.max(0.06, view.k * Math.exp(-e.deltaY * 0.0014)));
+      view.x = mx - ((mx - view.x) / view.k) * k;
+      view.y = my - ((my - view.y) / view.k) * k;
+      view.k = k;
+      schedule();
+    };
+    const onLeave = () => {
+      if (hovered) {
+        hovered = null;
+        live.current.onHover?.(null);
+        schedule();
+      }
+    };
+    const onDouble = () => {
+      fit();
+      schedule();
+    };
+    el.addEventListener("mousedown", onDown);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("mouseleave", onLeave);
+    el.addEventListener("dblclick", onDouble);
+    return () => {
+      sim.stop();
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      el.removeEventListener("mousedown", onDown);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("mouseleave", onLeave);
+      el.removeEventListener("dblclick", onDouble);
+    };
+  }, [props.graph, props.compact]);
+
+  useEffect(() => redraw.current(), [props.dim, props.focus]);
+
+  const count = props.graph.nodes.length;
+  return (
+    <canvas
+      ref={canvas}
+      className="graph-canvas"
+      role="img"
+      aria-label={`Graph of ${count} ${count === 1 ? "note" : "notes"} and ${props.graph.edges.length} links`}
+    />
+  );
+}

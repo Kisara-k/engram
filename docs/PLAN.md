@@ -1,0 +1,41 @@
+---
+status: active
+updated: 2026-12-08
+---
+
+# Plan
+
+The current implementation plan: milestones and the tasks of the current milestone. Requirements are
+in [SPEC.md](SPEC.md) and design in [ARCHITECTURE.md](ARCHITECTURE.md). Detailed plans for a milestone
+go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Completed work is recorded in
+[HANDOFF.md](HANDOFF.md) and `history/`, not kept here.
+
+## Milestones
+| Id | Goal | Covers | Status | Detailed plan |
+|---|---|---|---|---|
+| M1 | First usable version: vault, notes, connections, graph, ingest, ask, health, settings | R1-R20, AC1-AC15 | done | none |
+| M2 | Proven on the owner's real material: live-model quality, real EPUB and PDF files, first fixes from use | R9-R13, AC13, AC15 | active | none (tasks below) |
+| M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
+
+Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
+
+## Current milestone: M2
+`needs` lists task ids that must finish first. Mark independent tasks `[P]`; they need `owns` (paths
+only that task may edit) and a frozen shared interface. Tick a task only after its check has passed.
+- [ ] T1 Live-model ingest of a real chapter - needs: owner sets a provider in Settings; done when: AC13 observed (progress, proposals, notes written, links resolve); verify: runtime walk in the release build
+- [ ] T2 [P] Real EPUB and PDF sources - needs: -; owns: `src-tauri/src/ai/readers.rs`; done when: three real books of each format give sensible sections, or the failure is reported clearly; verify: Ingest preview plus new `reader_` fixtures for any fix
+- [ ] T3 Tune the extraction prompt from T1's results - needs: T1; done when: the owner accepts most proposed ideas without editing; verify: owner review of two ingests
+- [ ] T4 [P] Keyboard walk - needs: -; owns: `src/`; done when: AC15 checked by the owner; verify: human
+- [ ] T5 [P] Narrow-window pass - needs: -; owns: `src/design/app.css`; done when: no clipping or overlap at 860x560; verify: screenshots at the minimum window size
+
+## Checkpoints
+- C1 after T1 and T2: ingestion works on real material. Commit and refresh [HANDOFF.md](HANDOFF.md).
+- C2 after T3 to T5: tick AC13 and AC15 in the specification, archive the handoff, start M3 only if
+  its trigger (recorded in the AI decision record) has occurred.
+
+## Parallel work and ownership
+Sequential. T2, T4 and T5 touch disjoint paths and could run in parallel, but each is small.
+
+## Open questions
+- Which provider and model the owner will use for ingestion; chunk size (20,000 characters per call)
+  may need to change for small local models.

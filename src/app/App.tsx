@@ -1,0 +1,96 @@
+// The shell: window chrome, the current view, overlays and global shortcuts.
+import { type CSSProperties, useEffect, useState } from "react";
+import { api, events, subscribe } from "../core/api";
+import { useStore } from "../core/store";
+import { AskView } from "../features/ask/AskView";
+import { GraphView } from "../features/graph/GraphView";
+import { HealthView } from "../features/health/HealthView";
+import { IngestView } from "../features/ingest/IngestView";
+import { NotesView } from "../features/notes/NotesView";
+import { NewNoteDialog } from "../features/notes/Sidebar";
+import { SettingsDialog } from "../features/settings/SettingsDialog";
+import { Palette } from "./Palette";
+import { Toasts } from "./Toasts";
+import { TopBar } from "./TopBar";
+import { Welcome } from "./Welcome";
+
+export function App() {
+  const info = useStore((s) => s.info);
+  const booted = useStore((s) => s.booted);
+  const view = useStore((s) => s.view);
+  const paletteOpen = useStore((s) => s.paletteOpen);
+  const settingsOpen = useStore((s) => s.settingsOpen);
+  const folders = useStore((s) => s.listing.folders);
+  const [creating, setCreating] = useState(false);
+  const hasVault = Boolean(info?.vault);
+
+  useEffect(() => {
+    void useStore.getState().boot();
+    return subscribe(events.vaultChanged((e) => void useStore.getState().externalChange(e.paths, e.full)));
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = useStore.getState();
+      if (!s.info?.vault) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (mod && !e.shiftKey && !e.altKey && key === "k") {
+        e.preventDefault();
+        s.set({ paletteOpen: !s.paletteOpen });
+      } else if (mod && !e.shiftKey && !e.altKey && key === "n") {
+        e.preventDefault();
+        setCreating(true);
+      } else if (mod && !e.shiftKey && !e.altKey && key === "d") {
+        e.preventDefault();
+        api
+          .daily()
+          .then(async (path) => {
+            await s.refresh();
+            s.open(path);
+          })
+          .catch(s.fail);
+      } else if (e.altKey && e.key === "ArrowLeft") {
+        e.preventDefault();
+        s.back();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const look = info?.settings.appearance;
+  const style = look
+    ? ({ "--base-tint": look.base_tint, "--accent-choice": look.accent } as CSSProperties)
+    : undefined;
+
+  return (
+    <div className="workspace" style={style} data-solid={look?.solid ? "true" : undefined}>
+      <TopBar />
+      {!booted ? (
+        <div className="main single" />
+      ) : !hasVault ? (
+        <Welcome />
+      ) : (
+        <>
+          <NotesView hidden={view !== "notes"} />
+          {view === "graph" && <GraphView />}
+          {view === "ingest" && <IngestView />}
+          {view === "ask" && <AskView />}
+          {view === "health" && <HealthView />}
+        </>
+      )}
+      {hasVault && paletteOpen && <Palette />}
+      {hasVault && creating && (
+        <NewNoteDialog
+          folder=""
+          folders={folders}
+          onCreate={useStore.getState().createNote}
+          onClose={() => setCreating(false)}
+        />
+      )}
+      {info && settingsOpen && <SettingsDialog />}
+      <Toasts />
+    </div>
+  );
+}

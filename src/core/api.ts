@@ -1,0 +1,239 @@
+// Typed client for the Rust core. Mirrors src-tauri/src/commands.rs; nothing else calls invoke.
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export interface AppError {
+  kind: string;
+  message: string;
+}
+
+export function errorMessage(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e) return String((e as AppError).message);
+  return String(e);
+}
+
+export function errorKind(e: unknown): string {
+  return e && typeof e === "object" && "kind" in e ? String((e as AppError).kind) : "unknown";
+}
+
+export interface Settings {
+  recent_vaults: string[];
+  last_vault: string | null;
+  vault_parent: string;
+  provider: { base_url: string; model: string };
+  appearance: Appearance;
+}
+export interface Appearance {
+  base_tint: string;
+  accent: string;
+  solid: boolean;
+}
+export interface AppInfo {
+  settings: Settings;
+  has_key: boolean;
+  ai_ready: boolean;
+  vault: { root: string; name: string; notes: number } | null;
+}
+
+export interface NoteMeta {
+  path: string;
+  name: string;
+  folder: string;
+  kind: string;
+  mtime: number;
+  words: number;
+  tags: string[];
+  excerpt: string;
+}
+export interface Listing {
+  notes: NoteMeta[];
+  folders: string[];
+  tags: { tag: string; count: number }[];
+}
+export interface NoteDoc {
+  meta: NoteMeta;
+  content: string;
+  hash: string;
+}
+export interface LinkRef {
+  path: string;
+  name: string;
+  kind: string;
+  line: number;
+  context: string;
+}
+export interface Outgoing {
+  target: string;
+  path: string | null;
+  name: string;
+  kind: string | null;
+}
+export interface Related {
+  path: string;
+  name: string;
+  kind: string;
+  score: number;
+  reasons: string[];
+  linked: boolean;
+}
+export interface Heading {
+  level: number;
+  text: string;
+  line: number;
+}
+export interface Connections {
+  backlinks: LinkRef[];
+  outgoing: Outgoing[];
+  mentions: LinkRef[];
+  related: Related[];
+  headings: Heading[];
+}
+export interface SearchHit {
+  path: string;
+  name: string;
+  kind: string;
+  snippet: string;
+}
+export interface GraphNode {
+  id: string;
+  name: string;
+  kind: string;
+  tags: string[];
+  degree: number;
+  missing: boolean;
+}
+export interface Graph {
+  nodes: GraphNode[];
+  edges: [string, string][];
+}
+export interface Health {
+  unresolved: { target: string; sources: LinkRef[] }[];
+  orphans: NoteMeta[];
+  empty: NoteMeta[];
+  untagged: NoteMeta[];
+  stats: { notes: number; links: number; words: number; tags: number };
+}
+export interface DocOutline {
+  doc_id: string;
+  title: string;
+  author: string | null;
+  kind: string;
+  sections: { title: string; words: number }[];
+}
+export interface Idea {
+  title: string;
+  body: string;
+  quote: string | null;
+  tags: string[];
+  concepts: string[];
+  related: string[];
+  accepted: boolean;
+}
+export interface SectionResult {
+  title: string;
+  summary: string;
+  ideas: Idea[];
+  concepts: { name: string; definition: string }[];
+  error: string | null;
+}
+export interface Proposal {
+  title: string;
+  author: string | null;
+  kind: string;
+  sections: SectionResult[];
+}
+export interface JobView {
+  id: string;
+  title: string;
+  status: "running" | "done" | "cancelled";
+  total: number;
+  done: number;
+  proposal: Proposal;
+}
+export interface ApplyReport {
+  source: string;
+  ideas: string[];
+  concepts_created: string[];
+  concepts_updated: string[];
+}
+export interface Answer {
+  answer: string;
+  sources: { path: string; name: string; kind: string }[];
+}
+export interface Suggestion {
+  path: string;
+  name: string;
+  reason: string;
+}
+
+export const api = {
+  start: () => invoke<AppInfo>("app_start"),
+  vaultOpen: (path: string) => invoke<AppInfo>("vault_open", { path }),
+  vaultCreate: (path: string) => invoke<AppInfo>("vault_create", { path }),
+  vaultClose: () => invoke<AppInfo>("vault_close"),
+  list: () => invoke<Listing>("notes_list"),
+  read: (path: string) => invoke<NoteDoc>("note_read", { path }),
+  save: (path: string, content: string, baseHash: string | null) =>
+    invoke<NoteDoc>("note_save", { path, content, baseHash }),
+  create: (folder: string, name: string, opts: { template?: string; content?: string } = {}) =>
+    invoke<string>("note_create", { folder, name, template: opts.template, content: opts.content }),
+  rename: (from: string, to: string) =>
+    invoke<{ path: string; updated: string[] }>("note_rename", { from, to }),
+  remove: (path: string) => invoke<string>("note_delete", { path }),
+  append: (path: string, text: string) => invoke<void>("note_append", { path, text }),
+  folderCreate: (path: string) => invoke<void>("folder_create", { path }),
+  folderRename: (from: string, to: string) => invoke<void>("folder_rename", { from, to }),
+  folderDelete: (path: string) => invoke<void>("folder_delete", { path }),
+  daily: () => invoke<string>("daily_note"),
+  search: (query: string, limit = 30) => invoke<SearchHit[]>("search", { query, limit }),
+  connections: (path: string) => invoke<Connections>("connections", { path }),
+  graph: () => invoke<Graph>("graph"),
+  health: () => invoke<Health>("health"),
+  resolve: (target: string, from: string) => invoke<string | null>("resolve_link", { target, from }),
+  settingsSet: (patch: Partial<Pick<Settings, "provider" | "appearance" | "vault_parent">>) =>
+    invoke<AppInfo>("settings_set", { patch }),
+  setKey: (key: string) => invoke<AppInfo>("provider_set_key", { key }),
+  providerTest: (baseUrl: string) => invoke<string[]>("provider_test", { baseUrl }),
+  ingestPreview: (source: { path?: string; title?: string; text?: string }) =>
+    invoke<DocOutline>("ingest_preview", source),
+  ingestStart: (request: {
+    doc_id: string;
+    sections: number[];
+    title: string;
+    author: string | null;
+    kind: string;
+    guidance: string | null;
+  }) => invoke<JobView>("ingest_start", { request }),
+  ingestCancel: (jobId: string) => invoke<void>("ingest_cancel", { jobId }),
+  ingestDiscard: (jobId: string) => invoke<void>("ingest_discard", { jobId }),
+  ingestApply: (jobId: string, proposal: Proposal) =>
+    invoke<ApplyReport>("ingest_apply", { jobId, proposal }),
+  ask: (id: string, question: string, history: [string, string][]) =>
+    invoke<Answer>("ask", { id, question, history }),
+  askCancel: (id: string) => invoke<void>("ask_cancel", { id }),
+  suggest: (path: string) => invoke<Suggestion[]>("suggest_connections", { path }),
+  supportedSources: () => invoke<string[]>("supported_sources"),
+};
+
+export const events = {
+  vaultChanged: (fn: (e: { paths: string[]; full: boolean }) => void): Promise<UnlistenFn> =>
+    listen<{ paths: string[]; full: boolean }>("vault-changed", (e) => fn(e.payload)),
+  ingestProgress: (fn: (job: JobView) => void): Promise<UnlistenFn> =>
+    listen<JobView>("ingest-progress", (e) => fn(e.payload)),
+  askDelta: (fn: (e: { id: string; text: string }) => void): Promise<UnlistenFn> =>
+    listen<{ id: string; text: string }>("ask-delta", (e) => fn(e.payload)),
+};
+
+/** Subscribes for the life of a component. */
+export function subscribe(start: Promise<UnlistenFn>): () => void {
+  let stop: UnlistenFn | undefined;
+  let live = true;
+  void start.then((unlisten) => {
+    if (live) stop = unlisten;
+    else unlisten();
+  });
+  return () => {
+    live = false;
+    stop?.();
+  };
+}
