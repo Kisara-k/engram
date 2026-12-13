@@ -22,7 +22,7 @@ From the repository root; each must work on a clean checkout.
 - Requirements only in `docs/SPEC.md`, design only in `docs/ARCHITECTURE.md`, look in `docs/DESIGN.md`; link, don't restate.
 - Meaningful change: follow `docs/DEVELOPMENT.md` (instruction edits: merge, don't append; budget check before committing). Over 3 substantive files: plan first; broad surveys: delegate read-only exploration.
 - Done means the check ran; report command and result. Label claims verified, reported, proposed or unknown.
-- Commit locally without asking; never push unasked.
+- Commit locally without asking. With a remote, push finished, verified work (ordinary pushes only); force, delete or mirror pushes need approval.
 - Record decisions in `docs/history/`. Update `docs/HANDOFF.md` before stopping; on resuming, read it and confirm `git status`.
 - Never type a real provider key (`docs/security.md`). `src/core/api.ts` mirrors `src-tauri/src/commands.rs`; change both together.
 
