@@ -25,6 +25,8 @@ files using Obsidian conventions (`[[wikilinks]]` with shortest-path resolution,
 frontmatter, `.trash/`). The files are the only source of truth: Engram stores nothing of its own in
 the vault, and its settings live in the app config directory. Note types (`idea`, `source`,
 `concept`, `journal`) are a `type` frontmatter key used for navigation, never enforced.
+Who chose what: the owner chose a React and Tauri app with an Obsidian-compatible vault; the Rust core,
+files as the only source of truth and the note types were the agent's choices.
 
 ## Alternatives considered
 - An Obsidian plugin: rejected, Obsidian must not be required.
