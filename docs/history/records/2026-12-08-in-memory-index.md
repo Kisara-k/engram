@@ -5,6 +5,7 @@ date: 2026-12-08
 kind: decision
 summary: Index is an in-memory Rust model plus FTS5 for text search, rebuilt on vault open; nothing derived is persisted.
 tags: [index, search]
+decided-by: agent
 ---
 
 # In-memory index rebuilt on open

@@ -5,6 +5,7 @@ date: 2026-12-08
 kind: decision
 summary: AI ingestion yields reviewable proposals applied in a separate step; one OpenAI-compatible provider; lexical relatedness, no embeddings.
 tags: [ai, ingest]
+decided-by: agent
 ---
 
 # AI ingestion as reviewed proposals behind one provider
@@ -12,6 +13,8 @@ tags: [ai, ingest]
 ## Context
 The app should turn a book chapter, article or transcript into linked idea notes automatically, and
 answer questions from the vault. Model output is unreliable and source text is untrusted input.
+The owner asked for "an AI system that can automatically ingest and create such ideas as well" and
+left the design open.
 
 ## Decision
 - Ingestion follows the LLM-wiki pattern: the source text is kept as its own note, and per section

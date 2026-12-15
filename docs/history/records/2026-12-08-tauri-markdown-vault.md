@@ -5,6 +5,8 @@ date: 2026-12-08
 kind: decision
 summary: Tauri 2 + React + Rust app over a plain Obsidian-compatible Markdown vault; files are the only source of truth.
 tags: [stack, vault]
+decided-by: owner
+owner-words: "having like a React Tauri front end like the Franziska Studio in Apps/" (2026-12-08)
 ---
 
 # Tauri desktop app over a plain Markdown vault
