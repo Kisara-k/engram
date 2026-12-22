@@ -75,15 +75,34 @@ Do not invent benchmark or load-test requirements the specification does not hav
 **This project.** The dev build is driven over WebView2's DevTools protocol by `scripts/devtools.mjs`:
 
 1. Start it with remote debugging: `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9224"; pnpm app:dev`.
-   The dev profile (`src-tauri/tauri.dev.conf.json`) has its own settings and key entry, so it never
-   touches the owner's vault list or provider.
+   The dev profile (`src-tauri/tauri.dev.conf.json`, identifier `studio.engram.desktop.dev`) has its
+   own config folder (settings, journals, `requests.db`) and its own shared folder,
+   `%APPDATA%\Agentic.dev` (model presets in `models/models.json`, the registration
+   `apps/engram.dev.json`), so it never touches the owner's vault list, presets or history. Provider
+   keys are the exception: Windows Credential Manager holds one set for both profiles.
 2. `node scripts/devtools.mjs list`, then `shot main <file.png>`, `click main "<name or css:selector>"`,
    `type main "<text>"`, `key main Enter`, `text main [selector]`, `eval main "<js>"`, or
    `run main <file.js> [arg]` (the file is an async function body with `invoke` for commands).
 3. Use a test vault in a temporary folder, never one under `C:\Knowledge`.
-4. AI screens: point Settings at a local stand-in OpenAI-compatible server with canned answers (a few
-   lines of Node serving `/v1/models` and streaming `/v1/chat/completions`). Never enter a real key.
-   Clear the provider afterwards and stop every process you started.
+4. AI screens: on Settings, Models, give the presets the Claude provider and a model name (typed;
+   Claude returns no list). It runs through the Claude Code program on the owner's subscription and
+   needs no key. Never enter a real key for OpenRouter. Tests never need a model: they use the
+   scripted one (`ai::model::Scripted`).
+5. With Franziska: the dev build registers as `engram.dev`; she finds it through
+   `%APPDATA%\Agentic.dev\apps\engram.dev.json` while "Franziska can use Engram" (Settings) is on.
+   Switching it off deletes that file, so nothing is found. Closing Engram's window quits the app
+   and keeps the file, so she can start it again with `--background`. A dev executable started that
+   way loads its window from Vite: run `pnpm dev` (port 1430) first, or the window is empty;
+   everything except the window works without it. Approvals are answered in Engram's window only.
+6. Stop every process you started.
+
+Scoped Rust checks: `cargo test --manifest-path src-tauri/Cargo.toml <prefix>` with `models_`,
+`assistant_`, `requests_`, `source_`, `history_`, `connect_` (the prefixes the acceptance criteria
+name). The documents have no checker of their own (no link or format check in `package.json`).
+
+Not covered by any walk so far: OpenRouter and Ollama, a real key in Credential Manager, the
+release executable started by Franziska, a file path handed over by Franziska instead of pasted
+text.
 
 Caution found the hard way: WebView2 returns a promise from `scrollIntoView`, so never return its
 result from a `useEffect` callback.
