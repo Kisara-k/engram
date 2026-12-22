@@ -90,3 +90,11 @@ installed.
   it is accepted), made an added source one request, and fixed one lint from the combination.
   `pnpm verify` passed on main (60 Rust tests, 23 UI tests). E1's live walk ran on Claude; E2's
   History walk is run with E3's.
+- Dispatch 3 (2026-12-22): E3, base `25a98b6`, branch `worktree-agent-aca42244b9f00236d`, merged
+  fast-forward as `1724a71`; `agent-kit` 0.1.3 taken afterwards; `pnpm verify` passed on main (79
+  Rust tests, 27 UI tests). Live walk on Claude passed, including the History walk left from E2.
+  The queue is in `<config>/requests.db`, not `vaults/<id>/state.db` as first planned.
+- Open risks from E3, not accepted by the owner: erasing a change for good leaves copies of note
+  text in saved request transcripts; up to five notes the user did not name can be deleted one at
+  a time before the question appears; one approval for rewriting covers later rewrites in the same
+  request; a request that changes notes and settings shows as two history entries.

@@ -75,6 +75,7 @@ pub(super) fn origin_name(origin: Origin) -> &'static str {
         Origin::User => "user",
         Origin::AppAi => "app_ai",
         Origin::Franziska => "franziska",
+        Origin::Agent => "agent",
     }
 }
 
@@ -82,6 +83,7 @@ pub(super) fn origin_of(name: &str) -> Origin {
     match name {
         "app_ai" => Origin::AppAi,
         "franziska" => Origin::Franziska,
+        "agent" => Origin::Agent,
         _ => Origin::User,
     }
 }

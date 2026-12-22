@@ -54,6 +54,8 @@ pub enum Origin {
     User,
     AppAi,
     Franziska,
+    /// Another program acting for the user (a command-line agent); its name leads the label.
+    Agent,
 }
 
 /// What changed, for example `("note", "Ideas/Spacing.md")` or `("setting", "vault_parent")`.
