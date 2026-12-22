@@ -5,11 +5,13 @@
 //! checks and rename all go through it.
 
 use crate::error::Result;
-use crate::markdown::{self, Heading, Link, PropType, Property};
+use crate::markdown::{
+    self, Heading, Link, PropType, PropValue, Property, Relation, Strength, TieLine,
+};
 use crate::vault::{self, FileEntry, ItemKind, Vault};
 use rusqlite::{Connection, params};
-use serde::Serialize;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
 pub const MARK_OPEN: &str = "\u{e000}";
@@ -37,6 +39,132 @@ pub struct NoteRec {
     pub blocks: Vec<(String, usize)>,
     /// 1-based line of the file where the body starts.
     pub body_line: usize,
+    /// The connections written in the note.
+    pub ties: Vec<TieLine>,
+}
+
+/// What a note is, by its `type` property; a canvas is a board.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Source,
+    Idea,
+    Concept,
+    Question,
+    Journal,
+    Note,
+    Board,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 7] = [
+        Kind::Source,
+        Kind::Idea,
+        Kind::Concept,
+        Kind::Question,
+        Kind::Journal,
+        Kind::Note,
+        Kind::Board,
+    ];
+
+    /// The word `type` holds; any other word, or none, is a plain note.
+    fn of(word: &str) -> Kind {
+        match word {
+            "source" => Kind::Source,
+            "idea" => Kind::Idea,
+            "concept" => Kind::Concept,
+            "question" => Kind::Question,
+            "journal" => Kind::Journal,
+            _ => Kind::Note,
+        }
+    }
+}
+
+/// An item of the second brain as lists show it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ItemRef {
+    pub path: String,
+    pub name: String,
+    pub kind: Kind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Importance {
+    High,
+    Low,
+}
+
+impl NoteRec {
+    pub fn kind_of(&self) -> Kind {
+        Kind::of(&self.kind)
+    }
+
+    /// False for what only serves another item: a source's extracted text and the ingest log.
+    pub fn is_item(&self) -> bool {
+        self.kind != "source-text" && self.path != "log.md"
+    }
+
+    /// A frontmatter value; names differing only in case are one.
+    pub fn prop(&self, key: &str) -> Option<&PropValue> {
+        self.props
+            .iter()
+            .find(|p| p.key.eq_ignore_ascii_case(key))
+            .map(|p| &p.value)
+    }
+
+    /// The note the first wikilink of a property names, as written.
+    pub fn link_prop(&self, key: &str) -> Option<String> {
+        let texts: Vec<&String> = match self.prop(key)? {
+            PropValue::Text(text) => vec![text],
+            PropValue::List(items) => items.iter().collect(),
+            _ => return None,
+        };
+        texts
+            .into_iter()
+            .find_map(|text| markdown::scan_links(text, 0).into_iter().next())
+            .map(|link| link.target)
+    }
+
+    pub fn importance(&self) -> Option<Importance> {
+        match self.prop("importance")? {
+            PropValue::Text(s) if s.eq_ignore_ascii_case("high") => Some(Importance::High),
+            PropValue::Text(s) if s.eq_ignore_ascii_case("low") => Some(Importance::Low),
+            _ => None,
+        }
+    }
+
+    /// The links written in the sections under a heading of this name, in order.
+    pub fn links_under(&self, heading: &str) -> Vec<&Link> {
+        let mut out = Vec::new();
+        for (i, at) in self.headings.iter().enumerate() {
+            if !at.text.eq_ignore_ascii_case(heading) {
+                continue;
+            }
+            let end = self.headings[i + 1..]
+                .iter()
+                .find(|h| h.level <= at.level)
+                .map_or(usize::MAX, |h| h.line);
+            out.extend(
+                self.links
+                    .iter()
+                    .filter(|l| l.line > at.line && l.line < end),
+            );
+        }
+        out
+    }
+}
+
+/// A connection with both ends resolved, seen from one of them.
+#[derive(Debug, Clone, Copy)]
+pub struct Connected<'a> {
+    /// The other end.
+    pub other: &'a NoteRec,
+    pub relation: Relation,
+    pub strength: Option<Strength>,
+    /// True when the other note wrote it.
+    pub incoming: bool,
+    pub written: &'a TieLine,
 }
 
 /// What is kept of a canvas file.
@@ -158,10 +286,27 @@ pub struct GraphNode {
     pub missing: bool,
 }
 
+/// One linked pair. Sent as `[source, target, strength]`, so that a reader of the first two
+/// still reads it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(into = "(String, String, Option<Strength>)")]
+pub struct GraphEdge {
+    pub source: String,
+    pub target: String,
+    /// The strongest connection the source writes to the target.
+    pub strength: Option<Strength>,
+}
+
+impl From<GraphEdge> for (String, String, Option<Strength>) {
+    fn from(edge: GraphEdge) -> Self {
+        (edge.source, edge.target, edge.strength)
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Graph {
     pub nodes: Vec<GraphNode>,
-    pub edges: Vec<(String, String)>,
+    pub edges: Vec<GraphEdge>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -211,6 +356,10 @@ pub struct Index {
     notes: BTreeMap<String, NoteRec>,
     items: BTreeMap<String, ItemRec>,
     names: Names,
+    /// Per note, where each of its ties leads: its place in `ties` and the target's path.
+    ties_out: HashMap<String, Vec<(usize, String)>>,
+    /// Per target, the ties coming in: the writing note and the place in its `ties`.
+    ties_in: HashMap<String, Vec<(String, usize)>>,
     conn: Connection,
 }
 
@@ -321,6 +470,8 @@ impl Index {
             notes: BTreeMap::new(),
             items: BTreeMap::new(),
             names: Names::default(),
+            ties_out: HashMap::new(),
+            ties_in: HashMap::new(),
             conn,
         })
     }
@@ -361,11 +512,15 @@ impl Index {
         let parsed = markdown::parse(content);
         let lines: Vec<&str> = content.lines().collect();
         let stem = vault::stem_of(path).to_string();
-        let folder = vault::folder_of(path);
+        // The type alone says what a note is; the folder is never read for it.
         let kind = match parsed.note_type() {
             Some(t) => t.to_lowercase(),
-            None if folder.eq_ignore_ascii_case("Journal") => "journal".to_string(),
             None => "note".to_string(),
+        };
+        let ties = if kind == "source-text" || path == "log.md" {
+            Vec::new()
+        } else {
+            markdown::ties(content)
         };
         let link_context = parsed
             .links
@@ -392,6 +547,7 @@ impl Index {
             link_context,
             headings: parsed.headings,
             stem: stem.clone(),
+            ties,
         };
         self.conn
             .execute("DELETE FROM fts WHERE path = ?1", params![path])?;
@@ -435,6 +591,119 @@ impl Index {
             });
         }
         self.names = names;
+        self.rebuild_ties();
+    }
+
+    /// Where ties lead depends on every name, so they are resolved again with the names.
+    fn rebuild_ties(&mut self) {
+        let mut out: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+        let mut into: HashMap<String, Vec<(String, usize)>> = HashMap::new();
+        for rec in self.notes.values() {
+            for (i, tie) in rec.ties.iter().enumerate() {
+                let Some(target) = self.resolve(&tie.target, &rec.path) else {
+                    continue;
+                };
+                if target == rec.path {
+                    continue;
+                }
+                into.entry(target.clone())
+                    .or_default()
+                    .push((rec.path.clone(), i));
+                out.entry(rec.path.clone()).or_default().push((i, target));
+            }
+        }
+        self.ties_out = out;
+        self.ties_in = into;
+    }
+
+    /// The connections of a note from both ends: those it writes, then those written to it.
+    pub fn ties_of<'a>(&'a self, rel: &str) -> Vec<Connected<'a>> {
+        let mut found = Vec::new();
+        if let Some(rec) = self.notes.get(rel) {
+            for (i, target) in self.ties_out.get(rel).into_iter().flatten() {
+                if let Some(other) = self.notes.get(target) {
+                    found.push((other, &rec.ties[*i], false));
+                }
+            }
+        }
+        for (source, i) in self.ties_in.get(rel).into_iter().flatten() {
+            if let Some(other) = self.notes.get(source) {
+                found.push((other, &other.ties[*i], true));
+            }
+        }
+        found
+            .into_iter()
+            .map(|(other, written, incoming)| Connected {
+                other,
+                relation: written.relation,
+                strength: written.strength,
+                incoming,
+                written,
+            })
+            .collect()
+    }
+
+    /// How many connections with a relation and a strength a note has, from both ends.
+    pub fn connection_count(&self, rel: &str) -> usize {
+        self.ties_of(rel)
+            .into_iter()
+            .filter(|t| t.strength.is_some())
+            .map(|t| (t.relation, t.other.path.as_str()))
+            .collect::<HashSet<_>>()
+            .len()
+    }
+
+    /// The note a link property of a note leads to, as `source: "[[X]]"`.
+    pub fn linked_by(&self, rec: &NoteRec, key: &str) -> Option<&NoteRec> {
+        let target = rec.link_prop(key)?;
+        self.notes.get(&self.resolve(&target, &rec.path)?)
+    }
+
+    /// The ideas a note lists under its `## Ideas` heading, with their place in the list.
+    pub fn listed_ideas(&self, rec: &NoteRec) -> HashMap<String, usize> {
+        let mut out = HashMap::new();
+        for link in rec.links_under("Ideas") {
+            let Some(path) = self.resolve(&link.target, &rec.path) else {
+                continue;
+            };
+            if self
+                .notes
+                .get(&path)
+                .is_some_and(|n| n.kind_of() == Kind::Idea)
+            {
+                let place = out.len();
+                out.entry(path).or_insert(place);
+            }
+        }
+        out
+    }
+
+    /// Per source, its ideas: those naming it in `source` and those it lists.
+    pub fn source_ideas(&self) -> HashMap<String, BTreeSet<String>> {
+        let mut out: HashMap<String, BTreeSet<String>> = HashMap::new();
+        for rec in self.notes.values() {
+            match rec.kind_of() {
+                Kind::Idea => {
+                    if let Some(source) = self.linked_by(rec, "source")
+                        && source.kind_of() == Kind::Source
+                    {
+                        out.entry(source.path.clone())
+                            .or_default()
+                            .insert(rec.path.clone());
+                    }
+                }
+                Kind::Source => {
+                    let listed = self.listed_ideas(rec);
+                    if !listed.is_empty() {
+                        out.entry(rec.path.clone())
+                            .or_default()
+                            .extend(listed.into_keys());
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
     }
 
     /// Reads one file from disk into the index, or drops it when the file is gone.
@@ -543,8 +812,7 @@ impl Index {
             .collect()
     }
 
-    /// Every note, for the collections.
-    #[allow(dead_code)] // Collections (X2) read them.
+    /// Every note, for knowledge and the collections.
     pub fn records(&self) -> impl Iterator<Item = &NoteRec> {
         self.notes.values()
     }
@@ -767,6 +1035,20 @@ impl Index {
                 r.get(0)
             })
             .unwrap_or_default()
+    }
+
+    /// The first sentence of a note's first line of prose.
+    pub fn opening(&self, rel: &str) -> Option<String> {
+        let body = self.body_of(rel);
+        let line = body.lines().map(str::trim).find(|l| {
+            !l.is_empty() && !l.starts_with(['#', '-', '*', '>', '|', '!']) && !l.starts_with("```")
+        })?;
+        let end = [". ", "? ", "! "]
+            .iter()
+            .filter_map(|stop| line.find(stop))
+            .min()
+            .map_or(line.len(), |at| at + 1);
+        Some(line[..end].chars().take(240).collect())
     }
 
     fn fts_query(&self, query: &str, limit: usize) -> Vec<(String, String)> {
@@ -1031,7 +1313,7 @@ impl Index {
 
     pub fn graph(&self) -> Graph {
         let mut degree: HashMap<String, usize> = HashMap::new();
-        let mut edges: Vec<(String, String)> = Vec::new();
+        let mut edges: Vec<GraphEdge> = Vec::new();
         let mut seen: HashSet<(String, String)> = HashSet::new();
         let mut missing: BTreeMap<String, String> = BTreeMap::new();
         for rec in self.notes.values() {
@@ -1051,7 +1333,19 @@ impl Index {
                 }
                 *degree.entry(rec.path.clone()).or_default() += 1;
                 *degree.entry(target.clone()).or_default() += 1;
-                edges.push((rec.path.clone(), target));
+                let strength = self
+                    .ties_out
+                    .get(&rec.path)
+                    .into_iter()
+                    .flatten()
+                    .filter(|(_, to)| *to == target)
+                    .filter_map(|(i, _)| rec.ties[*i].strength)
+                    .min();
+                edges.push(GraphEdge {
+                    source: rec.path.clone(),
+                    target,
+                    strength,
+                });
             }
         }
         let mut nodes: Vec<GraphNode> = self
@@ -1167,6 +1461,45 @@ impl Index {
 #[cfg(test)]
 pub mod testing {
     use super::*;
+
+    macro_rules! sample_file {
+        ($path:literal) => {
+            (
+                $path,
+                include_str!(concat!("../../scripts/sample-vault/", $path)),
+            )
+        };
+    }
+
+    /// The learned set of the sample folder, with its other typed notes and its board.
+    pub const SAMPLE: &[(&str, &str)] = &[
+        sample_file!("Sources/Desirable Difficulties.md"),
+        sample_file!("Sources/Talk on Forgetting.md"),
+        sample_file!("Sources/text/Desirable Difficulties (text).md"),
+        sample_file!("Ideas/Cramming buys a day.md"),
+        sample_file!("Ideas/Gaps should grow.md"),
+        sample_file!("Ideas/Mixing kinds of problems.md"),
+        sample_file!("Ideas/Rereading feels like knowing.md"),
+        sample_file!("Ideas/Testing is a way of learning.md"),
+        sample_file!("Concepts/Effort.md"),
+        sample_file!("Concepts/Retrieval practice.md"),
+        sample_file!("Concepts/Spaced repetition.md"),
+        sample_file!("Questions/How long should the first gap be.md"),
+        sample_file!("Questions/Why does testing help.md"),
+        sample_file!("Journal/2026-10-01.md"),
+        sample_file!("Journal/2026-10-03.md"),
+        sample_file!("Journal/2026-10-14.md"),
+        sample_file!("Notes/Reading habits.md"),
+        sample_file!("Typed properties.md"),
+        sample_file!("Map.canvas"),
+        sample_file!("Books/A Quiet Harbour.md"),
+        sample_file!("Books/Forgetting Curves.md"),
+        sample_file!("Books/Practice Notes.md"),
+        sample_file!("Books/The Glass Orchard.md"),
+        sample_file!("Books/The Long Interval.md"),
+        sample_file!("Projects/Garden plan.md"),
+        sample_file!("Projects/Reading club.md"),
+    ];
 
     /// A vault in a temp directory with the given notes, and its index.
     pub fn fixture(notes: &[(&str, &str)]) -> (tempfile::TempDir, Vault, Index) {

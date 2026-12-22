@@ -40,7 +40,7 @@ pub enum FmValue {
 }
 
 /// The type of a property, inferred from its YAML value and never stored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PropType {
     Text,
@@ -789,6 +789,141 @@ pub fn scan_links(src: &str, body_start: usize) -> Vec<Link> {
     links
 }
 
+/// What a connection says of its two ends, in the order a page groups them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Relation {
+    Supports,
+    Contradicts,
+    ExampleOf,
+    AppliesTo,
+    Source,
+    Concept,
+}
+
+/// The strongest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Strength {
+    Strong,
+    Medium,
+    Weak,
+}
+
+/// One connection written under a `Connections` heading; a `Concepts` line gives several.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TieLine {
+    pub relation: Relation,
+    /// The note linked, as written, without heading or alias.
+    pub target: String,
+    /// `None` for `source` and `concept`.
+    pub strength: Option<Strength>,
+    /// 1-based line in the whole file.
+    pub line: usize,
+    /// The line, trimmed.
+    pub text: String,
+}
+
+/// The note a `[[...]]` at the start of `text` names, and what follows it.
+fn leading_wikilink(text: &str) -> Option<(&str, &str)> {
+    let (inner, rest) = text.strip_prefix("[[")?.split_once("]]")?;
+    if inner.contains('[') {
+        return None;
+    }
+    let target = inner.split(['|', '#']).next().unwrap_or("");
+    // In a table the pipe is written `\|`.
+    let target = target.trim_end_matches('\\').trim();
+    (!target.is_empty()).then_some((target, rest.trim_start()))
+}
+
+/// A list line of the frozen form, as its relation, targets and strength.
+fn tie_line(line: &str) -> Option<(Relation, Vec<&str>, Option<Strength>)> {
+    let item = line.trim_start().strip_prefix(['-', '*', '+'])?;
+    if !item.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let (label, rest) = item.split_once(':')?;
+    let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
+    let relation = match label.to_ascii_lowercase().as_str() {
+        "supports" => Relation::Supports,
+        "contradicts" => Relation::Contradicts,
+        "example of" => Relation::ExampleOf,
+        "applies to" => Relation::AppliesTo,
+        "source" => Relation::Source,
+        "concepts" => Relation::Concept,
+        _ => return None,
+    };
+    let (target, mut rest) = leading_wikilink(rest.trim())?;
+    let mut targets = vec![target];
+    let strength = match relation {
+        Relation::Source => {
+            // The section of the source the idea is from.
+            if !(rest.is_empty() || rest.starts_with('(') && rest.ends_with(')')) {
+                return None;
+            }
+            None
+        }
+        Relation::Concept => {
+            while !rest.is_empty() {
+                let (next, after) = leading_wikilink(rest.strip_prefix(',')?.trim_start())?;
+                targets.push(next);
+                rest = after;
+            }
+            None
+        }
+        _ => {
+            let word = rest.strip_prefix('(')?.strip_suffix(')')?.trim();
+            Some(match word.to_ascii_lowercase().as_str() {
+                "strong" => Strength::Strong,
+                "medium" => Strength::Medium,
+                "weak" => Strength::Weak,
+                _ => return None,
+            })
+        }
+    };
+    Some((relation, targets, strength))
+}
+
+/// The connections of a note: the list lines under a heading `Connections`, of any level, up to
+/// the next heading. A line of another shape is only an ordinary link.
+pub fn ties(src: &str) -> Vec<TieLine> {
+    let (_, body_start) = split_frontmatter(src);
+    let mut out = Vec::new();
+    let mut inside = false;
+    for_body_lines(src, body_start, |line_no, _, line, in_fence| {
+        if in_fence {
+            return;
+        }
+        let line = split_block_id(line).map_or(line, |(before, _)| before);
+        if let Some(heading) = heading_of(line) {
+            inside = heading.1.eq_ignore_ascii_case("connections");
+            return;
+        }
+        if !inside {
+            return;
+        }
+        let Some((relation, targets, strength)) = tie_line(line) else {
+            return;
+        };
+        out.extend(targets.into_iter().map(|target| TieLine {
+            relation,
+            target: target.to_string(),
+            strength,
+            line: line_no,
+            text: line.trim().chars().take(240).collect(),
+        }));
+    });
+    out
+}
+
+/// The level and text of a heading line.
+fn heading_of(line: &str) -> Option<(u8, &str)> {
+    let t = line.trim_start();
+    let level = t.chars().take_while(|c| *c == '#').count();
+    ((1..=6).contains(&level) && t[level..].starts_with(' '))
+        .then(|| (level as u8, t[level..].trim().trim_end_matches('#').trim()))
+}
+
 pub fn parse(src: &str) -> Parsed {
     let (fm, body_start) = split_frontmatter(src);
     let fields = fm.map(parse_frontmatter).unwrap_or_default();
@@ -821,12 +956,10 @@ pub fn parse(src: &str) -> Parsed {
         if let Some((_, id)) = id {
             blocks.push((id.to_string(), line_no));
         }
-        let t = id.map_or(line, |(before, _)| before).trim_start();
-        let level = t.chars().take_while(|c| *c == '#').count();
-        if (1..=6).contains(&level) && t[level..].starts_with(' ') {
+        if let Some((level, text)) = heading_of(id.map_or(line, |(before, _)| before)) {
             headings.push(Heading {
-                level: level as u8,
-                text: t[level..].trim().trim_end_matches('#').trim().to_string(),
+                level,
+                text: text.to_string(),
                 line: line_no,
             });
         }
@@ -909,6 +1042,28 @@ pub fn word_count(src: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knowledge_connection_lines_are_read_loosely_and_nothing_else_is() {
+        let src = "---\ntype: idea\n---\n- Supports: [[Outside]] (strong)\n## connections \n- Source: [[S]] (Practice (part 2))\n* concepts : [[A]],[[B|b]]\n-   EXAMPLE   of:  [[C#Part]]  ( Weak ) ^id\n  - Applies to: [[D]] (medium)\n- Supports: [[E]]\n- Supports: [[E]] (huge)\n- Supports: [[E]] (strong) and more\n- Supports: [[E]], [[F]] (strong)\n- Supports: ![[E]] (strong)\n- See also: [[E]] (strong)\n- Source: [[S]] more\n- Concepts: [[A]],\nSupports: [[E]] (strong)\n```\n- Supports: [[Code]] (strong)\n```\n## Next\n- Supports: [[After]] (strong)\n### Connections\n- Contradicts: [[G]] (strong)\n";
+        let read: Vec<(Relation, String, Option<Strength>)> = ties(src)
+            .into_iter()
+            .map(|t| (t.relation, t.target, t.strength))
+            .collect();
+        let tie = |r, t: &str, s| (r, t.to_string(), s);
+        assert_eq!(
+            read,
+            vec![
+                tie(Relation::Source, "S", None),
+                tie(Relation::Concept, "A", None),
+                tie(Relation::Concept, "B", None),
+                tie(Relation::ExampleOf, "C", Some(Strength::Weak)),
+                tie(Relation::AppliesTo, "D", Some(Strength::Medium)),
+                tie(Relation::Contradicts, "G", Some(Strength::Strong)),
+            ]
+        );
+        assert_eq!(ties(src)[0].line, 6);
+    }
 
     #[test]
     fn frontmatter_forms() {
