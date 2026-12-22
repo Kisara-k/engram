@@ -1,0 +1,129 @@
+/* The note editor. Sizes, weights, distances and colours are the tokens of docs/DESIGN.md. */
+.md-editor {
+  height: 100%;
+}
+.md-editor .cm-editor {
+  font-size: var(--fs-text);
+}
+.md-editor .cm-scroller {
+  font-family: inherit;
+  line-height: 1.5;
+}
+.md-editor .cm-content {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: var(--sp-2) var(--edge);
+}
+.md-editor .cm-line {
+  padding: 0;
+}
+.md-editor .md-source .cm-scroller {
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+}
+
+.md-editor .md-syntax {
+  color: var(--faint);
+  font-weight: var(--fw-regular);
+}
+.md-editor .cm-line.md-heading {
+  line-height: 1.25;
+  padding-top: var(--sp-5);
+}
+.md-editor .md-heading,
+.md-editor .md-src-heading {
+  font-weight: var(--fw-semibold);
+}
+.md-editor .md-h1 {
+  font-size: var(--fs-h1);
+  letter-spacing: -0.01em;
+}
+.md-editor .md-h2 {
+  font-size: var(--fs-h2);
+  letter-spacing: -0.01em;
+}
+.md-editor .md-h3 {
+  font-size: var(--fs-h3);
+}
+.md-editor .md-h4 {
+  font-size: var(--fs-h4);
+  font-weight: var(--fw-medium);
+}
+.md-editor .md-h5 {
+  font-size: var(--fs-h5);
+  font-weight: var(--fw-medium);
+}
+.md-editor .md-h6 {
+  font-size: var(--fs-h6);
+  font-weight: var(--fw-medium);
+}
+.md-editor .md-emphasis {
+  font-style: italic;
+  /* The UI face has no italic of its own, and app.css turns synthesis off. */
+  font-synthesis: style;
+}
+.md-editor .md-strong {
+  font-weight: var(--fw-semibold);
+}
+.md-editor .md-strike {
+  text-decoration: line-through;
+}
+.md-editor .md-highlight {
+  background: var(--highlight);
+}
+.md-editor .md-comment,
+.md-editor .md-comment * {
+  color: var(--faint);
+}
+.md-editor .md-code {
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+  background: var(--code-bg);
+  border-radius: var(--radius-xs);
+  padding: var(--sp-1) var(--sp-2);
+}
+.md-editor .md-src-code {
+  font-family: var(--mono);
+}
+.md-editor .md-link,
+.md-editor .md-wikilink,
+.md-editor .md-embed,
+.md-editor .md-src-link {
+  color: var(--accent);
+}
+.md-editor .md-wikilink *,
+.md-editor .md-link * {
+  color: inherit;
+}
+.md-editor .md-link,
+.md-editor .md-wikilink {
+  cursor: pointer;
+}
+.md-editor .md-wikilink .md-syntax {
+  color: var(--faint);
+}
+.md-editor .md-unresolved {
+  opacity: 0.7;
+}
+.md-editor .md-tag {
+  font-size: var(--fs-meta);
+  color: var(--accent);
+  background: var(--accent-tint);
+  border-radius: var(--radius-pill);
+  padding: var(--sp-1) var(--sp-3);
+}
+.md-editor .md-tag * {
+  color: inherit;
+}
+.md-editor .md-footnote-ref {
+  font-size: var(--fs-meta);
+  vertical-align: super;
+  color: var(--accent);
+}
+.md-editor .md-footnote-inline {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.md-editor .md-src-key {
+  color: var(--muted);
+}
