@@ -158,7 +158,17 @@ describe("with completion open", () => {
   const listing = () => ({
     ...useStore.getState().listing,
     notes: [
-      { path: "Alpha.md", name: "Alpha", folder: "", kind: "note", mtime: 0, words: 0, tags: [], aliases: [], excerpt: "" },
+      {
+        path: "Alpha.md",
+        name: "Alpha",
+        folder: "",
+        kind: "note",
+        mtime: 0,
+        words: 0,
+        tags: [],
+        aliases: [],
+        excerpt: "",
+      },
     ],
   });
   const offered = async (view: EditorView) => {

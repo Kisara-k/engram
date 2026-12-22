@@ -254,7 +254,7 @@ describe("presentation system", () => {
     expect(rules("x.tsx", '<p title="a \u2014 b" />')).toEqual(["em-dash"]);
     expect(rules("x.tsx", '// a \u2014 comment\nconst url = "https://example.org/#add";')).toEqual([]);
     expect(rules("agent-kit/x.css", "a { color: #fff; }")).toEqual([]);
-    expect(rules("x.tsx", '<p>Open the vault</p>')).toEqual(["word"]);
+    expect(rules("x.tsx", "<p>Open the vault</p>")).toEqual(["word"]);
     expect(rules("x.ts", 'toast("Vault closed.");')).toEqual(["word"]);
     expect(rules("x.ts", 'convertFileSrc(p, "vault"); on("vault-changed"); import("./vaultNames");')).toEqual(
       [],

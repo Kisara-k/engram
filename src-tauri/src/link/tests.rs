@@ -727,7 +727,12 @@ async fn connect_reads_a_board_as_text() {
     )
     .unwrap();
     let client = f.client().await;
-    let board = ok(&client, "read", json!({ "what": "board", "id": "Map.canvas" })).await;
+    let board = ok(
+        &client,
+        "read",
+        json!({ "what": "board", "id": "Map.canvas" }),
+    )
+    .await;
     let outline = board["outline"].as_str().unwrap();
     assert!(
         outline.contains("Test yourself") && outline.contains("Spacing.md"),

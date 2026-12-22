@@ -80,7 +80,12 @@ function BoardChooser(props: { path: string; onClose: () => void }) {
       >
         <label className="field">
           New board
-          <input value={name} placeholder="Name" spellCheck={false} onChange={(e) => setName(e.target.value)} />
+          <input
+            value={name}
+            placeholder="Name"
+            spellCheck={false}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <button type="submit" className="soft-button" disabled={busy || !name.trim()}>
           Create

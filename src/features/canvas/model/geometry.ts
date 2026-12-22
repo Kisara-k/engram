@@ -41,8 +41,7 @@ export function freeSpot(nodes: CanvasNode[], rect: Rect, gap: number): Rect {
   for (let ring = 1; ring <= cards.length + 1; ring++) {
     const cells: [number, number][] = [];
     for (let i = -ring; i <= ring; i++)
-      for (let j = -ring; j <= ring; j++)
-        if (Math.max(Math.abs(i), Math.abs(j)) === ring) cells.push([i, j]);
+      for (let j = -ring; j <= ring; j++) if (Math.max(Math.abs(i), Math.abs(j)) === ring) cells.push([i, j]);
     // Nearest first; at the same distance to the right before below, then left, then above.
     cells.sort(
       (a, b) =>

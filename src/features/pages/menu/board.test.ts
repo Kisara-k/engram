@@ -8,9 +8,9 @@ describe("put on a board", () => {
     const two = withNote(one, "Ideas/B.md");
     expect(two.nodes).toHaveLength(2);
     const [a, b] = two.nodes;
-    expect(b.x >= a.x + a.width || b.y >= a.y + a.height || b.x + b.width <= a.x || b.y + b.height <= a.y).toBe(
-      true,
-    );
+    expect(
+      b.x >= a.x + a.width || b.y >= a.y + a.height || b.x + b.width <= a.x || b.y + b.height <= a.y,
+    ).toBe(true);
     expect(withNote(two, "Ideas/A.md")).toBe(two);
   });
 });

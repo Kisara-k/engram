@@ -8,7 +8,12 @@ import { Highlight, KindDot } from "../design/ui";
 import { findRows, type FindRow } from "./find";
 
 function RowIcon({ row }: { row: FindRow }) {
-  if (row.kind === "topic") return <span className="palette-hash" aria-hidden>#</span>;
+  if (row.kind === "topic")
+    return (
+      <span className="palette-hash" aria-hidden>
+        #
+      </span>
+    );
   if (row.kind) return <KindDot kind={row.kind} />;
   if (row.action.do === "create") return <FilePlus2 aria-hidden />;
   if (row.action.do === "ask") return <MessageCircleQuestion aria-hidden />;

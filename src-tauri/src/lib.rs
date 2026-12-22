@@ -51,7 +51,12 @@ fn dev_shared_dir(identifier: &str, set: Option<&Path>, appdata: Option<&Path>) 
         return None;
     }
     let appdata = appdata?;
-    let name = |p: &Path| p.components().collect::<PathBuf>().to_string_lossy().to_lowercase();
+    let name = |p: &Path| {
+        p.components()
+            .collect::<PathBuf>()
+            .to_string_lossy()
+            .to_lowercase()
+    };
     match set {
         Some(set) if name(set) != name(&appdata.join("Agentic")) => None,
         _ => Some(appdata.join("Agentic.dev")),
@@ -59,7 +64,11 @@ fn dev_shared_dir(identifier: &str, set: Option<&Path>, appdata: Option<&Path>) 
 }
 
 fn use_dev_shared_dir(identifier: &str) {
-    let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let var = |name| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
     let set = var(agent_kit::paths::SHARED_DIR_ENV);
     if let Some(dir) = dev_shared_dir(identifier, set.as_deref(), var("APPDATA").as_deref()) {
         // SAFETY: the first thing `run` does after reading the configuration, before the app or any
@@ -209,7 +218,11 @@ mod tests {
         ] {
             let identifier = profile_identifier(named, true);
             assert!(identifier.ends_with(".dev"), "{named}");
-            for set in [None, Some(real.as_path()), Some(Path::new("c:/users/X/appdata/roaming/agentic/"))] {
+            for set in [
+                None,
+                Some(real.as_path()),
+                Some(Path::new("c:/users/X/appdata/roaming/agentic/")),
+            ] {
                 assert_eq!(
                     dev_shared_dir(&identifier, set, Some(appdata)),
                     Some(dev.clone()),

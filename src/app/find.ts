@@ -165,7 +165,8 @@ export function findRows(
   const taken = all.some(
     (i) => i.name.toLowerCase() === lower || i.aliases.some((a) => a.toLowerCase() === lower),
   );
-  if (!taken) out.push({ key: "create", group: "", label: `New note "${q}"`, action: { do: "create", name: q } });
+  if (!taken)
+    out.push({ key: "create", group: "", label: `New note "${q}"`, action: { do: "create", name: q } });
   out.push(askRow(q));
   return out;
 }

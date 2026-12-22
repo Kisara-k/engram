@@ -216,7 +216,9 @@ impl Scoped<'_> {
     pub fn append(&self, ctx: &ChangeCtx, path: &str, text: &str) -> Result<()> {
         self.write(|ws| {
             if ws.index.get(path).is_none() {
-                return Err(AppError::not_found(format!("{path} is not in your second brain.")));
+                return Err(AppError::not_found(format!(
+                    "{path} is not in your second brain."
+                )));
             }
             ws.append(ctx, path, text).map(|_| ())
         })

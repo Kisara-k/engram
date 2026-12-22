@@ -282,7 +282,10 @@ export const useStore = create<Store>((set, get) => {
         const anchor = rest.join("#") || undefined;
         // Notes are resolved by the index; a board is a file of the listing.
         if (isBoard(name)) {
-          const wanted = name.replace(/\\/g, "/").replace(/^(\.?\/)+/, "").toLowerCase();
+          const wanted = name
+            .replace(/\\/g, "/")
+            .replace(/^(\.?\/)+/, "")
+            .toLowerCase();
           const board = get().listing.files.find((f) => {
             const path = f.path.toLowerCase();
             return path === wanted || path.endsWith(`/${wanted}`);

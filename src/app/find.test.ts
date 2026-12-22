@@ -25,7 +25,9 @@ const listing: Listing = {
   ],
   folders: [],
   tags: [{ tag: "learning/memory", count: 3 }],
-  files: [{ path: "Boards/Memory map.canvas", name: "Memory map", folder: "Boards", kind: "canvas", mtime: 2 }],
+  files: [
+    { path: "Boards/Memory map.canvas", name: "Memory map", folder: "Boards", kind: "canvas", mtime: 2 },
+  ],
 };
 
 const labels = (q: string, recent: string[] = []) => findRows(q, listing, recent, []).map((r) => r.label);

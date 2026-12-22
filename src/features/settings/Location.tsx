@@ -22,9 +22,7 @@ export function Location() {
     const chosen = await pickFolder({ directory: true, title: "Choose an empty folder" }).catch(fail);
     if (typeof chosen !== "string") return;
     setMove({ at: "moving", done: 0, total: 0 });
-    const stop = subscribe(
-      events.brainMove(({ done, total }) => setMove({ at: "moving", done, total })),
-    );
+    const stop = subscribe(events.brainMove(({ done, total }) => setMove({ at: "moving", done, total })));
     try {
       // What is still being typed goes to the old place first, and is copied with the rest.
       await flushAll();
@@ -58,7 +56,11 @@ export function Location() {
       </div>
       {move.at === "moving" && (
         <div role="status">
-          <progress className="move-progress" max={move.total || undefined} value={move.total ? move.done : undefined} />
+          <progress
+            className="move-progress"
+            max={move.total || undefined}
+            value={move.total ? move.done : undefined}
+          />
           <p className="hint">
             {move.total ? `Copying ${move.done} of ${move.total} files.` : "Preparing to copy."}
           </p>

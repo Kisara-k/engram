@@ -294,16 +294,16 @@ export function HistoryView() {
               </div>
             ) : (
               <div className="card">
-                  <div>
-                    {items.map((item) =>
-                      "request" in item ? requestRow(item.request) : changeRow([item.row]),
-                    )}
-                  </div>
-                  {more && (
-                    <button type="button" className="quiet-button" onClick={() => setLimit(limit + PAGE)}>
-                      Show older
-                    </button>
+                <div>
+                  {items.map((item) =>
+                    "request" in item ? requestRow(item.request) : changeRow([item.row]),
                   )}
+                </div>
+                {more && (
+                  <button type="button" className="quiet-button" onClick={() => setLimit(limit + PAGE)}>
+                    Show older
+                  </button>
+                )}
               </div>
             )}
           </div>
