@@ -1,7 +1,7 @@
 ---
 updated: 2026-12-22
 branch: main
-history: [2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+history: [2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
 plan: docs/plans/m5-second-brain.md
 ---
 
@@ -13,8 +13,8 @@ go to `docs/history/`, not here.
 
 ## Goal
 Deliver what [SPEC.md](SPEC.md) specifies. M5 (the second brain by kind: one location, pages,
-collections, topics, boards, live preview, Home, Find or ask) is built. Left: independent review,
-release build, criteria not yet observed.
+collections, topics, boards, live preview, Home, Find or ask) is built, and the findings of the
+independent visual review are fixed. Left: release build, criteria not yet observed.
 
 ## Constraints
 - Requirements in [SPEC.md](SPEC.md); design in [ARCHITECTURE.md](ARCHITECTURE.md); look in
@@ -24,24 +24,26 @@ release build, criteria not yet observed.
 - The `agent-kit` copies are changed only in `C:\Dev\Agentic\Libraries\agent-kit` and copied in.
 
 ## State
-Branch of the last M5 task, to be integrated into `main`. Check results and what was walked are in
-"Run and verify" and "Not observed".
+The review fixes are on a branch of their own, to be integrated into `main`. What was rejected and
+why: [history/records/2026-12-22-visual-review-fixes.md](history/records/2026-12-22-visual-review-fixes.md).
 
 ## Next steps
-1. Integrate the branch, then run the independent visual review (plan Q2) on the evidence pack, which
-   is in the session scratchpad (`engram-evidence`, with `index.md`); it is not in Git and a cleanup
-   can remove it. Recapture with a walk if it is gone.
+1. Integrate the branch.
 2. `pnpm app:build`, refresh `Engram.lnk`, archive the M5 plan.
 3. Walk what is listed under "Not observed" and tick AC32, AC33, AC35, AC36, AC46 to AC49 only then.
+   AC38 also needs the contrast measurement and the focus mark checked on every control.
 4. M4 leftovers: a `connect_` test that reaches `review_ready` (AC21); start a closed release Engram
    from Franziska. M2 stays paused.
 5. AC39 (open the sample folder in Obsidian) is the owner's check.
+
+The second evidence pack (`engram-evidence-2`, with `index.md`) is in the session scratchpad, not in
+Git; a cleanup can remove it.
 
 ## Not observed
 - AC32: ticking a task by pointer and Space, the cursor kept across Ctrl+E, a web image's button,
   Escape on a link preview, creating a note from a missing link.
 - AC33: adding number, date and checkbox properties of each type by keyboard, removing a property,
-  changing a tag pill, a colour group after a restart and its undo, empty topic state.
+  changing a tag pill, a colour group after a restart and its undo.
 - AC35: connect, label and style lines, group, resize, align, distribute, arrange, snapping, zoom to
   selection, text card to note, narrowing a note card, reopen and validate.
 - AC36: peek from a link's menu, typed text kept in the peek across rename and undo, panel toggles by
@@ -49,7 +51,10 @@ Branch of the last M5 task, to be integrated into `main`. Check results and what
 - AC46: "Show in folder" was not clicked; the folder picker was answered by the walk script, not used;
   the move was watched with filler files on one drive.
 - AC47 to AC49: the follow-up and question-answer fields of a request, filter by topic, reorder,
-  resize and wrap of columns, date and checkbox cells, several loading states.
+  resize and wrap of columns, date and checkbox cells.
+- Review follow-ups: loading skeletons; error states other than a damaged board and broken
+  properties; "Ideas that share it" with ideas (no sample idea names a concept); Undo revealed on an
+  older History row; more than one "Reading section" step.
 - The release build; OpenRouter and Ollama; a real key in Credential Manager.
 
 ## Open risks
@@ -64,7 +69,10 @@ quality risks of M5 (details in the plan, "Open questions and risks"):
   not tested.
 - Board links (`[[X.canvas]]`) are resolved by the UI only, so the index, Health and Franziska may
   treat them as unresolved.
-- Ctrl+A with no field focused selects the interface's text, as in a web page.
+- Ctrl+A: bars, headings and buttons are no longer selectable and a board takes the key for its
+  cards; elsewhere with no field focused it still selects the page's text, as in a web page.
+- The Models task table is first only on screen; keyboard focus follows the library's order.
+- An ingested source note repeats its title as its first heading under the page title.
 - Collection arrangements and recent items live in webview storage, outside History.
 - Folder renames rewrite no links (reachable only by the Assistant and Franziska).
 - Franziska Studio may still expect the word "vault" or the vault parent setting; not changed here.
@@ -77,7 +85,8 @@ quality risks of M5 (details in the plan, "Open questions and risks"):
 ## Run and verify
 Commands: [../AGENTS.md](../AGENTS.md). Walk steps: "Runtime and UI verification" in
 [DEVELOPMENT.md](DEVELOPMENT.md).
-Last verification, 2026-12-22: `pnpm verify` exit 0 in the branch (253 UI tests; 183 Rust tests, 2 benchmarks ignored). Ticks AC24 to AC31, AC37 and AC42 to AC45 rest on
+Last verification, 2026-12-22: `pnpm verify` exit 0 with the review fixes (258 UI tests; 183 Rust tests,
+2 benchmarks ignored). Ticks AC24 to AC31, AC37 and AC42 to AC45 rest on
 their named checks passing, without a clause-by-clause audit of the tests. Benchmarks
 (`cargo test bench_ -- --ignored --nocapture`): 2,000 notes indexed in 1.34 s, search 4.5 ms, a
 collection of 1,900 rows 19.6 ms. Typing in a 3,000-line note: median 10.6 ms from keystroke to
