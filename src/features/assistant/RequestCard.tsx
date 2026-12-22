@@ -15,7 +15,8 @@ import { useStore } from "../../core/store";
 import { Markdown } from "../../design/Markdown";
 import { KindDot } from "../../design/ui";
 import { when } from "../history/text";
-import { ChangeList, UndoRequest } from "./Changes";
+import { fileName } from "../ingest/files";
+import { UndoRequest } from "./Changes";
 import { loadRequests, useAssistant } from "./state";
 import { answerNote, changesText, isAnswer, stateText } from "./text";
 
@@ -160,7 +161,6 @@ function AnswerBlock(props: { request: AssistantRequest }) {
 
 export function RequestCard(props: { request: AssistantRequest }) {
   const { request } = props;
-  const [showing, setShowing] = useState(false);
   const { id, state } = request;
   const answered = isAnswer(request);
   const stoppable = state === "waiting" || state === "running" || state === "needs_answer";
@@ -169,12 +169,30 @@ export function RequestCard(props: { request: AssistantRequest }) {
   return (
     <article className={`card assistant-request ${state}`} aria-label={request.text}>
       <p className="assistant-asked">{request.text}</p>
+      {request.files.length > 0 && (
+        <div className="row wrap">
+          {request.files.map((path) => (
+            <span key={path} className="chip" title={path}>
+              {fileName(path)}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="row wrap assistant-state">
         <span className="row" role="status">
           {ICONS[state]} {stateText(request)}
         </span>
         <span className="count">{when(request.created)}</span>
         <span className="grow" />
+        {state === "needs_review" && (
+          <button
+            type="button"
+            className="primary-button small"
+            onClick={() => useStore.getState().openReview(id)}
+          >
+            Review
+          </button>
+        )}
         {stoppable && (
           <button
             type="button"
@@ -202,6 +220,9 @@ export function RequestCard(props: { request: AssistantRequest }) {
       {request.question && <QuestionForm key={request.question.id} id={id} question={request.question} />}
       {answered && <AnswerBlock request={request} />}
       {state === "done" && !answered && <p>{request.summary}</p>}
+      {(state === "needs_review" || (state === "cancelled" && request.review_ref)) && (
+        <p className="muted">{request.summary}</p>
+      )}
       {request.changes > 0 && (
         <div className="row wrap">
           <span className="muted">{changesText(request)}</span>
@@ -209,17 +230,15 @@ export function RequestCard(props: { request: AssistantRequest }) {
           <button
             type="button"
             className="quiet-button small"
-            aria-expanded={showing}
-            onClick={() => setShowing(!showing)}
+            onClick={() => useStore.getState().showChanges(request.history_ids)}
           >
-            {showing ? "Hide changes" : "Show changes"}
+            Show changes
           </button>
           {request.undone < request.changes && state !== "running" && (
             <UndoRequest request={request} onDone={() => void loadRequests()} />
           )}
         </div>
       )}
-      {showing && <ChangeList request={request} />}
     </article>
   );
 }

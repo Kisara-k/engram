@@ -32,7 +32,8 @@ impl Store {
         let db = Connection::open(path).map_err(broken)?;
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-             vault TEXT NOT NULL, state TEXT NOT NULL, queued INTEGER NOT NULL, data TEXT NOT NULL);",
+             vault TEXT NOT NULL, state TEXT NOT NULL, queued INTEGER NOT NULL, data TEXT NOT NULL); \
+             CREATE TABLE IF NOT EXISTS reviews (request INTEGER PRIMARY KEY, data TEXT NOT NULL);",
         )
         .map_err(broken)?;
         let store = Store { db: Mutex::new(db) };
@@ -131,6 +132,26 @@ impl Store {
             .query_map(params, |r| r.get::<_, String>(0))
             .map_err(broken)?;
         rows.map(|data| read(&data.map_err(broken)?)).collect()
+    }
+
+    /// Saves what a request found in a source, for its review.
+    pub fn save_review(&self, id: i64, data: &str) -> Result<()> {
+        self.lock()
+            .execute(
+                "INSERT OR REPLACE INTO reviews (request, data) VALUES (?1, ?2)",
+                params![id, data],
+            )
+            .map_err(broken)?;
+        Ok(())
+    }
+
+    pub fn review(&self, id: i64) -> Result<Option<String>> {
+        self.lock()
+            .query_row("SELECT data FROM reviews WHERE request = ?1", [id], |r| {
+                r.get(0)
+            })
+            .optional()
+            .map_err(broken)
     }
 
     /// The requests of one vault, newest first.

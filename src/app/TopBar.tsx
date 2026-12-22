@@ -22,7 +22,7 @@ const VIEWS: { id: View; label: string; icon: ReactNode }[] = [
   { id: "assistant", label: "Assistant", icon: <MessagesSquare aria-hidden /> },
   { id: "notes", label: "Notes", icon: <NotebookText aria-hidden /> },
   { id: "graph", label: "Graph", icon: <Network aria-hidden /> },
-  { id: "ingest", label: "Ingest", icon: <BookOpenText aria-hidden /> },
+  { id: "ingest", label: "Add a source", icon: <BookOpenText aria-hidden /> },
   { id: "health", label: "Health", icon: <HeartPulse aria-hidden /> },
   { id: "history", label: "History", icon: <History aria-hidden /> },
 ];
@@ -65,7 +65,7 @@ export function TopBar() {
             <button
               key={v.id}
               type="button"
-              aria-current={view === v.id ? "page" : undefined}
+              aria-current={view === v.id || (view === "review" && v.id === "assistant") ? "page" : undefined}
               onClick={() => go(v.id)}
             >
               {v.icon}

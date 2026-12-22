@@ -4,23 +4,23 @@
 mod ask;
 mod health;
 mod history;
-mod ingest;
 mod models;
 mod notes;
 mod requests;
 mod search;
 mod settings;
+mod source;
 mod vault;
 
 pub use ask::*;
 pub use health::*;
 pub use history::*;
-pub use ingest::*;
 pub use models::*;
 pub use notes::*;
 pub use requests::*;
 pub use search::*;
 pub use settings::*;
+pub use source::*;
 pub use vault::*;
 
 use crate::engine::EventSink;

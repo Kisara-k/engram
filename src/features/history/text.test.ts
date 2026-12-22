@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeRow } from "../../core/api";
-import { followMoves, subject } from "./text";
+import { describe as inWords, followMoves, subject } from "./text";
 
 const row = (id: number, kind: string, target: string, from: string | null): ChangeRow => ({
   id,
@@ -23,6 +23,17 @@ describe("history text", () => {
     expect(subject(row(1, "note", "Ideas/C.md", "Ideas/B.md"))).toBe("Ideas/B to Ideas/C");
     expect(subject(row(1, "folder", "Box", null))).toBe("folder Box");
     expect(subject(row(-1, "setting", "vault_parent", null))).toBe("Folder for new vaults");
+  });
+
+  it("names the note in delete and undo rows", () => {
+    const gone = { ...row(1, "note", "Ideas/Sleep.md", null), label: "Delete note", deleted: true };
+    expect(inWords(gone)).toBe("Deleted Sleep");
+    const back = { ...gone, label: "Undo: Delete note", deleted: false, created: true };
+    expect(inWords(back)).toBe("Undid: deleted Sleep");
+    const again = { ...gone, label: "Undo: Undo: Delete note" };
+    expect(inWords(again)).toBe("Redid: deleted Sleep");
+    const unmoved = { ...row(2, "note", "A.md", "B.md"), label: "Undo: Rename note" };
+    expect(inWords(unmoved)).toBe("Undid: renamed A to B");
   });
 
   it("follows the open note through undone moves", () => {

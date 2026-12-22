@@ -18,7 +18,7 @@ const VIEW_COMMANDS: [View, string][] = [
   ["assistant", "Ask or tell the Assistant"],
   ["notes", "Go to Notes"],
   ["graph", "Go to Graph"],
-  ["ingest", "Ingest a source"],
+  ["ingest", "Add a source"],
   ["health", "Vault health"],
 ];
 

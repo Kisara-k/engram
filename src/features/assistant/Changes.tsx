@@ -1,48 +1,10 @@
-// What one request changed, and taking it all back. Undo goes through the history, so it keeps what
-// was written since and asks only where both touched the same passage.
-import { useEffect, useState } from "react";
-import { api, type AssistantRequest, type ChangeRow, type UndoConflict } from "../../core/api";
+// Taking back all a request changed. Undo goes through the history, so it keeps what was written
+// since and asks only where both touched the same passage.
+import { useState } from "react";
+import { api, type AssistantRequest, type UndoConflict } from "../../core/api";
 import { useStore } from "../../core/store";
 import { settle, takeBack } from "../history/actions";
 import { ConflictDialog } from "../history/ConflictDialog";
-import { subject, WHO } from "../history/text";
-
-async function changesOf(ids: number[]): Promise<ChangeRow[]> {
-  const rows = await Promise.all(ids.map((request) => api.historyChanges({ request })));
-  return rows.flat();
-}
-
-export function ChangeList(props: { request: AssistantRequest }) {
-  const [rows, setRows] = useState<ChangeRow[] | null>(null);
-  const { history_ids, changes, undone } = props.request;
-  const key = history_ids.join(",");
-  useEffect(() => {
-    let live = true;
-    changesOf(key ? key.split(",").map(Number) : [])
-      .then((all) => live && setRows(all))
-      .catch(useStore.getState().fail);
-    return () => {
-      live = false;
-    };
-  }, [key, changes, undone]);
-
-  if (!rows) return null;
-  return (
-    <ul className="assistant-changes" aria-label="Changes of this request">
-      {rows.map((row) => (
-        <li key={row.id} className={row.undone_by === null ? undefined : "undone"}>
-          {row.label}: <b>{subject(row)}</b>
-          <span className="count">
-            {" "}
-            {WHO[row.origin]}
-            {row.undone_by !== null && ", undone"}
-            {row.erased && ", erased"}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export function UndoRequest(props: { request: AssistantRequest; onDone: () => void }) {
   const [conflicts, setConflicts] = useState<UndoConflict[]>([]);

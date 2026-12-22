@@ -111,48 +111,71 @@ export interface Health {
   untagged: NoteMeta[];
   stats: { notes: number; links: number; words: number; tags: number };
 }
-export interface DocOutline {
-  doc_id: string;
-  title: string;
-  author: string | null;
-  kind: string;
-  sections: { title: string; words: number }[];
+export type Importance = "high" | "low";
+export type Relation = "supports" | "contradicts" | "example_of" | "applies_to";
+export type Strength = "strong" | "medium" | "weak";
+/** Where an idea goes; `note` is the path of an existing note. */
+export type Place = { kind: "new" } | { kind: "add_to" | "covered"; note: string };
+export interface ReviewLink {
+  note: string;
+  relation: Relation;
+  strength: Strength;
+  ticked: boolean;
 }
-export interface Idea {
+export interface ReviewIdea {
+  id: number;
+  section: string;
   title: string;
   body: string;
+  examples: string[];
+  actions: string[];
   quote: string | null;
   tags: string[];
   concepts: string[];
-  related: string[];
-  accepted: boolean;
+  importance: Importance;
+  rank: number;
+  reason: string;
+  place: Place;
+  links: ReviewLink[];
+  ticked: boolean;
+  /** Paths of the notes close to this idea: the choices offered for its place. */
+  candidates: string[];
 }
-export interface SectionResult {
-  title: string;
-  summary: string;
-  ideas: Idea[];
-  concepts: { name: string; definition: string }[];
-  error: string | null;
+export interface ReviewReport {
+  source: string;
+  new_notes: string[];
+  added_to: string[];
+  concepts_created: string[];
+  links: number;
 }
-export interface Proposal {
+/** What was found in a source, named by the id of its request. */
+export interface Review {
+  id: number;
+  request_state: RequestState;
   title: string;
   author: string | null;
   kind: string;
-  sections: SectionResult[];
+  instruction: string;
+  sections: { title: string; summary: string; error: string | null }[];
+  ideas: ReviewIdea[];
+  status: "open" | "applied" | "discarded";
+  report: ReviewReport | null;
+  counts: { ideas: number; high: number; ticked: number; links: number };
 }
-export interface JobView {
-  id: string;
-  title: string;
-  status: "running" | "done" | "cancelled";
-  total: number;
-  done: number;
-  proposal: Proposal;
+export interface IdeaPatch {
+  id: number;
+  ticked?: boolean;
+  importance?: Importance;
+  title?: string;
+  body?: string;
+  examples?: string[];
+  actions?: string[];
+  place?: Place;
+  links?: ReviewLink[];
 }
-export interface ApplyReport {
-  source: string;
-  ideas: string[];
-  concepts_created: string[];
-  concepts_updated: string[];
+export interface ReviewPatch {
+  ideas?: IdeaPatch[];
+  tick_all?: boolean;
 }
 export interface Answer {
   answer: string;
@@ -303,21 +326,11 @@ export const api = {
   settingsSet: (patch: Partial<Pick<Settings, "appearance" | "vault_parent">>) =>
     invoke<AppInfo>("settings_set", { patch }),
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
-  ingestPreview: (source: { path?: string; title?: string; text?: string }) =>
-    invoke<DocOutline>("ingest_preview", source),
-  ingestStart: (request: {
-    doc_id: string;
-    sections: number[];
-    title: string;
-    author: string | null;
-    kind: string;
-    guidance: string | null;
-  }) => invoke<JobView>("ingest_start", { request }),
-  ingestGet: (jobId: string) => invoke<JobView>("ingest_get", { jobId }),
-  ingestCancel: (jobId: string) => invoke<void>("ingest_cancel", { jobId }),
-  ingestDiscard: (jobId: string) => invoke<void>("ingest_discard", { jobId }),
-  ingestApply: (jobId: string, proposal: Proposal) =>
-    invoke<ApplyReport>("ingest_apply", { jobId, proposal }),
+  attachText: (title: string, text: string) => invoke<string>("attach_text", { title, text }),
+  reviewGet: (id: number) => invoke<Review>("review_get", { id }),
+  reviewUpdate: (id: number, patch: ReviewPatch) => invoke<Review>("review_update", { id, patch }),
+  reviewApply: (id: number) => invoke<Review>("review_apply", { id }),
+  reviewDiscard: (id: number) => invoke<Review>("review_discard", { id }),
   ask: (id: string, question: string, history: [string, string][]) =>
     invoke<Answer>("ask", { id, question, history }),
   askCancel: (id: string) => invoke<void>("ask_cancel", { id }),
@@ -350,8 +363,6 @@ export const events = {
     listen<VaultChange>("vault-changed", (e) => fn(e.payload)),
   settingsChanged: (fn: (e: SettingsChange) => void): Promise<UnlistenFn> =>
     listen<SettingsChange>("settings-changed", (e) => fn(e.payload)),
-  ingestProgress: (fn: (job: JobView) => void): Promise<UnlistenFn> =>
-    listen<JobView>("ingest-progress", (e) => fn(e.payload)),
   askDelta: (fn: (e: { id: string; text: string }) => void): Promise<UnlistenFn> =>
     listen<{ id: string; text: string }>("ask-delta", (e) => fn(e.payload)),
   historyChanged: (fn: () => void): Promise<UnlistenFn> => listen("history-changed", () => fn()),

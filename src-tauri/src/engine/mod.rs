@@ -7,25 +7,26 @@
 
 mod ask;
 mod history;
+#[cfg(test)]
 mod ingest;
 mod notes;
 mod query;
 mod requests;
 mod settings;
+mod source;
 #[cfg(test)]
 mod tests;
 mod vault;
 
 pub use history::{HistoryQuery, NoteVersion};
-pub use ingest::{DocOutline, IngestRequest, JobView};
 pub use notes::Listing;
 pub use requests::VAULT_GONE;
 use settings::SettingsChanged;
 pub use settings::SettingsPatch;
+pub use source::{ReviewPatch, ReviewView};
 pub use vault::AppInfo;
 
 use crate::ai::model::{self, Model};
-use crate::ai::readers::SourceDoc;
 use crate::changes::ChangeLog;
 use crate::error::{AppError, Result};
 use crate::notes::{Changed, Workspace};
@@ -61,7 +62,7 @@ struct Inner {
     settings: Mutex<Option<Settings>>,
     workspace: Mutex<Option<Workspace>>,
     watcher: Mutex<Option<VaultWatcher>>,
-    docs: Mutex<HashMap<String, SourceDoc>>,
+    #[cfg(test)]
     jobs: Mutex<HashMap<String, ingest::Job>>,
     asks: Mutex<HashMap<String, CancellationToken>>,
     requests: Queue,
@@ -94,7 +95,7 @@ impl Engine {
                 settings: Mutex::default(),
                 workspace: Mutex::default(),
                 watcher: Mutex::default(),
-                docs: Mutex::default(),
+                #[cfg(test)]
                 jobs: Mutex::default(),
                 asks: Mutex::default(),
                 requests: Queue::default(),

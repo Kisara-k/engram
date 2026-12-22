@@ -1904,3 +1904,65 @@ mark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Review of an added source. Rows outside the window are not laid out, so long reviews stay quick. */
+.review-idea {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+.review-idea.off {
+  opacity: 1;
+}
+.review-idea.off .idea-title,
+.review-idea.off .idea-body {
+  color: var(--muted);
+}
+.review-idea-body {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.review-select {
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--control);
+}
+.review-select option {
+  background: var(--shell);
+}
+.review-reason {
+  color: var(--accent);
+  font-size: 12.5px;
+}
+.review-label {
+  color: var(--faint);
+  font-size: 12px;
+}
+.review-list {
+  display: grid;
+}
+.review-links {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+.review-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.review-links label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sticky-foot .muted {
+  min-width: 0;
+}
