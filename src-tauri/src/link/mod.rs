@@ -1,0 +1,132 @@
+//! The connection for Franziska: serves the nine functions of `agent-kit`'s `connect` on
+//! 127.0.0.1 while the owner allows it, and says how a launch treats the window.
+
+mod functions;
+#[cfg(test)]
+mod tests;
+
+use crate::changes::ChangeCtx;
+use crate::engine::{AppInfo, Engine};
+use crate::error::Result;
+use agent_kit::connect::{self, Apps, ServerHandle};
+use functions::Functions;
+use std::ffi::OsStr;
+use std::sync::{Arc, Mutex};
+use tauri::State;
+
+/// Starts without showing the window, for a launch made on the user's behalf.
+const BACKGROUND: &str = "--background";
+
+/// Whether a launch with these arguments shows the window: the first one by starting visible, a
+/// later one by bringing the running window forward.
+pub fn shows_window<S: AsRef<OsStr>>(args: impl IntoIterator<Item = S>) -> bool {
+    !args.into_iter().any(|a| a.as_ref() == BACKGROUND)
+}
+
+/// Brings Engram's window forward. A closure, so that only `lib.rs` knows the window.
+pub type ShowWindow = Arc<dyn Fn() + Send + Sync>;
+
+pub struct Link {
+    engine: Engine,
+    name: &'static str,
+    apps: connect::Result<Apps>,
+    show: ShowWindow,
+    server: tokio::sync::Mutex<Server>,
+    failure: Mutex<Option<String>>,
+}
+
+#[derive(Default)]
+struct Server {
+    handle: Option<ServerHandle>,
+    /// Set when the app exits, so that nothing starts again.
+    closed: bool,
+}
+
+impl Link {
+    pub fn new(
+        engine: Engine,
+        identifier: &str,
+        apps: connect::Result<Apps>,
+        show: ShowWindow,
+    ) -> Link {
+        Link {
+            engine,
+            name: if identifier.ends_with(".dev") {
+                "engram.dev"
+            } else {
+                "engram"
+            },
+            apps,
+            show,
+            server: tokio::sync::Mutex::default(),
+            failure: Mutex::default(),
+        }
+    }
+
+    /// Starts or stops serving so that it matches the setting. A failure is kept for the Settings
+    /// page and tried again at the next call; the app works without the connection.
+    pub async fn sync(&self) {
+        let mut server = self.server.lock().await;
+        if server.closed {
+            return;
+        }
+        let allowed = self.engine.settings().map(|s| s.franziska_access);
+        let outcome = match allowed {
+            Ok(true) if server.handle.is_none() => {
+                self.serve().await.map(|h| server.handle = Some(h))
+            }
+            Ok(true) => Ok(()),
+            // Unreadable settings may hold a "no".
+            Ok(false) | Err(_) => {
+                if let Some(handle) = server.handle.take() {
+                    handle.stop().await;
+                }
+                allowed.map(|_| ()).map_err(|e| e.message)
+            }
+        };
+        if let Err(message) = &outcome {
+            eprintln!("The connection for Franziska did not start: {message}");
+        }
+        *self.failure.lock().unwrap() = outcome.err();
+    }
+
+    async fn serve(&self) -> std::result::Result<ServerHandle, String> {
+        let apps = self.apps.as_ref().map_err(ToString::to_string)?;
+        let functions = Arc::new(Functions::new(self.engine.clone(), self.show.clone()));
+        apps.serve(self.name, "Engram", env!("CARGO_PKG_VERSION"), functions)
+            .await
+            .map_err(|e| e.to_string())
+    }
+
+    /// Stops serving for good, clearing the registration.
+    pub async fn close(&self) {
+        let mut server = self.server.lock().await;
+        server.closed = true;
+        if let Some(handle) = server.handle.take() {
+            handle.stop().await;
+        }
+    }
+
+    /// Why the connection is not running although it is allowed.
+    pub fn failure(&self) -> Option<String> {
+        self.failure.lock().unwrap().clone()
+    }
+}
+
+/// Why Franziska cannot reach Engram although she is allowed to; `None` when all is well.
+#[tauri::command]
+pub async fn franziska_status(link: State<'_, Arc<Link>>) -> Result<Option<String>> {
+    link.sync().await;
+    Ok(link.failure())
+}
+
+#[tauri::command]
+pub async fn franziska_access_set(
+    engine: State<'_, Engine>,
+    link: State<'_, Arc<Link>>,
+    allowed: bool,
+) -> Result<AppInfo> {
+    engine.franziska_access_set(&ChangeCtx::user("Change settings"), allowed)?;
+    link.sync().await;
+    engine.app_info()
+}

@@ -35,6 +35,8 @@ pub struct Settings {
     /// Where new vaults are created by default.
     pub vault_parent: String,
     pub appearance: Appearance,
+    /// Whether Franziska, the owner's assistant application, can reach Engram.
+    pub franziska_access: bool,
 }
 
 impl Default for Settings {
@@ -44,6 +46,7 @@ impl Default for Settings {
             last_vault: None,
             vault_parent: "C:\\Knowledge".into(),
             appearance: Appearance::default(),
+            franziska_access: true,
         }
     }
 }

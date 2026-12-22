@@ -21,6 +21,7 @@ export interface Settings {
   last_vault: string | null;
   vault_parent: string;
   appearance: Appearance;
+  franziska_access: boolean;
 }
 export interface Appearance {
   base_tint: string;
@@ -270,9 +271,9 @@ export interface SettingsChange {
   fields: string[];
   source: "app";
 }
-/** The Assistant asks the window to show something. */
+/** The Assistant or Franziska asks the window to show something. */
 export interface OpenInApp {
-  what: "note" | "history" | "settings";
+  what: "note" | "history" | "settings" | "request" | "review";
   path: string | null;
 }
 
@@ -302,6 +303,9 @@ export const api = {
   resolve: (target: string, from: string) => invoke<string | null>("resolve_link", { target, from }),
   settingsSet: (patch: Partial<Pick<Settings, "appearance" | "vault_parent">>) =>
     invoke<AppInfo>("settings_set", { patch }),
+  /** Why Franziska cannot reach Engram although she is allowed to (`link`). */
+  franziskaStatus: () => invoke<string | null>("franziska_status"),
+  franziskaAccessSet: (allowed: boolean) => invoke<AppInfo>("franziska_access_set", { allowed }),
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
   ingestPreview: (source: { path?: string; title?: string; text?: string }) =>
     invoke<DocOutline>("ingest_preview", source),

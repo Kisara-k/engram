@@ -8,6 +8,7 @@
 mod ask;
 mod history;
 mod ingest;
+mod link;
 mod notes;
 mod query;
 mod requests;

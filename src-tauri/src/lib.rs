@@ -6,6 +6,7 @@ mod commands;
 mod engine;
 mod error;
 mod index;
+mod link;
 mod markdown;
 mod notes;
 mod requests;
@@ -14,10 +15,15 @@ mod vault;
 mod watch;
 
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{AppHandle, Listener, Manager, RunEvent};
 
-/// Starts without showing the window, for a launch made on the user's behalf.
-const BACKGROUND: &str = "--background";
+fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
 
 /// The dev profile keeps the files shared between apps (models, presets) apart from the owner's.
 /// Keys stay in the one Windows Credential Manager entry.
@@ -38,7 +44,7 @@ fn use_dev_shared_dir(identifier: &str) {
 pub fn run() {
     let mut context = tauri::generate_context!();
     use_dev_shared_dir(&context.config().identifier);
-    if std::env::args_os().any(|arg| arg == BACKGROUND) {
+    if !link::shows_window(std::env::args_os()) {
         for window in &mut context.config_mut().app.windows {
             window.visible = false;
             window.focus = false;
@@ -46,13 +52,8 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if args.iter().any(|arg| arg == BACKGROUND) {
-                return;
-            }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.unminimize();
-                let _ = window.set_focus();
+            if link::shows_window(&args) {
+                show_main(app);
             }
         }))
         .plugin(tauri_plugin_opener::init())
@@ -64,8 +65,27 @@ pub fn run() {
             let log = Arc::new(changes::JournalLog::new(config_dir.clone()));
             let engine = engine::Engine::new(config_dir, &identifier, events, log);
             app.manage(engine.clone());
+            let window = app.handle().clone();
+            let link = Arc::new(link::Link::new(
+                engine.clone(),
+                &identifier,
+                agent_kit::connect::Apps::open(),
+                Arc::new(move || show_main(&window)),
+            ));
+            app.manage(link.clone());
+            // The switch can also change by an undo.
+            let switched = link.clone();
+            app.listen("settings-changed", move |_| {
+                let link = switched.clone();
+                tauri::async_runtime::spawn(async move { link.sync().await });
+            });
             // Inside the async runtime, which the runner's task needs.
-            tauri::async_runtime::spawn(async move { engine.start_requests() });
+            tauri::async_runtime::spawn(async move {
+                engine.start_requests();
+                // Franziska's first call should find the last vault open, window or not.
+                let _ = engine.app_start().await;
+                link.sync().await;
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -116,7 +136,15 @@ pub fn run() {
             commands::request_answer,
             commands::request_cancel,
             commands::request_retry,
+            link::franziska_status,
+            link::franziska_access_set,
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                // Clears the registration, so Franziska knows Engram is closed.
+                tauri::async_runtime::block_on(app.state::<Arc<link::Link>>().close());
+            }
+        });
 }

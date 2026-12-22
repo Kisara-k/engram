@@ -1,7 +1,7 @@
 // Settings: appearance and the open vault, and the Models page.
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { FolderOpen, LogOut } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Dialog } from "../../design/ui";
@@ -15,6 +15,12 @@ export function SettingsDialog() {
   const part = useSettingsPart((s) => s.part);
   const { setInfo, fail } = useStore.getState();
   const look = info.settings.appearance;
+
+  const allowed = info.settings.franziska_access;
+  const [franziskaFailure, setFranziskaFailure] = useState<string | null>(null);
+  useEffect(() => {
+    api.franziskaStatus().then(setFranziskaFailure).catch(fail);
+  }, [allowed, fail]);
 
   // Stable: the dialog moves focus to its first field again whenever this changes.
   const close = useCallback(() => {
@@ -89,6 +95,27 @@ export function SettingsDialog() {
                 Reset
               </button>
             </div>
+          </div>
+
+          <div className="settings-group">
+            <h3>Franziska</h3>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={allowed}
+                onChange={(e) => void api.franziskaAccessSet(e.target.checked).then(setInfo).catch(fail)}
+              />
+              Franziska can use Engram
+            </label>
+            <p className="hint">
+              She can read your notes and ask Engram to make changes. Changes are in History and can be
+              undone.
+            </p>
+            {allowed && franziskaFailure && (
+              <p className="hint" role="alert">
+                The connection is not running: {franziskaFailure}
+              </p>
+            )}
           </div>
 
           {info.vault && (
