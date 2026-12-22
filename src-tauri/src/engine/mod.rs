@@ -10,6 +10,7 @@ mod history;
 mod ingest;
 mod notes;
 mod query;
+mod requests;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ mod vault;
 pub use history::{HistoryQuery, NoteVersion};
 pub use ingest::{DocOutline, IngestRequest, JobView};
 pub use notes::Listing;
+pub use requests::VAULT_GONE;
 use settings::SettingsChanged;
 pub use settings::SettingsPatch;
 pub use vault::AppInfo;
@@ -27,6 +29,7 @@ use crate::ai::readers::SourceDoc;
 use crate::changes::ChangeLog;
 use crate::error::{AppError, Result};
 use crate::notes::{Changed, Workspace};
+use crate::requests::Queue;
 use crate::settings::Settings;
 use crate::watch::VaultWatcher;
 use serde::Serialize;
@@ -61,6 +64,7 @@ struct Inner {
     docs: Mutex<HashMap<String, SourceDoc>>,
     jobs: Mutex<HashMap<String, ingest::Job>>,
     asks: Mutex<HashMap<String, CancellationToken>>,
+    requests: Queue,
     counter: AtomicU64,
 }
 
@@ -93,6 +97,7 @@ impl Engine {
                 docs: Mutex::default(),
                 jobs: Mutex::default(),
                 asks: Mutex::default(),
+                requests: Queue::default(),
                 counter: AtomicU64::new(1),
             }),
         }
@@ -100,7 +105,7 @@ impl Engine {
 
     /// Replaces the scripted model a test engine starts with.
     #[cfg(test)]
-    fn with_model(mut self, model: Arc<dyn Model>) -> Engine {
+    pub(crate) fn with_model(mut self, model: Arc<dyn Model>) -> Engine {
         Arc::get_mut(&mut self.inner).expect("not shared yet").model = model;
         self
     }

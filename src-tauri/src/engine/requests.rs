@@ -1,0 +1,619 @@
+//! Requests to the Assistant: handing them over, the runner that carries them out one at a time,
+//! and the vault operations its tools use. Those check, under the same lock as the operation, that
+//! the vault the request was asked in is still the open one. No lock is held across a model call.
+
+use super::{Engine, Inner};
+use crate::ai::{assistant, model};
+use crate::changes::{ChangeCtx, Origin};
+use crate::error::{AppError, Result};
+use crate::index::{Connections, NoteMeta, SearchHit, content_hash, key_terms};
+use crate::markdown;
+use crate::notes::{NoteDoc, RenameReport, Workspace};
+use crate::requests::{Failure, NewRequest, Request, RequestView, State, Store, now};
+use crate::vault;
+use agent_kit::history::{self, RequestId, RequestState};
+use serde_json::json;
+use std::path::Path;
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+use tokio_util::sync::CancellationToken;
+
+/// How often an idle runner looks whether the vault of a waiting request was opened.
+const IDLE_CHECK: Duration = Duration::from_secs(1);
+
+/// The kind of the error an operation gives when another vault is open by now.
+pub const VAULT_GONE: &str = "vault_gone";
+
+fn journal_origin(origin: Origin) -> history::Origin {
+    match origin {
+        Origin::User => history::Origin::User,
+        Origin::AppAi => history::Origin::AppAi,
+        Origin::Franziska => history::Origin::Franziska,
+    }
+}
+
+fn same_vault(ws: &Workspace, vault: &str) -> Result<()> {
+    if ws
+        .vault
+        .root()
+        .display()
+        .to_string()
+        .eq_ignore_ascii_case(vault)
+    {
+        Ok(())
+    } else {
+        Err(AppError::new(
+            VAULT_GONE,
+            "Another vault is open now. The request waits for its own.",
+        ))
+    }
+}
+
+/// The notes under a folder, and its folders, deepest first.
+fn folder_contents(ws: &Workspace, folder: &str) -> Result<(Vec<String>, Vec<String>)> {
+    let prefix = format!("{folder}/");
+    let notes = ws
+        .index
+        .list()
+        .into_iter()
+        .map(|n| n.path)
+        .filter(|p| p.starts_with(&prefix))
+        .collect();
+    let mut folders: Vec<String> = ws
+        .vault
+        .list_dirs()?
+        .into_iter()
+        .filter(|d| d == folder || d.starts_with(&prefix))
+        .collect();
+    folders.sort_by_key(|d| std::cmp::Reverse(d.len()));
+    Ok((notes, folders))
+}
+
+/// True when the folder holds a file that is not a note, which deleting the notes would leave.
+fn holds_other_files(dir: &Path, root: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let path = entry.path();
+        if path.is_dir() {
+            return holds_other_files(&path, root);
+        }
+        let rel = path
+            .strip_prefix(root)
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        !vault::is_note_path(&rel)
+    })
+}
+
+/// The note's text with the `tags` property replaced. Every other line stays as written.
+fn with_tags(content: &str, tags: &[String]) -> String {
+    let list = tags
+        .iter()
+        .map(|t| markdown::yaml_scalar(t))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let line = format!("tags: [{list}]\n");
+    let (fm, body_start) = markdown::split_frontmatter(content);
+    let Some(fm) = fm else {
+        return format!("---\n{line}---\n{content}");
+    };
+    let start = fm.as_ptr() as usize - content.as_ptr() as usize;
+    let mut kept = String::new();
+    let mut in_tags = false;
+    let mut placed = false;
+    for raw in fm.split_inclusive('\n') {
+        let continues = raw.starts_with([' ', '\t']) || raw.trim_start().starts_with('-');
+        if in_tags && continues {
+            continue;
+        }
+        let key = raw.split_once(':').map(|(k, _)| k.to_ascii_lowercase());
+        in_tags = !continues && matches!(key.as_deref(), Some("tags" | "tag"));
+        if !in_tags {
+            kept.push_str(raw);
+        } else if !placed {
+            kept.push_str(&line);
+            placed = true;
+        }
+    }
+    if !placed {
+        kept.push_str(&line);
+    }
+    format!(
+        "{}{kept}{}{}",
+        &content[..start],
+        &content[start + fm.len()..body_start],
+        &content[body_start..]
+    )
+}
+
+/// Vault operations on behalf of one request.
+pub struct Scoped<'a> {
+    engine: &'a Engine,
+    vault: &'a str,
+}
+
+impl Scoped<'_> {
+    fn read_with<T>(&self, f: impl FnOnce(&Workspace) -> Result<T>) -> Result<T> {
+        self.engine.with_ws(|ws| {
+            same_vault(ws, self.vault)?;
+            f(ws)
+        })
+    }
+
+    fn write<T>(&self, f: impl FnOnce(&mut Workspace) -> Result<T>) -> Result<T> {
+        self.engine.write(|ws| {
+            same_vault(ws, self.vault)?;
+            f(ws)
+        })
+    }
+
+    /// Notes matching the words as typed, or any of them when none holds them all.
+    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
+        self.read_with(|ws| {
+            let hits = ws.index.search(query, limit);
+            Ok(if hits.is_empty() {
+                ws.index.search_any(&key_terms(query), limit)
+            } else {
+                hits
+            })
+        })
+    }
+
+    pub fn read(&self, path: &str) -> Result<NoteDoc> {
+        self.read_with(|ws| ws.read(path))
+    }
+
+    pub fn list(&self) -> Result<(Vec<NoteMeta>, Vec<String>)> {
+        self.read_with(|ws| Ok((ws.index.list(), ws.vault.list_dirs()?)))
+    }
+
+    pub fn links(&self, path: &str) -> Result<Connections> {
+        self.read_with(|ws| {
+            ws.index
+                .connections(path)
+                .ok_or_else(|| AppError::not_found(format!("{path} is not in the vault.")))
+        })
+    }
+
+    /// The note a name or path means, when there is one.
+    pub fn resolve(&self, target: &str) -> Result<Option<String>> {
+        self.read_with(|ws| Ok(ws.index.resolve(target, "")))
+    }
+
+    pub fn exists(&self, path: &str) -> Result<bool> {
+        self.read_with(|ws| Ok(ws.index.get(path).is_some()))
+    }
+
+    pub fn create(
+        &self,
+        ctx: &ChangeCtx,
+        folder: &str,
+        title: &str,
+        content: &str,
+    ) -> Result<String> {
+        self.write(|ws| ws.create(ctx, folder, title, content))
+    }
+
+    pub fn save(
+        &self,
+        ctx: &ChangeCtx,
+        path: &str,
+        content: &str,
+        base_hash: &str,
+    ) -> Result<NoteDoc> {
+        self.write(|ws| ws.save(ctx, path, content, Some(base_hash)))
+    }
+
+    pub fn append(&self, ctx: &ChangeCtx, path: &str, text: &str) -> Result<()> {
+        self.write(|ws| {
+            if ws.index.get(path).is_none() {
+                return Err(AppError::not_found(format!("{path} is not in the vault.")));
+            }
+            ws.append(ctx, path, text).map(|_| ())
+        })
+    }
+
+    pub fn rename(&self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<RenameReport> {
+        self.write(|ws| ws.rename(ctx, from, to))
+    }
+
+    pub fn delete(&self, ctx: &ChangeCtx, path: &str) -> Result<()> {
+        self.write(|ws| ws.delete(ctx, path).map(|_| ()))
+    }
+
+    pub fn create_folder(&self, ctx: &ChangeCtx, path: &str) -> Result<()> {
+        self.write(|ws| ws.create_folder(ctx, path))
+    }
+
+    pub fn rename_folder(&self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<()> {
+        self.write(|ws| ws.rename_folder(ctx, from, to))
+    }
+
+    /// The notes a folder holds, directly or deeper.
+    pub fn folder_notes(&self, path: &str) -> Result<Vec<String>> {
+        self.read_with(|ws| Ok(folder_contents(ws, &vault::normalize_rel(path)?)?.0))
+    }
+
+    /// Removes a folder, moving the notes in it to the trash. Each is a recorded change, so the
+    /// folder comes back with an undo. A folder holding other files is left alone.
+    pub fn delete_folder(&self, ctx: &ChangeCtx, path: &str) -> Result<usize> {
+        self.write(|ws| {
+            let path = vault::normalize_rel(path)?;
+            let dir = ws.vault.abs(&path)?;
+            if !dir.is_dir() {
+                return Err(AppError::not_found(format!("There is no folder {path}.")));
+            }
+            if holds_other_files(&dir, ws.vault.root()) {
+                return Err(AppError::invalid(format!(
+                    "{path} holds files that are not notes, so it was left as it is."
+                )));
+            }
+            let (notes, folders) = folder_contents(ws, &path)?;
+            for note in &notes {
+                ws.delete(ctx, note)?;
+            }
+            for folder in folders {
+                ws.delete_folder(ctx, &folder)?;
+            }
+            Ok(notes.len())
+        })
+    }
+
+    /// Sets the tags in a note's properties. Tags written in the text are not touched.
+    pub fn set_tags(&self, ctx: &ChangeCtx, path: &str, tags: &[String]) -> Result<Vec<String>> {
+        let mut clean: Vec<String> = Vec::new();
+        for tag in tags.iter().map(|t| markdown::clean_tag(t)) {
+            if !tag.is_empty() && !clean.contains(&tag) {
+                clean.push(tag);
+            }
+        }
+        self.write(|ws| {
+            let doc = ws.read(path)?;
+            let next = with_tags(&doc.content, &clean);
+            if content_hash(&next) != content_hash(&doc.content) {
+                ws.save(ctx, path, &next, Some(&doc.hash))?;
+            }
+            Ok(clean)
+        })
+    }
+
+    /// The history request that groups a request's changes; `None` when no history is kept.
+    /// Settings have their own history, whose ids are negative.
+    pub fn begin_history(&self, origin: Origin, text: &str, settings: bool) -> Result<Option<i64>> {
+        let Some(journals) = self.engine.inner.log.history() else {
+            return Ok(None);
+        };
+        self.read_with(|_| {
+            let journal = journals.journal(settings)?;
+            let id = journal.begin_request(journal_origin(origin), text)?.0;
+            Ok(Some(if settings { -id } else { id }))
+        })
+    }
+}
+
+impl Engine {
+    pub fn scoped<'a>(&'a self, vault: &'a str) -> Scoped<'a> {
+        Scoped {
+            engine: self,
+            vault,
+        }
+    }
+
+    /// Records how a stretch of work on a history request ended.
+    pub fn end_history(&self, ids: &[i64], failed: Option<&str>) {
+        let Some(journals) = self.inner.log.history() else {
+            return;
+        };
+        for id in ids {
+            let state = match failed {
+                Some(reason) => RequestState::Stopped(reason.to_string()),
+                None => RequestState::Done,
+            };
+            if let Ok(journal) = journals.journal(*id < 0) {
+                let _ = journal.set_request_state(RequestId(id.abs()), state);
+            }
+        }
+        self.history_changed();
+    }
+
+    fn open_vault(&self) -> Option<String> {
+        self.inner
+            .workspace
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|ws| ws.vault.root().display().to_string())
+    }
+
+    pub fn request_store(&self) -> Result<Arc<Store>> {
+        let mut guard = self.inner.requests.store.lock().unwrap();
+        if let Some(store) = &*guard {
+            return Ok(store.clone());
+        }
+        let store = Arc::new(Store::open(&self.inner.config_dir.join("requests.db"))?);
+        Ok(guard.insert(store).clone())
+    }
+
+    /// Changes a saved request and tells listeners.
+    pub fn request_update<T>(
+        &self,
+        id: i64,
+        change: impl FnOnce(&mut Request) -> Result<T>,
+    ) -> Result<(Request, T)> {
+        let out = self.request_store()?.update(id, change)?;
+        self.emit("requests-changed", json!({ "id": id }));
+        Ok(out)
+    }
+
+    /// Asks the window to show a note, the history or the settings.
+    pub fn open_in_app(&self, what: &str, path: Option<&str>) {
+        self.emit("open-in-app", json!({ "what": what, "path": path }));
+    }
+
+    fn views(&self, requests: Vec<Request>) -> Vec<RequestView> {
+        let history = self.history_requests(usize::MAX).unwrap_or_default();
+        requests
+            .into_iter()
+            .map(|r| {
+                let history_ids: Vec<i64> = [r.settings_history_id, r.history_id]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                let (mut changes, mut undone, mut kept) = (0, 0, Vec::new());
+                for row in history.iter().filter(|h| history_ids.contains(&h.id.0)) {
+                    changes += row.changes;
+                    undone += row.undone;
+                    kept.push(row.id.0);
+                }
+                RequestView {
+                    question: r.open_question().cloned(),
+                    steps_done: r.steps.iter().filter(|s| s.result.is_some()).count(),
+                    id: r.id,
+                    text: r.text,
+                    user_words: r.user_words,
+                    origin: r.origin,
+                    files: r.files,
+                    options: r.options,
+                    state: r.state,
+                    progress: r.progress,
+                    answer: r.answer,
+                    notes_used: r.notes_used,
+                    summary: r.summary,
+                    history_ids: kept,
+                    changes,
+                    undone,
+                    review_ref: r.review_ref,
+                    error: r.error,
+                    created: r.created,
+                    updated: r.updated,
+                }
+            })
+            .collect()
+    }
+
+    fn view(&self, request: Request) -> RequestView {
+        self.views(vec![request]).remove(0)
+    }
+
+    /// Saves a request and puts it in line.
+    pub fn request_submit(&self, new: NewRequest) -> Result<RequestView> {
+        let text = new.text.trim().to_string();
+        if text.is_empty() {
+            return Err(AppError::invalid("Type what you want done."));
+        }
+        let vault = self.open_vault().ok_or_else(AppError::no_vault)?;
+        self.inner.model.available(model::ASSISTANT)?;
+        let at = now();
+        let request = self.request_store()?.insert(Request {
+            id: 0,
+            vault,
+            user_words: new.user_words.unwrap_or_else(|| text.clone()),
+            text,
+            origin: new.origin,
+            files: new.files,
+            options: new.options,
+            state: State::Waiting,
+            progress: Vec::new(),
+            answer: None,
+            notes_used: Vec::new(),
+            summary: None,
+            history_id: None,
+            settings_history_id: None,
+            questions: Vec::new(),
+            review_ref: None,
+            error: None,
+            created: at.clone(),
+            updated: at,
+            steps: Vec::new(),
+            guard: Default::default(),
+            pending: None,
+        })?;
+        self.emit("requests-changed", json!({ "id": request.id }));
+        self.inner.requests.wake.notify_one();
+        Ok(self.view(request))
+    }
+
+    /// The open vault's requests, newest first.
+    pub fn requests_list(&self, limit: usize) -> Result<Vec<RequestView>> {
+        let Some(vault) = self.open_vault() else {
+            return Ok(Vec::new());
+        };
+        Ok(self.views(self.request_store()?.list(&vault, limit)?))
+    }
+
+    pub fn request_get(&self, id: i64) -> Result<RequestView> {
+        Ok(self.view(self.request_store()?.get(id)?))
+    }
+
+    /// Answers the open question and puts the request back in line. An approval takes "yes" or
+    /// "no".
+    pub fn request_answer(&self, id: i64, question_id: &str, answer: &str) -> Result<RequestView> {
+        let answer = answer.trim().to_string();
+        let (request, ()) = self.request_update(id, |r| {
+            let gone = || AppError::invalid("That question is no longer open.");
+            let open = r.open_question().filter(|q| q.id == question_id);
+            let kind = open.ok_or_else(gone)?.kind;
+            let answer = if kind == crate::requests::QuestionKind::Approval {
+                match answer.to_ascii_lowercase().as_str() {
+                    "yes" => "yes".to_string(),
+                    "no" => "no".to_string(),
+                    _ => return Err(AppError::invalid("Answer yes or no.")),
+                }
+            } else if answer.is_empty() {
+                return Err(AppError::invalid("Type an answer."));
+            } else {
+                answer.clone()
+            };
+            if let Some(q) = r.questions.iter_mut().find(|q| q.id == question_id) {
+                q.answer = Some(answer);
+            }
+            r.state = State::Waiting;
+            Ok(())
+        })?;
+        self.inner.requests.wake.notify_one();
+        Ok(self.view(request))
+    }
+
+    /// Stops a request. A running one stops at its next step and keeps what it changed.
+    pub fn request_cancel(&self, id: i64) -> Result<RequestView> {
+        // Held so that the runner cannot take the request up meanwhile.
+        let current = self.inner.requests.current.lock().unwrap();
+        if let Some((_, cancel)) = current.as_ref().filter(|(running, _)| *running == id) {
+            cancel.cancel();
+            drop(current);
+            return self.request_get(id);
+        }
+        let (request, ()) = self.request_update(id, |r| {
+            if matches!(
+                r.state,
+                State::Waiting | State::Running | State::NeedsAnswer | State::NeedsReview
+            ) {
+                r.state = State::Cancelled;
+                r.pending = None;
+            }
+            Ok(())
+        })?;
+        drop(current);
+        Ok(self.view(request))
+    }
+
+    /// Continues a request that failed or was stopped.
+    pub fn request_retry(&self, id: i64) -> Result<RequestView> {
+        let (request, ()) = self.request_update(id, |r| {
+            if !matches!(r.state, State::Failed | State::Cancelled) {
+                return Err(AppError::invalid(
+                    "Only a stopped or failed request can be tried again.",
+                ));
+            }
+            r.state = State::Waiting;
+            r.error = None;
+            Ok(())
+        })?;
+        self.inner.requests.wake.notify_one();
+        Ok(self.view(request))
+    }
+
+    /// Starts the runner, one task for the life of the engine. Must be called inside a Tokio
+    /// runtime.
+    pub fn start_requests(&self) {
+        let mut runner = self.inner.requests.runner.lock().unwrap();
+        if runner.is_none() {
+            let engine = Arc::downgrade(&self.inner);
+            *runner = Some(tokio::spawn(run_queue(engine)));
+        }
+    }
+
+    /// Ends the runner as closing the app would: the request it was on stays marked running.
+    #[cfg(test)]
+    pub async fn stop_requests(&self) {
+        let runner = self.inner.requests.runner.lock().unwrap().take();
+        if let Some(runner) = runner {
+            runner.abort();
+            let _ = runner.await;
+        }
+    }
+
+    /// Takes up the request that has waited longest, if the open vault has one.
+    fn claim(&self) -> Result<Option<(i64, CancellationToken)>> {
+        let Some(vault) = self.open_vault() else {
+            return Ok(None);
+        };
+        let store = self.request_store()?;
+        let mut current = self.inner.requests.current.lock().unwrap();
+        let Some(next) = store.next_waiting(&vault)? else {
+            return Ok(None);
+        };
+        self.request_update(next.id, |r| {
+            r.state = State::Running;
+            r.error = None;
+            Ok(())
+        })?;
+        let cancel = CancellationToken::new();
+        *current = Some((next.id, cancel.clone()));
+        Ok(Some((next.id, cancel)))
+    }
+
+    /// Carries out the next waiting request. False when there was none.
+    async fn run_next(&self) -> bool {
+        let Ok(Some((id, cancel))) = self.claim() else {
+            return false;
+        };
+        let model = self.inner.model.clone();
+        let outcome = assistant::run(self, model.as_ref(), id, cancel).await;
+        *self.inner.requests.current.lock().unwrap() = None;
+        if let Err(e) = outcome {
+            let _ = self.request_update(id, |r| {
+                r.state = State::Failed;
+                r.error = Some(Failure {
+                    kind: e.kind.to_string(),
+                    message: e.message.clone(),
+                });
+                Ok(())
+            });
+        }
+        true
+    }
+}
+
+async fn run_queue(weak: Weak<Inner>) {
+    loop {
+        let Some(inner) = weak.upgrade() else { return };
+        let engine = Engine { inner };
+        let wake = engine.inner.requests.wake.clone();
+        if engine.run_next().await {
+            continue;
+        }
+        drop(engine);
+        tokio::select! {
+            () = wake.notified() => {}
+            () = tokio::time::sleep(IDLE_CHECK) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_tags;
+
+    #[test]
+    fn assistant_tags_replace_only_the_tags_property() {
+        let tags = vec!["learning".to_string(), "memory".to_string()];
+        assert_eq!(
+            with_tags("Body\n", &tags),
+            "---\ntags: [learning, memory]\n---\nBody\n"
+        );
+        assert_eq!(
+            with_tags(
+                "---\ntype: idea\ntags:\n  - old\n- older\ncreated: x\n---\nBody\n",
+                &tags
+            ),
+            "---\ntype: idea\ntags: [learning, memory]\ncreated: x\n---\nBody\n"
+        );
+        assert_eq!(
+            with_tags("---\ntype: idea\n---\nBody", &tags),
+            "---\ntype: idea\ntags: [learning, memory]\n---\nBody"
+        );
+    }
+}

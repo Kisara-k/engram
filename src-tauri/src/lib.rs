@@ -8,6 +8,7 @@ mod error;
 mod index;
 mod markdown;
 mod notes;
+mod requests;
 mod settings;
 mod vault;
 mod watch;
@@ -61,7 +62,10 @@ pub fn run() {
             let identifier = app.config().identifier.clone();
             let events = Arc::new(commands::WindowEvents(app.handle().clone()));
             let log = Arc::new(changes::JournalLog::new(config_dir.clone()));
-            app.manage(engine::Engine::new(config_dir, &identifier, events, log));
+            let engine = engine::Engine::new(config_dir, &identifier, events, log);
+            app.manage(engine.clone());
+            // Inside the async runtime, which the runner's task needs.
+            tauri::async_runtime::spawn(async move { engine.start_requests() });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -106,6 +110,12 @@ pub fn run() {
             commands::history_restore,
             commands::history_resolve,
             commands::history_erase,
+            commands::request_submit,
+            commands::requests_list,
+            commands::request_get,
+            commands::request_answer,
+            commands::request_cancel,
+            commands::request_retry,
         ])
         .run(context)
         .expect("error while running tauri application");

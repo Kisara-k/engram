@@ -1,0 +1,241 @@
+//! The saved queue of requests to the Assistant: what was asked, how far it got and what it needs.
+//! One request runs at a time; `engine::requests` runs the queue and `ai::assistant` carries one
+//! out. The queue lives in the app config folder, never in a vault or in the history journal, and
+//! is never given to a model wholesale.
+
+mod store;
+#[cfg(test)]
+mod tests;
+
+pub use store::{Store, now};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::sync::{Arc, Mutex};
+use tokio::sync::Notify;
+use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
+
+/// What the engine holds to run the queue.
+#[derive(Default)]
+pub struct Queue {
+    /// Opened on first use.
+    pub store: Mutex<Option<Arc<Store>>>,
+    pub wake: Arc<Notify>,
+    /// The request being carried out and the switch that stops it.
+    pub current: Mutex<Option<(i64, CancellationToken)>>,
+    pub runner: Mutex<Option<JoinHandle<()>>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Waiting,
+    Running,
+    NeedsAnswer,
+    /// Set by the workflow that adds a source, which comes next.
+    #[allow(dead_code)]
+    NeedsReview,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+impl State {
+    pub fn name(self) -> &'static str {
+        match self {
+            State::Waiting => "waiting",
+            State::Running => "running",
+            State::NeedsAnswer => "needs_answer",
+            State::NeedsReview => "needs_review",
+            State::Done => "done",
+            State::Failed => "failed",
+            State::Cancelled => "cancelled",
+        }
+    }
+}
+
+/// Who handed the request over.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Requester {
+    /// The user, in Engram's instruction box.
+    #[default]
+    User,
+    /// Franziska, in the user's name; the connection for her comes next.
+    #[allow(dead_code)]
+    Franziska,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Review {
+    /// The application decides by its own rule.
+    #[default]
+    Auto,
+    Ask,
+    Skip,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Options {
+    pub review: Review,
+    /// A preset named for this one request.
+    pub preset: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestionKind {
+    Fact,
+    Choice,
+    /// A yes or no before something destructive.
+    Approval,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Question {
+    pub id: String,
+    pub text: String,
+    pub kind: QuestionKind,
+    #[serde(default)]
+    pub options: Vec<String>,
+    #[serde(default)]
+    pub answer: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Failure {
+    pub kind: String,
+    pub message: String,
+}
+
+/// One tool call of the transcript. It is saved before it runs, so a call cut off by a closed app
+/// is known as such.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Step {
+    pub id: u32,
+    pub name: String,
+    pub args: Value,
+    /// `None` while the call runs, and for good when the app closed during it.
+    pub result: Option<String>,
+    pub is_error: bool,
+}
+
+/// A call held back until the user says yes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Pending {
+    pub question_id: String,
+    pub name: String,
+    pub args: Value,
+    /// What a yes approves: note or folder paths.
+    pub paths: Vec<String>,
+    /// A yes also allows rewriting further notes.
+    pub rewrite: bool,
+}
+
+/// What the request has deleted or rewritten of notes the user did not name, and what they
+/// allowed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Guard {
+    pub touched: Vec<String>,
+    pub approved: Vec<String>,
+    pub rewrites_allowed: bool,
+    /// The user said no once: nothing more of the kind is done or asked.
+    pub declined: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Request {
+    pub id: i64,
+    /// The vault it was asked in; it runs only while that vault is open.
+    pub vault: String,
+    /// The instruction as the Assistant gets it.
+    pub text: String,
+    /// The user's own words.
+    pub user_words: String,
+    pub origin: Requester,
+    #[serde(default)]
+    pub files: Vec<String>,
+    #[serde(default)]
+    pub options: Options,
+    pub state: State,
+    /// Short lines saying what was done, oldest first.
+    #[serde(default)]
+    pub progress: Vec<String>,
+    #[serde(default)]
+    pub answer: Option<String>,
+    #[serde(default)]
+    pub notes_used: Vec<String>,
+    #[serde(default)]
+    pub summary: Option<String>,
+    /// The request in the vault's history that groups its changes.
+    #[serde(default)]
+    pub history_id: Option<i64>,
+    /// The same for settings changes, which have their own history (negative).
+    #[serde(default)]
+    pub settings_history_id: Option<i64>,
+    #[serde(default)]
+    pub questions: Vec<Question>,
+    /// The saved review it waits for.
+    #[serde(default)]
+    pub review_ref: Option<String>,
+    #[serde(default)]
+    pub error: Option<Failure>,
+    pub created: String,
+    pub updated: String,
+    #[serde(default)]
+    pub steps: Vec<Step>,
+    #[serde(default)]
+    pub guard: Guard,
+    #[serde(default)]
+    pub pending: Option<Pending>,
+}
+
+impl Request {
+    pub fn open_question(&self) -> Option<&Question> {
+        (self.state == State::NeedsAnswer)
+            .then(|| self.questions.iter().rev().find(|q| q.answer.is_none()))
+            .flatten()
+    }
+}
+
+/// A request as callers see it: the transcript and the guard stay inside.
+#[derive(Debug, Clone, Serialize)]
+pub struct RequestView {
+    pub id: i64,
+    pub text: String,
+    pub user_words: String,
+    pub origin: Requester,
+    pub files: Vec<String>,
+    pub options: Options,
+    pub state: State,
+    pub progress: Vec<String>,
+    pub steps_done: usize,
+    pub answer: Option<String>,
+    pub notes_used: Vec<String>,
+    pub summary: Option<String>,
+    /// The history requests to undo, newest first.
+    pub history_ids: Vec<i64>,
+    pub changes: usize,
+    pub undone: usize,
+    pub question: Option<Question>,
+    pub review_ref: Option<String>,
+    pub error: Option<Failure>,
+    pub created: String,
+    pub updated: String,
+}
+
+/// What a caller hands over.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct NewRequest {
+    pub text: String,
+    /// The same as `text` when typed in Engram.
+    pub user_words: Option<String>,
+    pub origin: Requester,
+    pub files: Vec<String>,
+    pub options: Options,
+}

@@ -24,7 +24,6 @@ pub trait Model: Send + Sync {
     fn answer<'a>(&'a self, task: &'a str, req: AnswerRequest) -> ModelFuture<'a, Answer>;
 
     /// An agent run with tools.
-    #[cfg_attr(not(test), allow(dead_code))] // The assistant is its first caller.
     fn run<'a>(&'a self, task: &'a str, req: RunRequest) -> ModelFuture<'a, RunOutcome>;
 
     /// Says in plain words why a task cannot run, for example that no model is chosen for it.
@@ -138,11 +137,12 @@ impl Model for Library {
 }
 
 #[cfg(test)]
-pub use scripted::{Reply, Scripted};
+pub use scripted::{Reply, Scripted, Turn};
 
 #[cfg(test)]
 mod scripted {
     use super::*;
+    use agent_kit::ToolResult;
     use agent_kit::models::{Message, ProviderId, Resolved, Role, RunEvent, Stop, Usage};
     use std::collections::VecDeque;
     use std::sync::Mutex;
@@ -154,6 +154,20 @@ mod scripted {
         Structured(Value),
         /// Tool calls made in order by `run`, then the closing text.
         Tools(Vec<(String, Value)>, String),
+        /// `run` asks for one turn after another, showing every tool result so far.
+        Play(Player),
+    }
+
+    pub type Player = Arc<dyn Fn(&[ToolResult]) -> Turn + Send + Sync>;
+
+    /// What a played run does next.
+    pub enum Turn {
+        Call(String, Value),
+        Say(String),
+        /// The provider fails.
+        Fail(AppError),
+        /// Thinks until it is stopped.
+        Hang,
     }
 
     /// What one call asked for.
@@ -267,6 +281,7 @@ mod scripted {
                 let (text, structured) = match self.take(asked)? {
                     Reply::Text(text) | Reply::Tools(_, text) => (text, None),
                     Reply::Structured(value) => (value.to_string(), Some(value)),
+                    Reply::Play(_) => return Err(AppError::invalid("A played run uses tools.")),
                 };
                 if let Some(on_text) = &req.on_text {
                     let middle = text
@@ -289,10 +304,11 @@ mod scripted {
         fn run<'a>(&'a self, task: &'a str, req: RunRequest) -> ModelFuture<'a, RunOutcome> {
             Box::pin(async move {
                 let asked = Request::new(task, &req.system, &req.messages, &req.schema);
-                let (calls, text, structured) = match self.take(asked)? {
-                    Reply::Text(text) => (Vec::new(), text, None),
-                    Reply::Structured(value) => (Vec::new(), value.to_string(), Some(value)),
-                    Reply::Tools(calls, text) => (calls, text, None),
+                let (calls, mut text, structured, play) = match self.take(asked)? {
+                    Reply::Text(text) => (Vec::new(), text, None, None),
+                    Reply::Structured(value) => (Vec::new(), value.to_string(), Some(value), None),
+                    Reply::Tools(calls, text) => (calls, text, None, None),
+                    Reply::Play(play) => (Vec::new(), String::new(), None, Some(play)),
                 };
                 let emit = |event| {
                     if let Some(on_event) = &req.on_event {
@@ -300,24 +316,48 @@ mod scripted {
                     }
                 };
                 let mut steps = 0;
-                for (name, args) in calls {
-                    if req.cancel.is_cancelled() {
-                        break;
+                let mut calls = VecDeque::from(calls);
+                let mut results = Vec::new();
+                let mut limited = false;
+                while !req.cancel.is_cancelled() {
+                    let turn = match &play {
+                        Some(play) => play(&results),
+                        None => match calls.pop_front() {
+                            Some((name, args)) => Turn::Call(name, args),
+                            None => break,
+                        },
+                    };
+                    match turn {
+                        Turn::Call(name, args) => {
+                            if steps >= req.limits.max_steps {
+                                limited = true;
+                                break;
+                            }
+                            steps += 1;
+                            emit(RunEvent::ToolStarted {
+                                name: name.clone(),
+                                args: args.clone(),
+                            });
+                            let result = req.tools.call(&name, args).await;
+                            emit(RunEvent::ToolFinished {
+                                name,
+                                is_error: result.is_error,
+                            });
+                            results.push(result);
+                        }
+                        Turn::Say(said) => {
+                            text = said;
+                            break;
+                        }
+                        Turn::Fail(e) => return Err(e),
+                        Turn::Hang => req.cancel.cancelled().await,
                     }
-                    steps += 1;
-                    emit(RunEvent::ToolStarted {
-                        name: name.clone(),
-                        args: args.clone(),
-                    });
-                    let result = req.tools.call(&name, args).await;
-                    emit(RunEvent::ToolFinished {
-                        name,
-                        is_error: result.is_error,
-                    });
                 }
                 emit(RunEvent::Text(text.clone()));
                 let stop = if req.cancel.is_cancelled() {
                     Stop::Cancelled
+                } else if limited {
+                    Stop::StepLimit
                 } else {
                     Stop::Done
                 };

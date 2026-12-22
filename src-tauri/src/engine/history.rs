@@ -748,6 +748,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn history_versions_survive_a_folder_rename() {
+        let f = Fixture::new(&[("Box/N.md", "first\n")]).await;
+        let e = &f.engine;
+        f.edit("Box/N.md", "second\n");
+        e.folder_rename(&user(), "Box", "Crate").unwrap();
+        let texts: Vec<_> = e
+            .history_versions("Crate/N.md")
+            .unwrap()
+            .into_iter()
+            .filter_map(|v| v.content)
+            .collect();
+        assert_eq!(texts, ["second\n", "first\n"]);
+    }
+
+    #[tokio::test]
     async fn history_keeps_text_written_by_another_program() {
         let f = Fixture::new(&[("N.md", "one\n")]).await;
         f.edit("N.md", "two\n");
