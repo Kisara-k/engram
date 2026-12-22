@@ -214,10 +214,10 @@ function Status({ state, onCheck, name }: { state?: StatusState; onCheck: () => 
 
 function OpenRouter({ page }: { page: Page }) {
   const [key, setKey] = useState("");
-  // The contract has no "key saved" field: a connection implies one, and Save and Remove here settle it.
+  // Save and Remove here settle it until the next status says whether a key is stored.
   const [known, setKnown] = useState<boolean | null>(null);
   const state = page.statuses.openrouter;
-  const saved = known ?? state?.status?.connected;
+  const saved = known ?? state?.status?.key_saved ?? state?.status?.connected;
 
   const send = async (value: string | null) => {
     const ok = await page.change("provider:openrouter", async () => {

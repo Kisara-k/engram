@@ -58,6 +58,8 @@ export interface ModelInfo {
 export interface ProviderStatus {
   connected: boolean;
   detail: string;
+  /** OpenRouter only: a key is stored, whether or not it works. */
+  key_saved?: boolean;
   models?: ModelInfo[] | null;
 }
 

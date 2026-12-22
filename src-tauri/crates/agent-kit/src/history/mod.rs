@@ -188,6 +188,7 @@ pub trait Applier {
 /// `Send + Sync`; its lock is never held while it calls the `Applier`.
 pub struct Journal {
     db: Mutex<Connection>,
+    containers: Vec<(String, char)>,
 }
 
 impl Journal {
@@ -201,7 +202,16 @@ impl Journal {
         store::open(&conn)?;
         Ok(Self {
             db: Mutex::new(conn),
+            containers: Vec::new(),
         })
+    }
+
+    /// Says that items of `kind` contain other items whose ids begin with the container's id
+    /// followed by `separator` (a folder and the notes in it). Moving a container then carries
+    /// the history of everything inside it.
+    pub fn with_container(mut self, kind: &str, separator: char) -> Self {
+        self.containers.push((kind.to_string(), separator));
+        self
     }
 
     fn lock(&self) -> MutexGuard<'_, Connection> {
@@ -346,7 +356,7 @@ impl Journal {
                 filter.target.as_ref().map(|t| &t.kind),
             ],
         )?;
-        let lineage = Lineage::load(&conn)?;
+        let lineage = Lineage::load(&conn, &self.containers)?;
         Ok(rows
             .into_iter()
             .rev()
@@ -399,7 +409,7 @@ impl Journal {
     pub fn versions(&self, target: &Target) -> Result<Vec<Version>> {
         let conn = self.lock();
         let rows = store::select(&conn, "retracted = 0 AND kind = ?1", [&target.kind])?;
-        let lineage = Lineage::load(&conn)?;
+        let lineage = Lineage::load(&conn, &self.containers)?;
         let mut out = Vec::new();
         // A move leaves the content as it was.
         let mut held: (Option<String>, bool) = (None, false);
@@ -479,7 +489,7 @@ impl Journal {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .db()?;
         let row = store::get(&tx, id.0)?;
-        let lineage = Lineage::load(&tx)?;
+        let lineage = Lineage::load(&tx, &self.containers)?;
         let name = lineage.current_id(&row);
         let all_texts = |id: i64| -> Result<[Option<String>; 3]> {
             tx.query_row(

@@ -232,10 +232,13 @@ pub(super) fn insert(conn: &Connection, c: Insert) -> Result<i64> {
 }
 
 /// Moves and fresh creations: what decides the present name of an older change's target.
-pub(super) struct Lineage(Vec<(i64, String, String, Option<String>)>);
+pub(super) struct Lineage {
+    moves: Vec<(i64, String, String, Option<String>)>,
+    containers: Vec<(String, char)>,
+}
 
 impl Lineage {
-    pub fn load(conn: &Connection) -> Result<Self> {
+    pub fn load(conn: &Connection, containers: &[(String, char)]) -> Result<Self> {
         let mut stmt = conn
             .prepare(
                 "SELECT id, kind, target, moved_from FROM changes WHERE retracted = 0 AND \
@@ -246,24 +249,39 @@ impl Lineage {
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .db()?;
-        rows.collect::<rusqlite::Result<_>>().map(Self).db()
+        let moves = rows.collect::<rusqlite::Result<_>>().db()?;
+        Ok(Self {
+            moves,
+            containers: containers.to_vec(),
+        })
     }
 
     /// Follows every later move. Undoing a move is itself a move, so undone ones cancel out.
-    /// It stops where another item takes the name.
+    /// It stops where another item takes the name. A move of a container kind also moves
+    /// every item of another kind whose id lies inside it.
     pub fn current_id(&self, meta: &Meta) -> String {
-        let mut name = meta.target.as_str();
-        let later = self.0.partition_point(|e| e.0 <= meta.id);
-        for (_, kind, target, from) in &self.0[later..] {
+        let mut name = meta.target.clone();
+        let later = self.moves.partition_point(|e| e.0 <= meta.id);
+        for (_, kind, target, from) in &self.moves[later..] {
             if *kind != meta.kind {
+                // A moved container (a folder) carries what is inside it.
+                let sep = self.containers.iter().find(|c| c.0 == *kind).map(|c| c.1);
+                if let (Some(sep), Some(from)) = (sep, from) {
+                    let inside = name
+                        .strip_prefix(from.as_str())
+                        .filter(|rest| rest.starts_with(sep));
+                    if let Some(rest) = inside {
+                        name = format!("{target}{rest}");
+                    }
+                }
                 continue;
             }
-            if from.as_deref() == Some(name) {
-                name = target;
-            } else if target == name {
+            if from.as_deref() == Some(name.as_str()) {
+                name = target.clone();
+            } else if *target == name {
                 break;
             }
         }
-        name.to_string()
+        name
     }
 }

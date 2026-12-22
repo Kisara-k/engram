@@ -167,7 +167,8 @@ impl JournalLog {
 
     /// Opens the journal of a vault; `use_vault` then makes it the current one.
     pub fn load_vault(&self, root: &Path) -> Result<Journal> {
-        Ok(Journal::open(&vault_database(&self.config_dir, root))?)
+        // A renamed folder carries the history of the notes inside it.
+        Ok(Journal::open(&vault_database(&self.config_dir, root))?.with_container("folder", '/'))
     }
 
     /// `None` closes the current vault's journal.

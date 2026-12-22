@@ -671,3 +671,42 @@ fn a_change_of_letter_case_is_undone() {
     assert_eq!(bed.text(&lower), "t");
     assert_eq!(bed.files.read(&upper), None);
 }
+
+#[test]
+fn a_moved_container_carries_what_is_inside() {
+    let mut bed = Bed::new();
+    bed.journal = Journal::open(&bed.dir.path().join("data/folders.db"))
+        .unwrap()
+        .with_container("folder", '/');
+    let (old, new) = (note("ideas/x.md"), note("plans/x.md"));
+    let near = note("ideas-old/x.md");
+    bed.files.put(&old, Some("t\n"));
+    bed.files.put(&near, Some("n\n"));
+    let edit = bed.edit(None, &old, Some("t\n1\n"), None);
+    bed.edit(None, &near, Some("n\n1\n"), None);
+
+    // The app moves the folder: one record, and the files inside follow.
+    let moved = bed
+        .journal
+        .record_move(
+            None,
+            Origin::User,
+            &Target::new("folder", "ideas"),
+            &Target::new("folder", "plans"),
+            "rename",
+        )
+        .unwrap();
+    bed.files.put(&old, None);
+    bed.files.put(&new, Some("t\n1\n"));
+    bed.edit(None, &new, Some("t\n1\n2\n"), None);
+
+    assert_eq!(bed.contents(&new), [some("t\n1\n2\n"), some("t\n1\n")]);
+    assert!(bed.contents(&old).is_empty());
+    assert_eq!(bed.contents(&near), [some("n\n1\n")]);
+
+    // An edit from before the move is undone at the new place, keeping the later edit.
+    bed.undo(edit);
+    assert_eq!(bed.text(&new), "t\n2\n");
+    assert_eq!(bed.files.read(&old), None);
+    assert_eq!(bed.row(moved).undone_by, None);
+}

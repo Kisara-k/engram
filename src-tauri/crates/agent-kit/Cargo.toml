@@ -1,6 +1,6 @@
 [package]
 name = "agent-kit"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 publish = false
 
@@ -23,7 +23,8 @@ tempfile = "3"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects"] }
 
 # history (worker: history adds below this line)
-rusqlite = { version = "0.37", features = ["bundled"] }
+# a range: one program can hold only one SQLite, so this follows the app's own rusqlite
+rusqlite = { version = ">=0.37, <0.44", features = ["bundled"] }
 similar = "3"
 
 # connect (worker: connect adds below this line)

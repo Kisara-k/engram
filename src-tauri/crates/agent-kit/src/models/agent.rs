@@ -145,15 +145,44 @@ fn chat_messages(system: &str, messages: &[Message]) -> Vec<Value> {
     out
 }
 
-/// The fixed form from a model's text, with or without a code fence.
+/// The fixed form from a model's text: bare, in a code fence, or with words around it.
 fn structured(text: &str) -> Result<Value> {
     let mut body = text.trim();
     if let Some(inner) = body.strip_prefix("```") {
         let inner = inner.strip_prefix("json").unwrap_or(inner);
         body = inner.strip_suffix("```").unwrap_or(inner).trim();
     }
-    serde_json::from_str(body)
+    if let Ok(value) = serde_json::from_str(body) {
+        return Ok(value);
+    }
+    // Some models put a sentence before or after: take the outermost object.
+    let inner = match (text.find('{'), text.rfind('}')) {
+        (Some(start), Some(end)) if start < end => &text[start..=end],
+        _ => "",
+    };
+    serde_json::from_str(inner)
         .map_err(|_| Error::Provider("The model did not answer in the required form.".into()))
+}
+
+#[cfg(test)]
+mod form_tests {
+    use super::structured;
+    use serde_json::json;
+
+    #[test]
+    fn the_form_is_found_bare_fenced_or_inside_words() {
+        let want = json!({"a": [1, {"b": "}"}]});
+        for text in [
+            r#"{"a": [1, {"b": "}"}]}"#,
+            "```json\n{\"a\": [1, {\"b\": \"}\"}]}\n```",
+            "Here it is:\n```json\n{\"a\": [1, {\"b\": \"}\"}]}\n```\nDone.",
+            r#"Sure. {"a": [1, {"b": "}"}]} Hope that helps."#,
+        ] {
+            assert_eq!(structured(text).unwrap(), want, "{text}");
+        }
+        assert!(structured("no form here").is_err());
+        assert!(structured("} backwards {").is_err());
+    }
 }
 
 fn add(total: &mut Usage, more: Usage) {

@@ -84,3 +84,9 @@ installed.
   fast-forward as `0080cc2`; `pnpm verify` passed on main. `agent-kit` 0.1.0 copied in afterwards.
 - [ARCHITECTURE.md](../ARCHITECTURE.md) is brought up to date in one pass at E6; until then the
   Design section above is the current design.
+- Dispatch 2 (2026-12-22): base `bc59891`. E2 `worktree-agent-a56086df72ea2f836` merged fast-forward
+  (`b78b811`); E1 `worktree-agent-a280c6a7869bceba6` merged with a merge commit. Afterwards the
+  coordinator took `agent-kit` 0.1.1 (folder renames carry note history; a form with words around
+  it is accepted), made an added source one request, and fixed one lint from the combination.
+  `pnpm verify` passed on main (60 Rust tests, 23 UI tests). E1's live walk ran on Claude; E2's
+  History walk is run with E3's.

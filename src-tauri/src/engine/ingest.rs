@@ -249,8 +249,9 @@ impl Engine {
             }
             job.sections_text.clone()
         };
-        let report =
-            self.write(|ws| ingest::apply(ws, ctx, &sections_text, proposal, &notes::today()))?;
+        let report = self.grouped(ctx, &format!("Added {}", proposal.title), |ctx| {
+            self.write(|ws| ingest::apply(ws, ctx, &sections_text, proposal, &notes::today()))
+        })?;
         self.inner.jobs.lock().unwrap().remove(job_id);
         Ok(report)
     }

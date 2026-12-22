@@ -155,7 +155,7 @@ impl Journal {
     fn locate(&self, id: i64) -> Result<(Meta, Target)> {
         let conn = self.lock();
         let row = store::get(&conn, id)?;
-        let name = Lineage::load(&conn)?.current_id(&row);
+        let name = Lineage::load(&conn, &self.containers)?.current_id(&row);
         let target = Target::new(row.kind.clone(), name);
         Ok((row, target))
     }

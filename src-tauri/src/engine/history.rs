@@ -808,7 +808,6 @@ mod tests {
             SettingsPatch {
                 appearance: Some(appearance),
                 vault_parent: Some("D:\\K".into()),
-                ..Default::default()
             },
         )
         .unwrap();
