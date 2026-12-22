@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { api, errorMessage, type AppInfo, type Listing } from "./api";
 
-export type View = "notes" | "graph" | "ingest" | "ask" | "health" | "history";
+export type View = "assistant" | "notes" | "graph" | "ingest" | "health" | "history";
 export interface Toast {
   id: number;
   text: string;
@@ -55,7 +55,7 @@ export const useStore = create<Store>((set, get) => ({
   listing: EMPTY,
   revision: 0,
   external: { paths: [], full: false, revision: 0 },
-  view: "notes",
+  view: "assistant",
   current: null,
   trail: [],
   paletteOpen: false,
@@ -78,7 +78,7 @@ export const useStore = create<Store>((set, get) => ({
     const before = get().info?.vault?.root;
     set({ info });
     if (info.vault?.root !== before) {
-      set({ current: null, trail: [], view: "notes", listing: EMPTY });
+      set({ current: null, trail: [], view: "assistant", listing: EMPTY });
       if (info.vault) void get().refresh();
     }
   },

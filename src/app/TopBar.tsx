@@ -19,10 +19,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useStore, type View } from "../core/store";
 
 const VIEWS: { id: View; label: string; icon: ReactNode }[] = [
+  { id: "assistant", label: "Assistant", icon: <MessagesSquare aria-hidden /> },
   { id: "notes", label: "Notes", icon: <NotebookText aria-hidden /> },
   { id: "graph", label: "Graph", icon: <Network aria-hidden /> },
   { id: "ingest", label: "Ingest", icon: <BookOpenText aria-hidden /> },
-  { id: "ask", label: "Ask", icon: <MessagesSquare aria-hidden /> },
   { id: "health", label: "Health", icon: <HeartPulse aria-hidden /> },
   { id: "history", label: "History", icon: <History aria-hidden /> },
 ];

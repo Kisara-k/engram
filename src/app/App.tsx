@@ -2,7 +2,7 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { api, events, subscribe } from "../core/api";
 import { useStore } from "../core/store";
-import { AskView } from "../features/ask/AskView";
+import { AssistantView } from "../features/assistant/AssistantView";
 import { GraphView } from "../features/graph/GraphView";
 import { HealthView } from "../features/health/HealthView";
 import { HistoryView } from "../features/history/HistoryView";
@@ -27,7 +27,25 @@ export function App() {
 
   useEffect(() => {
     void useStore.getState().boot();
-    return subscribe(events.vaultChanged((e) => void useStore.getState().externalChange(e.paths, e.full)));
+    const stops = [
+      subscribe(events.vaultChanged((e) => void useStore.getState().externalChange(e.paths, e.full))),
+      // Settings can also change from the Assistant or an undo.
+      subscribe(
+        events.settingsChanged(() => {
+          const { setInfo, fail } = useStore.getState();
+          api.start().then(setInfo).catch(fail);
+        }),
+      ),
+      subscribe(
+        events.openInApp((e) => {
+          const s = useStore.getState();
+          if (e.what === "note" && e.path) s.open(e.path);
+          else if (e.what === "history") s.go("history");
+          else if (e.what === "settings") s.set({ settingsOpen: true });
+        }),
+      ),
+    ];
+    return () => stops.forEach((stop) => stop());
   }, []);
 
   useEffect(() => {
@@ -77,7 +95,7 @@ export function App() {
           <NotesView hidden={view !== "notes"} />
           {view === "graph" && <GraphView />}
           {view === "ingest" && <IngestView />}
-          {view === "ask" && <AskView />}
+          {view === "assistant" && <AssistantView />}
           {view === "health" && <HealthView />}
           {view === "history" && <HistoryView />}
         </>

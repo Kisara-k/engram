@@ -15,10 +15,10 @@ interface Item {
 }
 
 const VIEW_COMMANDS: [View, string][] = [
+  ["assistant", "Ask or tell the Assistant"],
   ["notes", "Go to Notes"],
   ["graph", "Go to Graph"],
   ["ingest", "Ingest a source"],
-  ["ask", "Ask your notes"],
   ["health", "Vault health"],
 ];
 

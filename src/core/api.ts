@@ -164,6 +164,44 @@ export interface Suggestion {
   reason: string;
 }
 
+export type RequestState =
+  "waiting" | "running" | "needs_answer" | "needs_review" | "done" | "failed" | "cancelled";
+export interface RequestOptions {
+  review?: "auto" | "ask" | "skip";
+  preset?: string;
+}
+export interface Question {
+  id: string;
+  text: string;
+  kind: "fact" | "choice" | "approval";
+  options: string[];
+  answer: string | null;
+}
+/** A request to the Assistant. */
+export interface AssistantRequest {
+  id: number;
+  text: string;
+  user_words: string;
+  origin: "user" | "franziska";
+  files: string[];
+  options: { review: "auto" | "ask" | "skip"; preset: string | null };
+  state: RequestState;
+  progress: string[];
+  steps_done: number;
+  answer: string | null;
+  notes_used: string[];
+  summary: string | null;
+  /** The history requests that hold its changes. */
+  history_ids: number[];
+  changes: number;
+  undone: number;
+  question: Question | null;
+  review_ref: string | null;
+  error: AppError | null;
+  created: string;
+  updated: string;
+}
+
 export type ChangeOrigin = "user" | "app_ai" | "franziska";
 export interface ChangeTarget {
   kind: string;
@@ -232,6 +270,11 @@ export interface SettingsChange {
   fields: string[];
   source: "app";
 }
+/** The Assistant asks the window to show something. */
+export interface OpenInApp {
+  what: "note" | "history" | "settings";
+  path: string | null;
+}
 
 export const api = {
   start: () => invoke<AppInfo>("app_start"),
@@ -280,6 +323,14 @@ export const api = {
   askCancel: (id: string) => invoke<void>("ask_cancel", { id }),
   suggest: (path: string) => invoke<Suggestion[]>("suggest_connections", { path }),
   supportedSources: () => invoke<string[]>("supported_sources"),
+  requestSubmit: (text: string, files: string[] = [], options: RequestOptions = {}) =>
+    invoke<AssistantRequest>("request_submit", { text, files, options }),
+  requestsList: (limit: number) => invoke<AssistantRequest[]>("requests_list", { limit }),
+  requestGet: (id: number) => invoke<AssistantRequest>("request_get", { id }),
+  requestAnswer: (id: number, questionId: string, answer: string) =>
+    invoke<AssistantRequest>("request_answer", { id, questionId, answer }),
+  requestCancel: (id: number) => invoke<AssistantRequest>("request_cancel", { id }),
+  requestRetry: (id: number) => invoke<AssistantRequest>("request_retry", { id }),
   historyRequests: (limit: number) => invoke<RequestRow[]>("history_requests", { limit }),
   historyChanges: (query: HistoryQuery) => invoke<ChangeRow[]>("history_changes", { query }),
   historyVersions: (path: string) => invoke<NoteVersion[]>("history_versions", { path }),
@@ -304,6 +355,9 @@ export const events = {
   askDelta: (fn: (e: { id: string; text: string }) => void): Promise<UnlistenFn> =>
     listen<{ id: string; text: string }>("ask-delta", (e) => fn(e.payload)),
   historyChanged: (fn: () => void): Promise<UnlistenFn> => listen("history-changed", () => fn()),
+  requestsChanged: (fn: () => void): Promise<UnlistenFn> => listen("requests-changed", () => fn()),
+  openInApp: (fn: (e: OpenInApp) => void): Promise<UnlistenFn> =>
+    listen<OpenInApp>("open-in-app", (e) => fn(e.payload)),
 };
 
 /** Subscribes for the life of a component. */
