@@ -36,8 +36,8 @@ The agent chose:
   (same files, same content hashes), then switches. The old folder is left in place and named in
   the message, never deleted. The change of `location` is a History entry; undoing it switches back
   while the old folder exists. A target that holds files is refused.
-- **History follows.** The journal stays where it is and keyed by the path (no change to
-  `changes.rs`); a move renames the journal folder to the new key and rewrites the location named
+- **History follows.** The journal stays where it is and keyed by the path (as `changes.rs`
+  does today); a move renames the journal folder to the new key and rewrites the location named
   in waiting requests, in the same step. Journals of other folders opened earlier stay on disk,
   unused.
 - **Commands.** `vault_open`, `vault_create` and `vault_close` leave the command surface; the
