@@ -296,19 +296,17 @@ impl Engine {
         self.app_info()
     }
 
-    /// First run. The folder is created when missing and gets the starter folders when empty; one
-    /// that holds anything is taken as it is.
+    /// First run, or choosing again when the folder that was set is gone. The folder is created when
+    /// missing and gets the starter folders when empty; one that holds anything is taken as it is.
     pub async fn brain_setup(&self, path: &str) -> Result<AppInfo> {
         let _switching = self.switching()?;
-        if let Some(set) = self.settings()?.location {
-            let gone = if Path::new(&set).is_dir() {
-                ""
-            } else {
-                " That folder is not there now. Put it back, then start Engram again."
-            };
+        // A folder that is set and still there is only moved. One that is gone can be chosen again.
+        if let Some(set) = self.settings()?.location
+            && Path::new(&set).is_dir()
+        {
             return Err(AppError::exists(format!(
                 "Your second brain is already set up in {set}. It can only be moved, from \
-                 Settings.{gone}"
+                 Settings."
             )));
         }
         let root = full_path(path)?;
@@ -852,6 +850,24 @@ mod location_tests {
         assert_eq!(refused.kind, "exists");
         assert!(!second.exists());
         assert_eq!(location_of(&engine), text(&root));
+    }
+
+    #[tokio::test]
+    async fn location_a_folder_that_is_gone_can_be_chosen_again() {
+        let (dir, config) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (first, second) = (dir.path().join("First"), dir.path().join("Second"));
+        engine_in(&config, Arc::default())
+            .brain_setup(text(&first))
+            .await
+            .unwrap();
+        fs::remove_dir_all(&first).unwrap();
+
+        let engine = engine_in(&config, Arc::default());
+        let info = serde_json::to_value(engine.app_start().await.unwrap()).unwrap();
+        assert_eq!(info["brain"], Value::Null);
+        let info = engine.brain_setup(text(&second)).await.unwrap();
+        assert_eq!(info.brain.unwrap().root, text(&second));
+        assert_eq!(location_of(&engine), text(&second));
     }
 
     #[tokio::test]
