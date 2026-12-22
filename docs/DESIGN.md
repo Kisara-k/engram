@@ -86,7 +86,7 @@ in the token file. The token file holds one block per theme; only the dark theme
 | Accent for text and the focus mark | `--accent` | accent mixed 40% into white |
 | Accent tint: pills, selection, the open item | `--accent-tint` | accent at 12% |
 | Primary fill | `--accent-fill` | accent mixed 32% into `#141c18` |
-| Text, secondary, tertiary | `--text`, `--muted`, `--faint` | `#f3f6f4`, `#b4bcb7`, `#8b948f` |
+| Text, secondary, tertiary | `--text`, `--muted`, `--faint` | `#f3f6f4`, `#b4bcb7`, `#929b96` |
 | Borders | `--line`, `--line-soft` | white at 13% and 7% |
 | Control fills | `--control`, `--hover`, `--pressed` | white at 4%, 8%, 14% |
 | Surfaces | `--shell`, `--glass-fill`, `--card`, `--well` | derived from the tint |

@@ -71,5 +71,5 @@
 }
 /* A single change lines up with the groups, which have a chevron before their words. */
 :not(.history-changes) > .history-row > .history-what {
-  padding-left: calc(14px + var(--sp-2));
+  padding-left: calc(var(--sp-5) + var(--sp-1));
 }
