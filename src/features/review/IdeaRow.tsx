@@ -1,6 +1,8 @@
 // One idea of a review: whether to keep it, how much it matters, where it goes and what it links to.
 import { memo, useState } from "react";
 import type { IdeaPatch, ReviewIdea, Strength } from "../../core/api";
+import { Markdown } from "../../design/Markdown";
+import { StrengthBars } from "../../design/ui";
 import { noteName, placeFrom, placeValue, RELATION } from "./text";
 
 /** A text field that reports its value when left, so typing stays quick in a long review. */
@@ -42,6 +44,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
   const { id } = idea;
   const covered = idea.place.kind === "covered";
   const off = !idea.ticked || covered;
+  const [opened, setOpened] = useState(false);
 
   return (
     <article className={`idea review-idea ${off ? "off" : ""}`} aria-label={idea.title}>
@@ -54,13 +57,28 @@ export const IdeaRow = memo(function IdeaRow(props: {
         onChange={(e) => onChange({ id, ticked: e.target.checked })}
       />
       <div className="review-idea-body">
-        <Field
-          line
-          className="idea-title"
-          label="Idea title"
-          value={idea.title}
-          onCommit={(title) => title.trim() && onChange({ id, title })}
-        />
+        <div className="review-head">
+          {opened ? (
+            <Field
+              line
+              className="idea-title"
+              label="Idea title"
+              value={idea.title}
+              onCommit={(title) => title.trim() && onChange({ id, title })}
+            />
+          ) : (
+            <h4 className="review-title">{idea.title}</h4>
+          )}
+          <button
+            type="button"
+            className="quiet-button small"
+            aria-expanded={opened}
+            aria-label={`${opened ? "Close" : "Edit"}: ${idea.title}`}
+            onClick={() => setOpened(!opened)}
+          >
+            {opened ? "Done" : "Edit"}
+          </button>
+        </div>
         <div className="row wrap">
           <div className="segmented" role="group" aria-label="Importance">
             {(["high", "low"] as const).map((level) => (
@@ -93,14 +111,51 @@ export const IdeaRow = memo(function IdeaRow(props: {
             ))}
           </select>
         </div>
-        {idea.reason && <p className="review-reason">{idea.reason}</p>}
-        <Field
-          className="idea-body"
-          label="Idea text"
-          value={idea.body}
-          onCommit={(body) => onChange({ id, body })}
-        />
-        {idea.examples.length > 0 && (
+        {!opened && (
+          <>
+            <Markdown text={idea.body} from="Ideas/review.md" embedded />
+            {(
+              [
+                ["Examples", idea.examples],
+                ["Action steps", idea.actions],
+              ] as const
+            ).map(
+              ([label, items]) =>
+                items.length > 0 && (
+                  <div key={label} className="review-list">
+                    <span className="review-label">{label}</span>
+                    <ul>
+                      {items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ),
+            )}
+            {idea.links.some((l) => l.ticked) && (
+              <ul className="review-ties" aria-label="Links">
+                {idea.links
+                  .filter((l) => l.ticked)
+                  .map((link) => (
+                    <li key={link.note}>
+                      <span className="muted">{RELATION[link.relation]}</span> {noteName(link.note)}
+                      <StrengthBars strength={link.strength} />
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </>
+        )}
+        {opened && idea.reason && <p className="review-reason">{idea.reason}</p>}
+        {opened && (
+          <Field
+            className="idea-body"
+            label="Idea text"
+            value={idea.body}
+            onCommit={(body) => onChange({ id, body })}
+          />
+        )}
+        {opened && idea.examples.length > 0 && (
           <div className="review-list">
             <span className="review-label">Examples, one per line</span>
             <Field
@@ -111,7 +166,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
             />
           </div>
         )}
-        {idea.actions.length > 0 && (
+        {opened && idea.actions.length > 0 && (
           <div className="review-list">
             <span className="review-label">Action steps, one per line</span>
             <Field
@@ -123,7 +178,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
           </div>
         )}
         {idea.quote && <div className="idea-quote">{idea.quote}</div>}
-        {idea.links.length > 0 && (
+        {opened && idea.links.length > 0 && (
           <ul className="review-links" aria-label="Links">
             {idea.links.map((link, at) => {
               const change = (patch: { ticked?: boolean; strength?: Strength }) =>

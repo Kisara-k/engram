@@ -127,3 +127,43 @@
 .review-saved-mark {
   color: var(--ok);
 }
+.review .page-inner {
+  margin-left: 0;
+}
+.review-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.review-head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.review-title {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-ui-m);
+  line-height: var(--lh-ui-m);
+}
+.review-idea.off .review-title,
+.review-idea.off .md-read {
+  color: var(--muted);
+}
+.review-list ul {
+  margin: 0;
+  padding-left: var(--sp-6);
+}
+.review-ties {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-ties li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}

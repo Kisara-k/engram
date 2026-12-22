@@ -147,7 +147,7 @@ export function ReviewView() {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Review">
+      <section className="panel glass review" aria-label="Review">
         <div className="page">
           <div className="page-inner">
             <div className="row">
