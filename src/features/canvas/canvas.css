@@ -37,6 +37,7 @@
 }
 .canvas-surface .react-flow__edge.selected {
   --xy-edge-stroke-width: 3;
+  --xy-edge-stroke-selected: var(--accent);
 }
 .canvas-surface .react-flow__edge-text {
   fill: var(--text);
@@ -64,6 +65,7 @@
 .react-flow__node.selected > .canvas-card {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+  background: color-mix(in srgb, var(--accent-choice) 14%, var(--card));
 }
 .canvas-body {
   flex: 1;

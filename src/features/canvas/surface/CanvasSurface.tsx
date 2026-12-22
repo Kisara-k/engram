@@ -474,6 +474,39 @@ export function CanvasSurface(props: CanvasViewProps) {
   };
   const tools = useCanvasTools(api);
 
+  const selectAll = () =>
+    setSelection({
+      nodes: new Set(doc.nodes.map((n) => n.id)),
+      edges: new Set(doc.edges.map((e) => e.id)),
+    });
+
+  // Ctrl+A selects the cards also when focus is outside the board (the rail, the pane's header), so
+  // that it never selects the app's own text. A field, a dialog or the peek keeps its own.
+  const selectAllLive = useRef(selectAll);
+  useEffect(() => {
+    selectAllLive.current = selectAll;
+  });
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== "a" || event.defaultPrevented) return;
+      const at = event.target as HTMLElement;
+      const own = "input, textarea, select, [contenteditable='true'], .scrim, .menu, .ui-side-panel";
+      if (wrapper.current?.contains(at) || at.closest?.(own)) return;
+      event.preventDefault();
+      selectAllLive.current();
+      wrapper.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // A board that was just opened takes the keys.
+  useEffect(() => {
+    if (state.status === "loading" || document.activeElement !== document.body) return;
+    wrapper.current?.focus({ preventScroll: true });
+  }, [state.status]);
+
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (editing && target.closest("textarea, input, .md-editor")) {
@@ -504,11 +537,7 @@ export function CanvasSurface(props: CanvasViewProps) {
       else if (key === "y") stepHistory("redo");
       else if (key === "d") {
         if (!locked) duplicateSelected();
-      } else if (key === "a")
-        setSelection({
-          nodes: new Set(doc.nodes.map((n) => n.id)),
-          edges: new Set(doc.edges.map((e) => e.id)),
-        });
+      } else if (key === "a") selectAll();
       else return;
       handled();
       return;

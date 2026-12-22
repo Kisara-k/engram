@@ -94,6 +94,20 @@ ul {
 ::selection {
   background: var(--selection);
 }
+/* The app's own chrome is not text to select; what the owner wrote stays selectable. */
+.topbar,
+.rail,
+.panel-head,
+.view-head,
+.note-head,
+.collection-toolbar,
+.canvas-surface,
+button {
+  user-select: none;
+}
+.canvas-surface :is(input, textarea, .cm-content) {
+  user-select: text;
+}
 mark {
   background: var(--highlight);
   color: var(--text);
@@ -152,6 +166,13 @@ mark {
 }
 .muted {
   color: var(--muted);
+}
+/* A count or a time beside a title or in a row: it recedes whatever it stands in. */
+.faint {
+  color: var(--faint);
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
+  font-weight: var(--fw-regular);
 }
 .hint {
   color: var(--faint);
