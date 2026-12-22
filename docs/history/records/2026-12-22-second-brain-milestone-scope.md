@@ -19,13 +19,16 @@ Notion's tables to be studied; the agent put table views in scope as well. The o
 ## Decision
 The agent chose to leave these out of M5, each kept harmless (the file content is preserved):
 - Light theme: the colour roles are made ready, the theme is not written.
-- Split panes: tabs and a side peek are in.
+- Split panes: a side peek is in; tabs are the last task and may be dropped.
 - Canvas: live web pages in cards (a link card opens the browser), PDF, audio and video cards (a
   file card), table-view cards, group background images, changing a canvas by instruction.
 - Table views: formulas, summaries other than the row count, list, map and board layouts, relations
   and rollups, views embedded in a note.
 - Notes: Mermaid, cell-by-cell table editing, PDF and audio embeds, canvas embeds.
-- Shell: dragging tabs into a new order, renaming a property across the vault.
+- Shell: dragging tabs into a new order, renaming a property in one step, exporting a canvas as an
+  image (the last two cut by the coordinator after the design review of the plan).
+- Droppable inside the milestone without effect on the rest: tabs, daily previous and next, the
+  `Templates` folder.
 
 Also the agent's: tabs, the side peek, typed property editing, tag rename and merge, daily previous
 and next and a `Templates` folder are in the milestone although the owner did not name them, because

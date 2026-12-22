@@ -37,6 +37,6 @@ props `snapToGrid`, `snapGrid`, `fitView`, `selectionOnDrag`, `panOnScroll`, `pa
 `<NodeResizer />` component. Not verified: behaviour with several hundred cards that render Markdown.
 
 ## Consequences
-Snapping to other cards, align and distribute, undo and PNG export are written here. React Flow's
+Snapping to other cards, align and distribute and undo are written here. React Flow's
 groups are parents while JSON Canvas groups are plain rectangles, so membership is worked out from
 geometry in the model. If the library does not fit, only `canvas/surface` is replaced.

@@ -19,17 +19,18 @@ N6), with no file of Engram's own, and every change must be in the history (R23)
 ## Decision
 The agent chose, to keep the first decision of the project (files are the only truth) intact:
 - A canvas is a `.canvas` file in JSON Canvas 1.0 with no added field. Fields and card types the app
-  does not know are kept on save. It is written one card or connection per line so that the
-  history's line merge works on it.
+  does not know are kept on save. Undo merges a canvas by the ids of its cards and connections (a
+  merge kind added to the shared `agent-kit` library for this), since a line merge clashes on the
+  commas between items; each gesture on a canvas is one history entry.
 - A table view is a `.base` file in a documented subset of Obsidian Bases: filters, sorts, one
   grouping, chosen properties as columns, table and cards layouts. A view is a saved query; rows are
   notes; a cell edit changes the note's frontmatter. Formulas, summaries and other layouts are kept
   in the file and not evaluated. A filter outside the subset stops the view with a message.
 - Properties are flat YAML frontmatter with types inferred from the values (text, list, number,
-  checkbox, date, date and time, tags). A property edit replaces only that key's lines.
+  checkbox, date, date and time, tags). A property edit replaces only that key's own lines and is refused when the result would change another key.
 - Both file kinds go through the one recorded write path and appear in the history like notes.
-- Things that are not content (column wrapping, graph colour groups, open tabs) live in the
-  webview's `localStorage`, per vault, outside the history.
+- Things that are not content (column wrapping, open tabs, panel switches) live in the webview's
+  `localStorage`, per vault, outside the history. Graph colour groups are a setting and recorded.
 
 ## Alternatives considered
 - A database of rows (as Notion): rejected, the data would leave the notes and the vault would need

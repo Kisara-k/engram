@@ -125,7 +125,7 @@ the editor. All three meet 4.5:1 on glass (N5); `--faint` is never used for text
   `--muted` at `--fs-meta` in a 120px column, the value beside it with an input that fits its type
   and no visible box until hover or focus. Empty values show "Empty" in `--faint`. "Add property" is a
   quiet button revealed with the strip's hover or focus.
-- **Tabs**: 28px, regular; the active tab medium on the pane's fill with no underline; the close
+- **Tabs** (R36, built last if at all): 28px, regular; the active tab medium on the pane's fill with no underline; the close
   button revealed on hover and on the active tab.
 - **Side panels and the peek**: a panel has a 28px header (its title at `--fs-ui-xs`, muted) and
   scrolls by itself. The peek slides over the right side of the view at 480px (the full width below
