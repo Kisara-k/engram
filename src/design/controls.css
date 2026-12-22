@@ -229,7 +229,7 @@ textarea::placeholder {
   color: var(--muted);
   white-space: nowrap;
 }
-button.chip:hover {
+button.chip:where(:not(:disabled)):hover {
   background: var(--hover);
   color: var(--text);
 }
@@ -239,12 +239,145 @@ button.chip[aria-pressed="true"] {
   color: var(--text);
   font-weight: var(--fw-medium);
 }
-/* A tag or alias: accent text on the accent tint. */
-.chip.pill,
-button.chip.pill:hover {
+/* A tag or alias: accent text on the accent tint, no visible border. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
+  white-space: nowrap;
+}
+.pill.note {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+button.pill:where(:not(:disabled)):hover,
+.pill.removable:has(button.mark-label:not(:disabled):hover) {
+  background: color-mix(in srgb, var(--accent-choice) 22%, transparent);
+}
+/* A pill that is switched on: the text turns to --text, the tint deepens. */
+button.pill[aria-pressed="true"],
+.pill.selected {
+  background: color-mix(in srgb, var(--accent-choice) 28%, transparent);
+  color: var(--text);
+}
+.chip.selected {
   background: var(--accent-tint);
   border-color: transparent;
-  color: var(--accent);
+  color: var(--text);
+}
+.chip.removable:has(button.mark-label:not(:disabled):hover) {
+  background: var(--hover);
+  color: var(--text);
+}
+/* With a remove button: the label and the button share the pill's shape. */
+.chip.removable,
+.pill.removable {
+  padding-right: var(--sp-1);
+  gap: var(--sp-1);
+}
+.mark-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+button.mark-label {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+button.mark-label[aria-pressed="true"] {
+  font-weight: var(--fw-medium);
+}
+.mark-remove {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+/* Inwards, so the ring does not lie over the label. */
+.mark-remove:focus-visible {
+  outline-offset: -2px;
+}
+.mark-remove:not(:disabled):hover {
+  background: var(--pressed);
+  color: var(--text);
+}
+.mark-remove svg.lucide {
+  width: 12px;
+  height: 12px;
+}
+
+/* The strength of a connection: never the accent. */
+.strength {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: var(--sp-1);
+  flex: none;
+  height: 10px;
+}
+.strength i {
+  width: 3px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+.strength i:nth-child(2) {
+  height: 8px;
+}
+.strength i:nth-child(3) {
+  height: 10px;
+}
+.strength i.filled {
+  background: var(--muted);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Secondary controls appear on hover or focus; they keep their place and stay in the Tab order.
+   The nearest group decides, through the inherited variable. */
+.reveal-group {
+  --reveal: 0;
+}
+.reveal-group:hover,
+.reveal-group:focus-within,
+.reveal-group:has([aria-expanded="true"]) {
+  --reveal: 1;
+}
+.reveal {
+  opacity: var(--reveal, 1);
+}
+/* A disabled control stays hidden too, and is dimmed when shown. */
+.reveal:disabled {
+  opacity: calc(var(--reveal, 1) * 0.42);
+}
+.reveal-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: none;
+}
+/* A control inside a row that clips draws its focus mark inwards. */
+.inset-focus:focus-visible,
+.inset-focus :focus-visible {
+  outline-offset: -2px;
 }
 .dot {
   width: 7px;
@@ -275,16 +408,23 @@ button.chip.pill:hover {
   position: fixed;
   z-index: 30;
   min-width: 170px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   padding: var(--sp-2);
   display: grid;
   gap: var(--sp-1);
+  border-radius: var(--radius-s);
+}
+/* `.glass` is declared later and has the panels' radius. */
+.menu.glass {
   border-radius: var(--radius-s);
 }
 .menu button {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  height: var(--h-row);
+  min-height: var(--h-row);
   padding: 0 var(--sp-3);
   border: 0;
   border-radius: var(--radius-xs);
@@ -294,11 +434,50 @@ button.chip.pill:hover {
 .menu button:focus-visible {
   outline-offset: -2px;
 }
-.menu button:hover {
+.menu button:not(:disabled):hover,
+.menu button:focus {
   background: var(--hover);
 }
 .menu button.danger {
   color: var(--danger);
+}
+
+/* A side panel and the peek. */
+.ui-side-panel > .panel-head {
+  min-height: var(--h-row);
+  padding-top: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  padding-right: var(--sp-3);
+}
+.ui-side-panel > .panel-head .panel-title {
+  font-weight: var(--fw-regular);
+}
+.ui-side-panel > .panel-body {
+  padding: var(--sp-3) var(--edge) var(--edge);
+}
+.ui-side-panel.overlay {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(480px, 100%);
+  animation: slide-in 160ms ease-out;
+}
+/* It lies over content, so it is opaque enough to read on. */
+.workspace .ui-side-panel.overlay {
+  background: var(--shell);
+}
+@media (max-width: 899px) {
+  .ui-side-panel.overlay {
+    width: 100%;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
 }
 
 /* A titled row with an excerpt: search hits and earlier versions. */
@@ -336,6 +515,73 @@ button.chip.pill:hover {
 }
 
 /* States and notices */
+.state {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--edge);
+}
+.state p {
+  max-width: 480px;
+}
+.error-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.error-state > svg.lucide {
+  color: var(--danger);
+  margin-top: var(--sp-2);
+}
+.skeleton {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--edge);
+  animation: pulse 1400ms ease-in-out infinite alternate;
+}
+.skeleton > span {
+  height: var(--sp-4);
+  border-radius: var(--radius-xs);
+  background: var(--hover);
+  width: 72%;
+}
+.skeleton > span:nth-child(3n + 2) {
+  width: 54%;
+}
+.skeleton > span:nth-child(3n) {
+  width: 63%;
+}
+/* Rows of 28px with the bar in the middle. */
+.skeleton.rows {
+  gap: var(--sp-5);
+}
+.skeleton.text > span {
+  width: 100%;
+}
+.skeleton.text > span:last-child {
+  width: 46%;
+}
+.skeleton.cards {
+  grid-template-columns: repeat(auto-fill, 240px);
+  gap: var(--sp-4);
+}
+.skeleton.cards > span {
+  width: auto;
+  height: 96px;
+  border-radius: var(--radius-s);
+}
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
 .empty {
   display: grid;
   place-items: center;
