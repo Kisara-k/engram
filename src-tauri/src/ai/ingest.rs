@@ -4,10 +4,11 @@
 
 use crate::ai::provider::{self, ChatProvider};
 use crate::ai::readers::Section;
+use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
 use crate::index::{self, Index};
 use crate::markdown::{self, FmValue};
-use crate::notes::Workspace;
+use crate::notes::{Workspace, Written};
 use crate::vault;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -393,9 +394,11 @@ fn wikilinks(names: &[String]) -> String {
 }
 
 /// Writes the accepted part of a proposal. Every path is allocated before any link is rendered, so
-/// links always use final names; files created by a run that fails are moved to the trash.
+/// links always use final names. A run that fails moves the files it created to the trash and puts
+/// back the text of the notes it appended to.
 pub fn apply(
     ws: &mut Workspace,
+    ctx: &ChangeCtx,
     sections_text: &[Section],
     proposal: &Proposal,
     date: &str,
@@ -620,6 +623,7 @@ pub fn apply(
     }
 
     // 4. Write: new files first (refusing to clobber), then appends to existing notes, then the log.
+    let mut written: Vec<Written> = Vec::new();
     let mut created: Vec<String> = Vec::new();
     let mut report = ApplyReport {
         source: source_path.clone(),
@@ -627,23 +631,23 @@ pub fn apply(
     };
     let outcome = (|| -> Result<()> {
         for (path, content) in &creates {
-            ws.vault.create_new(path, content)?;
+            written.push(ws.new_file(ctx, path, content)?);
             created.push(path.clone());
         }
         if !text_block.is_empty() {
             if ws.vault.exists(&text_path) {
-                ws.append(&text_path, &text_block)?;
+                written.push(ws.append(ctx, &text_path, &text_block)?);
             } else {
                 let head = markdown::frontmatter(&[
                     ("type", FmValue::Scalar("source-text".into())),
                     ("source", FmValue::Scalar(format!("[[{source_link}]]"))),
                 ]);
-                ws.vault.create_new(&text_path, &format!("{head}Extracted text of [[{source_link}]]. Kept for reference and search.\n{text_block}"))?;
+                written.push(ws.new_file(ctx, &text_path, &format!("{head}Extracted text of [[{source_link}]]. Kept for reference and search.\n{text_block}"))?);
                 created.push(text_path.clone());
             }
         }
         if source_exists {
-            ws.append(&source_path, &source_block)?;
+            written.push(ws.append(ctx, &source_path, &source_block)?);
         } else {
             let mut head = markdown::frontmatter(&[
                 ("type", FmValue::Scalar("source".into())),
@@ -658,22 +662,19 @@ pub fn apply(
             if !text_block.is_empty() {
                 head.push_str(&format!("Full text: [[{text_stem}]]\n"));
             }
-            ws.vault
-                .create_new(&source_path, &format!("{head}{source_block}"))?;
+            written.push(ws.new_file(ctx, &source_path, &format!("{head}{source_block}"))?);
             created.push(source_path.clone());
         }
         for (path, ideas) in &existing_concepts {
             let content = ws.vault.read(path)?;
             let lines: Vec<String> = ideas.iter().map(|i| format!("- [[{i}]]")).collect();
-            ws.vault
-                .write(path, &append_under_heading(&content, "Ideas", &lines))?;
+            let text = append_under_heading(&content, "Ideas", &lines);
+            written.push(ws.replace_file(ctx, path, &text)?);
         }
         Ok(())
     })();
     if let Err(e) = outcome {
-        for path in &created {
-            let _ = ws.vault.trash(path);
-        }
+        ws.revert(written);
         return Err(AppError::new(
             e.kind,
             format!(
@@ -715,7 +716,7 @@ pub fn apply(
         report.ideas.len(),
         report.concepts_created.len()
     ));
-    ws.append("log.md", &entry)?;
+    ws.append(ctx, "log.md", &entry)?;
     Ok(report)
 }
 
@@ -734,6 +735,10 @@ mod tests {
 ], "concepts": [{"name": "Attention Residue", "definition": "The part of attention that stays on a previous task."}, {"name": "Cal Newport", "definition": "Author of Deep Work."}]}
 ```"#;
     const ANSWER_TWO: &str = r#"{"summary": "Rituals make depth a habit.", "ideas": [{"title": "Rituals remove the cost of starting", "body": "A fixed time and place means no willpower is spent on deciding.", "concepts": ["Deep Work"], "related": ["Attention residue lowers performance after a task switch"]}], "concepts": []}"#;
+
+    fn ctx() -> ChangeCtx {
+        ChangeCtx::user("test")
+    }
 
     fn doc() -> Vec<Section> {
         vec![
@@ -827,7 +832,7 @@ mod tests {
         // Nothing is written by extraction.
         assert_eq!(ws.index.len(), 4);
 
-        let report = apply(&mut ws, &doc(), &proposal, "2026-12-08").unwrap();
+        let report = apply(&mut ws, &ctx(), &doc(), &proposal, "2026-12-08").unwrap();
         assert_eq!(report.source, "Sources/Deep Work.md");
         assert_eq!(
             report.ideas,
@@ -909,7 +914,7 @@ mod tests {
             }],
             ..proposal.clone()
         };
-        apply(&mut ws, &doc(), &again, "2026-12-09").unwrap();
+        apply(&mut ws, &ctx(), &doc(), &again, "2026-12-09").unwrap();
         let source = ws.vault.read("Sources/Deep Work.md").unwrap();
         assert!(source.contains("## Chapter 1\n") && source.ends_with("## Chapter 4\nMore.\n"));
     }
@@ -946,9 +951,15 @@ mod tests {
             sections: vec![result],
         };
         assert_eq!(
-            apply(&mut ws, &[], &proposal, "2026-12-08")
-                .unwrap_err()
-                .kind,
+            apply(
+                &mut ws,
+                &ChangeCtx::user("test"),
+                &[],
+                &proposal,
+                "2026-12-08"
+            )
+            .unwrap_err()
+            .kind,
             "invalid"
         );
         assert_eq!(ws.index.len(), 0);

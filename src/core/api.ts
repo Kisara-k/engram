@@ -1,4 +1,4 @@
-// Typed client for the Rust core. Mirrors src-tauri/src/commands.rs; nothing else calls invoke.
+// Typed client for the Rust core. Mirrors src-tauri/src/commands/; nothing else calls invoke.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
@@ -166,6 +166,17 @@ export interface Suggestion {
   reason: string;
 }
 
+/** `source` is "app" for Engram's own writes and "disk" for changes seen by the file watcher. */
+export interface VaultChange {
+  paths: string[];
+  full: boolean;
+  source: "app" | "disk";
+}
+export interface SettingsChange {
+  fields: string[];
+  source: "app";
+}
+
 export const api = {
   start: () => invoke<AppInfo>("app_start"),
   vaultOpen: (path: string) => invoke<AppInfo>("vault_open", { path }),
@@ -204,6 +215,7 @@ export const api = {
     kind: string;
     guidance: string | null;
   }) => invoke<JobView>("ingest_start", { request }),
+  ingestGet: (jobId: string) => invoke<JobView>("ingest_get", { jobId }),
   ingestCancel: (jobId: string) => invoke<void>("ingest_cancel", { jobId }),
   ingestDiscard: (jobId: string) => invoke<void>("ingest_discard", { jobId }),
   ingestApply: (jobId: string, proposal: Proposal) =>
@@ -216,8 +228,10 @@ export const api = {
 };
 
 export const events = {
-  vaultChanged: (fn: (e: { paths: string[]; full: boolean }) => void): Promise<UnlistenFn> =>
-    listen<{ paths: string[]; full: boolean }>("vault-changed", (e) => fn(e.payload)),
+  vaultChanged: (fn: (e: VaultChange) => void): Promise<UnlistenFn> =>
+    listen<VaultChange>("vault-changed", (e) => fn(e.payload)),
+  settingsChanged: (fn: (e: SettingsChange) => void): Promise<UnlistenFn> =>
+    listen<SettingsChange>("settings-changed", (e) => fn(e.payload)),
   ingestProgress: (fn: (job: JobView) => void): Promise<UnlistenFn> =>
     listen<JobView>("ingest-progress", (e) => fn(e.payload)),
   askDelta: (fn: (e: { id: string; text: string }) => void): Promise<UnlistenFn> =>

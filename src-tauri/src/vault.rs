@@ -358,7 +358,7 @@ pub fn mtime_of(meta: &fs::Metadata) -> i64 {
 }
 
 /// Antivirus and sync tools hold files open for a moment; a sharing violation is retried briefly.
-fn retry(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+pub(crate) fn retry(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
     let mut last = Ok(());
     for attempt in 0..5 {
         last = op();

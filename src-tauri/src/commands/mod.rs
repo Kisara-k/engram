@@ -1,0 +1,30 @@
+//! Tauri commands and the event sink: with `lib.rs`, the only code that knows Tauri. A command
+//! converts its arguments and calls the engine.
+
+mod ask;
+mod health;
+mod ingest;
+mod notes;
+mod search;
+mod settings;
+mod vault;
+
+pub use ask::*;
+pub use health::*;
+pub use ingest::*;
+pub use notes::*;
+pub use search::*;
+pub use settings::*;
+pub use vault::*;
+
+use crate::engine::EventSink;
+use tauri::{AppHandle, Emitter};
+
+/// Sends the engine's events to the webview.
+pub struct WindowEvents(pub AppHandle);
+
+impl EventSink for WindowEvents {
+    fn emit(&self, name: &str, payload: serde_json::Value) {
+        let _ = self.0.emit(name, payload);
+    }
+}

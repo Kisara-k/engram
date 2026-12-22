@@ -1,14 +1,36 @@
-//! Note operations that touch both the files and the index. Callers hold the lock on both.
+//! Note and folder operations that touch both the files and the index. Callers hold the lock on
+//! both. This is the only module that writes to an open vault: each write is recorded in the
+//! `ChangeLog` before it happens, and noted so the UI can be told.
 
+use crate::changes::{Change, ChangeCtx, ChangeLog};
 use crate::error::{AppError, Result};
 use crate::index::{Index, NoteMeta, content_hash};
 use crate::markdown::{self, FmValue};
 use crate::vault::{self, Vault};
 use serde::Serialize;
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
 pub struct Workspace {
     pub vault: Vault,
     pub index: Index,
+    log: Arc<dyn ChangeLog>,
+    changed: Changed,
+}
+
+/// What has been written since it was last taken.
+#[derive(Debug, Default, PartialEq)]
+pub struct Changed {
+    pub paths: BTreeSet<String>,
+    /// True when folders changed, so note paths may have changed wholesale.
+    pub full: bool,
+}
+
+/// One successful file write, enough to take it back.
+pub struct Written {
+    path: String,
+    record: i64,
+    before: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -81,9 +103,97 @@ pub fn template(kind: &str, date: &str) -> String {
 }
 
 impl Workspace {
-    pub fn open(vault: Vault) -> Result<Workspace> {
+    pub fn open(vault: Vault, log: Arc<dyn ChangeLog>) -> Result<Workspace> {
         let index = Index::build(&vault)?;
-        Ok(Workspace { vault, index })
+        Ok(Workspace::with_index(vault, index, log))
+    }
+
+    fn with_index(vault: Vault, index: Index, log: Arc<dyn ChangeLog>) -> Workspace {
+        Workspace {
+            vault,
+            index,
+            log,
+            changed: Changed::default(),
+        }
+    }
+
+    pub fn take_changed(&mut self) -> Option<Changed> {
+        let changed = std::mem::take(&mut self.changed);
+        (changed != Changed::default()).then_some(changed)
+    }
+
+    /// Takes the record back when the write it announced failed.
+    fn commit<T>(&self, record: i64, outcome: Result<T>) -> Result<T> {
+        outcome.inspect_err(|_| self.log.retract(record))
+    }
+
+    fn record(
+        &self,
+        ctx: &ChangeCtx,
+        kind: &str,
+        id: &str,
+        before: Option<&str>,
+        after: Option<&str>,
+    ) -> Result<i64> {
+        self.log.record(
+            ctx,
+            &Change {
+                kind: kind.into(),
+                id: id.into(),
+                before: before.map(str::to_string),
+                after: after.map(str::to_string),
+            },
+        )
+    }
+
+    fn current(&self, rel: &str) -> Result<Option<String>> {
+        self.vault
+            .exists(rel)
+            .then(|| self.vault.read(rel))
+            .transpose()
+    }
+
+    /// Writes a file that must not exist yet. The index is left to the caller.
+    pub fn new_file(&mut self, ctx: &ChangeCtx, rel: &str, content: &str) -> Result<Written> {
+        // A file already there makes the write fail; the record still says what was found.
+        let found = self.current(rel).ok().flatten();
+        let record = self.record(ctx, "note", rel, found.as_deref(), Some(content))?;
+        self.commit(record, self.vault.create_new(rel, content))?;
+        self.changed.paths.insert(rel.to_string());
+        Ok(Written {
+            path: rel.to_string(),
+            record,
+            before: None,
+        })
+    }
+
+    /// Replaces a file's content, creating it when missing. The index is left to the caller.
+    pub fn replace_file(&mut self, ctx: &ChangeCtx, rel: &str, content: &str) -> Result<Written> {
+        let before = self.current(rel)?;
+        let record = self.record(ctx, "note", rel, before.as_deref(), Some(content))?;
+        self.commit(record, self.vault.write(rel, content))?;
+        self.changed.paths.insert(rel.to_string());
+        Ok(Written {
+            path: rel.to_string(),
+            record,
+            before,
+        })
+    }
+
+    /// Takes back writes of an operation that failed partway, newest first: created files go to
+    /// the trash, changed files get their previous text. A record stays when its file could not be
+    /// put back.
+    pub fn revert(&mut self, written: Vec<Written>) {
+        for write in written.into_iter().rev() {
+            let restored = match &write.before {
+                Some(before) => self.vault.write(&write.path, before),
+                None => self.vault.trash(&write.path).map(|_| ()),
+            };
+            if restored.is_ok() {
+                self.log.retract(write.record);
+            }
+            let _ = self.index.update_file(&self.vault, &write.path);
+        }
     }
 
     pub fn read(&self, rel: &str) -> Result<NoteDoc> {
@@ -101,7 +211,13 @@ impl Workspace {
     }
 
     /// Creates a note that must not exist. `folder` may be empty for the vault root.
-    pub fn create(&mut self, folder: &str, name: &str, content: &str) -> Result<String> {
+    pub fn create(
+        &mut self,
+        ctx: &ChangeCtx,
+        folder: &str,
+        name: &str,
+        content: &str,
+    ) -> Result<String> {
         let stem = vault::sanitize_name(name);
         let rel = if folder.trim().is_empty() {
             format!("{stem}.md")
@@ -112,13 +228,19 @@ impl Workspace {
         if self.index.contains_path_ci(&rel) {
             return Err(AppError::exists(format!("{rel} already exists.")));
         }
-        self.vault.create_new(&rel, content)?;
+        self.new_file(ctx, &rel, content)?;
         self.index.update_file(&self.vault, &rel)?;
         Ok(rel)
     }
 
     /// Saves the editor's text. Refused when the file changed on disk since `base_hash` was read.
-    pub fn save(&mut self, rel: &str, content: &str, base_hash: Option<&str>) -> Result<NoteDoc> {
+    pub fn save(
+        &mut self,
+        ctx: &ChangeCtx,
+        rel: &str,
+        content: &str,
+        base_hash: Option<&str>,
+    ) -> Result<NoteDoc> {
         let rel = note_path(rel)?;
         if let Some(base) = base_hash {
             let on_disk = self.vault.read(&rel)?;
@@ -128,31 +250,31 @@ impl Workspace {
                 )));
             }
         }
-        self.vault.write(&rel, content)?;
+        self.replace_file(ctx, &rel, content)?;
         self.index.update_file(&self.vault, &rel)?;
         self.read(&rel)
     }
 
     /// Appends text to a note, creating it when missing.
-    pub fn append(&mut self, rel: &str, text: &str) -> Result<()> {
+    pub fn append(&mut self, ctx: &ChangeCtx, rel: &str, text: &str) -> Result<Written> {
         let rel = note_path(rel)?;
-        if self.vault.exists(&rel) {
-            let mut content = self.vault.read(&rel)?;
-            if !content.ends_with('\n') {
-                content.push('\n');
+        let written = match self.current(&rel)? {
+            Some(mut content) => {
+                if !content.ends_with('\n') {
+                    content.push('\n');
+                }
+                content.push_str(text);
+                self.replace_file(ctx, &rel, &content)?
             }
-            content.push_str(text);
-            self.vault.write(&rel, &content)?;
-        } else {
-            self.vault.create_new(&rel, text)?;
-        }
+            None => self.new_file(ctx, &rel, text)?,
+        };
         self.index.update_file(&self.vault, &rel)?;
-        Ok(())
+        Ok(written)
     }
 
     /// Renames or moves a note and rewrites every link that pointed to it, keeping headings and
     /// aliases. Links are decided before the move, while they still resolve.
-    pub fn rename(&mut self, from: &str, to: &str) -> Result<RenameReport> {
+    pub fn rename(&mut self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<RenameReport> {
         let from = note_path(from)?;
         let to_folder = vault::folder_of(&vault::normalize_rel(to)?).to_string();
         let to_stem =
@@ -173,7 +295,9 @@ impl Workspace {
             return Err(AppError::exists(format!("{to} already exists.")));
         }
         let sources = self.index.linking_sources(&from);
-        self.vault.rename(&from, &to)?;
+        let record = self.log.record_move(ctx, "note", &from, &to)?;
+        self.commit(record, self.vault.rename(&from, &to))?;
+        self.changed.paths.extend([from.clone(), to.clone()]);
         self.index.remove(&from)?;
         self.index.update_file(&self.vault, &to)?;
 
@@ -200,7 +324,7 @@ impl Workspace {
                 (by_name || by_path).then(|| new_text.clone())
             });
             if let Some(text) = rewritten {
-                self.vault.write(&source, &text)?;
+                self.replace_file(ctx, &source, &text)?;
                 self.index.update_file(&self.vault, &source)?;
                 if source != to {
                     updated.push(source);
@@ -210,24 +334,53 @@ impl Workspace {
         Ok(RenameReport { path: to, updated })
     }
 
-    pub fn delete(&mut self, rel: &str) -> Result<String> {
+    pub fn delete(&mut self, ctx: &ChangeCtx, rel: &str) -> Result<String> {
         let rel = note_path(rel)?;
-        let trashed = self.vault.trash(&rel)?;
+        let before = self.current(&rel)?;
+        let record = self.record(ctx, "note", &rel, before.as_deref(), None)?;
+        let trashed = self.commit(record, self.vault.trash(&rel))?;
+        self.changed.paths.insert(rel.clone());
         self.index.remove(&rel)?;
         Ok(trashed)
     }
 
+    /// Creates a folder; nothing happens when it exists.
+    pub fn create_folder(&mut self, ctx: &ChangeCtx, rel: &str) -> Result<()> {
+        let rel = vault::normalize_rel(rel)?;
+        if self.vault.abs(&rel)?.is_dir() {
+            return Ok(());
+        }
+        let record = self.record(ctx, "folder", &rel, None, Some(""))?;
+        self.commit(record, self.vault.create_dir(&rel))?;
+        self.changed.full = true;
+        Ok(())
+    }
+
     /// Moves a folder. Links by note name keep resolving; the index is rebuilt.
-    pub fn rename_folder(&mut self, from: &str, to: &str) -> Result<()> {
-        self.vault.rename(from, to)?;
+    pub fn rename_folder(&mut self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<()> {
+        let from = vault::normalize_rel(from)?;
+        let to = vault::normalize_rel(to)?;
+        let record = self.log.record_move(ctx, "folder", &from, &to)?;
+        self.commit(record, self.vault.rename(&from, &to))?;
+        self.changed.full = true;
         self.index = Index::build(&self.vault)?;
         Ok(())
     }
 
-    pub fn daily(&mut self, date: &str) -> Result<String> {
+    /// Removes an empty folder.
+    pub fn delete_folder(&mut self, ctx: &ChangeCtx, rel: &str) -> Result<()> {
+        let rel = vault::normalize_rel(rel)?;
+        let before = self.vault.abs(&rel)?.is_dir().then_some("");
+        let record = self.record(ctx, "folder", &rel, before, None)?;
+        self.commit(record, self.vault.remove_empty_dir(&rel))?;
+        self.changed.full = true;
+        Ok(())
+    }
+
+    pub fn daily(&mut self, ctx: &ChangeCtx, date: &str) -> Result<String> {
         let rel = format!("Journal/{date}.md");
         if !self.vault.exists(&rel) {
-            self.vault.create_new(&rel, &template("journal", date))?;
+            self.new_file(ctx, &rel, &template("journal", date))?;
             self.index.update_file(&self.vault, &rel)?;
         }
         Ok(rel)
@@ -240,7 +393,8 @@ pub mod testing {
 
     pub fn workspace(notes: &[(&str, &str)]) -> (tempfile::TempDir, Workspace) {
         let (dir, vault, index) = crate::index::testing::fixture(notes);
-        (dir, Workspace { vault, index })
+        let log = Arc::new(crate::changes::NoLog::default());
+        (dir, Workspace::with_index(vault, index, log))
     }
 }
 
@@ -248,6 +402,10 @@ pub mod testing {
 mod tests {
     use super::testing::workspace;
     use super::*;
+
+    fn ctx() -> ChangeCtx {
+        ChangeCtx::user("test")
+    }
 
     #[test]
     fn rename_rewrites_links() {
@@ -259,7 +417,7 @@ mod tests {
             ("Sub/B.md", "---\naliases: [bee]\n---\nself [[B]]"),
             ("Other.md", "[[Unrelated]]"),
         ]);
-        let report = ws.rename("Sub/B.md", "Sub/C.md").unwrap();
+        let report = ws.rename(&ctx(), "Sub/B.md", "Sub/C.md").unwrap();
         assert_eq!(report.path, "Sub/C.md");
         assert_eq!(report.updated, vec!["A.md"]);
         assert_eq!(
@@ -279,17 +437,25 @@ mod tests {
             ("Taken.md", "keep"),
             ("Deep/Dir/Twin.md", "t"),
         ]);
-        assert_eq!(ws.rename("Old.md", "Taken.md").unwrap_err().kind, "exists");
+        assert_eq!(
+            ws.rename(&ctx(), "Old.md", "Taken.md").unwrap_err().kind,
+            "exists"
+        );
         assert_eq!(ws.vault.read("Taken.md").unwrap(), "keep");
         // Moving next to nothing but sharing a name with a shallower note: the link gets a path.
-        ws.create("", "Twin", "root twin").unwrap();
+        ws.create(&ctx(), "", "Twin", "root twin").unwrap();
         ws.vault.write("A.md", "[[Deep/Dir/Twin]]").unwrap();
         ws.index.update_file(&ws.vault, "A.md").unwrap();
-        let report = ws.rename("Deep/Dir/Twin.md", "Deep/Twin.md").unwrap();
+        let report = ws
+            .rename(&ctx(), "Deep/Dir/Twin.md", "Deep/Twin.md")
+            .unwrap();
         assert_eq!(report.updated, vec!["A.md"]);
         assert_eq!(ws.vault.read("A.md").unwrap(), "[[Deep/Twin]]");
         // Case-only rename.
-        assert_eq!(ws.rename("Old.md", "old.md").unwrap().path, "old.md");
+        assert_eq!(
+            ws.rename(&ctx(), "Old.md", "old.md").unwrap().path,
+            "old.md"
+        );
         assert_eq!(ws.index.resolve("Old", "A.md").as_deref(), Some("old.md"));
     }
 
@@ -297,12 +463,14 @@ mod tests {
     fn save_detects_outside_change() {
         let (_d, mut ws) = workspace(&[("A.md", "one")]);
         let doc = ws.read("A.md").unwrap();
-        let saved = ws.save("A.md", "two", Some(&doc.hash)).unwrap();
+        let saved = ws.save(&ctx(), "A.md", "two", Some(&doc.hash)).unwrap();
         std::fs::write(ws.vault.abs("A.md").unwrap(), "changed by Obsidian").unwrap();
-        let err = ws.save("A.md", "three", Some(&saved.hash)).unwrap_err();
+        let err = ws
+            .save(&ctx(), "A.md", "three", Some(&saved.hash))
+            .unwrap_err();
         assert_eq!(err.kind, "conflict");
         assert_eq!(ws.vault.read("A.md").unwrap(), "changed by Obsidian");
-        ws.save("A.md", "three", None).unwrap();
+        ws.save(&ctx(), "A.md", "three", None).unwrap();
         assert_eq!(ws.vault.read("A.md").unwrap(), "three");
     }
 
@@ -310,19 +478,32 @@ mod tests {
     fn create_delete_daily() {
         let (_d, mut ws) = workspace(&[]);
         let path = ws
-            .create("Ideas", "What is: flow?", &template("idea", "2026-12-08"))
+            .create(
+                &ctx(),
+                "Ideas",
+                "What is: flow?",
+                &template("idea", "2026-12-08"),
+            )
             .unwrap();
         assert_eq!(path, "Ideas/What is flow.md");
         assert_eq!(ws.index.meta(&path).unwrap().kind, "idea");
         assert_eq!(
-            ws.create("ideas", "what is flow", "").unwrap_err().kind,
+            ws.create(&ctx(), "ideas", "what is flow", "")
+                .unwrap_err()
+                .kind,
             "exists"
         );
-        assert!(ws.create("../out", "x", "").is_err());
-        assert_eq!(ws.delete(&path).unwrap(), ".trash/What is flow.md");
+        assert!(ws.create(&ctx(), "../out", "x", "").is_err());
+        assert_eq!(ws.delete(&ctx(), &path).unwrap(), ".trash/What is flow.md");
         assert!(ws.index.meta(&path).is_none());
-        assert_eq!(ws.daily("2026-12-08").unwrap(), "Journal/2026-12-08.md");
-        assert_eq!(ws.daily("2026-12-08").unwrap(), "Journal/2026-12-08.md");
+        assert_eq!(
+            ws.daily(&ctx(), "2026-12-08").unwrap(),
+            "Journal/2026-12-08.md"
+        );
+        assert_eq!(
+            ws.daily(&ctx(), "2026-12-08").unwrap(),
+            "Journal/2026-12-08.md"
+        );
         assert_eq!(
             ws.index.meta("Journal/2026-12-08.md").unwrap().kind,
             "journal"

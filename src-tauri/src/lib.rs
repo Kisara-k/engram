@@ -1,7 +1,9 @@
 //! Engram: a second-brain desktop app over a plain Markdown vault. See docs/ARCHITECTURE.md.
 
 mod ai;
+mod changes;
 mod commands;
+mod engine;
 mod error;
 mod index;
 mod markdown;
@@ -10,13 +12,28 @@ mod settings;
 mod vault;
 mod watch;
 
+use std::sync::Arc;
 use tauri::Manager;
+
+/// Starts without showing the window, for a launch made on the user's behalf.
+const BACKGROUND: &str = "--background";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    if std::env::args_os().any(|arg| arg == BACKGROUND) {
+        for window in &mut context.config_mut().app.windows {
+            window.visible = false;
+            window.focus = false;
+        }
+    }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if args.iter().any(|arg| arg == BACKGROUND) {
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
@@ -26,7 +43,9 @@ pub fn run() {
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let identifier = app.config().identifier.clone();
-            app.manage(commands::AppState::new(config_dir, &identifier));
+            let events = Arc::new(commands::WindowEvents(app.handle().clone()));
+            let log = Arc::new(changes::NoLog::default());
+            app.manage(engine::Engine::new(config_dir, &identifier, events, log));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -64,6 +83,6 @@ pub fn run() {
             commands::suggest_connections,
             commands::supported_sources,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

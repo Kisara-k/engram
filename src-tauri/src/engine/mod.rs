@@ -1,0 +1,145 @@
+//! The application below its callers: the open vault, the settings and the running jobs, with every
+//! operation as a plain method. The UI's commands, the assistant's tools and the connection for
+//! another application all call these. Knows nothing of Tauri; events leave through `EventSink`.
+//! No lock is ever held across an await.
+//!
+//! Every method that writes takes a `ChangeCtx` saying who asked.
+
+mod ask;
+mod ingest;
+mod notes;
+mod query;
+mod settings;
+#[cfg(test)]
+mod tests;
+mod vault;
+
+pub use ingest::{DocOutline, IngestRequest, JobView};
+pub use notes::Listing;
+pub use settings::SettingsPatch;
+pub use vault::AppInfo;
+
+use crate::ai::readers::SourceDoc;
+use crate::changes::ChangeLog;
+use crate::error::{AppError, Result};
+use crate::notes::{Changed, Workspace};
+use crate::settings::Settings;
+use crate::watch::VaultWatcher;
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use tokio_util::sync::CancellationToken;
+
+/// Where events go. `emit` may be called while a lock is held, so it must not call back into the
+/// engine.
+pub trait EventSink: Send + Sync {
+    fn emit(&self, name: &str, payload: Value);
+}
+
+/// A handle; clones share one state.
+#[derive(Clone)]
+pub struct Engine {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    config_dir: PathBuf,
+    key_service: String,
+    events: Arc<dyn EventSink>,
+    log: Arc<dyn ChangeLog>,
+    /// None until the file has been read without error.
+    settings: Mutex<Option<Settings>>,
+    workspace: Mutex<Option<Workspace>>,
+    watcher: Mutex<Option<VaultWatcher>>,
+    docs: Mutex<HashMap<String, SourceDoc>>,
+    jobs: Mutex<HashMap<String, ingest::Job>>,
+    asks: Mutex<HashMap<String, CancellationToken>>,
+    counter: AtomicU64,
+}
+
+/// The `vault-changed` payload.
+#[derive(Serialize)]
+struct VaultChanged {
+    paths: Vec<String>,
+    /// True when the whole vault was rescanned (folders moved, or events were lost).
+    full: bool,
+    /// "app" for the engine's own writes, "disk" for the file watcher.
+    source: &'static str,
+}
+
+impl Engine {
+    pub fn new(
+        config_dir: PathBuf,
+        identifier: &str,
+        events: Arc<dyn EventSink>,
+        log: Arc<dyn ChangeLog>,
+    ) -> Engine {
+        Engine {
+            inner: Arc::new(Inner {
+                config_dir,
+                key_service: identifier.replace("studio.engram.desktop", "engram"),
+                events,
+                log,
+                settings: Mutex::default(),
+                workspace: Mutex::default(),
+                watcher: Mutex::default(),
+                docs: Mutex::default(),
+                jobs: Mutex::default(),
+                asks: Mutex::default(),
+                counter: AtomicU64::new(1),
+            }),
+        }
+    }
+
+    fn next_id(&self, prefix: &str) -> String {
+        format!(
+            "{prefix}{}",
+            self.inner.counter.fetch_add(1, Ordering::Relaxed)
+        )
+    }
+
+    fn emit(&self, name: &str, payload: impl Serialize) {
+        if let Ok(value) = serde_json::to_value(payload) {
+            self.inner.events.emit(name, value);
+        }
+    }
+
+    fn with_ws<T>(&self, f: impl FnOnce(&mut Workspace) -> Result<T>) -> Result<T> {
+        let mut guard = self.inner.workspace.lock().unwrap();
+        f(guard.as_mut().ok_or_else(AppError::no_vault)?)
+    }
+
+    /// Runs an operation that may write, then tells listeners what it wrote, also when it failed
+    /// partway.
+    fn write<T>(&self, f: impl FnOnce(&mut Workspace) -> Result<T>) -> Result<T> {
+        self.write_reporting(f, |_| {})
+    }
+
+    fn write_reporting<T>(
+        &self,
+        f: impl FnOnce(&mut Workspace) -> Result<T>,
+        adjust: impl FnOnce(&mut Changed),
+    ) -> Result<T> {
+        let (outcome, changed) = {
+            let mut guard = self.inner.workspace.lock().unwrap();
+            let ws = guard.as_mut().ok_or_else(AppError::no_vault)?;
+            let outcome = f(ws);
+            (outcome, ws.take_changed())
+        };
+        if let Some(mut changed) = changed {
+            adjust(&mut changed);
+            self.emit(
+                "vault-changed",
+                VaultChanged {
+                    paths: changed.paths.into_iter().collect(),
+                    full: changed.full,
+                    source: "app",
+                },
+            );
+        }
+        outcome
+    }
+}

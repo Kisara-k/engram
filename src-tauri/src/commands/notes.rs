@@ -1,0 +1,82 @@
+use crate::changes::ChangeCtx;
+use crate::engine::{Engine, Listing};
+use crate::error::Result;
+use crate::notes::{NoteDoc, RenameReport};
+use tauri::State;
+
+#[tauri::command]
+pub fn notes_list(engine: State<'_, Engine>) -> Result<Listing> {
+    engine.notes_list()
+}
+
+#[tauri::command]
+pub fn note_read(engine: State<'_, Engine>, path: String) -> Result<NoteDoc> {
+    engine.note_read(&path)
+}
+
+#[tauri::command]
+pub fn note_save(
+    engine: State<'_, Engine>,
+    path: String,
+    content: String,
+    base_hash: Option<String>,
+) -> Result<NoteDoc> {
+    engine.note_save(
+        &ChangeCtx::user("Save note"),
+        &path,
+        &content,
+        base_hash.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn note_create(
+    engine: State<'_, Engine>,
+    folder: String,
+    name: String,
+    template: Option<String>,
+    content: Option<String>,
+) -> Result<String> {
+    engine.note_create(
+        &ChangeCtx::user("Create note"),
+        &folder,
+        &name,
+        template.as_deref(),
+        content,
+    )
+}
+
+#[tauri::command]
+pub fn note_rename(engine: State<'_, Engine>, from: String, to: String) -> Result<RenameReport> {
+    engine.note_rename(&ChangeCtx::user("Rename note"), &from, &to)
+}
+
+#[tauri::command]
+pub fn note_delete(engine: State<'_, Engine>, path: String) -> Result<String> {
+    engine.note_delete(&ChangeCtx::user("Delete note"), &path)
+}
+
+#[tauri::command]
+pub fn note_append(engine: State<'_, Engine>, path: String, text: String) -> Result<()> {
+    engine.note_append(&ChangeCtx::user("Add to note"), &path, &text)
+}
+
+#[tauri::command]
+pub fn folder_create(engine: State<'_, Engine>, path: String) -> Result<()> {
+    engine.folder_create(&ChangeCtx::user("Create folder"), &path)
+}
+
+#[tauri::command]
+pub fn folder_rename(engine: State<'_, Engine>, from: String, to: String) -> Result<()> {
+    engine.folder_rename(&ChangeCtx::user("Rename folder"), &from, &to)
+}
+
+#[tauri::command]
+pub fn folder_delete(engine: State<'_, Engine>, path: String) -> Result<()> {
+    engine.folder_delete(&ChangeCtx::user("Delete folder"), &path)
+}
+
+#[tauri::command]
+pub fn daily_note(engine: State<'_, Engine>) -> Result<String> {
+    engine.daily_note(&ChangeCtx::user("Open today's note"))
+}
