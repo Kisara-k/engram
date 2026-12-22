@@ -1,0 +1,3 @@
+# Byte for byte on every checkout: tests read these files with include_str!.
+* text eol=lf
+*.png binary

@@ -1,0 +1,43 @@
+filters:
+  and:
+    - file.hasTag("book")
+    - not:
+        - file.inFolder("Templates")
+properties:
+  file.name:
+    displayName: Title
+  status:
+    displayName: Status
+views:
+  - type: table
+    name: By status
+    filters:
+      or:
+        - rating >= 3
+        - status == "wishlist"
+        - finished > "2026-01-01"
+    order:
+      - file.name
+      - author
+      - status
+      - rating
+      - finished
+      - owned
+    sort:
+      - property: rating
+        direction: DESC
+      - property: file.name
+        direction: ASC
+    groupBy:
+      property: status
+      direction: ASC
+    columnSize:
+      file.name: 240
+      rating: 80
+  - type: cards
+    name: Shelf
+    limit: 12
+    order:
+      - file.name
+      - author
+      - status
