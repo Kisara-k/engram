@@ -3,6 +3,7 @@
 mod ai;
 mod assets;
 mod changes;
+mod collections;
 mod commands;
 mod engine;
 mod error;

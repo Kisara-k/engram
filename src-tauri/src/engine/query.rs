@@ -1,6 +1,7 @@
 //! Read-only questions to the index: search, connections, graph, health and links.
 
 use super::Engine;
+use crate::collections::{self, CollectionResult, CollectionSpec};
 use crate::error::{AppError, Result};
 use crate::index::{Connections, Graph, Health, PropInfo, SearchHit, Section, TagNode};
 use crate::knowledge::{self, PageContext, TopicItems};
@@ -53,6 +54,11 @@ impl Engine {
 
     pub fn topic_items(&self, topic: &str) -> Result<Vec<TopicItems>> {
         self.with_ws(|ws| Ok(knowledge::topic_items(&ws.index, topic)))
+    }
+
+    /// The items of a kind or a topic with their cells, as the query asks.
+    pub fn collection_query(&self, spec: &CollectionSpec) -> Result<CollectionResult> {
+        self.with_ws(|ws| collections::query(&ws.index, spec))
     }
 
     pub fn resolve_link(&self, target: &str, from: &str) -> Result<Option<String>> {
