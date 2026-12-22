@@ -2,6 +2,7 @@
 //! Retrieval is full-text search over the index; the model only sees the retrieved notes.
 
 use crate::ai::model::{self, Model};
+use crate::ai::source::without_connections_heading;
 use crate::error::{AppError, Result};
 use crate::index::{self, Index};
 use crate::markdown;
@@ -169,7 +170,7 @@ pub fn question_note(question: &str, answer: &str, used: &[String], date: &str) 
     }
     note.push_str(&format!(
         "## Answer\n\n{}\n\n## Notes used\n\n",
-        answer.trim()
+        without_connections_heading(answer.trim())
     ));
     for name in used {
         note.push_str(&format!("- [[{name}]]\n"));
@@ -300,6 +301,18 @@ mod tests {
                 && request.ends_with("Question: How do I improve retention?")
         );
         assert!(retrieve(&ws, "zebra crossing", 6).is_empty());
+    }
+
+    #[test]
+    fn ask_an_answer_cannot_write_connections() {
+        let note = question_note(
+            "Why?",
+            "Because.\n\n## Connections\n- Supports: [[A]] (strong)",
+            &[],
+            "2026-12-22",
+        );
+        assert!(note.contains("\n**Connections**\n- Supports: [[A]] (strong)\n"));
+        assert!(crate::markdown::ties(&note).is_empty());
     }
 
     #[test]

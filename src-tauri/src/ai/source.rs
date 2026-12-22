@@ -950,14 +950,40 @@ fn newline_of(content: &str) -> &'static str {
     }
 }
 
+/// Where `heading` stands, read as the index reads headings: a tag or a line of a code block is
+/// not one, so nothing is written under it.
 fn heading_at(lines: &[String], heading: &str) -> Option<usize> {
-    lines.iter().position(|l| {
-        let t = l.trim();
-        t.starts_with('#')
-            && t.trim_start_matches('#')
-                .trim()
-                .eq_ignore_ascii_case(heading)
-    })
+    markdown::parse(&lines.join("\n"))
+        .headings
+        .into_iter()
+        .find(|h| h.text.eq_ignore_ascii_case(heading))
+        .map(|h| h.line - 1)
+}
+
+/// Text a model wrote, made safe to put in a note: a heading `Connections` of its own would have
+/// its list read as the note's connections, so it is written in bold instead.
+pub fn without_connections_heading(text: &str) -> String {
+    // The empty first line keeps a leading `---` from being read as frontmatter.
+    let headings: HashSet<usize> = markdown::parse(&format!("\n{text}"))
+        .headings
+        .into_iter()
+        .filter(|h| h.text.eq_ignore_ascii_case("connections"))
+        .map(|h| h.line - 2)
+        .collect();
+    if headings.is_empty() {
+        return text.to_string();
+    }
+    text.split('\n')
+        .enumerate()
+        .map(|(i, line)| {
+            if headings.contains(&i) {
+                "**Connections**"
+            } else {
+                line
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Inserts lines at the end of the section under `## heading`, adding the heading when missing. A
@@ -1057,7 +1083,7 @@ fn bullets(items: &[String]) -> String {
 
 /// The explanation, quote, examples and action steps of an idea, headings at `level`.
 fn idea_text(idea: &ReviewIdea, level: &str) -> String {
-    let mut text = format!("{}\n", idea.body.trim());
+    let mut text = format!("{}\n", without_connections_heading(idea.body.trim()));
     if let Some(quote) = idea
         .quote
         .as_deref()
@@ -1360,7 +1386,8 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
                 root
             }
             Some(path) => {
-                let text = format!("\n## {}\n\n{}", idea.title.trim(), idea_text(idea, "###"));
+                let title = without_connections_heading(&format!("## {}", idea.title.trim()));
+                let text = format!("\n{title}\n\n{}", idea_text(idea, "###"));
                 let root = w.append(path, &text, "Add to note", None)?;
                 // Under the note's own heading, where a connection is read as one.
                 for line in connections(i) {
@@ -1384,7 +1411,7 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         if let Some(concept) = review.concepts.iter().find(|c| {
             vault::sanitize_name(&c.name).eq_ignore_ascii_case(name) && !c.definition.is_empty()
         }) {
-            text.push_str(&concept.definition);
+            text.push_str(&without_connections_heading(&concept.definition));
             text.push_str("\n\n");
         }
         text.push_str("## Ideas\n\n");
@@ -1423,7 +1450,8 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         }
         if !section.summary.trim().is_empty() {
             let heading = unique(&section.title, &mut headings);
-            source_block.push_str(&format!("\n## {heading}\n\n{}\n", section.summary.trim()));
+            let summary = without_connections_heading(section.summary.trim());
+            source_block.push_str(&format!("\n## {heading}\n\n{summary}\n"));
         }
         if let Some((_, text)) = doc.sections.iter().find(|(t, _)| *t == section.title) {
             text_block.push_str(&format!("\n## {}\n\n{}\n", section.title, text.trim()));
@@ -1631,6 +1659,44 @@ mod tests {
                 vec!["Answer".into(), "Notes used".into()]
             )
         );
+    }
+
+    #[test]
+    fn source_model_text_cannot_write_connections() {
+        let written = without_connections_heading(
+            "Text\n\n## Connections ##\n- Supports: [[A]] (strong)\n### connections ^x\n\n```\n## Connections\n```\nConnections matter.",
+        );
+        assert_eq!(
+            written,
+            "Text\n\n**Connections**\n- Supports: [[A]] (strong)\n**Connections**\n\n```\n## Connections\n```\nConnections matter."
+        );
+        assert!(markdown::ties(&written).is_empty());
+        assert_eq!(
+            without_connections_heading("---\n## Connections\n---"),
+            "---\n**Connections**\n---"
+        );
+    }
+
+    #[test]
+    fn source_connection_lines_of_an_added_idea_are_read_back() {
+        let added = "\n## Naps\n\nNaps help.\n";
+        let line = "- Supports: [[Sleep]] (strong)".to_string();
+        for before in [
+            "Text\n",
+            "Text\n\n## Connections\n\n- Source: [[S]]\n",
+            "Text #memory\n#connections\n",
+            "Text\n\n```\n## Connections\n```\n",
+        ] {
+            let note = append_under_heading(
+                &format!("{before}{added}"),
+                "Connections",
+                std::slice::from_ref(&line),
+            );
+            assert!(
+                markdown::ties(&note).iter().any(|t| t.target == "Sleep"),
+                "{note}"
+            );
+        }
     }
 
     #[test]
