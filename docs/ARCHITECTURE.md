@@ -90,7 +90,7 @@ Types are navigation aids read from frontmatter; a note without one is `note`. N
 ## Interfaces
 | Interface | Provider | Consumers | Contract (where defined) | Stability |
 |---|---|---|---|---|
-| Tauri commands and events | `commands`, `link` | UI core | `src/core/api.ts` mirrors `src-tauri/src/commands/*.rs` and the handler list in `lib.rs`; serde types in each module | draft |
+| Tauri commands and events | `commands`, `link` | UI core | `src/core/api/` mirrors `src-tauri/src/commands/*.rs` and the handler list in `lib.rs`; serde types in each module | draft |
 | `Model` | `ai::model` | `ai::assistant`, `ai::source`, `ai::ask`, `engine` | trait in `model.rs`; behaviour in the library's `docs/INTERFACES.md` section 2 | draft |
 | `ChangeLog` | `changes` | `notes`, `engine` | trait in `changes.rs`; journal behaviour in INTERFACES.md section 3 | draft |
 | The nine functions | `link` | Franziska | INTERFACES.md section 4.4 (names and arguments frozen); what Engram offers under them is listed by `describe` | frozen by the library |

@@ -24,7 +24,7 @@ From the repository root; each must work on a clean checkout.
 - Done means the check ran; report command and result. Label claims verified, reported, proposed or unknown.
 - Commit locally without asking. With a remote, push finished, verified work (ordinary pushes only); force, delete or mirror pushes need approval.
 - Record decisions in `docs/history/`. Update `docs/HANDOFF.md` before stopping; on resuming, read it and confirm `git status`.
-- Never type a real provider key (`docs/security.md`). `src/core/api.ts` mirrors `src-tauri/src/commands.rs`; change both together.
+- Never type a real provider key (`docs/security.md`). `src/core/api/` mirrors `src-tauri/src/commands/`; change both together.
 
 ## Read on demand
 - `docs/README.md` maps every document, including the plan.
