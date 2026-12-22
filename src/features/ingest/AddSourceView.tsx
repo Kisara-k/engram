@@ -40,7 +40,6 @@ export function AddSourceView() {
     let live = true;
     void getCurrentWebview()
       .onDragDropEvent((event) => {
-        if (useStore.getState().view !== "ingest") return;
         if (event.payload.type === "over") setOver(true);
         else if (event.payload.type === "leave") setOver(false);
         else if (event.payload.type === "drop") {
@@ -67,12 +66,12 @@ export function AddSourceView() {
   const submit = async () => {
     setBusy(true);
     try {
-      await useStore.getState().flush?.();
+      await useStore.getState().flushAll();
       const file = draft.file ?? (await api.attachText(draft.title, draft.text));
       await api.requestSubmit(draft.instruction.trim(), [file]);
       useDraft.setState(initial);
       await loadRequests();
-      go("assistant");
+      await go({ at: "assistant" });
     } catch (e) {
       fail(e);
     }

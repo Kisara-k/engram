@@ -1,11 +1,11 @@
-// Vault health: figures for the vault and lists of what needs attention (links to notes that do
+// Health: figures and lists of what needs attention (links to notes that do
 // not exist, notes nothing links to, empty notes, notes without tags).
-import { FilePlus2, HeartPulse } from "lucide-react";
+import { FilePlus2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { api, type Health, type NoteMeta } from "../../core/api";
 import { useStore } from "../../core/store";
 import { relativeTime } from "../../core/text";
-import { Empty, KindDot } from "../../design/ui";
+import { EmptyState, KindDot } from "../../design/ui";
 import "./health.css";
 
 const LIMIT = 40;
@@ -33,10 +33,9 @@ function NoteRows(props: { notes: NoteMeta[] }) {
       {props.notes.slice(0, LIMIT).map((n) => (
         <div key={n.path} className="list-row">
           <KindDot kind={n.kind} />
-          <button type="button" className="link grow" onClick={() => open(n.path)}>
+          <button type="button" className="link grow" onClick={() => void open(n.path)}>
             {n.name}
           </button>
-          <span className="count">{n.folder || "vault root"}</span>
           <span className="count">{relativeTime(n.mtime)}</span>
         </div>
       ))}
@@ -59,12 +58,12 @@ export function HealthView() {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Vault health">
+      <section className="panel glass" aria-label="Health">
         <div className="page">
           <div className="page-inner">
             <div className="page-head">
-              <h2>Vault health</h2>
-              <p>What the vault holds, and the loose ends worth tidying so ideas stay connected.</p>
+              <h2>Health</h2>
+              <p>What your second brain holds, and the loose ends worth tidying so ideas stay connected.</p>
             </div>
             <div className="tiles">
               <div className="tile">
@@ -87,9 +86,9 @@ export function HealthView() {
 
             {clean && (
               <div className="card">
-                <Empty icon={<HeartPulse aria-hidden />} title="Nothing needs attention">
-                  <p>Every link leads somewhere and every note is connected.</p>
-                </Empty>
+                <EmptyState>
+                  Nothing needs attention: every link leads somewhere and every note is connected.
+                </EmptyState>
               </div>
             )}
 
@@ -107,7 +106,11 @@ export function HealthView() {
                     {u.sources.slice(0, 3).map((s, i) => (
                       <span key={`${s.path}:${i}`}>
                         {i > 0 && <span className="count">, </span>}
-                        <button type="button" className="link health-inline" onClick={() => open(s.path)}>
+                        <button
+                          type="button"
+                          className="link health-inline"
+                          onClick={() => void open(s.path)}
+                        >
                           {s.name}
                         </button>
                       </span>
@@ -141,7 +144,7 @@ export function HealthView() {
             <Group
               title="Notes without tags"
               count={health.untagged.length}
-              hint="Tags are optional. They help when filtering the note list and the graph."
+              hint="Tags are optional. They group notes into topics."
             >
               <NoteRows notes={health.untagged} />
             </Group>

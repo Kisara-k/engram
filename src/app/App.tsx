@@ -1,30 +1,49 @@
-// The shell: window chrome, the current view, overlays and global shortcuts.
-import { type CSSProperties, useEffect, useState } from "react";
+// The shell: window chrome, the rail, the routed view, overlays and global shortcuts.
+import { type CSSProperties, useEffect } from "react";
 import { api, events, subscribe } from "../core/api";
 import { useStore } from "../core/store";
-import { AssistantView } from "../features/assistant/AssistantView";
-import { GraphView } from "../features/graph/GraphView";
-import { HealthView } from "../features/health/HealthView";
-import { HistoryView } from "../features/history/HistoryView";
-import { AddSourceView } from "../features/ingest/AddSourceView";
-import { NotesView } from "../features/notes/NotesView";
-import { NewNoteDialog } from "../features/notes/Sidebar";
-import { ReviewView } from "../features/review/ReviewView";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
+import { FirstRun } from "./FirstRun";
+import { NewNote } from "./NewNote";
 import { Palette } from "./Palette";
+import { Rail } from "./Rail";
+import { Stage } from "./Stage";
 import { Toasts } from "./Toasts";
 import { TopBar } from "./TopBar";
-import { Welcome } from "./Welcome";
+
+/** Below this width the rail shows icons only and the right panel lies over the content; the same
+ * number as the media queries of shell.css. */
+const WIDE_FROM = 1100;
+const NARROW = `(max-width: ${WIDE_FROM - 1}px)`;
+
+/** The shortcuts that work everywhere once the second brain is open. */
+export function shortcut(e: KeyboardEvent): void {
+  const s = useStore.getState();
+  if (!s.info?.brain) return;
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  if (mod && e.altKey && !e.shiftKey && (key === "arrowleft" || key === "arrowright")) {
+    s.togglePanel(key === "arrowleft" ? "rail" : "right");
+  } else if (mod && !e.shiftKey && !e.altKey && key === "k") {
+    s.set({ paletteOpen: !s.paletteOpen });
+  } else if (mod && !e.shiftKey && !e.altKey && key === "n") {
+    s.set({ newNoteOpen: true });
+  } else if (mod && !e.shiftKey && !e.altKey && key === "d") {
+    void s.openJournal();
+  } else if (!mod && e.altKey && key === "arrowleft") {
+    void s.back();
+  } else return;
+  e.preventDefault();
+}
 
 export function App() {
   const info = useStore((s) => s.info);
   const booted = useStore((s) => s.booted);
-  const view = useStore((s) => s.view);
+  const rail = useStore((s) => s.panels.rail);
   const paletteOpen = useStore((s) => s.paletteOpen);
   const settingsOpen = useStore((s) => s.settingsOpen);
-  const folders = useStore((s) => s.listing.folders);
-  const [creating, setCreating] = useState(false);
-  const hasVault = Boolean(info?.vault);
+  const newNoteOpen = useStore((s) => s.newNoteOpen);
+  const ready = Boolean(info?.brain);
 
   useEffect(() => {
     void useStore.getState().boot();
@@ -40,12 +59,12 @@ export function App() {
       subscribe(
         events.openInApp((e) => {
           const s = useStore.getState();
-          if (e.what === "note" && e.path) s.open(e.path);
-          else if (e.what === "history") s.go("history");
+          if (e.what === "note" && e.path) void s.open(e.path);
+          else if (e.what === "history") void s.go({ at: "history" });
           else if (e.what === "settings") s.set({ settingsOpen: true });
-          else if (e.what === "request") s.go("assistant");
+          else if (e.what === "request") void s.go({ at: "assistant" });
           else if (e.what === "review" && e.path && Number.isFinite(Number(e.path)))
-            s.openReview(Number(e.path));
+            void s.openReview(Number(e.path));
         }),
       ),
     ];
@@ -53,33 +72,24 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const s = useStore.getState();
-      if (!s.info?.vault) return;
-      const mod = e.ctrlKey || e.metaKey;
-      const key = e.key.toLowerCase();
-      if (mod && !e.shiftKey && !e.altKey && key === "k") {
-        e.preventDefault();
-        s.set({ paletteOpen: !s.paletteOpen });
-      } else if (mod && !e.shiftKey && !e.altKey && key === "n") {
-        e.preventDefault();
-        setCreating(true);
-      } else if (mod && !e.shiftKey && !e.altKey && key === "d") {
-        e.preventDefault();
-        api
-          .daily()
-          .then(async (path) => {
-            await s.refresh();
-            s.open(path);
-          })
-          .catch(s.fail);
-      } else if (e.altKey && e.key === "ArrowLeft") {
-        e.preventDefault();
-        s.back();
-      }
+    const media = window.matchMedia(NARROW);
+    const sync = () => useStore.getState().setNarrow(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    // Ahead of the editor, which has its own meaning for some arrow keys.
+    const panels = (e: KeyboardEvent) => {
+      if (e.altKey && (e.ctrlKey || e.metaKey) && e.key.startsWith("Arrow")) shortcut(e);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const others = (e: KeyboardEvent) => {
+      if (!(e.altKey && (e.ctrlKey || e.metaKey))) shortcut(e);
+    };
+    window.addEventListener("keydown", panels, true);
+    window.addEventListener("keydown", others);
+    return () => {
+      media.removeEventListener("change", sync);
+      window.removeEventListener("keydown", panels, true);
+      window.removeEventListener("keydown", others);
+    };
   }, []);
 
   const look = info?.settings.appearance;
@@ -90,30 +100,18 @@ export function App() {
   return (
     <div className="workspace" style={style} data-solid={look?.solid ? "true" : undefined}>
       <TopBar />
-      {!booted ? (
+      {!booted || !info ? (
         <div className="main single" />
-      ) : !hasVault ? (
-        <Welcome />
+      ) : !ready ? (
+        <FirstRun />
       ) : (
-        <>
-          <NotesView hidden={view !== "notes"} />
-          {view === "graph" && <GraphView />}
-          {view === "ingest" && <AddSourceView />}
-          {view === "review" && <ReviewView />}
-          {view === "assistant" && <AssistantView />}
-          {view === "health" && <HealthView />}
-          {view === "history" && <HistoryView />}
-        </>
+        <div className="shell">
+          {rail && <Rail />}
+          <Stage />
+        </div>
       )}
-      {hasVault && paletteOpen && <Palette />}
-      {hasVault && creating && (
-        <NewNoteDialog
-          folder=""
-          folders={folders}
-          onCreate={useStore.getState().createNote}
-          onClose={() => setCreating(false)}
-        />
-      )}
+      {ready && paletteOpen && <Palette />}
+      {ready && newNoteOpen && <NewNote />}
       {info && settingsOpen && <SettingsDialog />}
       <Toasts />
     </div>

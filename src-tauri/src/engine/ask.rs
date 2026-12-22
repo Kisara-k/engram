@@ -60,7 +60,6 @@ impl Engine {
     /// Keeps an answer as a question note in `Questions/`, marked answered, as one request in the
     /// history. `used` are the paths of the notes the answer drew on. A note of the same name is
     /// left alone and the new one gets a number. Returns the new note's path.
-    #[allow(dead_code)] // The command that calls it is registered outside this file.
     pub fn save_answer(
         &self,
         ctx: &ChangeCtx,

@@ -1,4 +1,4 @@
-// The open note: title (rename), source editor or reading view, autosave with conflict detection.
+// One note: title (rename), source editor or reading view, autosave with conflict detection.
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   ArrowLeft,
@@ -16,21 +16,23 @@ import { api, errorKind, errorMessage, type NoteDoc } from "../../core/api";
 import { KIND_LABEL, useStore } from "../../core/store";
 import { appendUnderHeading, parseFrontmatter, relativeTime } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
-import { ConfirmDialog, Empty, KindDot } from "../../design/ui";
+import { ConfirmDialog, ErrorState, KindDot, LoadingRows } from "../../design/ui";
 import { EarlierVersions } from "../history/EarlierVersions";
 import { Editor } from "./Editor";
+import "./notes.css";
 
 type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 
-export function NoteView(props: { missing: Set<string> }) {
-  const current = useStore((s) => s.current);
+export function NoteView(props: { path: string; peek?: boolean; missing?: Set<string> }) {
+  const { path, peek } = props;
   const listing = useStore((s) => s.listing);
   const external = useStore((s) => s.external);
   const trail = useStore((s) => s.trail);
-  const vaultRoot = useStore((s) => s.info?.vault?.root ?? "");
-  const { openTarget, back, refresh, toast, fail, set } = useStore.getState();
+  const brainRoot = useStore((s) => s.info?.brain?.root ?? "");
+  const { openTarget, back, go, refresh, toast, fail, set } = useStore.getState();
 
   const [doc, setDoc] = useState<NoteDoc | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [docKey, setDocKey] = useState("");
   const [mode, setMode] = useState<"edit" | "read">("read");
@@ -42,71 +44,109 @@ export function NoteView(props: { missing: Set<string> }) {
   const closeVersions = useCallback(() => setVersionsOf(null), []);
 
   // What the save routine needs, readable without re-creating it on every keystroke.
-  const live = useRef({ path: null as string | null, text: "", hash: null as string | null, dirty: false });
+  const live = useRef({ text: "", hash: null as string | null, dirty: false, problem: "" });
   const timer = useRef<number | undefined>(undefined);
   const serial = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const [id] = useState(() => Symbol("note"));
+  const box = useRef<HTMLElement>(null);
 
-  const save = useCallback(async (force = false) => {
-    window.clearTimeout(timer.current);
-    const { path, text: content, hash, dirty } = live.current;
-    if (!path || !dirty) return;
-    setState("saving");
-    try {
-      const saved = await api.save(path, content, force ? null : hash);
-      if (live.current.path !== path) return;
-      live.current.hash = saved.hash;
-      if (live.current.text === content) {
-        live.current.dirty = false;
+  const write = useCallback(
+    async (force: boolean) => {
+      const { text: content, hash, dirty } = live.current;
+      if (!dirty) return;
+      setState("saving");
+      try {
+        const saved = await api.save(path, content, force ? null : hash);
+        live.current.hash = saved.hash;
+        live.current.problem = "";
+        if (live.current.text === content) {
+          live.current.dirty = false;
+          setState("saved");
+        } else {
+          setState("dirty");
+        }
+        setDoc(saved);
+        useStore.getState().saved(path, saved.content, saved.hash, id);
+        void useStore.getState().refresh();
+      } catch (e) {
+        live.current.problem = errorMessage(e);
+        setState(errorKind(e) === "conflict" ? "conflict" : "error");
+        setProblem(errorMessage(e));
+      }
+    },
+    [path, id],
+  );
+
+  // One write at a time: a second one would be made on the version the first is replacing.
+  const save = useCallback(
+    (force = false) => {
+      window.clearTimeout(timer.current);
+      queue.current = queue.current.then(() => write(force));
+      return queue.current;
+    },
+    [write],
+  );
+
+  const flush = useCallback(async () => {
+    await save();
+    if (live.current.dirty && !live.current.problem) await save();
+    if (live.current.dirty)
+      throw new Error(`Your latest changes are not saved yet. ${live.current.problem}`.trim());
+  }, [save]);
+
+  const load = useCallback(
+    async (keepMode = false) => {
+      const ticket = ++serial.current;
+      try {
+        const loaded = await api.read(path);
+        if (ticket !== serial.current) return;
+        live.current = { text: loaded.content, hash: loaded.hash, dirty: false, problem: "" };
+        setDoc(loaded);
+        setLoadError(null);
+        setText(loaded.content);
+        setTitle(loaded.meta.name);
+        // The ticket rebuilds the editor even when the text is the one it was first opened with.
+        setDocKey(`${path}#${ticket}`);
         setState("saved");
-      } else {
-        setState("dirty");
-      }
-      setDoc(saved);
-      void useStore.getState().refresh();
-    } catch (e) {
-      if (live.current.path !== path) return;
-      setState(errorKind(e) === "conflict" ? "conflict" : "error");
-      setProblem(errorMessage(e));
-    }
-  }, []);
-
-  const load = useCallback(async (path: string, keepMode = false) => {
-    const ticket = ++serial.current;
-    try {
-      const loaded = await api.read(path);
-      if (ticket !== serial.current) return;
-      live.current = { path, text: loaded.content, hash: loaded.hash, dirty: false };
-      setDoc(loaded);
-      setText(loaded.content);
-      setTitle(loaded.meta.name);
-      // The ticket rebuilds the editor even when the text is the one it was first opened with.
-      setDocKey(`${path}#${ticket}`);
-      setState("saved");
-      if (!keepMode) setMode(parseFrontmatter(loaded.content).body.trim() === "" ? "edit" : "read");
-    } catch (e) {
-      if (ticket !== serial.current) return;
-      setDoc(null);
-      live.current = { path: null, text: "", hash: null, dirty: false };
-      useStore.getState().fail(e);
-    }
-  }, []);
-
-  // Another note was chosen: write what is pending for the old one, then load the new one.
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      await save();
-      if (!alive) return;
-      if (current) await load(current);
-      else {
-        live.current = { path: null, text: "", hash: null, dirty: false };
+        if (!keepMode) setMode(parseFrontmatter(loaded.content).body.trim() === "" ? "edit" : "read");
+      } catch (e) {
+        if (ticket !== serial.current) return;
+        live.current = { text: "", hash: null, dirty: false, problem: "" };
         setDoc(null);
+        setLoadError(errorMessage(e));
       }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [current, load, save]);
+    },
+    [path],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Another surface saved this note: take its version in place.
+  const apply = useCallback((content: string, hash: string) => {
+    if (live.current.dirty) {
+      setState("conflict");
+      setProblem("This note was saved somewhere else while you were editing it.");
+      return;
+    }
+    live.current = { text: content, hash, dirty: false, problem: "" };
+    setText(content);
+    setDoc((d) => d && { ...d, content, hash });
+  }, []);
+
+  useEffect(
+    () =>
+      useStore.getState().register({
+        id,
+        path,
+        flush,
+        apply,
+        focus: () => box.current?.focus(),
+      }),
+    [id, path, flush, apply],
+  );
 
   // Leaving the app or the view must not lose the last keystrokes.
   useEffect(() => {
@@ -120,21 +160,20 @@ export function NoteView(props: { missing: Set<string> }) {
 
   // The note changed on disk (Obsidian, another editor): reload, unless there are unsaved edits.
   useEffect(() => {
-    const path = live.current.path;
-    if (!path || external.revision === 0) return;
+    if (external.revision === 0) return;
     if (!external.full && !external.paths.includes(path)) return;
-    // Removed or renamed: the choice of the open note follows, there is nothing to reload.
-    if (!useStore.getState().listing.notes.some((n) => n.path === path)) return;
     if (live.current.dirty) {
       setState("conflict");
       setProblem("This note was changed outside Engram while you were editing it.");
     } else {
-      void load(path, true);
+      void load(true);
     }
-  }, [external, load]);
+  }, [external, load, path]);
 
   const onChange = useCallback(
     (next: string) => {
+      // The editor reports a version that was applied to it; that is not an edit.
+      if (next === live.current.text) return;
       live.current.text = next;
       live.current.dirty = true;
       setText(next);
@@ -145,21 +184,24 @@ export function NoteView(props: { missing: Set<string> }) {
     [save],
   );
 
-  // Hooks other parts use: flush before an action that reads the file, and add a link line.
+  // Other parts add a link line to the page's note; the peek is not the page.
   useEffect(() => {
+    if (peek) return;
     set({
-      flush: () => save(),
       insertLink: (name, reason) => {
         const line = reason ? `- [[${name}]]: ${reason}` : `- [[${name}]]`;
         onChange(appendUnderHeading(live.current.text, "Related", line));
       },
     });
-    return () => set({ flush: null, insertLink: null });
-  }, [save, onChange, set]);
+    return () => set({ insertLink: null });
+  }, [peek, onChange, set]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || useStore.getState().view !== "notes") return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      // The keys go to the surface in use: the peek when focus is in it, else the page.
+      const at = document.activeElement;
+      if (peek ? !box.current?.contains(at) : at?.closest(".ui-side-panel")) return;
       if (e.key.toLowerCase() === "e") {
         e.preventDefault();
         setMode((m) => (m === "edit" ? "read" : "edit"));
@@ -170,7 +212,7 @@ export function NoteView(props: { missing: Set<string> }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [save]);
+  }, [peek, save]);
 
   const names = useMemo(
     () => ({
@@ -183,12 +225,23 @@ export function NoteView(props: { missing: Set<string> }) {
   );
   const front = useMemo(() => parseFrontmatter(text), [text]);
 
-  if (!current || !doc) {
+  const frame = peek ? "note-peek" : "panel glass";
+  const away = peek
+    ? { label: "Close", onClick: () => void useStore.getState().closePeek() }
+    : { label: "Back", onClick: () => void (trail.length ? back() : go({ at: "home" })) };
+
+  if (!doc) {
     return (
-      <section className="panel glass">
-        <Empty icon={<PencilLine aria-hidden />} title="No note open">
-          <p>Pick a note on the left, or press Ctrl+K to open or create one by name.</p>
-        </Empty>
+      <section ref={box} className={frame} aria-label="Note" tabIndex={-1}>
+        {loadError ? (
+          <ErrorState
+            title="This note cannot be shown."
+            reason={loadError}
+            actions={[{ label: "Try again", onClick: () => void load() }, away]}
+          />
+        ) : (
+          <LoadingRows shape="text" />
+        )}
       </section>
     );
   }
@@ -197,12 +250,12 @@ export function NoteView(props: { missing: Set<string> }) {
     const wanted = title.trim();
     if (!wanted || wanted === doc.meta.name) return setTitle(doc.meta.name);
     try {
-      await save();
+      await useStore.getState().flushAll();
       const to = doc.meta.folder ? `${doc.meta.folder}/${wanted}.md` : `${wanted}.md`;
-      const report = await api.rename(doc.meta.path, to);
-      live.current.path = null;
-      set({ current: report.path });
+      const report = await api.rename(path, to);
+      live.current.dirty = false;
       await refresh();
+      useStore.getState().moved(path, report.path);
       if (report.updated.length > 0)
         toast(
           `Renamed. Links updated in ${report.updated.length} ${report.updated.length === 1 ? "note" : "notes"}.`,
@@ -216,29 +269,35 @@ export function NoteView(props: { missing: Set<string> }) {
 
   const remove = async () => {
     try {
+      await useStore.getState().flushAll();
+      await api.remove(path);
       live.current.dirty = false;
-      await api.remove(doc.meta.path);
-      toast(`Moved "${doc.meta.name}" to the vault's .trash folder.`, "ok");
-      set({ current: null });
+      toast(`Moved "${doc.meta.name}" to the trash folder.`, "ok");
       await refresh();
+      if (peek) return void set({ peek: null });
+      await back();
+      // Nothing to step back to.
+      if (useStore.getState().currentPath() === path) await go({ at: "collection", kind: "note" });
     } catch (e) {
       fail(e);
     }
   };
 
   return (
-    <section className="panel glass" aria-label="Note">
+    <section ref={box} className={frame} aria-label="Note" tabIndex={-1}>
       <div className="note-head">
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Back"
-          title="Back (Alt+Left)"
-          disabled={trail.length === 0}
-          onClick={back}
-        >
-          <ArrowLeft aria-hidden />
-        </button>
+        {!peek && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Back"
+            title="Back (Alt+Left)"
+            disabled={trail.length === 0}
+            onClick={() => void back()}
+          >
+            <ArrowLeft aria-hidden />
+          </button>
+        )}
         <input
           className="note-title"
           aria-label="Note name"
@@ -290,17 +349,17 @@ export function NoteView(props: { missing: Set<string> }) {
           className="icon-button"
           aria-label="Earlier versions"
           title="Earlier versions"
-          onClick={() => void save().then(() => setVersionsOf(doc.meta.path))}
+          onClick={() => void save().then(() => setVersionsOf(path))}
         >
           <History aria-hidden />
         </button>
         <button
           type="button"
           className="icon-button"
-          aria-label="Show in Explorer"
-          title="Show in Explorer"
+          aria-label="Show in folder"
+          title="Show in folder"
           onClick={() =>
-            void revealItemInDir(`${vaultRoot}\\${doc.meta.path.replace(/\//g, "\\")}`).catch(fail)
+            void revealItemInDir(`${brainRoot}\\${doc.meta.path.replace(/\//g, "\\")}`).catch(fail)
           }
         >
           <FolderOpen aria-hidden />
@@ -319,11 +378,15 @@ export function NoteView(props: { missing: Set<string> }) {
         <span className="chip">
           <KindDot kind={doc.meta.kind} /> {KIND_LABEL[doc.meta.kind] ?? doc.meta.kind}
         </span>
-        {doc.meta.folder && <span>{doc.meta.folder}</span>}
         <span>{doc.meta.words.toLocaleString()} words</span>
         <span>Edited {relativeTime(doc.meta.mtime)}</span>
         {doc.meta.tags.map((tag) => (
-          <button key={tag} type="button" className="chip pill" onClick={() => set({ tagFilter: tag })}>
+          <button
+            key={tag}
+            type="button"
+            className="chip pill"
+            onClick={() => void go({ at: "topic", topic: tag })}
+          >
             #{tag}
           </button>
         ))}
@@ -334,11 +397,7 @@ export function NoteView(props: { missing: Set<string> }) {
           <span className="grow">{problem}</span>
           {state === "conflict" ? (
             <>
-              <button
-                type="button"
-                className="soft-button small"
-                onClick={() => void load(doc.meta.path, true)}
-              >
+              <button type="button" className="soft-button small" onClick={() => void load(true)}>
                 Load the version on disk
               </button>
               <button type="button" className="soft-button small" onClick={() => void save(true)}>
@@ -395,7 +454,7 @@ export function NoteView(props: { missing: Set<string> }) {
               {front.body.trim() === "" ? (
                 <p className="muted">This note is empty. Double-click or press Ctrl+E to write.</p>
               ) : (
-                <Markdown text={front.body} from={doc.meta.path} missing={props.missing} />
+                <Markdown text={front.body} from={path} missing={props.missing} />
               )}
             </div>
           </div>
@@ -411,8 +470,7 @@ export function NoteView(props: { missing: Set<string> }) {
           onConfirm={remove}
           onClose={() => setConfirmDelete(false)}
         >
-          "{doc.meta.name}" moves to the vault's .trash folder, where it can be recovered. Links to it stay as
-          written.
+          "{doc.meta.name}" moves to the trash folder, where it can be recovered. Links to it stay as written.
         </ConfirmDialog>
       )}
     </section>

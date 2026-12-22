@@ -6,11 +6,13 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { errorKind, errorMessage } from "../core/api/app";
 import { kindColor, KIND_LABEL } from "../core/store";
 import { splitMarks } from "../core/text";
 
@@ -572,6 +574,7 @@ export function PromptDialog(props: {
   onClose: () => void;
 }) {
   const [value, setValue] = useState(props.initial ?? "");
+  const form = useId();
   const submit = async () => {
     if (!value.trim()) return;
     await props.onSubmit(value.trim());
@@ -587,23 +590,30 @@ export function PromptDialog(props: {
           <button type="button" className="quiet-button" onClick={props.onClose}>
             Cancel
           </button>
-          <button type="button" className="primary-button" disabled={!value.trim()} onClick={submit}>
+          <button type="submit" form={form} className="primary-button" disabled={!value.trim()}>
             {props.action}
           </button>
         </>
       }
     >
-      <label className="field">
-        {props.label}
-        <input
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void submit()}
-          onFocus={(e) => e.target.select()}
-          spellCheck={false}
-        />
-        {props.hint && <span className="hint">{props.hint}</span>}
-      </label>
+      <form
+        id={form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <label className="field">
+          {props.label}
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            spellCheck={false}
+          />
+          {props.hint && <span className="hint">{props.hint}</span>}
+        </label>
+      </form>
     </Dialog>
   );
 }
@@ -642,4 +652,43 @@ export function ConfirmDialog(props: {
       <p className="muted">{props.children}</p>
     </Dialog>
   );
+}
+
+/**
+ * The state of a view whose content is still to come: it asks the core, shows the empty state while
+ * the answer is "not built" (or has nothing to draw yet), and says what failed otherwise.
+ */
+export function Pending(props: {
+  load: () => Promise<unknown>;
+  /** What belongs here. */
+  children: ReactNode;
+  action?: StateAction & { primary?: boolean };
+  errorTitle: string;
+}) {
+  const { load } = props;
+  const [state, setState] = useState<{ loading: boolean; error?: string }>({ loading: true });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState({ loading: true });
+    load()
+      .then(() => live && setState({ loading: false }))
+      .catch((e) => {
+        if (live)
+          setState({ loading: false, error: errorKind(e) === "not_built" ? undefined : errorMessage(e) });
+      });
+    return () => {
+      live = false;
+    };
+  }, [load, attempt]);
+  if (state.loading) return <LoadingRows />;
+  if (state.error)
+    return (
+      <ErrorState
+        title={props.errorTitle}
+        reason={state.error}
+        actions={[{ label: "Try again", onClick: () => setAttempt((n) => n + 1) }]}
+      />
+    );
+  return <EmptyState action={props.action}>{props.children}</EmptyState>;
 }

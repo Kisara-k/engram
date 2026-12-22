@@ -1,9 +1,33 @@
-// Application state shared by the shell and the features: the open vault, the note list,
-// which view and note are showing, and transient messages.
+// Application state shared by the shell and the features: the second brain, the place the main area
+// shows with the way back, the peek and panels, the editable surfaces and transient messages.
 import { create } from "zustand";
 import { api, errorMessage, type AppInfo, type Listing } from "./api";
+import type { Kind } from "./api/knowledge";
 
-export type View = "assistant" | "notes" | "graph" | "ingest" | "review" | "health" | "history";
+/** What the main area shows. */
+export type Place =
+  | { at: "home" | "assistant" | "topics" | "graph" | "history" | "health" | "add_source" }
+  | { at: "collection"; kind: "source" | "idea" | "note" | "board" }
+  | { at: "topic"; topic: string }
+  | { at: "review"; id: number }
+  | { at: "item"; path: string; anchor?: string };
+
+/** An editable view of one file: a page, the peek or a board. */
+export interface Surface {
+  id: symbol;
+  path: string;
+  /** Writes pending edits to disk. Rejects when something could not be written. */
+  flush: () => Promise<void>;
+  /** Takes a version of the same file that another surface saved. */
+  apply?: (content: string, hash: string) => void;
+  focus?: () => void;
+}
+
+export interface Panels {
+  rail: boolean;
+  right: boolean;
+}
+
 export interface Toast {
   id: number;
   text: string;
@@ -14,24 +38,25 @@ interface Store {
   info: AppInfo | null;
   booted: boolean;
   listing: Listing;
-  /** Bumped whenever the vault's content changed; views refetch what they show. */
+  /** Bumped whenever the second brain's content changed; views refetch what they show. */
   revision: number;
   /** Paths reported changed on disk by another program, with the revision that reported them. */
   external: { paths: string[]; full: boolean; revision: number };
-  view: View;
-  /** The request whose review the review view shows. */
-  reviewId: number | null;
+  place: Place;
+  /** The places before this one, oldest first. */
+  trail: Place[];
+  /** A note shown over the view. Boards are never peeked. */
+  peek: { path: string } | null;
+  panels: Panels;
+  /** The window is below 1100px: the right panel starts closed and lies over the content. */
+  narrow: boolean;
   /** History requests the history view is narrowed to; null shows everything. */
   historyOnly: number[] | null;
-  current: string | null;
-  trail: string[];
   paletteOpen: boolean;
   settingsOpen: boolean;
-  /** Tag the note list is narrowed to. */
-  tagFilter: string | null;
+  newNoteOpen: boolean;
   toasts: Toast[];
-  /** Set by the open note: writes pending edits to disk before an action that needs them there. */
-  flush: (() => Promise<void>) | null;
+  surfaces: Map<symbol, Surface>;
   /** Set by the open note: adds a link line to its text. */
   insertLink: ((name: string, reason?: string) => void) | null;
 
@@ -39,138 +64,282 @@ interface Store {
   setInfo: (info: AppInfo) => void;
   refresh: () => Promise<void>;
   externalChange: (paths: string[], full: boolean) => Promise<void>;
-  go: (view: View) => void;
-  openReview: (id: number) => void;
-  showChanges: (historyIds: number[]) => void;
-  open: (path: string) => void;
+
+  /** Writes pending edits, then shows the place. Stays where it is when an edit cannot be written. */
+  go: (place: Place) => Promise<void>;
+  open: (path: string, opts?: { anchor?: string }) => Promise<void>;
+  openPeek: (path: string) => Promise<void>;
+  closePeek: () => Promise<void>;
+  back: () => Promise<void>;
+  currentPath: () => string | null;
+  openReview: (id: number) => Promise<void>;
+  showChanges: (historyIds: number[]) => Promise<void>;
   openTarget: (target: string, from: string) => Promise<void>;
-  back: () => void;
-  createNote: (folder: string, name: string, template?: string) => Promise<string | null>;
+  openJournal: () => Promise<void>;
+  createNote: (name: string) => Promise<string | null>;
+  /** A file was renamed or moved: every place that names it follows. */
+  moved: (from: string, to: string) => void;
+  togglePanel: (which: keyof Panels) => void;
+  setNarrow: (narrow: boolean) => void;
+
+  register: (surface: Surface) => () => void;
+  flushAll: () => Promise<void>;
+  flushPath: (path: string) => Promise<void>;
+  saved: (path: string, content: string, hash: string, from: symbol) => void;
+
   toast: (text: string, tone?: Toast["tone"]) => void;
   fail: (e: unknown) => void;
   dismiss: (id: number) => void;
   set: (patch: Partial<Store>) => void;
 }
 
+/** New notes are written here; nothing asks where to file. */
+export const NOTES_FOLDER = "Notes";
+
 const EMPTY: Listing = { notes: [], folders: [], tags: [], files: [] };
+const PANELS_KEY = "engram.panels";
 let toastId = 1;
+/** Only the latest navigation takes effect when several are waiting on a save. */
+let navigation = 0;
 
-export const useStore = create<Store>((set, get) => ({
-  info: null,
-  booted: false,
-  listing: EMPTY,
-  revision: 0,
-  external: { paths: [], full: false, revision: 0 },
-  view: "assistant",
-  reviewId: null,
-  historyOnly: null,
-  current: null,
-  trail: [],
-  paletteOpen: false,
-  settingsOpen: false,
-  tagFilter: null,
-  toasts: [],
-  flush: null,
-  insertLink: null,
+function storedPanels(): Panels {
+  try {
+    const stored = JSON.parse(globalThis.localStorage?.getItem(PANELS_KEY) ?? "{}") as Partial<Panels>;
+    return { rail: stored.rail !== false, right: stored.right !== false };
+  } catch {
+    return { rail: true, right: true };
+  }
+}
 
-  boot: async () => {
+const samePlace = (a: Place, b: Place) =>
+  a.at === b.at &&
+  (a.at !== "collection" || a.kind === (b as typeof a).kind) &&
+  (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
+  (a.at !== "review" || a.id === (b as typeof a).id) &&
+  (a.at !== "item" || a.path === (b as typeof a).path);
+
+/** The file most recently on screen: the current one, else the last one stepped away from. */
+export function lastItem(s: { place: Place; trail: Place[] }): string | null {
+  for (const place of [s.place, ...[...s.trail].reverse()]) if (place.at === "item") return place.path;
+  return null;
+}
+
+export const isBoard = (path: string) => path.toLowerCase().endsWith(".canvas");
+
+const exists = (listing: Listing, path: string) =>
+  listing.notes.some((n) => n.path === path) || listing.files.some((f) => f.path === path);
+
+export const useStore = create<Store>((set, get) => {
+  /** Flushes, and says so when something could not be written. */
+  const written = async (work: () => Promise<void>) => {
     try {
-      get().setInfo(await api.start());
+      await work();
+      return true;
     } catch (e) {
       get().fail(e);
+      return false;
     }
-    set({ booted: true });
-  },
+  };
 
-  setInfo: (info) => {
-    const before = get().info?.vault?.root;
-    set({ info });
-    if (info.vault?.root !== before) {
-      set({
-        current: null,
-        trail: [],
-        view: "assistant",
-        reviewId: null,
-        historyOnly: null,
-        listing: EMPTY,
-      });
-      if (info.vault) void get().refresh();
-    }
-  },
+  return {
+    info: null,
+    booted: false,
+    listing: EMPTY,
+    revision: 0,
+    external: { paths: [], full: false, revision: 0 },
+    place: { at: "home" },
+    trail: [],
+    peek: null,
+    panels: storedPanels(),
+    narrow: false,
+    historyOnly: null,
+    paletteOpen: false,
+    settingsOpen: false,
+    newNoteOpen: false,
+    toasts: [],
+    surfaces: new Map(),
+    insertLink: null,
 
-  refresh: async () => {
-    if (!get().info?.vault) return;
-    try {
-      const listing = await api.list();
-      const current = get().current;
-      const gone = current !== null && !listing.notes.some((n) => n.path === current);
-      set((s) => ({ listing, revision: s.revision + 1, current: gone ? null : s.current }));
-      if (get().current === null) {
-        const welcome = listing.notes.find((n) => n.path === "Welcome.md") ?? listing.notes[0];
-        if (welcome && !gone) set({ current: welcome.path });
+    boot: async () => {
+      try {
+        get().setInfo(await api.start());
+      } catch (e) {
+        get().fail(e);
       }
-    } catch (e) {
-      get().fail(e);
-    }
-  },
+      set({ booted: true });
+    },
 
-  externalChange: async (paths, full) => {
-    await get().refresh();
-    set((s) => ({ external: { paths, full, revision: s.revision } }));
-  },
+    setInfo: (info) => {
+      const before = get().info?.brain?.root;
+      set({ info });
+      if (info.brain?.root !== before) {
+        set({ place: { at: "home" }, trail: [], peek: null, historyOnly: null, listing: EMPTY });
+        if (info.brain) void get().refresh();
+      }
+    },
 
-  go: (view) => set({ view, historyOnly: null }),
-  openReview: (id) => set({ view: "review", reviewId: id }),
-  showChanges: (historyIds) => set({ view: "history", historyOnly: historyIds }),
+    refresh: async () => {
+      if (!get().info?.brain) return;
+      try {
+        const listing = await api.list();
+        set((s) => ({ listing, revision: s.revision + 1 }));
+      } catch (e) {
+        get().fail(e);
+      }
+    },
 
-  open: (path) => {
-    const { current, trail } = get();
-    if (current === path) return set({ view: "notes" });
-    set({ current: path, view: "notes", trail: current ? [...trail.slice(-30), current] : trail });
-  },
-
-  openTarget: async (target, from) => {
-    try {
-      const path = await api.resolve(target, from);
-      if (path) return get().open(path);
-      // A link to a note that does not exist yet creates it, as in Obsidian.
-      const name = target.split("/").pop() ?? target;
-      const folder = get().listing.folders.includes("Inbox") ? "Inbox" : "";
-      await get().createNote(folder, name);
-    } catch (e) {
-      get().fail(e);
-    }
-  },
-
-  back: () => {
-    const trail = [...get().trail];
-    const notes = get().listing.notes;
-    let previous = trail.pop();
-    while (previous && !notes.some((n) => n.path === previous)) previous = trail.pop();
-    if (previous) set({ current: previous, trail, view: "notes" });
-  },
-
-  createNote: async (folder, name, template) => {
-    try {
-      const path = await api.create(folder, name, { template });
+    externalChange: async (paths, full) => {
       await get().refresh();
-      get().open(path);
-      return path;
-    } catch (e) {
-      get().fail(e);
-      return null;
-    }
-  },
+      set((s) => ({ external: { paths, full, revision: s.revision } }));
+    },
 
-  toast: (text, tone = "info") => {
-    const id = toastId++;
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }));
-    window.setTimeout(() => get().dismiss(id), tone === "error" ? 9000 : 4200);
-  },
-  fail: (e) => get().toast(errorMessage(e), "error"),
-  dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  set: (patch) => set(patch),
-}));
+    go: async (place) => {
+      const ticket = ++navigation;
+      if (!(await written(get().flushAll)) || ticket !== navigation) return;
+      const { place: from, trail } = get();
+      set({
+        place,
+        trail: samePlace(from, place) ? trail : [...trail.slice(-30), from],
+        peek: null,
+        historyOnly: null,
+      });
+    },
+
+    open: (path, opts) => get().go({ at: "item", path, anchor: opts?.anchor }),
+
+    openPeek: async (path) => {
+      if (isBoard(path)) return get().open(path);
+      if (!(await written(get().flushAll))) return;
+      if (get().currentPath() === path) {
+        set({ peek: null });
+        for (const surface of get().surfaces.values()) if (surface.path === path) surface.focus?.();
+        return;
+      }
+      set({ peek: { path } });
+    },
+
+    closePeek: async () => {
+      const { peek, flushPath } = get();
+      if (peek && (await written(() => flushPath(peek.path)))) set({ peek: null });
+    },
+
+    back: async () => {
+      const ticket = ++navigation;
+      if (!(await written(get().flushAll)) || ticket !== navigation) return;
+      const { listing } = get();
+      const trail = [...get().trail];
+      let previous = trail.pop();
+      while (previous?.at === "item" && !exists(listing, previous.path)) previous = trail.pop();
+      if (previous) set({ place: previous, trail, peek: null, historyOnly: null });
+    },
+
+    currentPath: () => {
+      const { place } = get();
+      return place.at === "item" ? place.path : null;
+    },
+
+    openReview: (id) => get().go({ at: "review", id }),
+
+    showChanges: async (historyIds) => {
+      await get().go({ at: "history" });
+      if (get().place.at === "history") set({ historyOnly: historyIds });
+    },
+
+    openTarget: async (target, from) => {
+      try {
+        const path = await api.resolve(target, from);
+        if (path) return await get().open(path);
+        // A link to a note that does not exist yet creates it, as in Obsidian.
+        await get().createNote(target.split("/").pop() ?? target);
+      } catch (e) {
+        get().fail(e);
+      }
+    },
+
+    openJournal: async () => {
+      try {
+        const path = await api.daily();
+        await get().refresh();
+        await get().open(path);
+      } catch (e) {
+        get().fail(e);
+      }
+    },
+
+    createNote: async (name) => {
+      try {
+        const path = await api.create(NOTES_FOLDER, name);
+        await get().refresh();
+        await get().open(path);
+        return path;
+      } catch (e) {
+        get().fail(e);
+        return null;
+      }
+    },
+
+    moved: (from, to) => {
+      const follow = (place: Place): Place =>
+        place.at === "item" && place.path === from ? { ...place, path: to } : place;
+      set((s) => ({
+        place: follow(s.place),
+        trail: s.trail.map(follow),
+        peek: s.peek?.path === from ? { path: to } : s.peek,
+      }));
+    },
+
+    togglePanel: (which) => {
+      const { panels, narrow } = get();
+      const next = { ...panels, [which]: !panels[which] };
+      set({ panels: next });
+      // Below 1100px the right panel is opened for a moment; the preference is the wide window's.
+      const kept = narrow ? { ...next, right: storedPanels().right } : next;
+      globalThis.localStorage?.setItem(PANELS_KEY, JSON.stringify(kept));
+    },
+
+    setNarrow: (narrow) =>
+      set((s) => ({ narrow, panels: { ...s.panels, right: narrow ? false : storedPanels().right } })),
+
+    register: (surface) => {
+      const add = new Map(get().surfaces).set(surface.id, surface);
+      set({ surfaces: add });
+      return () => {
+        const rest = new Map(get().surfaces);
+        rest.delete(surface.id);
+        set({ surfaces: rest });
+      };
+    },
+
+    flushAll: async () => {
+      await Promise.all([...get().surfaces.values()].map((surface) => surface.flush()));
+    },
+
+    flushPath: async (path) => {
+      const mine = [...get().surfaces.values()].filter((surface) => surface.path === path);
+      await Promise.all(mine.map((surface) => surface.flush()));
+    },
+
+    saved: (path, content, hash, from) => {
+      for (const surface of get().surfaces.values())
+        if (surface.path === path && surface.id !== from) surface.apply?.(content, hash);
+    },
+
+    toast: (text, tone = "info") => {
+      const id = toastId++;
+      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }));
+      window.setTimeout(() => get().dismiss(id), tone === "error" ? 9000 : 4200);
+    },
+    fail: (e) => get().toast(errorMessage(e), "error"),
+    dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+    set: (patch) => set(patch),
+  };
+});
+
+/** The kind of the item at a path, as far as the listing knows it. */
+export function kindAt(listing: Listing, path: string): Kind | "source-text" {
+  if (isBoard(path)) return "board";
+  return (listing.notes.find((n) => n.path === path)?.kind ?? "note") as Kind | "source-text";
+}
 
 /** Colour role of a note type, as a CSS variable. */
 export function kindColor(kind: string): string {
@@ -182,8 +351,12 @@ export function kindColor(kind: string): string {
       return "var(--kind-source)";
     case "concept":
       return "var(--kind-concept)";
+    case "question":
+      return "var(--kind-question)";
     case "journal":
       return "var(--kind-journal)";
+    case "board":
+      return "var(--kind-board)";
     case "missing":
       return "var(--kind-missing)";
     default:
@@ -196,7 +369,9 @@ export const KIND_LABEL: Record<string, string> = {
   source: "Source",
   "source-text": "Source text",
   concept: "Concept",
+  question: "Question",
   journal: "Journal",
+  board: "Board",
   note: "Note",
   missing: "Not created yet",
 };

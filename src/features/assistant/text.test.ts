@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantRequest } from "../../core/api";
-import { answerNote, changesText, isAnswer, ownWords, stateText } from "./text";
+import { changesText, isAnswer, ownWords, stateText } from "./text";
 
 const request = (over: Partial<AssistantRequest>) =>
   ({ state: "done", progress: [], changes: 0, undone: 0, answer: null, ...over }) as AssistantRequest;
@@ -25,11 +25,6 @@ describe("requests in words", () => {
   it("reads a request without changes as an answer", () => {
     expect(isAnswer(request({ answer: "Yes." }))).toBe(true);
     expect(isAnswer(request({ answer: "Yes.", changes: 2 }))).toBe(false);
-  });
-
-  it("keeps the question and the notes used in a saved answer", () => {
-    const note = answerNote("Why?\nReally?", " Because [[A]]. ", ["A", "B"]);
-    expect(note).toContain("> Why?\n> Really?\n\nBecause [[A]].\n\n## Notes used\n- [[A]]\n- [[B]]\n");
   });
 
   it("shows the owner's own words, not the wording handed over, cut between words", () => {

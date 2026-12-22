@@ -1,5 +1,5 @@
 // The review of an added source: its ideas by importance, what to keep, where each goes and what it
-// links to. Changes are saved as they are made; nothing reaches the vault before Save.
+// links to. Changes are saved as they are made; nothing is written before Save.
 import { ArrowLeft, Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -36,7 +36,7 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
       {!undone && (
         <div className="idea-foot">
           {notes.map((path) => (
-            <button key={path} type="button" className="chip" onClick={() => open(path)}>
+            <button key={path} type="button" className="chip" onClick={() => void open(path)}>
               {noteName(path)}
             </button>
           ))}
@@ -44,7 +44,7 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
       )}
       <div className="row wrap">
         {!undone && (
-          <button type="button" className="primary-button small" onClick={() => open(report.source)}>
+          <button type="button" className="primary-button small" onClick={() => void open(report.source)}>
             Open the source note
           </button>
         )}
@@ -52,7 +52,7 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
           <button
             type="button"
             className="quiet-button small"
-            onClick={() => showChanges(request.history_ids)}
+            onClick={() => void showChanges(request.history_ids)}
           >
             Show changes
           </button>
@@ -65,7 +65,7 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
 }
 
 export function ReviewView() {
-  const id = useStore((s) => s.reviewId);
+  const id = useStore((s) => (s.place.at === "review" ? s.place.id : null));
   const [review, setReview] = useState<Review | null>(null);
   const [request, setRequest] = useState<AssistantRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +122,7 @@ export function ReviewView() {
   const finish = async (work: () => Promise<Review>) => {
     setBusy(true);
     try {
-      await useStore.getState().flush?.();
+      await useStore.getState().flushAll();
       await queue.current;
       setReview(await work());
       await refresh();
@@ -151,7 +151,11 @@ export function ReviewView() {
         <div className="page">
           <div className="page-inner">
             <div className="row">
-              <button type="button" className="quiet-button small" onClick={() => go("assistant")}>
+              <button
+                type="button"
+                className="quiet-button small"
+                onClick={() => void go({ at: "assistant" })}
+              >
                 <ArrowLeft aria-hidden /> Back to requests
               </button>
             </div>

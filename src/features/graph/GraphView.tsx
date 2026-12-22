@@ -1,19 +1,18 @@
-// The vault as a graph, with filters by text, type, and scope (whole vault or around the open note).
-import { Network } from "lucide-react";
+// The second brain as a graph, with filters by text, type, and scope (all, or around the last note).
 import { useEffect, useMemo, useState } from "react";
 import { api, type Graph, type GraphNode } from "../../core/api";
-import { KIND_LABEL, kindColor, useStore } from "../../core/store";
+import { KIND_LABEL, kindColor, lastItem, useStore } from "../../core/store";
 import { localGraph } from "../../core/text";
-import { Empty } from "../../design/ui";
+import { EmptyState } from "../../design/ui";
 import { GraphCanvas } from "./GraphCanvas";
 import "./graph.css";
 
-const LEGEND = ["idea", "source", "concept", "journal", "note"];
+const LEGEND = ["idea", "source", "concept", "question", "journal", "note"];
 
 export function GraphView() {
   const revision = useStore((s) => s.revision);
-  const current = useStore((s) => s.current);
-  const currentName = useStore((s) => s.listing.notes.find((n) => n.path === s.current)?.name);
+  const current = useStore(lastItem);
+  const currentName = useStore((s) => s.listing.notes.find((n) => n.path === lastItem(s))?.name);
   const { open, openTarget, fail } = useStore.getState();
 
   const [graph, setGraph] = useState<Graph | null>(null);
@@ -54,9 +53,7 @@ export function GraphView() {
     return (
       <div className="main single">
         <section className="panel glass">
-          <Empty icon={<Network aria-hidden />} title="Nothing to draw yet">
-            <p>Notes appear here as dots, and every [[link]] between them as a line.</p>
-          </Empty>
+          <EmptyState>Notes appear here as dots, and every [[link]] between them as a line.</EmptyState>
         </section>
       </div>
     );
@@ -77,7 +74,7 @@ export function GraphView() {
           focus={current}
           dim={query.trim().toLowerCase()}
           onHover={setHover}
-          onOpen={(n) => (n.missing ? void openTarget(n.name, current ?? "") : open(n.id))}
+          onOpen={(n) => void (n.missing ? openTarget(n.name, current ?? "") : open(n.id))}
         />
         <div className="graph-controls glass">
           <input
@@ -89,7 +86,7 @@ export function GraphView() {
           />
           <div className="segmented" role="group" aria-label="Scope">
             <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>
-              Whole vault
+              Everything
             </button>
             <button
               type="button"
@@ -98,7 +95,7 @@ export function GraphView() {
               title={currentName ? `Notes near "${currentName}"` : "Open a note first"}
               onClick={() => setScope("local")}
             >
-              Around open note
+              Around last note
             </button>
           </div>
           {scope === "local" && (

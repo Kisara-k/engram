@@ -5,18 +5,18 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { api, type Connections, type Graph, type Suggestion } from "../../core/api";
 import { useStore } from "../../core/store";
 import { linkMention, localGraph } from "../../core/text";
-import { KindDot } from "../../design/ui";
+import { KindDot, LoadingRows } from "../../design/ui";
 import { GraphCanvas } from "../graph/GraphCanvas";
 import { openModels } from "../models/state";
 
 type Tab = "links" | "related" | "outline";
 
-export function ConnectionsPanel(props: { connections: Connections | null }) {
-  const current = useStore((s) => s.current);
+export function ConnectionsPanel(props: { path: string; connections: Connections | null }) {
+  const current = props.path;
   const revision = useStore((s) => s.revision);
   const aiReady = useStore((s) => s.info?.ai_ready ?? false);
   const insertLink = useStore((s) => s.insertLink);
-  const { open, openTarget, refresh, toast, fail } = useStore.getState();
+  const { open, openTarget, refresh, toast, fail, flushPath } = useStore.getState();
   const c = props.connections;
 
   const [tab, setTab] = useState<Tab>("links");
@@ -36,15 +36,15 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
     setAdded(new Set());
   }, [current]);
 
-  const local = useMemo(() => (graph && current ? localGraph(graph, current, 1) : null), [graph, current]);
+  const local = useMemo(() => (graph ? localGraph(graph, current, 1) : null), [graph, current]);
 
-  if (!current || !c) {
+  if (!c) {
     return (
       <aside className="panel glass side-panel" aria-label="Connections">
         <div className="panel-head">
           <span className="panel-title">Connections</span>
         </div>
-        <p className="hint connections-note">Open a note to see what it connects to.</p>
+        <LoadingRows />
       </aside>
     );
   }
@@ -56,6 +56,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
 
   const linkMentionIn = async (path: string, name: string) => {
     try {
+      await flushPath(path);
       const doc = await api.read(path);
       const mine = current.split("/").pop()!.replace(/\.md$/, "");
       const next = linkMention(doc.content, mine);
@@ -71,7 +72,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
   const suggest = async () => {
     setThinking(true);
     try {
-      await useStore.getState().flush?.();
+      await flushPath(current);
       setSuggestions(await api.suggest(current));
     } catch (e) {
       fail(e);
@@ -105,7 +106,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
                   graph={local}
                   focus={current}
                   compact
-                  onOpen={(n) => (n.missing ? void openTarget(n.name, current) : open(n.id))}
+                  onOpen={(n) => void (n.missing ? openTarget(n.name, current) : open(n.id))}
                 />
               </div>
             )}
@@ -118,7 +119,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
                 key={`${b.path}:${b.line}:${i}`}
                 type="button"
                 className="conn"
-                onClick={() => open(b.path)}
+                onClick={() => void open(b.path)}
               >
                 <span className="conn-title">
                   <KindDot kind={b.kind} />
@@ -156,7 +157,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
                 </div>
                 {c.mentions.map((m) => (
                   <div key={m.path} className="conn-row">
-                    <button type="button" className="conn" onClick={() => open(m.path)}>
+                    <button type="button" className="conn" onClick={() => void open(m.path)}>
                       <span className="conn-title">
                         <KindDot kind={m.kind} />
                         <span className="ellipsis">{m.name}</span>
@@ -183,11 +184,13 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
           <>
             <div className="section-label">Similar notes, not linked yet</div>
             {c.related.length === 0 && (
-              <p className="hint conn-note">Nothing similar found yet. This fills in as the vault grows.</p>
+              <p className="hint conn-note">
+                Nothing similar found yet. This fills in as your second brain grows.
+              </p>
             )}
             {c.related.map((r) => (
               <div key={r.path} className="conn-row">
-                <button type="button" className="conn" onClick={() => open(r.path)}>
+                <button type="button" className="conn" onClick={() => void open(r.path)}>
                   <span className="conn-title">
                     <KindDot kind={r.kind} />
                     <span className="ellipsis">{r.name}</span>
@@ -219,7 +222,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
               <>
                 {suggestions?.map((s) => (
                   <div key={s.path} className="conn-row">
-                    <button type="button" className="conn" onClick={() => open(s.path)}>
+                    <button type="button" className="conn" onClick={() => void open(s.path)}>
                       <span className="conn-title">
                         <span className="ellipsis">{s.name}</span>
                       </span>
@@ -263,7 +266,9 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
                 style={{ "--depth": h.level - 1 } as CSSProperties}
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent("engram:goto-line", { detail: h.line }));
-                  const shown = document.querySelectorAll(".note-body .reader :is(h1, h2, h3, h4, h5, h6)");
+                  const shown = document.querySelectorAll(
+                    ".main .note-body .reader :is(h1, h2, h3, h4, h5, h6)",
+                  );
                   shown[i]?.scrollIntoView({ block: "start", behavior: "smooth" });
                 }}
               >

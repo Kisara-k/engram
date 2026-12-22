@@ -17,8 +17,7 @@ export function errorKind(e: unknown): string {
   return e && typeof e === "object" && "kind" in e ? String((e as AppError).kind) : "unknown";
 }
 
-/** What the core answers. */
-export interface BrainInfo {
+export interface AppInfo {
   settings: Settings;
   ai_ready: boolean;
   /** The second brain; `null` until it is set up, or while its folder is not there. */
@@ -27,42 +26,14 @@ export interface BrainInfo {
   proposed_location: string;
 }
 
-/** With what the screens from before the one location read. Goes when the new shell lands. */
-export interface AppInfo extends BrainInfo {
-  vault: { root: string; name: string; notes: number } | null;
-}
-
-export function withShim(info: BrainInfo): AppInfo {
-  const { brain } = info;
-  return {
-    ...info,
-    settings: {
-      ...info.settings,
-      recent_vaults: [],
-      vault_parent: info.proposed_location.replace(/[\\/][^\\/]*$/, ""),
-    },
-    vault: brain && { ...brain, name: brain.root.split(/[\\/]/).pop() || brain.root },
-  };
-}
-
 /** The Assistant or Franziska asks the window to show something. */
 export interface OpenInApp {
   what: "note" | "history" | "settings" | "request" | "review";
   path: string | null;
 }
 
-const setUp = (path: string) => invoke<BrainInfo>("brain_setup", { path }).then(withShim);
-
 export const appApi = {
-  start: () => invoke<BrainInfo>("app_start").then(withShim),
-  // The old first screen and "Switch vault", until the new shell replaces them.
-  vaultOpen: setUp,
-  vaultCreate: setUp,
-  vaultClose: (): Promise<AppInfo> =>
-    Promise.reject<AppInfo>({
-      kind: "invalid",
-      message: "There is one second brain. Its location is moved, not closed.",
-    }),
+  start: () => invoke<AppInfo>("app_start"),
 };
 
 export const appEvents = {
