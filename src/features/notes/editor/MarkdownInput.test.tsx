@@ -153,3 +153,47 @@ describe("value, focus and names", () => {
     useStore.setState({ listing });
   });
 });
+
+describe("with completion open", () => {
+  const listing = () => ({
+    ...useStore.getState().listing,
+    notes: [
+      { path: "Alpha.md", name: "Alpha", folder: "", kind: "note", mtime: 0, words: 0, tags: [], aliases: [], excerpt: "" },
+    ],
+  });
+  const offered = async (view: EditorView) => {
+    act(() => void startCompletion(view));
+    await vi.waitFor(() => expect(currentCompletions(view.state)).toHaveLength(1));
+    // The list takes keys a moment after it appears.
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+  };
+
+  it("takes the completion on the first Enter and sends on the second", async () => {
+    const before = useStore.getState().listing;
+    useStore.setState({ listing: listing() });
+    const { type, enter, text, view, props } = open();
+    act(() => view.focus());
+    type("see [[Al");
+    await offered(view);
+    enter();
+    expect(text()).toBe("see [[Alpha]]");
+    expect(props.onSubmit).not.toHaveBeenCalled();
+    enter();
+    expect(props.onSubmit).toHaveBeenCalledWith("see [[Alpha]]");
+    useStore.setState({ listing: before });
+  });
+
+  it("closes the list on Escape and keeps the text", async () => {
+    const before = useStore.getState().listing;
+    useStore.setState({ listing: listing() });
+    const { type, text, view } = open();
+    act(() => view.focus());
+    type("see [[Al");
+    await offered(view);
+    const typed = text();
+    act(() => void fireEvent.keyDown(view.contentDOM, { key: "Escape", code: "Escape", keyCode: 27 }));
+    expect(currentCompletions(view.state)).toHaveLength(0);
+    expect(text()).toBe(typed);
+    useStore.setState({ listing: before });
+  });
+});

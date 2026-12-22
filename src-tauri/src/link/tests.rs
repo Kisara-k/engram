@@ -715,3 +715,23 @@ fn connect_background_launches_never_show_the_window() {
     assert!(!shows_window(["engram.exe", "--background"]));
     assert!(!shows_window(vec!["--background".to_string()]));
 }
+
+#[tokio::test]
+async fn connect_reads_a_board_as_text() {
+    let f = Fixture::new(Vec::new()).await;
+    fs::write(
+        f.vault.path().join("Map.canvas"),
+        r#"{"nodes":[{"id":"a","type":"text","x":0,"y":0,"width":200,"height":80,"text":"Test yourself"},
+{"id":"b","type":"file","x":300,"y":0,"width":200,"height":80,"file":"Spacing.md"}],
+"edges":[{"id":"e","fromNode":"a","toNode":"b"}]}"#,
+    )
+    .unwrap();
+    let client = f.client().await;
+    let board = ok(&client, "read", json!({ "what": "board", "id": "Map.canvas" })).await;
+    let outline = board["outline"].as_str().unwrap();
+    assert!(
+        outline.contains("Test yourself") && outline.contains("Spacing.md"),
+        "{outline}"
+    );
+    assert!(outline.contains("Connections (1):"), "{outline}");
+}

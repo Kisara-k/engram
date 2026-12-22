@@ -765,3 +765,30 @@ async fn assistant_reads_the_second_brain_and_changes_properties_and_topics() {
         "---\ntype: idea\ntags: [old]\n---\nText.\n"
     );
 }
+
+const BOARD: &str = r#"{"nodes":[
+{"id":"g","type":"group","x":-20,"y":-20,"width":600,"height":200,"label":"Memory"},
+{"id":"a","type":"text","x":0,"y":0,"width":200,"height":80,"text":"Test yourself"},
+{"id":"b","type":"file","x":300,"y":0,"width":200,"height":80,"file":"A.md"}],
+"edges":[{"id":"e","fromNode":"a","toNode":"b","label":"supports"}]}"#;
+
+#[tokio::test]
+async fn assistant_reads_a_board_as_cards_groups_and_connections() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let f = Fixture::new(
+        &[("A.md", "Text.\n"), ("Boards/Map.canvas", BOARD)],
+        vec![play(seen.clone(), |results| {
+            if results.is_empty() {
+                turn("read_board", json!({ "path": "Boards/Map.canvas" }))
+            } else {
+                turn("finish", json!({ "summary": "Read." }))
+            }
+        })],
+    )
+    .await;
+    f.settled(f.submit("What is on the map?")).await;
+    let results = seen.lock().unwrap().join("\n");
+    for part in ["Test yourself", "A.md", "Memory", "holds a, b", "supports"] {
+        assert!(results.contains(part), "{part}: {results}");
+    }
+}
