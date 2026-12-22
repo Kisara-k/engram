@@ -7,6 +7,7 @@ import { CanvasSurface, type CanvasViewProps } from "./surface/CanvasSurface";
 export type { CanvasHandle, CanvasViewProps } from "./surface/CanvasSurface";
 export type { NotePreview } from "./surface/cards";
 export type { CanvasIO } from "./surface/session";
+export type { CanvasSources } from "./tools/types";
 
 export function CanvasView(props: CanvasViewProps) {
   // A new path is a new canvas: its own session, undo steps and viewport.

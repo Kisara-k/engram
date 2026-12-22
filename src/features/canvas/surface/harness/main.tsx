@@ -1,11 +1,13 @@
 // Dev page for the canvas alone, on the sample vault, with a file held in memory instead of the
 // engine. `pnpm dev`, then /src/features/canvas/surface/harness/index.html
+// The note and image pickers, the headings and "new note" stand in for what the shell will wire.
 // Query: ?file=empty | broken | many (&n=300)
 import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import image from "../../../../../scripts/sample-vault/Attachments/landscape.png";
 import sample from "../../../../../scripts/sample-vault/Map.canvas?raw";
 import "../../../../design/app.css";
+import { Dialog } from "../../../../design/ui";
 import { CanvasView, type CanvasHandle } from "../../CanvasView";
 import { serializeCanvas, type CanvasNode } from "../../model";
 import "./tokens.css";
@@ -56,8 +58,20 @@ const save = async (_path: string, text: string, label: string) => {
   disk.text = text;
   disk.saves.push({ label, text });
 };
+const ROOT = "../../../../../scripts/sample-vault/";
+const text: Record<string, string> = Object.fromEntries(
+  Object.entries(notes).map(([key, value]) => [key.slice(ROOT.length), value]),
+);
+const headingsOf = async (path: string) =>
+  [...(text[path] ?? "").matchAll(/^#{1,6}\s+(.+?)\s*$/gm)].map((m) => m[1]);
+const createNote = async (body: string) => {
+  const first = body.split("\n").find((line) => line.trim()) ?? "Untitled";
+  const path = `Ideas/${first.replace(/[^\p{L}\p{N} ]/gu, "").trim() || "Untitled"}.md`;
+  text[path] = body;
+  return path;
+};
 const readNote = async (path: string, subpath?: string) => {
-  const source = notes[`../../../../../scripts/sample-vault/${path}`];
+  const source = text[path];
   if (source === undefined) return null;
   let body = source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
   const heading = subpath?.replace(/^#/, "");
@@ -72,7 +86,21 @@ const readNote = async (path: string, subpath?: string) => {
   return { title, excerpt };
 };
 
+type Picking = { title: string; choices: string[]; done: (choice: string | null) => void };
+
 function Harness() {
+  const [picking, setPicking] = useState<Picking | null>(null);
+  const pick = (title: string, choices: string[]) =>
+    new Promise<string | null>((resolve) =>
+      setPicking({
+        title,
+        choices,
+        done: (choice) => {
+          setPicking(null);
+          resolve(choice);
+        },
+      }),
+    );
   const [revision, setRevision] = useState(0);
   const [log, setLog] = useState("");
   const canvas = useRef<CanvasHandle>(null);
@@ -125,9 +153,28 @@ function Harness() {
             imageUrl={(path) => (path === "Attachments/landscape.png" ? image : null)}
             onOpenNote={(path) => setLog(`open note ${path}`)}
             onOpenLink={(url) => setLog(`open link ${url}`)}
+            pickNote={() => pick("Add a note", Object.keys(text).sort())}
+            pickImage={() => pick("Add an image", ["Attachments/landscape.png"])}
+            headingsOf={headingsOf}
+            createNote={createNote}
           />
         )}
       </div>
+      {picking && (
+        <Dialog title={picking.title} onClose={() => picking.done(null)} narrow>
+          {picking.choices.map((choice, i) => (
+            <button
+              key={choice}
+              type="button"
+              className="quiet-button"
+              data-autofocus={i === 0 || undefined}
+              onClick={() => picking.done(choice)}
+            >
+              {choice}
+            </button>
+          ))}
+        </Dialog>
+      )}
     </div>
   );
 }

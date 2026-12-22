@@ -246,25 +246,154 @@
   pointer-events: all;
 }
 
+input.canvas-group-label {
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-family: inherit;
+  outline: none;
+}
+
+/* The toolbar: quiet at the bottom centre, full strength under the pointer or the keyboard. */
 .canvas-bar {
   position: absolute;
   z-index: 5;
-  top: var(--sp-3);
-  right: var(--sp-3);
+  bottom: var(--sp-4);
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  gap: var(--sp-2);
+  align-items: center;
+  gap: var(--sp-1);
   padding: var(--sp-2);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-s);
   background: var(--card);
+}
+.canvas-bar .icon-button {
+  width: calc(var(--sp-6) + var(--sp-2));
+  height: calc(var(--sp-6) + var(--sp-2));
+  color: var(--faint);
+}
+.canvas-bar:hover .icon-button,
+.canvas-bar:focus-within .icon-button {
   color: var(--muted);
 }
+.canvas-bar .icon-button:not(:disabled):hover {
+  color: var(--text);
+}
+/* A switch that is on is shown by its fill; the accent stays for the selection on the board. */
+.canvas-bar .icon-button[aria-pressed="true"] {
+  background: var(--control);
+  color: var(--text);
+}
+.canvas-bar-gap {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--sp-2) var(--sp-2);
+  background: var(--line-soft);
+}
+
+/* The glass of the app's menus, at a control's radius. */
+.canvas-surface .canvas-menu {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: calc(var(--sp-8) * 4);
+  max-width: calc(var(--sp-8) * 7);
+  max-height: calc(100% - var(--sp-5));
+  overflow-y: auto;
+  padding: var(--sp-2);
+  border-radius: var(--radius-s);
+  font-size: var(--fs-ui-s);
+}
+.canvas-menu button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+  height: calc(var(--sp-6) + var(--sp-2));
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  text-align: left;
+}
+.canvas-menu button span:not(.canvas-swatch) {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.canvas-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.canvas-menu button:not(:disabled):hover,
+.canvas-menu button:focus {
+  background: var(--hover);
+}
+.canvas-menu button:disabled {
+  color: var(--faint);
+}
+.canvas-menu kbd {
+  color: var(--faint);
+  font: inherit;
+  font-size: var(--fs-ui-xs);
+}
+.canvas-menu svg {
+  color: var(--muted);
+}
+.canvas-menu hr {
+  width: 100%;
+  margin: var(--sp-2) 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+/* No rule at the top or bottom, and never two together. */
+.canvas-menu hr:first-child,
+.canvas-menu hr:last-child,
+.canvas-menu hr + hr {
+  display: none;
+}
+.canvas-menu-back,
+.canvas-menu-heading {
+  color: var(--muted);
+}
+.canvas-swatch {
+  flex: none;
+  width: var(--sp-4);
+  height: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.canvas-notice {
+  position: absolute;
+  z-index: 6;
+  top: var(--sp-4);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  max-width: calc(100% - var(--sp-7));
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--card);
+  font-size: var(--fs-ui-s);
+  white-space: nowrap;
+}
+.canvas-notice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .canvas-banner {
   position: absolute;
   z-index: 5;
   left: var(--sp-5);
   right: var(--sp-5);
-  bottom: var(--sp-7);
+  bottom: calc(var(--sp-8) + var(--sp-5));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -308,4 +437,13 @@
   to {
     opacity: 1;
   }
+}
+
+.canvas-link-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.canvas-link-form button {
+  align-self: flex-end;
 }
