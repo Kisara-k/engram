@@ -114,9 +114,9 @@ describe("adding cards", () => {
     click("Add text card");
     expect(t.saved.map((s) => s.label)).toEqual(["Add card", "Add card", "Add card"]);
     expect(t.spies.editText).toHaveBeenCalledTimes(3);
-    // At the middle, stepped aside; from the menu, where it was opened.
+    // At the middle, moved to free space; from the menu, where it was opened.
     const [first, second, third] = t.saved[2].doc.nodes.slice(-3);
-    expect([second.x - first.x, second.y - first.y]).toEqual([40, 40]);
+    expect(second.x >= first.x + first.width || second.y >= first.y + first.height).toBe(true);
     expect([third.x, third.y]).toEqual([880, 940]);
   });
 
@@ -346,5 +346,13 @@ describe("pure changes", () => {
 
   it("puts a new card on the grid", () => {
     expect(placed(start, "text", { x: 411, y: 397 }, {}, "z")).toMatchObject({ x: 280, y: 340, id: "z" });
+  });
+
+  it("puts a new card beside the cards already where it was asked for", () => {
+    const first = placed(start, "text", { x: 1200, y: 800 }, {}, "p");
+    const board = { ...start, nodes: [...start.nodes, first] };
+    const second = placed(board, "text", { x: 1200, y: 800 }, {}, "q");
+    const apart = second.x >= first.x + first.width || second.y >= first.y + first.height;
+    expect(apart || second.x + second.width <= first.x || second.y + second.height <= first.y).toBe(true);
   });
 });

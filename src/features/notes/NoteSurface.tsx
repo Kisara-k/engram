@@ -47,6 +47,8 @@ export function NoteSurface(props: {
   header?: (doc: NoteDoc) => ReactNode;
   /** After the text. */
   below?: (doc: NoteDoc) => ReactNode;
+  /** More buttons of the page's head. */
+  actions?: (doc: NoteDoc) => ReactNode;
 }) {
   const { path, peek } = props;
   const external = useStore((s) => s.external);
@@ -396,6 +398,7 @@ export function NoteSurface(props: {
           icon={<History aria-hidden />}
           onClick={() => void save().then(() => setVersionsOf(path))}
         />
+        {props.actions?.(doc)}
         <IconButton
           label="Show in folder"
           icon={<FolderOpen aria-hidden />}

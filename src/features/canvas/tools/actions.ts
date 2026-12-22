@@ -4,6 +4,7 @@ import {
   addEdge,
   addNodes,
   createId,
+  freeSpot,
   groupMembers,
   setColor,
   updateEdge,
@@ -25,7 +26,7 @@ export const SIZES = {
 
 const toGrid = (value: number) => Math.round(value / GRID) * GRID;
 
-/** A new card centred on `at`, on the grid, stepped aside while another card sits exactly there. */
+/** A new card centred on `at`, on the grid, moved to the nearest free place when a card is there. */
 export function placed(
   doc: CanvasDoc,
   kind: keyof typeof SIZES,
@@ -34,14 +35,14 @@ export function placed(
   id: string = createId(),
 ): CanvasNode {
   const size = SIZES[kind];
-  let x = toGrid(at.x - size.width / 2);
-  let y = toGrid(at.y - size.height / 2);
-  while (doc.nodes.some((n) => n.x === x && n.y === y)) {
-    x += GRID * 2;
-    y += GRID * 2;
-  }
+  let spot = { x: toGrid(at.x - size.width / 2), y: toGrid(at.y - size.height / 2), ...size };
+  // A group is drawn around cards, so it stays where it was asked for.
+  if (kind === "group")
+    while (doc.nodes.some((n) => n.x === spot.x && n.y === spot.y))
+      spot = { ...spot, x: spot.x + GRID * 2, y: spot.y + GRID * 2 };
+  else spot = freeSpot(doc.nodes, spot, GRID);
   const type = kind === "note" || kind === "image" ? "file" : kind;
-  return { id, type, x, y, ...size, ...fields };
+  return { id, type, ...spot, x: toGrid(spot.x), y: toGrid(spot.y), ...fields };
 }
 
 /** Puts the card on top; a group goes underneath everything. */

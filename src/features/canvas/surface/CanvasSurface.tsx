@@ -476,7 +476,9 @@ export function CanvasSurface(props: CanvasViewProps) {
 
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
-    if (editing && target.closest("textarea, input")) {
+    if (editing && target.closest("textarea, input, .md-editor")) {
+      // An Escape that closed the editor's completion list stops there.
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" || (event.key === "Enter" && editing.kind !== "card")) {
         event.preventDefault();
         event.stopPropagation();
@@ -486,7 +488,7 @@ export function CanvasSurface(props: CanvasViewProps) {
       }
       return;
     }
-    if (target.closest("textarea, input, .canvas-banner, .canvas-notice, .canvas-menu, .scrim")) return;
+    if (target.closest("textarea, input, .md-editor, .canvas-banner, .canvas-notice, .canvas-menu, .scrim")) return;
     // On the toolbar, keys belong to its buttons; shortcuts with Ctrl still reach the board.
     if (target.closest(".canvas-bar") && !event.ctrlKey && !event.metaKey) return;
     if (tools.onKeyDown(event)) return;

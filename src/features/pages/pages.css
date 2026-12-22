@@ -124,3 +124,24 @@
   color: var(--accent);
   text-decoration: none;
 }
+
+/* Put on a board */
+.board-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+.board-choices button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.board-new {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+.board-new .field {
+  flex: 1;
+}

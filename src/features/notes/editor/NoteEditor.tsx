@@ -32,6 +32,8 @@ export interface NoteEditorHandle {
   applyText(text: string, hash: string): void;
   /** Scrolls the file line (from 1) to the top; `focus` also puts the cursor there. */
   gotoLine(line: number, focus?: boolean): void;
+  /** Takes the keyboard with the cursor after the last character. */
+  focusEnd(): void;
 }
 
 export interface NoteEditorProps {
@@ -147,6 +149,12 @@ export function NoteEditor(props: NoteEditorProps) {
           effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 24 }),
         });
         if (focus) view.focus();
+      },
+      focusEnd() {
+        const view = session.current?.view;
+        if (!view) return;
+        view.dispatch({ selection: { anchor: view.state.doc.length } });
+        view.focus();
       },
     }),
     [],

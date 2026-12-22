@@ -139,15 +139,13 @@
   flex: 1;
   width: 100%;
   min-height: 0;
+  overflow: auto;
+  cursor: text;
+}
+/* The card is the column and the frame: the editor adds neither. */
+.canvas-editor .md-editor .cm-content {
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-text);
-  line-height: var(--lh-text);
-  resize: none;
-  outline: none;
+  max-width: none;
 }
 
 .canvas-card.canvas-group {

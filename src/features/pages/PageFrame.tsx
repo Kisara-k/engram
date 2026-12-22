@@ -6,6 +6,7 @@ import { useStore } from "../../core/store";
 import { ErrorState, LoadingRows } from "../../design/ui";
 import { NoteSurface } from "../notes/NoteSurface";
 import { DetailsLine } from "./DetailsLine";
+import { PutOnBoard } from "./menu/PutOnBoard";
 import { ConceptSections, IdeaSections, QuestionSections } from "./sections";
 import { SourceSections } from "./source/SourceSections";
 import "./pages.css";
@@ -64,6 +65,7 @@ function Page(props: { path: string; peek?: boolean; missing?: Set<string> }) {
       {...props}
       header={(doc) => <DetailsLine doc={doc} page={loaded.page} />}
       below={(doc) => <Sections doc={doc} loaded={loaded} />}
+      actions={(doc) => <PutOnBoard path={doc.meta.path} />}
     />
   );
 }

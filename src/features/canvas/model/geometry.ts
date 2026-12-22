@@ -26,6 +26,38 @@ export const contains = (outer: Rect, inner: Rect): boolean =>
 
 const area = (r: Rect) => r.width * r.height;
 
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * The free place nearest to `rect`: itself when no card is under it, else the closest step of its
+ * own size (and a gap) beside it where none is. Groups are areas, not cards: they are not in the way.
+ */
+export function freeSpot(nodes: CanvasNode[], rect: Rect, gap: number): Rect {
+  const cards = nodes.filter((n) => n.type !== "group");
+  const free = (r: Rect) => !cards.some((c) => overlaps(r, c));
+  if (free(rect)) return rect;
+  const step = { x: rect.width + gap, y: rect.height + gap };
+  for (let ring = 1; ring <= cards.length + 1; ring++) {
+    const cells: [number, number][] = [];
+    for (let i = -ring; i <= ring; i++)
+      for (let j = -ring; j <= ring; j++)
+        if (Math.max(Math.abs(i), Math.abs(j)) === ring) cells.push([i, j]);
+    // Nearest first; at the same distance to the right before below, then left, then above.
+    cells.sort(
+      (a, b) =>
+        Math.hypot(a[0] * step.x, a[1] * step.y) - Math.hypot(b[0] * step.x, b[1] * step.y) ||
+        b[0] - a[0] ||
+        b[1] - a[1],
+    );
+    for (const [i, j] of cells) {
+      const moved = { ...rect, x: rect.x + i * step.x, y: rect.y + j * step.y };
+      if (free(moved)) return moved;
+    }
+  }
+  return rect;
+}
+
 /** The cards and smaller groups lying wholly inside the group. */
 export function groupMembers(doc: CanvasDoc, groupId: string): CanvasNode[] {
   const group = doc.nodes.find((n) => n.id === groupId);

@@ -280,6 +280,16 @@ export const useStore = create<Store>((set, get) => {
         // `Note#Heading` or `#^block`: the place inside is kept for the page to scroll to.
         const [name, ...rest] = target.split("#");
         const anchor = rest.join("#") || undefined;
+        // Notes are resolved by the index; a board is a file of the listing.
+        if (isBoard(name)) {
+          const wanted = name.replace(/\\/g, "/").replace(/^(\.?\/)+/, "").toLowerCase();
+          const board = get().listing.files.find((f) => {
+            const path = f.path.toLowerCase();
+            return path === wanted || path.endsWith(`/${wanted}`);
+          });
+          if (board) return await get().open(board.path);
+          return get().toast(`There is no board "${name}".`, "error");
+        }
         const path = name ? await api.resolve(name, from) : from;
         if (path) return await get().open(path, { anchor });
         // A link to a note that does not exist yet creates it, as in Obsidian.

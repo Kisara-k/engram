@@ -4,7 +4,7 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../core/api";
-import { NOTES_FOLDER, useStore } from "../core/store";
+import { kindAt, NOTES_FOLDER, useStore } from "../core/store";
 import { CanvasView, type CanvasHandle, type NotePreview } from "../features/canvas/CanvasView";
 import { NotePicker } from "./NotePicker";
 
@@ -23,7 +23,7 @@ async function readNote(file: string, subpath?: string): Promise<NotePreview | n
     const heading = /^#+[ \t]+(.*)(\n|$)/.exec(excerpt);
     if (heading && [title, subpath?.replace(/^#/, "")].includes(heading[1].trim()))
       excerpt = excerpt.slice(heading[0].length).trim();
-    return { title, excerpt };
+    return { title, excerpt, kind: kindAt(useStore.getState().listing, file) };
   } catch {
     return null;
   }

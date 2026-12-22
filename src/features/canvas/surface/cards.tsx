@@ -1,8 +1,10 @@
 // The card components xyflow draws: text, note or file, link, group and unknown.
 import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
 import { FileQuestion, FileText, Image as ImageIcon, Link2 } from "lucide-react";
-import { createContext, use, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Markdown } from "../../../design/Markdown";
+import { KindDot } from "../../../design/ui";
+import { NoteEditor, type NoteEditorHandle } from "../../notes/editor/NoteEditor";
 import { GRID, type CanvasNode } from "../model";
 import { cssColor, type CardNode } from "./flow";
 
@@ -10,6 +12,8 @@ export interface NotePreview {
   title: string;
   /** The start of the note, in Markdown. */
   excerpt: string;
+  /** What the item is, for its dot. */
+  kind?: string;
 }
 
 export interface CardEnv {
@@ -71,6 +75,35 @@ const read = (text: string, from: string) => (
   </div>
 );
 
+/** The text of a card, written in the note editor. */
+function CardText() {
+  const env = useCardEnv();
+  const editor = useRef<NoteEditorHandle>(null);
+  const [text] = useState(() => env.draft());
+  useEffect(() => editor.current?.focusEnd(), []);
+  return (
+    <div
+      className="canvas-editor nodrag nopan nowheel nokey"
+      aria-label="Card text"
+      role="group"
+      onBlur={(e) => {
+        // Moving within the editor, its completion list included, is not leaving it.
+        if (!e.currentTarget.contains(e.relatedTarget)) env.finishEdit();
+      }}
+    >
+      <NoteEditor
+        ref={editor}
+        path="Card.md"
+        text={text}
+        hash=""
+        mode="live"
+        onChange={(value) => env.setDraft(value)}
+        onSaved={() => {}}
+      />
+    </div>
+  );
+}
+
 function TextCard({ data, selected }: NodeProps<CardNode>) {
   const env = useCardEnv();
   const card = data.card;
@@ -78,15 +111,7 @@ function TextCard({ data, selected }: NodeProps<CardNode>) {
   return (
     <Card card={card} selected={!!selected} className="canvas-text">
       {editing ? (
-        <textarea
-          className="canvas-editor nodrag nopan nowheel nokey"
-          aria-label="Card text"
-          defaultValue={env.draft()}
-          autoFocus
-          onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
-          onChange={(e) => env.setDraft(e.target.value)}
-          onBlur={() => env.finishEdit()}
-        />
+        <CardText />
       ) : (
         <div {...bodyProps(!!selected)}>
           {card.text ? read(card.text, "Card.md") : <span className="canvas-faint">Empty card</span>}
@@ -117,7 +142,7 @@ function NoteBody({ card, selected }: { card: CanvasNode; selected: boolean }) {
   return (
     <>
       <div className="canvas-title">
-        <FileText aria-hidden />
+        {note && note !== "failed" && note.kind ? <KindDot kind={note.kind} /> : <FileText aria-hidden />}
         <span>{note && note !== "failed" ? note.title : baseName(file)}</span>
       </div>
       {card.subpath && <div className="canvas-meta">{card.subpath.replace(/^#\^?/, "")}</div>}
