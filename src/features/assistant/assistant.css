@@ -6,20 +6,15 @@
   padding: var(--sp-3);
   border-radius: var(--radius-s);
 }
-.ask-box textarea {
+.ask-input {
   flex: 1;
-  border: 0;
-  background: transparent;
-  resize: none;
+  min-width: 0;
+  align-self: center;
   padding: var(--sp-3);
-  min-height: var(--h-input);
-  max-height: 160px;
-  field-sizing: content;
   font-size: var(--fs-ui-m);
-  line-height: var(--lh-ui-m);
 }
 /* The ring is drawn around the whole box, below. */
-.ask-box textarea:focus-visible {
+.ask-input.md-input:focus-within {
   outline: none;
 }
 .ask-box:focus-within {
@@ -44,18 +39,15 @@
 }
 .assistant-inner {
   max-width: 780px;
-  margin: 0 auto;
   width: 100%;
   display: grid;
   gap: var(--sp-3);
 }
 .assistant-asked {
   font-weight: var(--fw-medium);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .assistant-handed {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin-top: var(--sp-2);
 }
@@ -78,8 +70,7 @@
   background: var(--accent-tint);
   border: 1px solid var(--accent-line);
 }
-.assistant-question p {
-  white-space: pre-wrap;
+.assistant-question-text {
   overflow-wrap: anywhere;
   max-height: 220px;
   overflow-y: auto;

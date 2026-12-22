@@ -6,6 +6,7 @@ import { api, events, subscribe } from "../../core/api";
 import { useStore } from "../../core/store";
 import "./assistant.css";
 import { ASSISTANT, openModels, useTaskProblem } from "../models/state";
+import { MarkdownInput } from "../notes/editor";
 import { AttachButtons, AttachedFiles } from "./Attach";
 import { RequestCard } from "./RequestCard";
 import { loadRequests, showOlder, useAssistant } from "./state";
@@ -64,20 +65,15 @@ export function AssistantView() {
           <div className="assistant-inner">
             <div className="ask-box glass">
               <AttachButtons />
-              <textarea
-                rows={2}
-                autoFocus
-                value={draft}
-                aria-label="Instruction or question"
+              <MarkdownInput
+                className="ask-input"
+                label="Instruction or question"
                 placeholder={problem ?? "Tell Engram what to do, or ask a question"}
+                autoFocus
                 disabled={!ready}
-                onChange={(e) => useAssistant.setState({ draft: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    void send(draft);
-                  }
-                }}
+                value={draft}
+                onChange={(value) => useAssistant.setState({ draft: value })}
+                onSubmit={(value) => void send(value)}
               />
               <button
                 type="button"
@@ -122,8 +118,8 @@ export function AssistantView() {
                 )}
               </div>
             )}
-            {requests?.map((request) => (
-              <RequestCard key={request.id} request={request} />
+            {requests?.map((request, at) => (
+              <RequestCard key={request.id} request={request} newest={at === 0} />
             ))}
             {requests && requests.length >= limit && (
               <button type="button" className="quiet-button" onClick={showOlder}>

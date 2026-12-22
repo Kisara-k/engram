@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Dialog } from "../../design/ui";
+import { MarkdownInput } from "../notes/editor";
 import { EXTENSIONS, fileName } from "../ingest/files";
 import { useAssistant } from "./state";
 
@@ -74,10 +75,19 @@ export function AttachButtons() {
             Title
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional" />
           </label>
-          <label className="field">
-            Text
-            <textarea data-autofocus rows={10} value={text} onChange={(e) => setText(e.target.value)} />
-          </label>
+          <div className="field">
+            <span>Text</span>
+            <MarkdownInput
+              className="input-box"
+              label="Text"
+              autoFocus
+              submitOnEnter={false}
+              maxLines={12}
+              value={text}
+              onChange={setText}
+              onSubmit={() => void attach()}
+            />
+          </div>
         </Dialog>
       )}
     </>

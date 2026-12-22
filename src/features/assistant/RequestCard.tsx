@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { api, type AssistantRequest, type Question, type RequestState } from "../../core/api";
 import { useStore } from "../../core/store";
+import { MarkdownInput } from "../notes/editor";
 import { Markdown } from "../../design/Markdown";
 import { KindDot } from "../../design/ui";
 import { when } from "../history/text";
@@ -50,7 +51,9 @@ function QuestionForm(props: { id: number; question: Question }) {
     });
   return (
     <div className="assistant-question" role="group" aria-label="Question">
-      <p>{question.text}</p>
+      <div className="assistant-question-text">
+        <Markdown text={question.text} from="Questions/answer.md" embedded />
+      </div>
       {question.kind === "approval" ? (
         <div className="row">
           <button type="button" className="primary-button" onClick={() => answer("yes")}>
@@ -83,11 +86,12 @@ function QuestionForm(props: { id: number; question: Question }) {
               if (text.trim()) answer(text);
             }}
           >
-            <input
-              className="input grow"
-              aria-label="Your answer"
+            <MarkdownInput
+              className="input-box grow"
+              label="Your answer"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={setText}
+              onSubmit={answer}
             />
             <button type="submit" className="primary-button" disabled={!text.trim()}>
               Answer
@@ -158,8 +162,14 @@ function AnswerBlock(props: { request: AssistantRequest }) {
   );
 }
 
-export function RequestCard(props: { request: AssistantRequest }) {
+const asked = (text: string) => <Markdown text={text} from="Questions/request.md" embedded />;
+
+export function RequestCard(props: { request: AssistantRequest; newest?: boolean }) {
   const { request } = props;
+  // An earlier request that is over shows what was asked and how it went; the rest on demand.
+  const [opened, setOpened] = useState(false);
+  const earlier = props.newest === false && (request.state === "done" || request.state === "cancelled");
+  const details = !earlier || opened;
   const { id, state } = request;
   const answered = isAnswer(request);
   const stoppable = state === "waiting" || state === "running" || state === "needs_answer";
@@ -170,14 +180,14 @@ export function RequestCard(props: { request: AssistantRequest }) {
       {request.origin === "franziska" ? (
         <>
           <p className="muted">Through Franziska</p>
-          <p className="assistant-asked">{ownWords(request)}</p>
+          <div className="assistant-asked">{asked(ownWords(request))}</div>
           <details>
             <summary className="muted">What Franziska handed over</summary>
-            <p className="assistant-handed">{request.text}</p>
+            <div className="assistant-handed">{asked(request.text)}</div>
           </details>
         </>
       ) : (
-        <p className="assistant-asked">{request.text}</p>
+        <div className="assistant-asked">{asked(request.text)}</div>
       )}
       {request.files.length > 0 && (
         <div className="row wrap">
@@ -221,6 +231,16 @@ export function RequestCard(props: { request: AssistantRequest }) {
             Try again
           </button>
         )}
+        {earlier && (
+          <button
+            type="button"
+            className="quiet-button small"
+            aria-expanded={opened}
+            onClick={() => setOpened(!opened)}
+          >
+            {opened ? "Hide details" : "Details"}
+          </button>
+        )}
       </div>
       {state === "failed" && request.error && (
         <p className="error-text" role="alert">
@@ -228,12 +248,12 @@ export function RequestCard(props: { request: AssistantRequest }) {
         </p>
       )}
       {request.question && <QuestionForm key={request.question.id} id={id} question={request.question} />}
-      {answered && <AnswerBlock request={request} />}
-      {state === "done" && !answered && <p>{request.summary}</p>}
-      {(state === "needs_review" || (state === "cancelled" && request.review_ref)) && (
+      {details && answered && <AnswerBlock request={request} />}
+      {details && state === "done" && !answered && <p>{request.summary}</p>}
+      {details && (state === "needs_review" || (state === "cancelled" && request.review_ref)) && (
         <p className="muted">{request.summary}</p>
       )}
-      {request.changes > 0 && (
+      {details && request.changes > 0 && (
         <div className="row wrap">
           <span className="muted">{changesText(request)}</span>
           <span className="grow" />

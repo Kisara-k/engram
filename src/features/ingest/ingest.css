@@ -15,3 +15,10 @@
   background: var(--accent-tint);
   color: var(--text);
 }
+.source-text {
+  min-height: 160px;
+}
+/* On the pane's edge, like every other view. */
+.add-source .page-inner {
+  margin-left: 0;
+}

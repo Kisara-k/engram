@@ -8,6 +8,7 @@ import { create } from "zustand";
 import { api } from "../../core/api";
 import { useStore } from "../../core/store";
 import { loadRequests } from "../assistant/state";
+import { MarkdownInput } from "../notes/editor";
 import { ADD_SOURCE, ASSISTANT, openModels, useTaskProblem } from "../models/state";
 import { EXTENSIONS, fileName } from "./files";
 import "./ingest.css";
@@ -80,14 +81,14 @@ export function AddSourceView() {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Add a source">
+      <section className="panel glass add-source" aria-label="Add a source">
         <div className="page">
           <div className="page-inner">
             <div className="page-head">
               <h2>Add a source</h2>
               <p>
                 Give Engram a chapter, transcript or article and say what you want from it. It compares each
-                idea with your notes and shows you what it would add before anything is written.
+                idea with your second brain and shows you what it would add before anything is written.
               </p>
             </div>
 
@@ -137,15 +138,19 @@ export function AddSourceView() {
                     placeholder="For example: Deep Work, chapter 1"
                   />
                 </label>
-                <label className="field">
-                  Text
-                  <textarea
-                    rows={7}
+                <div className="field">
+                  <span>Text</span>
+                  <MarkdownInput
+                    className="input-box source-text"
+                    label="Text"
+                    submitOnEnter={false}
+                    maxLines={14}
                     value={draft.text}
-                    onChange={(e) => patch({ text: e.target.value })}
+                    onChange={(text) => patch({ text })}
+                    onSubmit={() => ready && !busy && void submit()}
                     placeholder="A chapter, an article, a video transcript. Markdown headings split it into sections."
                   />
-                </label>
+                </div>
                 {draft.text.trim() && (
                   <span className="hint">{draft.text.trim().split(/\s+/).length.toLocaleString()} words</span>
                 )}
@@ -153,14 +158,17 @@ export function AddSourceView() {
             )}
 
             <div className="card">
-              <label className="field">
-                What should Engram do with it?
-                <textarea
-                  rows={2}
+              <div className="field">
+                <span>What should Engram do with it?</span>
+                <MarkdownInput
+                  className="input-box"
+                  label="What should Engram do with it?"
+                  submitOnEnter={false}
                   value={draft.instruction}
-                  onChange={(e) => patch({ instruction: e.target.value })}
+                  onChange={(instruction) => patch({ instruction })}
+                  onSubmit={() => ready && !busy && void submit()}
                 />
-              </label>
+              </div>
               <div className="row">
                 <span className="hint grow">
                   The text is sent to the model chosen for Add a source. Say "just add them" to skip the
