@@ -69,6 +69,8 @@ export function GraphCanvas(props: {
   onHover?: (node: GraphNode | null) => void;
   /** Width at the left that a panel covers; the graph is fitted beside it. */
   inset?: number;
+  /** Height at the foot that the legend covers. */
+  foot?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef(props);
@@ -147,14 +149,15 @@ export function GraphCanvas(props: {
       const pad = compact ? 34 : 90;
       const inset = live.current.inset ?? 0;
       const room = width - inset;
+      const tall = height - (live.current.foot ?? 0);
       const k = Math.min(
         compact ? 1.4 : 1.6,
         (room - pad) / Math.max(40, maxX - minX),
-        (height - pad) / Math.max(40, maxY - minY),
+        (tall - pad) / Math.max(40, maxY - minY),
       );
       view.k = Math.max(0.08, k);
       view.x = inset + room / 2 - ((minX + maxX) / 2) * view.k;
-      view.y = height / 2 - ((minY + maxY) / 2) * view.k;
+      view.y = tall / 2 - ((minY + maxY) / 2) * view.k;
     };
 
     const draw = () => {
@@ -266,6 +269,17 @@ export function GraphCanvas(props: {
       for (const n of nodes) positions.current.set(n.id, { x: n.x!, y: n.y! });
       schedule();
     });
+    // The nodes still settle after the first fit: fit once more when they rest, unless the view was
+    // already moved by hand.
+    let touched = false;
+    const touch = () => void (touched = true);
+    el.addEventListener("pointerdown", touch);
+    el.addEventListener("wheel", touch, { passive: true });
+    sim.on("end", () => {
+      if (touched) return;
+      fit();
+      schedule();
+    });
     if (fresh) sim.alpha(0.12).restart();
     for (const n of nodes) positions.current.set(n.id, { x: n.x!, y: n.y! });
 
@@ -368,6 +382,8 @@ export function GraphCanvas(props: {
     return () => {
       sim.stop();
       observer.disconnect();
+      el.removeEventListener("pointerdown", touch);
+      el.removeEventListener("wheel", touch);
       cancelAnimationFrame(frame);
       el.removeEventListener("mousedown", onDown);
       window.removeEventListener("mousemove", onMove);

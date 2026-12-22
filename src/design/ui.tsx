@@ -249,7 +249,12 @@ export function MenuList(props: {
     const { width, height } = menu.getBoundingClientRect();
     setPlace({
       left: Math.max(8, Math.min(at.x, window.innerWidth - 8 - width)),
-      ...menuRows(at, height, window.innerHeight, document.querySelector(".topbar")?.clientHeight ?? 0),
+      ...menuRows(
+        { x: at.x, y: at.y, above: at.above },
+        height,
+        window.innerHeight,
+        document.querySelector(".topbar")?.clientHeight ?? 0,
+      ),
     });
   }, [at.x, at.y, at.above]);
   useEffect(() => {
@@ -502,16 +507,6 @@ export function Highlight(props: { snippet: string }) {
     <>
       {splitMarks(props.snippet).map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}
     </>
-  );
-}
-
-export function Empty(props: { icon: ReactNode; title: string; children?: ReactNode }) {
-  return (
-    <div className="empty">
-      <div className="empty-icon">{props.icon}</div>
-      <h2>{props.title}</h2>
-      {props.children}
-    </div>
   );
 }
 

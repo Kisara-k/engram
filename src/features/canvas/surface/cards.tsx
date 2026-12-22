@@ -176,7 +176,9 @@ function FileCard({ data, selected }: NodeProps<CardNode>) {
           <ImageIcon aria-hidden />
           <span>{baseName(file)}</span>
         </div>
-        <div className="canvas-body canvas-faint">This picture is gone: {file}</div>
+        <div className="canvas-body">
+          <span className="canvas-faint">This picture is gone: {file}</span>
+        </div>
       </>
     );
   else if (/\.md$/i.test(file)) body = <NoteBody card={card} selected={!!selected} />;

@@ -112,7 +112,15 @@ export function GraphView() {
     return (
       <div className="main single">
         <section className="panel glass" aria-label="Graph">
-          <EmptyState>What you add appears here as dots, and every connection as a line.</EmptyState>
+          <EmptyState
+            action={{
+              label: "Add a source",
+              primary: true,
+              onClick: () => void useStore.getState().go({ at: "add_source" }),
+            }}
+          >
+            What you add appears here as dots, and every connection as a line.
+          </EmptyState>
         </section>
       </div>
     );
@@ -135,6 +143,7 @@ export function GraphView() {
           dim={query.trim().toLowerCase()}
           onHover={setHover}
           inset={panel ? PANEL_WIDTH : 0}
+          foot={panel ? 0 : 40}
           onOpen={(n) => void (n.missing ? openTarget(n.name, current ?? "") : open(n.id))}
         />
         <button

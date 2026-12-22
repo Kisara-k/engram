@@ -13,7 +13,7 @@ import {
   type OnEdgesChange,
   type OnNodesChange,
 } from "@xyflow/react";
-import { AlertTriangle, Frame } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import {
   useEffect,
   useImperativeHandle,
@@ -24,7 +24,7 @@ import {
   type KeyboardEvent,
   type Ref,
 } from "react";
-import { Empty, ErrorState } from "../../../design/ui";
+import { EmptyState, ErrorState } from "../../../design/ui";
 import {
   GRID,
   addEdge,
@@ -720,13 +720,9 @@ export function CanvasSurface(props: CanvasViewProps) {
 
         {doc.nodes.length === 0 && (
           <div className="canvas-empty">
-            <Empty icon={<Frame aria-hidden />} title="No cards on this board yet">
-              {!locked && (
-                <button type="button" className="soft-button" onClick={tools.addText}>
-                  Add a text card
-                </button>
-              )}
-            </Empty>
+            <EmptyState action={locked ? undefined : { label: "Add a text card", onClick: tools.addText }}>
+              No cards on this board yet.
+            </EmptyState>
           </div>
         )}
 

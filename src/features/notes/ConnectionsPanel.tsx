@@ -85,31 +85,32 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
           <LoadingRows />
         ) : (
           <>
-            <div className="section-label">
-              {listed.size > 0 ? "Also linked from" : "Linked from"}{" "}
-              <span className="count">{backlinks.length}</span>
-            </div>
-            {backlinks.length === 0 && (
-              <p className="hint conn-note">
-                {c.backlinks.length === 0 ? "Nothing links here yet." : "Only what the page lists."}
-              </p>
+            {/* Nothing to add to what the page lists: no heading with a nought under it. */}
+            {(backlinks.length > 0 || c.backlinks.length === 0) && (
+              <>
+                <div className="section-label">
+                  {listed.size > 0 ? "Also linked from" : "Linked from"}{" "}
+                  <span className="count">{backlinks.length}</span>
+                </div>
+                {c.backlinks.length === 0 && <p className="hint conn-note">Nothing links here yet.</p>}
+                {backlinks.map((b, i) => (
+                  <button
+                    key={`${b.path}:${b.line}:${i}`}
+                    type="button"
+                    className="conn"
+                    onClick={() => void open(b.path)}
+                  >
+                    <span className="conn-title">
+                      <KindDot kind={b.kind} />
+                      <span className="conn-name">{titleOf(b.name, b.kind)}</span>
+                    </span>
+                    {contextText(b.context, self) && (
+                      <span className="conn-context">{contextText(b.context, self)}</span>
+                    )}
+                  </button>
+                ))}
+              </>
             )}
-            {backlinks.map((b, i) => (
-              <button
-                key={`${b.path}:${b.line}:${i}`}
-                type="button"
-                className="conn"
-                onClick={() => void open(b.path)}
-              >
-                <span className="conn-title">
-                  <KindDot kind={b.kind} />
-                  <span className="conn-name">{titleOf(b.name, b.kind)}</span>
-                </span>
-                {contextText(b.context, self) && (
-                  <span className="conn-context">{contextText(b.context, self)}</span>
-                )}
-              </button>
-            ))}
             {c.mentions.length > 0 && (
               <>
                 <div className="section-label">

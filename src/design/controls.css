@@ -602,39 +602,6 @@ button.mark-label[aria-pressed="true"] {
     animation: none;
   }
 }
-.empty {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: var(--sp-3);
-  text-align: center;
-  color: var(--muted);
-  padding: var(--sp-6);
-  height: 100%;
-}
-.empty h2 {
-  font-size: var(--fs-ui-m);
-  line-height: var(--lh-ui-m);
-  font-weight: var(--fw-medium);
-  color: var(--text);
-}
-.empty p {
-  max-width: 380px;
-}
-.empty .empty-icon {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-s);
-  background: var(--control);
-  color: var(--muted);
-  margin-bottom: var(--sp-2);
-}
-.empty .empty-icon svg {
-  width: 20px;
-  height: 20px;
-}
 .banner {
   display: flex;
   align-items: center;

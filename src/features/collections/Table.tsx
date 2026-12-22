@@ -212,7 +212,7 @@ export function Table(props: Props) {
                   ) : column.id === "name" ? (
                     <span className="name-value">
                       <KindDot kind={row.item.kind} />
-                      {titleOf(row.item.name, row.item.kind)}
+                      <span className="ellipsis">{titleOf(row.item.name, row.item.kind)}</span>
                     </span>
                   ) : (
                     <Value column={column.id} value={value} />
