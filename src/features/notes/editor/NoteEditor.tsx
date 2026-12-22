@@ -3,11 +3,11 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { EditorView } from "@codemirror/view";
 import { Compartment } from "@codemirror/state";
-import { type Ref, useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import { KIND_LABEL, useStore } from "../../../core/store";
-import { noteCompletion, type EditorNames } from "./completion.ts";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import { useStore } from "../../../core/store";
+import { noteCompletion } from "./completion.ts";
 import { type FileShape, toEditorText, toFileText } from "./document.ts";
-import { followLinks, targetResolver, type LinkTarget } from "./links.ts";
+import { followLinks, type LinkTarget } from "./links.ts";
 import { linkExists } from "./preview.ts";
 import {
   createEditorState,
@@ -17,6 +17,7 @@ import {
   modeExtension,
   replaceDocument,
 } from "./setup.ts";
+import { useVaultNames } from "./vaultNames.ts";
 import "./editor.css";
 
 export interface NoteEditorHandle {
@@ -52,17 +53,7 @@ export function NoteEditor(props: NoteEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const session = useRef<Session | null>(null);
   const resolver = useRef(new Compartment());
-  const listing = useStore((s) => s.listing);
-  const names = useMemo<EditorNames>(
-    () => ({
-      notes: listing.notes
-        .filter((n) => n.kind !== "source-text")
-        .map((n) => ({ name: n.name, detail: n.folder || KIND_LABEL[n.kind] || "" })),
-      tags: listing.tags.map((tag) => tag.tag),
-    }),
-    [listing],
-  );
-  const exists = useMemo(() => targetResolver(listing.notes), [listing]);
+  const { names, exists } = useVaultNames();
   const shownMode = useRef(props.mode);
   const live = useRef({ props, names, exists });
   live.current = { props, names, exists };

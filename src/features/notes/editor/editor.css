@@ -8,6 +8,8 @@
 .md-editor .cm-scroller {
   font-family: inherit;
   line-height: 1.5;
+  /* scrollPastEnd gives the room below the last line. */
+  padding: 0;
 }
 .md-editor .cm-content {
   max-width: var(--measure);
@@ -22,108 +24,142 @@
   font-size: var(--fs-meta);
 }
 
-.md-editor .md-syntax {
+/* The compact input takes its surroundings' font size; its box is the mounting view's to draw. */
+.md-input .cm-editor {
+  height: auto;
+  font-size: inherit;
+  background: transparent;
+}
+.md-input .cm-scroller {
+  font-family: inherit;
+  line-height: 1.5;
+  padding: 0;
+  max-height: calc(var(--md-input-lines) * 1lh);
+  overflow: auto;
+}
+.md-input .cm-content {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.md-input .cm-line {
+  padding: 0;
+}
+/* The focus mark is on the box, since the editor inside draws none. */
+.md-input:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.md-input-disabled {
+  color: var(--faint);
+}
+
+:is(.md-editor, .md-input) .md-syntax {
   color: var(--faint);
   font-weight: var(--fw-regular);
 }
-.md-editor .cm-line.md-heading {
+:is(.md-editor, .md-input) .cm-line.md-heading {
   line-height: 1.25;
   padding-top: var(--sp-5);
 }
-.md-editor .md-heading,
-.md-editor .md-src-heading {
+:is(.md-editor, .md-input) .md-heading,
+:is(.md-editor, .md-input) .md-src-heading {
   font-weight: var(--fw-semibold);
 }
-.md-editor .md-h1 {
+:is(.md-editor, .md-input) .md-h1 {
   font-size: var(--fs-h1);
   letter-spacing: -0.01em;
 }
-.md-editor .md-h2 {
+:is(.md-editor, .md-input) .md-h2 {
   font-size: var(--fs-h2);
   letter-spacing: -0.01em;
 }
-.md-editor .md-h3 {
+:is(.md-editor, .md-input) .md-h3 {
   font-size: var(--fs-h3);
 }
-.md-editor .md-h4 {
+:is(.md-editor, .md-input) .md-h4 {
   font-size: var(--fs-h4);
   font-weight: var(--fw-medium);
 }
-.md-editor .md-h5 {
+:is(.md-editor, .md-input) .md-h5 {
   font-size: var(--fs-h5);
   font-weight: var(--fw-medium);
 }
-.md-editor .md-h6 {
+:is(.md-editor, .md-input) .md-h6 {
   font-size: var(--fs-h6);
   font-weight: var(--fw-medium);
 }
-.md-editor .md-emphasis {
+:is(.md-editor, .md-input) .md-emphasis {
   font-style: italic;
   /* The UI face has no italic of its own, and app.css turns synthesis off. */
   font-synthesis: style;
 }
-.md-editor .md-strong {
+:is(.md-editor, .md-input) .md-strong {
   font-weight: var(--fw-semibold);
 }
-.md-editor .md-strike {
+:is(.md-editor, .md-input) .md-strike {
   text-decoration: line-through;
 }
-.md-editor .md-highlight {
+:is(.md-editor, .md-input) .md-highlight {
   background: var(--highlight);
 }
-.md-editor .md-comment,
-.md-editor .md-comment * {
+:is(.md-editor, .md-input) .md-comment,
+:is(.md-editor, .md-input) .md-comment * {
   color: var(--faint);
 }
-.md-editor .md-code {
+:is(.md-editor, .md-input) .md-code {
   font-family: var(--mono);
   font-size: var(--fs-meta);
   background: var(--code-bg);
   border-radius: var(--radius-xs);
   padding: var(--sp-1) var(--sp-2);
 }
-.md-editor .md-src-code {
+:is(.md-editor, .md-input) .md-src-code {
   font-family: var(--mono);
 }
-.md-editor .md-link,
-.md-editor .md-wikilink,
-.md-editor .md-embed,
-.md-editor .md-src-link {
+:is(.md-editor, .md-input) .md-link,
+:is(.md-editor, .md-input) .md-wikilink,
+:is(.md-editor, .md-input) .md-embed,
+:is(.md-editor, .md-input) .md-src-link {
   color: var(--accent);
 }
-.md-editor .md-wikilink *,
-.md-editor .md-link * {
+:is(.md-editor, .md-input) .md-wikilink *,
+:is(.md-editor, .md-input) .md-link * {
   color: inherit;
 }
-.md-editor .md-link,
-.md-editor .md-wikilink {
+:is(.md-editor, .md-input) .md-link,
+:is(.md-editor, .md-input) .md-wikilink {
   cursor: pointer;
 }
-.md-editor .md-wikilink .md-syntax {
+:is(.md-editor, .md-input) .md-wikilink .md-syntax {
   color: var(--faint);
 }
-.md-editor .md-unresolved {
+:is(.md-editor, .md-input) .md-unresolved {
   opacity: 0.7;
 }
-.md-editor .md-tag {
+:is(.md-editor, .md-input) .md-tag {
   font-size: var(--fs-meta);
   color: var(--accent);
   background: var(--accent-tint);
   border-radius: var(--radius-pill);
   padding: var(--sp-1) var(--sp-3);
 }
-.md-editor .md-tag * {
+:is(.md-editor, .md-input) .md-tag * {
   color: inherit;
 }
-.md-editor .md-footnote-ref {
+:is(.md-editor, .md-input) .md-footnote-ref {
   font-size: var(--fs-meta);
   vertical-align: super;
   color: var(--accent);
 }
-.md-editor .md-footnote-inline {
+:is(.md-editor, .md-input) .md-footnote-inline {
   font-size: var(--fs-meta);
   color: var(--muted);
 }
-.md-editor .md-src-key {
+:is(.md-editor, .md-input) .md-src-key {
   color: var(--muted);
+}
+/* Nothing is above a short input's first line. */
+.md-input .cm-line.md-heading {
+  padding-top: 0;
 }

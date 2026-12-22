@@ -25,7 +25,7 @@ export type EditorMode = "live" | "source";
 export const noteLanguage = yamlFrontmatter({ content: markdown({ extensions: [GFM, engramMarkdown] }) });
 
 /** Colouring of the source itself, seen in source mode and wherever live preview shows syntax. */
-const highlight = HighlightStyle.define([
+export const highlight = HighlightStyle.define([
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], class: md.syntax },
   { tag: t.heading, class: "md-src-heading" },
   { tag: t.strong, class: md.strong },

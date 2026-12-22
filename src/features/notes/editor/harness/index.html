@@ -11,6 +11,7 @@
     <style>
       .workspace {
         --fs-ui-s: 13px;
+        --fs-ui-m: 15px;
         --fs-meta: 14px;
         --fs-text: 16px;
         --fs-h6: 16px;
@@ -49,9 +50,29 @@
         gap: var(--sp-3);
         font-size: var(--fs-ui-s);
       }
+      .harness-columns {
+        display: flex;
+        gap: var(--sp-4);
+        flex: 1;
+        min-height: 0;
+      }
       .harness-body {
         flex: 1;
         min-height: 0;
+      }
+      .harness-inputs {
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-4);
+        width: 360px;
+        font-size: var(--fs-ui-m);
+        overflow-wrap: anywhere;
+      }
+      .harness-box {
+        padding: var(--sp-3) var(--sp-4);
+        background: var(--well);
+        border: 1px solid var(--line);
+        border-radius: 10px;
       }
     </style>
   </head>

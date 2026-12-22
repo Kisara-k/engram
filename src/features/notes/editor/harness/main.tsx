@@ -5,7 +5,7 @@ import ReactDOM from "react-dom/client";
 import tour from "../../../../../scripts/sample-vault/Markdown tour.md?raw";
 import { useStore } from "../../../../core/store";
 import "../../../../design/app.css";
-import { type EditorMode, NoteEditor, type NoteEditorHandle } from "../index.ts";
+import { type EditorMode, MarkdownInput, NoteEditor, type NoteEditorHandle } from "../index.ts";
 
 const files = Object.keys(import.meta.glob("../../../../../scripts/sample-vault/**/*.md"));
 const notes = files.map((file) => {
@@ -14,6 +14,46 @@ const notes = files.map((file) => {
   const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
   return { path, name, folder, kind: "note", mtime: 0, words: 0, tags: [], excerpt: "" };
 });
+
+function Inputs() {
+  const [instruction, setInstruction] = useState("");
+  const [source, setSource] = useState("");
+  const [sent, setSent] = useState("Nothing sent");
+
+  return (
+    <div className="harness-inputs">
+      <MarkdownInput
+        label="Instruction"
+        className="harness-box"
+        placeholder="Say what should be done. Enter sends, Shift+Enter starts a line."
+        maxLines={6}
+        value={instruction}
+        onChange={setInstruction}
+        onSubmit={(text) => {
+          setSent(`Sent: ${JSON.stringify(text)}`);
+          setInstruction("");
+        }}
+      />
+      <MarkdownInput
+        label="Source text"
+        className="harness-box"
+        placeholder="Paste a source. Ctrl+Enter sends."
+        submitOnEnter={false}
+        value={source}
+        onChange={setSource}
+        onSubmit={(text) => setSent(`Sent ${text.length} characters`)}
+      />
+      <MarkdownInput
+        label="Answer"
+        className="harness-box"
+        value="Disabled input"
+        disabled
+        onChange={() => {}}
+      />
+      <output>{sent}</output>
+    </div>
+  );
+}
 
 function Harness() {
   const editor = useRef<NoteEditorHandle>(null);
@@ -44,19 +84,22 @@ function Harness() {
         </button>
         <span role="status">{log}</span>
       </div>
-      <div className="harness-body panel glass">
-        <NoteEditor
-          ref={editor}
-          path="Markdown tour.md"
-          text={tour}
-          hash="v1"
-          mode={mode}
-          onChange={(next, base) => {
-            text.current = next;
-            setLog(`Changed: ${next.length} characters on ${base}`);
-          }}
-          onSaved={(hash) => setLog(`Shows saved version ${hash}`)}
-        />
+      <div className="harness-columns">
+        <div className="harness-body panel glass">
+          <NoteEditor
+            ref={editor}
+            path="Markdown tour.md"
+            text={tour}
+            hash="v1"
+            mode={mode}
+            onChange={(next, base) => {
+              text.current = next;
+              setLog(`Changed: ${next.length} characters on ${base}`);
+            }}
+            onSaved={(hash) => setLog(`Shows saved version ${hash}`)}
+          />
+        </div>
+        <Inputs />
       </div>
     </div>
   );
