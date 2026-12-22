@@ -1,7 +1,7 @@
 // Right panel for the open note: a small local graph, backlinks, outgoing links, unlinked
 // mentions, related notes (with AI suggestions) and the heading outline.
 import { Link2, LoaderCircle, Plus, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { api, type Connections, type Graph, type Suggestion } from "../../core/api";
 import { useStore } from "../../core/store";
 import { linkMention, localGraph } from "../../core/text";
@@ -44,9 +44,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
         <div className="panel-head">
           <span className="panel-title">Connections</span>
         </div>
-        <p className="hint" style={{ padding: "0 14px" }}>
-          Open a note to see what it connects to.
-        </p>
+        <p className="hint connections-note">Open a note to see what it connects to.</p>
       </aside>
     );
   }
@@ -114,11 +112,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
             <div className="section-label">
               Linked from <span className="count">{c.backlinks.length}</span>
             </div>
-            {c.backlinks.length === 0 && (
-              <p className="hint" style={{ padding: "0 6px" }}>
-                No note links here yet.
-              </p>
-            )}
+            {c.backlinks.length === 0 && <p className="hint conn-note">No note links here yet.</p>}
             {c.backlinks.map((b, i) => (
               <button
                 key={`${b.path}:${b.line}:${i}`}
@@ -139,9 +133,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
               Links to <span className="count">{c.outgoing.length}</span>
             </div>
             {c.outgoing.length === 0 && (
-              <p className="hint" style={{ padding: "0 6px" }}>
-                This note links nowhere. Type [[ to add a link.
-              </p>
+              <p className="hint conn-note">This note links nowhere. Type [[ to add a link.</p>
             )}
             {c.outgoing.map((o) => (
               <button
@@ -191,9 +183,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
           <>
             <div className="section-label">Similar notes, not linked yet</div>
             {c.related.length === 0 && (
-              <p className="hint" style={{ padding: "0 6px" }}>
-                Nothing similar found yet. This fills in as the vault grows.
-              </p>
+              <p className="hint conn-note">Nothing similar found yet. This fills in as the vault grows.</p>
             )}
             {c.related.map((r) => (
               <div key={r.path} className="conn-row">
@@ -218,15 +208,10 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
             ))}
             <div className="section-label">Suggested by the model</div>
             {!aiReady ? (
-              <p className="hint" style={{ padding: "0 6px" }}>
+              <p className="hint conn-note">
                 No model is chosen for the Assistant task, which suggests connections with reasons.
                 <br />
-                <button
-                  type="button"
-                  className="soft-button small"
-                  style={{ marginTop: 8 }}
-                  onClick={openModels}
-                >
+                <button type="button" className="soft-button small conn-action-gap" onClick={openModels}>
                   Open Settings on Models
                 </button>
               </p>
@@ -253,11 +238,9 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
                   </div>
                 ))}
                 {suggestions?.length === 0 && (
-                  <p className="hint" style={{ padding: "0 6px 6px" }}>
-                    The model found no convincing connection.
-                  </p>
+                  <p className="hint conn-note">The model found no convincing connection.</p>
                 )}
-                <div style={{ padding: "4px 6px" }}>
+                <div className="conn-action">
                   <button type="button" className="soft-button small" disabled={thinking} onClick={suggest}>
                     {thinking ? <LoaderCircle className="spin" aria-hidden /> : <Sparkles aria-hidden />}
                     {thinking ? "Thinking" : suggestions ? "Suggest again" : "Suggest connections"}
@@ -270,16 +253,14 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
 
         {tab === "outline" &&
           (c.headings.length === 0 ? (
-            <p className="hint" style={{ padding: "8px 6px" }}>
-              This note has no headings.
-            </p>
+            <p className="hint sidebar-note">This note has no headings.</p>
           ) : (
             c.headings.map((h, i) => (
               <button
                 key={`${h.line}:${i}`}
                 type="button"
                 className="outline-row"
-                style={{ paddingLeft: 8 + (h.level - 1) * 12 }}
+                style={{ "--depth": h.level - 1 } as CSSProperties}
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent("engram:goto-line", { detail: h.line }));
                   const shown = document.querySelectorAll(".note-body .reader :is(h1, h2, h3, h4, h5, h6)");

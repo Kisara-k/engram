@@ -10,6 +10,7 @@ import { useStore } from "../../core/store";
 import { loadRequests } from "../assistant/state";
 import { ADD_SOURCE, ASSISTANT, openModels, useTaskProblem } from "../models/state";
 import { EXTENSIONS, fileName } from "./files";
+import "./ingest.css";
 
 const INSTRUCTION =
   "Extract the key insights with relevant examples and action steps, and add them to my second brain.";
@@ -92,7 +93,7 @@ export function AddSourceView() {
             </div>
 
             {problem && (
-              <div className="banner" style={{ margin: 0 }} role="status">
+              <div className="banner" role="status">
                 <TriangleAlert aria-hidden />
                 <span className="grow">{problem}</span>
                 <button type="button" className="soft-button small" onClick={openModels}>

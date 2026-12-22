@@ -77,9 +77,7 @@ export function Welcome() {
 
         {info && info.settings.recent_vaults.length > 0 && (
           <div>
-            <div className="section-label" style={{ paddingTop: 0 }}>
-              Recent
-            </div>
+            <div className="section-label">Recent</div>
             <div className="recent">
               {info.settings.recent_vaults.slice(0, 6).map((path) => (
                 <button
@@ -88,7 +86,7 @@ export function Welcome() {
                   disabled={busy}
                   onClick={() => void run(api.vaultOpen(path))}
                 >
-                  <FolderOpen aria-hidden style={{ width: 15, height: 15, color: "var(--muted)" }} />
+                  <FolderOpen aria-hidden />
                   <b>{path.split(/[\\/]/).filter(Boolean).pop()}</b>
                   <small>{path}</small>
                 </button>

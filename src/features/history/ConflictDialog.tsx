@@ -1,6 +1,7 @@
 // An undo that met a later edit of the same passage: the two texts, and which one to keep.
 import type { UndoConflict } from "../../core/api";
 import { Dialog } from "../../design/ui";
+import "./history.css";
 
 export function ConflictDialog(props: {
   conflict: UndoConflict;

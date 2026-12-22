@@ -16,6 +16,7 @@ import { ConfirmDialog, Empty } from "../../design/ui";
 import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
 import { describe, describeRow, rowsOf, shortName, subject, when, WHO } from "./text";
+import "./history.css";
 
 const PAGE = 100;
 /** Enough to hold the requests a view is narrowed to, however old. */

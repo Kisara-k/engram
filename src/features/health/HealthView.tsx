@@ -6,6 +6,7 @@ import { api, type Health, type NoteMeta } from "../../core/api";
 import { useStore } from "../../core/store";
 import { relativeTime } from "../../core/text";
 import { Empty, KindDot } from "../../design/ui";
+import "./health.css";
 
 const LIMIT = 40;
 
@@ -106,12 +107,7 @@ export function HealthView() {
                     {u.sources.slice(0, 3).map((s, i) => (
                       <span key={`${s.path}:${i}`}>
                         {i > 0 && <span className="count">, </span>}
-                        <button
-                          type="button"
-                          className="link"
-                          style={{ display: "inline" }}
-                          onClick={() => open(s.path)}
-                        >
+                        <button type="button" className="link health-inline" onClick={() => open(s.path)}>
                           {s.name}
                         </button>
                       </span>
