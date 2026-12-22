@@ -2,8 +2,6 @@
 //! tells listeners.
 
 use super::*;
-use crate::ai::ingest::{Idea, Proposal, SectionResult};
-use crate::ai::readers::Section;
 use crate::changes::{Change, ChangeCtx, Origin};
 use serde_json::json;
 use std::fs;
@@ -141,23 +139,6 @@ impl Fixture {
     fn root(&self) -> &Path {
         self.vault.path()
     }
-
-    /// A finished ingestion job, as extraction would leave it.
-    fn finished_job(&self, sections_text: Vec<Section>) {
-        self.engine.inner.jobs.lock().unwrap().insert(
-            "job".into(),
-            ingest::Job {
-                title: "S".into(),
-                author: None,
-                kind: "text".into(),
-                status: "done",
-                total: 1,
-                sections: Vec::new(),
-                sections_text,
-                cancel: CancellationToken::new(),
-            },
-        );
-    }
 }
 
 fn ctx() -> ChangeCtx {
@@ -193,36 +174,6 @@ fn vault_changed(paths: &[&str], full: bool) -> Vec<(String, Value)> {
         "vault-changed".into(),
         json!({ "paths": paths, "full": full, "source": "app" }),
     )]
-}
-
-fn proposal() -> Proposal {
-    Proposal {
-        title: "S".into(),
-        author: None,
-        kind: "text".into(),
-        sections: vec![SectionResult {
-            title: "One".into(),
-            summary: "Sum.".into(),
-            ideas: vec![Idea {
-                title: "Depth pays".into(),
-                body: "Body.".into(),
-                quote: None,
-                tags: Vec::new(),
-                concepts: vec!["Cal Newport".into(), "Focus".into()],
-                related: Vec::new(),
-                accepted: true,
-            }],
-            concepts: Vec::new(),
-            error: None,
-        }],
-    }
-}
-
-fn section() -> Vec<Section> {
-    vec![Section {
-        title: "One".into(),
-        text: "Original.".into(),
-    }]
 }
 
 #[tokio::test]
@@ -371,77 +322,6 @@ async fn engine_retracts_the_record_of_a_failed_write() {
     assert!(f.log.retracted.lock().unwrap().contains(&records[0].0));
     assert_eq!(f.read("Full/A.md").as_deref(), Some("a"));
     assert!(f.events.take().is_empty());
-}
-
-#[tokio::test]
-async fn engine_ingest_apply_records_every_file() {
-    let concept = "---\ntype: concept\n---\nWriter.\n";
-    let f = Fixture::new(&[("Concepts/Cal Newport.md", concept), ("log.md", "# Log\n")]).await;
-    f.log.take();
-    f.events.take();
-    f.finished_job(section());
-
-    let report = f.engine.ingest_apply(&ctx(), "job", &proposal()).unwrap();
-    assert_eq!(report.concepts_updated, vec!["Concepts/Cal Newport.md"]);
-    let now = |path: &str| f.read(path).unwrap();
-    let new = |path: &str| note(path, None, Some(&now(path)));
-    assert_eq!(
-        f.log.take(),
-        vec![
-            new("Ideas/Depth pays.md"),
-            new("Concepts/Focus.md"),
-            new("Sources/text/S (text).md"),
-            new("Sources/S.md"),
-            note(
-                "Concepts/Cal Newport.md",
-                Some(concept),
-                Some(&now("Concepts/Cal Newport.md"))
-            ),
-            note("log.md", Some("# Log\n"), Some(&now("log.md"))),
-        ]
-    );
-    assert_eq!(
-        f.events.take(),
-        vault_changed(
-            &[
-                "Concepts/Cal Newport.md",
-                "Concepts/Focus.md",
-                "Ideas/Depth pays.md",
-                "Sources/S.md",
-                "Sources/text/S (text).md",
-                "log.md",
-            ],
-            false
-        )
-    );
-    assert_eq!(f.engine.ingest_get("job").err().unwrap().kind, "not_found");
-}
-
-#[tokio::test]
-async fn engine_failed_ingest_apply_restores_appended_notes() {
-    let text = "Earlier text.\n";
-    let f = Fixture::new(&[("Sources/text/S (text).md", text)]).await;
-    f.log.take();
-    // A folder where the source note belongs makes appending to it fail, after the text note
-    // has been appended to.
-    fs::create_dir_all(f.root().join("Sources/S.md")).unwrap();
-    f.finished_job(section());
-
-    let err = f
-        .engine
-        .ingest_apply(&ctx(), "job", &proposal())
-        .unwrap_err();
-    assert!(err.message.starts_with("Nothing was added:"), "{err}");
-    assert_eq!(f.read("Sources/text/S (text).md").as_deref(), Some(text));
-    assert_eq!(f.read("Ideas/Depth pays.md"), None);
-    assert_eq!(f.read("Concepts/Focus.md"), None);
-    let mut recorded: Vec<i64> = f.log.all().into_iter().map(|(id, _)| id).collect();
-    let mut retracted = f.log.retracted.lock().unwrap().clone();
-    recorded.sort_unstable();
-    retracted.sort_unstable();
-    assert_eq!(recorded.len(), 4);
-    assert_eq!(recorded, retracted);
-    assert!(f.engine.ingest_get("job").is_ok(), "the job is kept");
 }
 
 #[tokio::test]

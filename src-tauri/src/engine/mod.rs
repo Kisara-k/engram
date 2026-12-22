@@ -7,8 +7,6 @@
 
 mod ask;
 mod history;
-#[cfg(test)]
-mod ingest;
 mod link;
 mod notes;
 mod query;
@@ -63,8 +61,6 @@ struct Inner {
     settings: Mutex<Option<Settings>>,
     workspace: Mutex<Option<Workspace>>,
     watcher: Mutex<Option<VaultWatcher>>,
-    #[cfg(test)]
-    jobs: Mutex<HashMap<String, ingest::Job>>,
     asks: Mutex<HashMap<String, CancellationToken>>,
     requests: Queue,
     counter: AtomicU64,
@@ -96,8 +92,6 @@ impl Engine {
                 settings: Mutex::default(),
                 workspace: Mutex::default(),
                 watcher: Mutex::default(),
-                #[cfg(test)]
-                jobs: Mutex::default(),
                 asks: Mutex::default(),
                 requests: Queue::default(),
                 counter: AtomicU64::new(1),
