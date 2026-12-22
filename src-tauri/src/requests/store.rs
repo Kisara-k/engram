@@ -134,6 +134,39 @@ impl Store {
         rows.map(|data| read(&data.map_err(broken)?)).collect()
     }
 
+    /// Gives the requests asked in one folder to another, when the second brain moves. Returns
+    /// their ids.
+    pub fn move_requests(&self, from: &str, to: &str) -> Result<Vec<i64>> {
+        let requests = self.many(
+            "SELECT data FROM requests WHERE vault = ?1 COLLATE NOCASE",
+            params![from],
+        )?;
+        let ids: Vec<i64> = requests.iter().map(|r| r.id).collect();
+        self.place(requests, to)?;
+        Ok(ids)
+    }
+
+    /// Puts just these requests into a folder; takes back `move_requests`.
+    pub fn place_requests(&self, ids: &[i64], folder: &str) -> Result<()> {
+        let requests = ids.iter().map(|id| self.get(*id)).collect::<Result<_>>()?;
+        self.place(requests, folder)
+    }
+
+    fn place(&self, requests: Vec<Request>, folder: &str) -> Result<()> {
+        let mut db = self.lock();
+        let tx = db.transaction().map_err(broken)?;
+        for mut request in requests {
+            request.vault = folder.to_string();
+            let data = serde_json::to_string(&request).map_err(broken)?;
+            tx.execute(
+                "UPDATE requests SET vault = ?2, data = ?3 WHERE id = ?1",
+                params![request.id, request.vault, data],
+            )
+            .map_err(broken)?;
+        }
+        tx.commit().map_err(broken)
+    }
+
     /// Saves what a request found in a source, for its review.
     pub fn save_review(&self, id: i64, data: &str) -> Result<()> {
         self.lock()

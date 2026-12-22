@@ -45,25 +45,27 @@ pub struct GraphGroup {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
-    pub recent_vaults: Vec<String>,
-    pub last_vault: Option<String>,
-    /// Where new vaults are created by default.
-    pub vault_parent: String,
+    /// The folder of the second brain: set up once, afterwards only moved. An earlier settings file
+    /// names it `last_vault`.
+    #[serde(alias = "last_vault")]
+    pub location: Option<String>,
     pub appearance: Appearance,
     /// Whether Franziska, the owner's assistant application, can reach Engram.
     pub franziska_access: bool,
     pub graph_groups: Vec<GraphGroup>,
+    /// Not kept any more. It is here only until the Assistant stops reading it.
+    #[serde(skip)]
+    pub vault_parent: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            recent_vaults: Vec::new(),
-            last_vault: None,
-            vault_parent: "C:\\Knowledge".into(),
+            location: None,
             appearance: Appearance::default(),
             franziska_access: true,
             graph_groups: Vec::new(),
+            vault_parent: String::new(),
         }
     }
 }
@@ -110,13 +112,6 @@ impl Settings {
         })?;
         Ok(())
     }
-
-    pub fn remember_vault(&mut self, path: &str) {
-        self.recent_vaults.retain(|p| !p.eq_ignore_ascii_case(path));
-        self.recent_vaults.insert(0, path.to_string());
-        self.recent_vaults.truncate(8);
-        self.last_vault = Some(path.to_string());
-    }
 }
 
 #[cfg(test)]
@@ -128,15 +123,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut settings = Settings::load(dir.path()).unwrap();
         assert_eq!(settings, Settings::default());
-        settings.remember_vault("C:\\Knowledge\\A");
-        settings.remember_vault("C:\\Knowledge\\B");
-        settings.remember_vault("c:\\knowledge\\a");
+        settings.location = Some("C:\\Knowledge\\A".into());
         settings.save(dir.path()).unwrap();
-        let loaded = Settings::load(dir.path()).unwrap();
-        assert_eq!(
-            loaded.recent_vaults,
-            vec!["c:\\knowledge\\a", "C:\\Knowledge\\B"]
-        );
+        assert_eq!(Settings::load(dir.path()).unwrap(), settings);
         let text = std::fs::read_to_string(dir.path().join("settings.json"))
             .unwrap()
             .to_lowercase();
@@ -146,10 +135,12 @@ mod tests {
         // Unknown and missing fields are tolerated, so a file from an earlier version still loads.
         std::fs::write(
             dir.path().join("settings.json"),
-            "{\"vault_parent\":\"D:\\\\K\",\"extra\":1}",
+            "{\"vault_parent\":\"D:\\\\K\",\"recent_vaults\":[],\"last_vault\":\"D:\\\\K\\\\A\"}",
         )
         .unwrap();
-        assert_eq!(Settings::load(dir.path()).unwrap().vault_parent, "D:\\K");
+        let old = Settings::load(dir.path()).unwrap();
+        assert_eq!(old.location.as_deref(), Some("D:\\K\\A"));
+        assert_eq!(old.vault_parent, "");
     }
 
     #[test]
@@ -157,14 +148,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(Settings::load(dir.path()).unwrap(), Settings::default());
         let file = dir.path().join("settings.json");
-        std::fs::write(&file, "{\"vault_parent\":").unwrap();
+        std::fs::write(&file, "{\"location\":").unwrap();
         let err = Settings::load(dir.path()).unwrap_err();
         assert_eq!(err.kind, "settings");
         assert!(err.message.contains("settings.json"));
-        assert_eq!(
-            std::fs::read_to_string(&file).unwrap(),
-            "{\"vault_parent\":"
-        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{\"location\":");
         std::fs::write(&file, "\u{feff}{}").unwrap();
         assert_eq!(Settings::load(dir.path()).unwrap(), Settings::default());
         // Saving leaves only the settings file behind.

@@ -31,13 +31,13 @@ mod tests {
     #[test]
     fn settings_patch_of_the_window_reads_graph_groups_beside_the_rest() {
         let patch: WindowPatch = serde_json::from_value(json!({
-            "vault_parent": "D:\\K",
+            "appearance": { "base_tint": "#000000", "accent": "#ffffff", "solid": true },
             "graph_groups": [{ "kind": "type", "value": "idea", "color": "#ff0000" }],
         }))
         .unwrap();
-        assert_eq!(patch.app.vault_parent.as_deref(), Some("D:\\K"));
+        assert_eq!(patch.app.appearance.unwrap().accent, "#ffffff");
         assert_eq!(patch.graph_groups.unwrap()[0].kind, GraphGroupKind::Type);
         let patch: WindowPatch = serde_json::from_value(json!({})).unwrap();
-        assert!(patch.app.vault_parent.is_none() && patch.graph_groups.is_none());
+        assert!(patch.app.appearance.is_none() && patch.graph_groups.is_none());
     }
 }

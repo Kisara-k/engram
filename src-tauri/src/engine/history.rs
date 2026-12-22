@@ -119,7 +119,12 @@ struct SettingsApplier<'a> {
     dir: &'a Path,
     settings: RefCell<&'a mut Option<Settings>>,
     changed: RefCell<Vec<String>>,
+    relocate: &'a Relocate<'a>,
 }
+
+/// Switches to the folder an undone move names, and calls `save` to keep it; nothing has changed
+/// when it fails.
+type Relocate<'a> = dyn Fn(Option<&str>, Option<&str>, &dyn Fn() -> Result<()>) -> Result<()> + 'a;
 
 impl SettingsApplier<'_> {
     fn fields(&self) -> std::result::Result<serde_json::Map<String, Value>, String> {
@@ -147,8 +152,19 @@ impl Applier for SettingsApplier<'_> {
             target.id.clone(),
             serde_json::from_str(content).map_err(unfit)?,
         );
+        let held = self
+            .settings
+            .borrow()
+            .as_ref()
+            .and_then(|s| s.location.clone());
         let new: Settings = serde_json::from_value(Value::Object(fields)).map_err(unfit)?;
-        new.save(self.dir).map_err(|e| e.message)?;
+        let save = || new.save(self.dir);
+        if target.id == "location" {
+            (self.relocate)(held.as_deref(), new.location.as_deref(), &save)
+        } else {
+            save()
+        }
+        .map_err(|e| e.message)?;
         **self.settings.borrow_mut() = Some(new);
         self.changed.borrow_mut().push(target.id.clone());
         Ok(())
@@ -314,16 +330,28 @@ impl Engine {
     /// The same for settings.
     fn on_settings<T>(
         &self,
+        origin: history::Origin,
         operation: impl FnOnce(&Journal, &dyn Applier) -> history::Result<T>,
     ) -> Result<T> {
         let journal = self.journals()?.app()?;
         self.settings()?;
+        let moved = RefCell::new(None);
+        let relocate = |from: Option<&str>, to: Option<&str>, save: &dyn Fn() -> Result<()>| {
+            if origin != history::Origin::User {
+                return Err(AppError::invalid(
+                    "Only the owner can move the second brain, in Engram.",
+                ));
+            }
+            *moved.borrow_mut() = Some(self.move_back_to(from, to, save)?);
+            Ok(())
+        };
         let (outcome, fields) = {
             let mut guard = self.inner.settings.lock().unwrap();
             let applier = SettingsApplier {
                 dir: &self.inner.config_dir,
                 settings: RefCell::new(&mut guard),
                 changed: RefCell::default(),
+                relocate: &relocate,
             };
             let outcome = operation(&journal, &applier);
             (outcome, applier.changed.into_inner())
@@ -337,6 +365,10 @@ impl Engine {
                 },
             );
         }
+        // After the settings lock is released: listeners read the settings.
+        if let Some(requests) = moved.into_inner() {
+            self.announce_move(&requests);
+        }
         self.history_changed();
         Ok(outcome?)
     }
@@ -345,7 +377,7 @@ impl Engine {
         let origin = journal_origin(ctx.origin);
         let change = ChangeId(id.abs());
         if is_app(id) {
-            self.on_settings(|j, a| j.undo_change(change, origin, a))
+            self.on_settings(origin, |j, a| j.undo_change(change, origin, a))
                 .map(app_outcome)
         } else {
             self.on_vault(|j, a| j.undo_change(change, origin, a))
@@ -356,7 +388,7 @@ impl Engine {
         let origin = journal_origin(ctx.origin);
         let request = RequestId(id.abs());
         if is_app(id) {
-            self.on_settings(|j, a| j.undo_request(request, origin, a))
+            self.on_settings(origin, |j, a| j.undo_request(request, origin, a))
                 .map(app_outcome)
         } else {
             self.on_vault(|j, a| j.undo_request(request, origin, a))
@@ -378,7 +410,7 @@ impl Engine {
             .transpose()?;
         let set = (!settings.is_empty())
             .then(|| {
-                self.on_settings(|j, a| j.undo_some(&settings, origin, a))
+                self.on_settings(origin, |j, a| j.undo_some(&settings, origin, a))
                     .map(app_outcome)
             })
             .transpose()?;
@@ -416,7 +448,7 @@ impl Engine {
             Keep::Wanted
         };
         if app {
-            self.on_settings(|j, a| j.resolve(&conflict, keep, origin, a))
+            self.on_settings(origin, |j, a| j.resolve(&conflict, keep, origin, a))
         } else {
             self.on_vault(|j, a| j.resolve(&conflict, keep, origin, a))
         }
@@ -587,14 +619,8 @@ mod tests {
         e.folder_create(&user(), "Box").unwrap();
         e.folder_rename(&user(), "Box", "Crate").unwrap();
         e.folder_delete(&user(), "Crate").unwrap();
-        e.settings_set(
-            &ChangeCtx::user("Change settings"),
-            SettingsPatch {
-                vault_parent: Some("D:\\K".into()),
-                ..Default::default()
-            },
-        )
-        .unwrap();
+        e.franziska_access_set(&ChangeCtx::user("Change settings"), false)
+            .unwrap();
 
         let rows = f.all();
         assert!(rows.iter().all(|r| !r.at.is_empty()));
@@ -611,16 +637,13 @@ mod tests {
             ("Rename note", "note", "A.md"),
             ("Delete note", "note", "New.md"),
             ("Edit", "folder", "Crate"),
-            ("Change settings", "setting", "vault_parent"),
+            ("Change settings", "setting", "franziska_access"),
         ] {
             assert!(has(label, kind, id, me), "{label} {kind} {id}: {rows:?}");
         }
         assert!(has("Edit by AI", "note", "S.md", history::Origin::AppAi));
-        assert!(
-            !rows
-                .iter()
-                .any(|r| r.target.id == "recent_vaults" || r.target.id == "last_vault")
-        );
+        // Opening is not a change.
+        assert!(!rows.iter().any(|r| r.target.id == "location"));
         // The text a note had before the first change is a version, not activity.
         assert!(!rows.iter().any(|r| r.label == FOUND));
 
@@ -840,12 +863,14 @@ mod tests {
             &user(),
             SettingsPatch {
                 appearance: Some(appearance),
-                vault_parent: Some("D:\\K".into()),
+                ..Default::default()
             },
         )
         .unwrap();
+        e.franziska_access_set(&user(), false).unwrap();
         let saved = || fs::read_to_string(f.config.path().join("settings.json")).unwrap();
-        assert!(saved().contains("#ff0000") && saved().contains("D:\\\\K"));
+        assert!(saved().contains("#ff0000"));
+        assert!(!e.settings().unwrap().franziska_access);
         let rows = f.all();
         assert_eq!(rows.len(), 2);
         assert!(rows.iter().all(|r| r.id.0 < 0));
@@ -854,13 +879,15 @@ mod tests {
         let ids: Vec<i64> = rows.iter().map(|r| r.id.0).collect();
         let outcome = e.history_undo_some(&user(), &ids).unwrap();
         assert!(outcome.conflicts.is_empty());
-        assert!(!saved().contains("#ff0000") && saved().contains("C:\\\\Knowledge"));
+        assert!(!saved().contains("#ff0000"));
+        assert!(e.settings().unwrap().franziska_access);
         assert_eq!(e.settings().unwrap().appearance.accent, "#5fd3a8");
         assert!(f.events.take().iter().any(|(n, _)| n == "settings-changed"));
 
         // Redo through the request that grouped the undo.
         e.history_undo_request(&user(), outcome.request.0).unwrap();
-        assert!(saved().contains("#ff0000") && saved().contains("D:\\\\K"));
+        assert!(saved().contains("#ff0000"));
+        assert!(!e.settings().unwrap().franziska_access);
     }
 
     #[tokio::test]
@@ -868,7 +895,7 @@ mod tests {
         let f = Fixture::new(&[("N.md", "one\n")]).await;
         let e = &f.engine;
         f.edit("N.md", "two\n");
-        e.vault_close(&user()).unwrap();
+        e.vault_close();
         assert!(e.history_versions("N.md").is_err());
         assert!(f.all().is_empty());
         e.vault_open(&user(), f.vault.path().to_str().unwrap())

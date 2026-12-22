@@ -40,7 +40,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -70,6 +70,10 @@ struct Inner {
     settings: Mutex<Option<Settings>>,
     workspace: Mutex<Option<Workspace>>,
     watcher: Mutex<Option<VaultWatcher>>,
+    /// Set while the second brain is being set up or moved.
+    moving: AtomicBool,
+    /// The folder `ENGRAM_LOCATION` names for this run; debug builds only.
+    location_override: Option<PathBuf>,
     asks: Mutex<HashMap<String, CancellationToken>>,
     requests: Queue,
     counter: AtomicU64,
@@ -101,6 +105,8 @@ impl Engine {
                 settings: Mutex::default(),
                 workspace: Mutex::default(),
                 watcher: Mutex::default(),
+                moving: AtomicBool::new(false),
+                location_override: vault::override_from_env(),
                 asks: Mutex::default(),
                 requests: Queue::default(),
                 counter: AtomicU64::new(1),
@@ -112,6 +118,14 @@ impl Engine {
     #[cfg(test)]
     pub(crate) fn with_model(mut self, model: Arc<dyn Model>) -> Engine {
         Arc::get_mut(&mut self.inner).expect("not shared yet").model = model;
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_location_override(mut self, folder: PathBuf) -> Engine {
+        Arc::get_mut(&mut self.inner)
+            .expect("not shared yet")
+            .location_override = Some(folder);
         self
     }
 
@@ -128,8 +142,25 @@ impl Engine {
         }
     }
 
+    fn moving(&self) -> bool {
+        self.inner.moving.load(Ordering::SeqCst)
+    }
+
+    /// Nothing may read or write the folder while it moves. A running request waits, as it does
+    /// for a folder that is not open.
+    fn not_moving(&self) -> Result<()> {
+        if self.moving() {
+            return Err(AppError::new(
+                VAULT_GONE,
+                "The second brain is being moved. Try again when that has finished.",
+            ));
+        }
+        Ok(())
+    }
+
     fn with_ws<T>(&self, f: impl FnOnce(&mut Workspace) -> Result<T>) -> Result<T> {
         let mut guard = self.inner.workspace.lock().unwrap();
+        self.not_moving()?;
         f(guard.as_mut().ok_or_else(AppError::no_vault)?)
     }
 
@@ -146,6 +177,7 @@ impl Engine {
     ) -> Result<T> {
         let (outcome, changed) = {
             let mut guard = self.inner.workspace.lock().unwrap();
+            self.not_moving()?;
             let ws = guard.as_mut().ok_or_else(AppError::no_vault)?;
             let outcome = f(ws);
             (outcome, ws.take_changed())

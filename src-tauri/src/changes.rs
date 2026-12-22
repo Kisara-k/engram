@@ -20,9 +20,6 @@ use std::sync::{Arc, Mutex};
 /// versions of the note, not activity.
 pub const FOUND: &str = "Text before the change";
 
-/// Settings that only track which vaults were used; they are not changes the user made.
-const BOOKKEEPING: [&str; 2] = ["recent_vaults", "last_vault"];
-
 /// Who asked for a write.
 #[allow(dead_code)] // The assistant and the connection construct the other two.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,7 +123,8 @@ pub fn is_app(id: i64) -> bool {
 /// The database of one vault: named by a hash of its canonical path, letter case ignored as
 /// Windows does.
 fn vault_database(config_dir: &Path, root: &Path) -> PathBuf {
-    let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    // Also the same name for a folder that is gone by now.
+    let canonical = vault::resolved(root);
     // FNV-1a: the name must stay the same across releases, which std's hashers do not promise.
     let hash = canonical
         .to_string_lossy()
@@ -139,6 +137,33 @@ fn vault_database(config_dir: &Path, root: &Path) -> PathBuf {
         .join("vaults")
         .join(format!("{hash:016x}"))
         .join("history.db")
+}
+
+/// A journal that was carried from one folder to another, so that it can be put back.
+#[derive(Default)]
+#[must_use]
+pub struct JournalMove {
+    /// The renames made, in order.
+    renames: Vec<(PathBuf, PathBuf)>,
+}
+
+impl JournalMove {
+    fn rename(&mut self, from: &Path, to: &Path) -> Result<()> {
+        vault::retry(|| std::fs::rename(from, to)).map_err(|e| {
+            AppError::new(
+                "history",
+                format!("The history could not be carried over: {e}"),
+            )
+        })?;
+        self.renames.push((from.to_path_buf(), to.to_path_buf()));
+        Ok(())
+    }
+
+    pub fn revert(self) {
+        for (from, to) in self.renames.into_iter().rev() {
+            let _ = vault::retry(|| std::fs::rename(&to, &from));
+        }
+    }
 }
 
 fn fingerprint(text: &str) -> u64 {
@@ -177,6 +202,38 @@ impl JournalLog {
     pub fn load_vault(&self, root: &Path) -> Result<Journal> {
         // A renamed folder carries the history of the notes inside it.
         Ok(Journal::open(&vault_database(&self.config_dir, root))?.with_container("folder", '/'))
+    }
+
+    /// Gives the journal of the folder `from` to the folder `to`. A journal `to` already has, from
+    /// an earlier use of that folder, is set aside under another name and kept. The current
+    /// journal must have been closed with `use_vault(None)`.
+    pub fn move_vault(&self, from: &Path, to: &Path) -> Result<JournalMove> {
+        let folder = |root| {
+            let mut database = vault_database(&self.config_dir, root);
+            database.pop();
+            database
+        };
+        let (old, new) = (folder(from), folder(to));
+        let mut moved = JournalMove::default();
+        if old == new {
+            return Ok(moved);
+        }
+        if new.exists() {
+            let mut aside = new.with_extension("earlier");
+            let mut n = 2;
+            while aside.exists() {
+                aside = new.with_extension(format!("earlier-{n}"));
+                n += 1;
+            }
+            moved.rename(&new, &aside)?;
+        }
+        if old.exists()
+            && let Err(e) = moved.rename(&old, &new)
+        {
+            moved.revert();
+            return Err(e);
+        }
+        Ok(moved)
     }
 
     /// `None` closes the current vault's journal.
@@ -254,9 +311,6 @@ impl JournalLog {
 impl ChangeLog for JournalLog {
     fn record(&self, ctx: &ChangeCtx, change: &Change) -> Result<i64> {
         let app = change.kind == "setting";
-        if app && BOOKKEEPING.contains(&change.id.as_str()) {
-            return Ok(0);
-        }
         let journal = self.journal(app)?;
         let note = change.kind == "note";
         if note && let Some(before) = &change.before {
@@ -284,9 +338,6 @@ impl ChangeLog for JournalLog {
     }
 
     fn retract(&self, id: i64) {
-        if id == 0 {
-            return;
-        }
         self.known.lock().unwrap().clear();
         if let Ok(journal) = self.journal(is_app(id)) {
             let _ = journal.retract(ChangeId(id.abs()));

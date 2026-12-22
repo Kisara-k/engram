@@ -39,6 +39,27 @@ impl Engine {
         }
     }
 
+    /// Saves the location chosen at first run. Setting up is not a change that can be undone, so
+    /// it is not recorded; every later change of the location is.
+    pub(super) fn save_location(&self, location: &str) -> Result<()> {
+        self.settings()?;
+        {
+            let mut guard = self.inner.settings.lock().unwrap();
+            let mut new = guard.clone().unwrap_or_default();
+            new.location = Some(location.to_string());
+            new.save(&self.inner.config_dir)?;
+            *guard = Some(new);
+        }
+        self.emit(
+            "settings-changed",
+            SettingsChanged {
+                fields: vec!["location".into()],
+                source: "app",
+            },
+        );
+        Ok(())
+    }
+
     pub(super) fn update_settings(
         &self,
         ctx: &ChangeCtx,
@@ -103,12 +124,14 @@ impl Engine {
         patch: SettingsPatch,
         graph_groups: Option<Vec<GraphGroup>>,
     ) -> Result<AppInfo> {
+        if patch.vault_parent.is_some() {
+            return Err(AppError::invalid(
+                "There is one second brain. Its location is moved in Engram's Settings.",
+            ));
+        }
         self.update_settings(ctx, |s| {
             if let Some(appearance) = patch.appearance {
                 s.appearance = appearance;
-            }
-            if let Some(parent) = patch.vault_parent {
-                s.vault_parent = parent;
             }
             if let Some(groups) = graph_groups {
                 s.graph_groups = groups;

@@ -156,18 +156,23 @@ impl Vault {
         Ok(vault)
     }
 
-    /// Creates the folder (it may exist) and, when it holds no notes yet, the starter structure.
+    /// Creates the folder (it may exist) and, when it is empty, the starter folders and the welcome
+    /// note. Hidden files and folders do not count: another program's settings are not content.
     pub fn create(root: &Path) -> Result<Vault> {
         fs::create_dir_all(root)?;
         let vault = Vault::open(root)?;
-        if vault.list_notes()?.is_empty() {
-            for dir in ["Ideas", "Sources", "Concepts", "Journal", "Inbox"] {
+        let mut empty = true;
+        for entry in fs::read_dir(root)? {
+            empty &= hidden(&entry?.file_name().to_string_lossy());
+        }
+        if empty {
+            for dir in STARTER_FOLDERS {
                 fs::create_dir_all(root.join(dir))?;
             }
             vault.create_new("Welcome.md", WELCOME)?;
             vault.create_new(
                 "log.md",
-                "# Log\n\nAppend-only record of what was added to this vault.\n",
+                "# Log\n\nAppend-only record of what was added to your second brain.\n",
             )?;
         }
         Ok(vault)
@@ -175,13 +180,6 @@ impl Vault {
 
     pub fn root(&self) -> &Path {
         &self.root
-    }
-
-    pub fn name(&self) -> String {
-        self.root
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| self.root.display().to_string())
     }
 
     pub fn abs(&self, rel: &str) -> Result<PathBuf> {
@@ -319,6 +317,7 @@ impl Vault {
         })
     }
 
+    #[cfg(test)]
     pub fn list_notes(&self) -> Result<Vec<FileEntry>> {
         self.list_files(is_note_path)
     }
@@ -415,6 +414,19 @@ pub fn ctime_of(meta: &fs::Metadata) -> i64 {
     millis(meta.created()).unwrap_or_else(|| mtime_of(meta))
 }
 
+/// The path as the file system names it, as far as it exists, with the rest appended.
+pub(crate) fn resolved(path: &Path) -> PathBuf {
+    for base in path.ancestors() {
+        if let Ok(real) = base.canonicalize() {
+            return match path.strip_prefix(base) {
+                Ok(rest) if !rest.as_os_str().is_empty() => real.join(rest),
+                _ => real,
+            };
+        }
+    }
+    path.to_path_buf()
+}
+
 /// Antivirus and sync tools hold files open for a moment; a sharing violation is retried briefly.
 pub(crate) fn retry(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
     let mut last = Ok(());
@@ -430,24 +442,36 @@ pub(crate) fn retry(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Res
     last
 }
 
+const STARTER_FOLDERS: [&str; 7] = [
+    "Sources",
+    "Ideas",
+    "Concepts",
+    "Questions",
+    "Notes",
+    "Journal",
+    "Boards",
+];
+
 const WELCOME: &str = "---
 tags: [meta]
 ---
-This vault is a folder of plain Markdown notes. Engram manages it, and any Markdown editor (Obsidian included) can read it.
+This is your second brain: a folder of plain Markdown notes that Engram keeps for you, and that any Markdown editor (Obsidian included) can read.
 
-## How it is organised
+## What goes where
 
+- **Sources** holds one note per book, talk or article.
 - **Ideas** holds one idea per note, written so it makes sense alone.
-- **Sources** holds one note per book, talk or article, with a summary and links to the ideas taken from it.
-- **Concepts** holds hub notes for recurring concepts, people and works.
-- **Journal** holds daily notes, and **Inbox** quick captures.
+- **Concepts** holds what several ideas share.
+- **Questions** holds questions and their answers.
+- **Notes** holds everything else you write.
+- **Journal** holds one note per day.
+- **Boards** holds canvases on which you arrange notes.
 
 ## Getting started
 
-1. Press Ctrl+K and type a name to create or open a note.
-2. Type `[[` in a note to link another one. Links to notes that do not exist yet are fine.
-3. Use Ingest to turn a chapter, transcript or article into linked idea notes.
-4. Open the graph to see how notes connect.
+1. Add a source to turn a chapter, transcript or article into idea notes.
+2. Write a note and type `[[` to link another one. A link to a note that does not exist yet is fine.
+3. Open the graph to see how your notes connect.
 ";
 
 #[cfg(test)]
@@ -499,7 +523,17 @@ mod tests {
             .map(|e| e.path)
             .collect();
         assert_eq!(notes, vec!["Welcome.md", "log.md"]);
-        assert!(vault.list_dirs().unwrap().contains(&"Ideas".to_string()));
+        let mut starters = STARTER_FOLDERS.map(String::from);
+        starters.sort();
+        assert_eq!(vault.list_dirs().unwrap(), starters);
+        let welcome = vault.read("Welcome.md").unwrap();
+        assert!(welcome.contains("second brain") && !welcome.to_lowercase().contains("vault"));
+        // A folder that holds anything is taken as it is.
+        let other = dir.path().join("Attachments");
+        fs::create_dir(&other).unwrap();
+        fs::write(other.join("a.png"), "x").unwrap();
+        Vault::create(&other).unwrap();
+        assert_eq!(fs::read_dir(&other).unwrap().count(), 1);
         // Creating again over an existing vault changes nothing.
         vault.write("Welcome.md", "mine").unwrap();
         Vault::create(&root).unwrap();

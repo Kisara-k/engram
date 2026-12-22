@@ -36,7 +36,11 @@ impl AppError {
         Self::new("cancelled", "Cancelled.")
     }
     pub fn no_vault() -> Self {
-        Self::new("no_vault", "No vault is open.")
+        Self::new(
+            "no_vault",
+            "Engram has not been set up yet. Open its window and choose where your second brain \
+             lives.",
+        )
     }
 }
 
