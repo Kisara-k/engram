@@ -58,6 +58,8 @@ interface Store {
   settingsOpen: boolean;
   newNoteOpen: boolean;
   toasts: Toast[];
+  /** Items opened lately, the latest first. */
+  recent: string[];
   /** Words handed to the Assistant's input, which takes them when it is shown. */
   handed: string | null;
   surfaces: Map<symbol, Surface>;
@@ -102,6 +104,7 @@ export const NOTES_FOLDER = "Notes";
 
 const EMPTY: Listing = { notes: [], folders: [], tags: [], files: [] };
 const PANELS_KEY = "engram.panels";
+const RECENT_KEY = "engram.recent";
 let toastId = 1;
 /** Only the latest navigation takes effect when several are waiting on a save. */
 let navigation = 0;
@@ -112,6 +115,15 @@ function storedPanels(): Panels {
     return { rail: stored.rail !== false, right: stored.right !== false };
   } catch {
     return { rail: true, right: true };
+  }
+}
+
+function storedRecent(): string[] {
+  try {
+    const stored: unknown = JSON.parse(globalThis.localStorage?.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((p) => typeof p === "string") : [];
+  } catch {
+    return [];
   }
 }
 
@@ -145,6 +157,12 @@ export const useStore = create<Store>((set, get) => {
     }
   };
 
+  const seen = (path: string) => {
+    const recent = [path, ...get().recent.filter((p) => p !== path)].slice(0, 20);
+    globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(recent));
+    set({ recent });
+  };
+
   return {
     info: null,
     booted: false,
@@ -162,6 +180,7 @@ export const useStore = create<Store>((set, get) => {
     newNoteOpen: false,
     toasts: [],
     handed: null,
+    recent: storedRecent(),
     surfaces: new Map(),
 
     boot: async () => {
@@ -201,6 +220,7 @@ export const useStore = create<Store>((set, get) => {
       const ticket = ++navigation;
       if (!(await written(get().flushAll)) || ticket !== navigation) return;
       const { place: from, trail } = get();
+      if (place.at === "item") seen(place.path);
       set({
         place,
         trail: samePlace(from, place) ? trail : [...trail.slice(-30), from],
@@ -219,6 +239,7 @@ export const useStore = create<Store>((set, get) => {
         for (const surface of get().surfaces.values()) if (surface.path === path) surface.focus?.();
         return;
       }
+      seen(path);
       set({ peek: { path } });
     },
 
@@ -297,6 +318,7 @@ export const useStore = create<Store>((set, get) => {
         place: follow(s.place),
         trail: s.trail.map(follow),
         peek: s.peek?.path === from ? { path: to } : s.peek,
+        recent: s.recent.map((p) => (p === from ? to : p)),
       }));
     },
 

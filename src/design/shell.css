@@ -382,6 +382,17 @@
   display: grid;
   gap: var(--sp-1);
 }
+.palette-group {
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
+}
+.palette-hash {
+  color: var(--faint);
+  width: var(--sp-4);
+  text-align: center;
+}
 .palette-item {
   display: flex;
   align-items: center;
