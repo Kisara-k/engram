@@ -6,12 +6,15 @@ use crate::error::{AppError, Result};
 use crate::index::{self, Index};
 use crate::markdown;
 use crate::notes::Workspace;
+use crate::vault;
 use agent_kit::models::{AnswerRequest, Message, Role, TextSink};
 use serde::Serialize;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 const NOTE_CHARS: usize = 1800;
+/// The most of a question that names its note.
+const NAME_CHARS: usize = 80;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Retrieved {
@@ -140,6 +143,40 @@ pub async fn answer(
     })
 }
 
+/// The file name a saved answer's question gets: its first line, cut between words.
+pub fn question_name(question: &str) -> String {
+    let line = question.trim().lines().next().unwrap_or_default();
+    let line = line.trim().trim_end_matches(['?', '.']);
+    let cut = match line.char_indices().nth(NAME_CHARS) {
+        Some((end, _)) => line[..end]
+            .rsplit_once(' ')
+            .map_or(&line[..end], |(head, _)| head),
+        None => line,
+    };
+    vault::sanitize_name(cut)
+}
+
+/// A saved answer as a question note. `used` are the link texts of the notes it drew on. The
+/// question is the note's name; it is also quoted when the name cannot hold all of it.
+pub fn question_note(question: &str, answer: &str, used: &[String], date: &str) -> String {
+    let mut note = format!("---\ntype: question\nanswered: true\ncreated: {date}\ntags: []\n---\n");
+    let question = question.trim();
+    if question_name(question) != question.trim_end_matches(['?', '.']) {
+        for line in question.lines() {
+            note.push_str(&format!("> {line}\n"));
+        }
+        note.push('\n');
+    }
+    note.push_str(&format!(
+        "## Answer\n\n{}\n\n## Notes used\n\n",
+        answer.trim()
+    ));
+    for name in used {
+        note.push_str(&format!("- [[{name}]]\n"));
+    }
+    note
+}
+
 const SUGGEST_SYSTEM: &str = "You help a reader connect notes in a personal knowledge base. \
 You are given one note and a list of candidate notes. Pick the candidates that genuinely connect to the note: they support it, contradict it, explain it, apply it, or are an example of it. \
 Answer with one JSON object: {\"connections\": [{\"name\": \"candidate name exactly as given\", \"reason\": \"one short sentence saying how they connect\"}]}. \
@@ -152,7 +189,7 @@ pub type SuggestionRequest = (AnswerRequest, Vec<(String, String)>);
 pub fn suggestion_request(ws: &Workspace, rel: &str) -> Result<SuggestionRequest> {
     let index: &Index = &ws.index;
     let content = ws.vault.read(rel)?;
-    let name = crate::vault::stem_of(rel).to_string();
+    let name = vault::stem_of(rel).to_string();
     let candidates: Vec<(String, String)> = index
         .related(rel, 30)
         .into_iter()
