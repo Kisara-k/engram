@@ -7,6 +7,7 @@ mod commands;
 mod engine;
 mod error;
 mod index;
+mod knowledge;
 mod link;
 mod markdown;
 mod notes;

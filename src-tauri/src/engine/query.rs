@@ -3,6 +3,7 @@
 use super::Engine;
 use crate::error::{AppError, Result};
 use crate::index::{Connections, Graph, Health, PropInfo, SearchHit, Section, TagNode};
+use crate::knowledge::{self, PageContext, TopicItems};
 
 impl Engine {
     pub fn search(&self, query: &str, limit: Option<usize>) -> Result<Vec<SearchHit>> {
@@ -40,6 +41,18 @@ impl Engine {
 
     pub fn tags_tree(&self) -> Result<Vec<TagNode>> {
         self.with_ws(|ws| Ok(ws.index.tag_tree()))
+    }
+
+    /// The sections of an item's page.
+    pub fn knowledge_page(&self, path: &str) -> Result<PageContext> {
+        self.with_ws(|ws| {
+            knowledge::page(&ws.index, path)
+                .ok_or_else(|| AppError::not_found(format!("{path} is not in your second brain.")))
+        })
+    }
+
+    pub fn topic_items(&self, topic: &str) -> Result<Vec<TopicItems>> {
+        self.with_ws(|ws| Ok(knowledge::topic_items(&ws.index, topic)))
     }
 
     pub fn resolve_link(&self, target: &str, from: &str) -> Result<Option<String>> {

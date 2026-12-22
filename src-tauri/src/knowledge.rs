@@ -1,0 +1,670 @@
+//! What the index means: the kinds, what a page shows of its item, the items under a topic, and
+//! what Home lists. Pure over the index; nothing of it is stored.
+
+pub use crate::index::{Importance, ItemRef, Kind};
+pub use crate::markdown::{Relation, Strength};
+
+use crate::index::{Index, NoteRec};
+use crate::markdown::PropValue;
+use crate::vault;
+use serde::Serialize;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// How many related items a page offers.
+const RELATED: usize = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TieDirection {
+    Out,
+    In,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Tie {
+    pub item: ItemRef,
+    pub relation: Relation,
+    /// `None` for `source` and `concept`.
+    pub strength: Option<Strength>,
+    pub direction: TieDirection,
+    /// The line, or for `in` the sentence in the other note.
+    pub context: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct IdeaRef {
+    #[serde(flatten)]
+    pub item: ItemRef,
+    pub importance: Option<Importance>,
+    pub source: Option<ItemRef>,
+    pub topics: Vec<String>,
+    pub connections: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PageContext {
+    pub item: ItemRef,
+    pub folder: String,
+    pub ties: Vec<Tie>,
+    /// Of an idea.
+    pub source: Option<ItemRef>,
+    /// Of a source: the path of its text.
+    pub source_text: Option<String>,
+    /// Of a source, ranked; of a concept, the ideas that share it.
+    pub ideas: Vec<IdeaRef>,
+    /// Of an idea, those not yet connected; of a concept, related concepts.
+    pub related: Vec<ItemRef>,
+    /// Of a question: the notes used.
+    pub used: Vec<ItemRef>,
+    pub boards: Vec<ItemRef>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TopicItems {
+    pub kind: Kind,
+    pub items: Vec<ItemRef>,
+}
+
+pub fn item_ref(rec: &NoteRec) -> ItemRef {
+    ItemRef {
+        path: rec.path.clone(),
+        name: rec.stem.clone(),
+        kind: rec.kind_of(),
+    }
+}
+
+fn board_ref(path: &str) -> ItemRef {
+    ItemRef {
+        path: path.to_string(),
+        name: vault::name_of(path).to_string(),
+        kind: Kind::Board,
+    }
+}
+
+pub fn idea_ref(index: &Index, rec: &NoteRec) -> IdeaRef {
+    IdeaRef {
+        item: item_ref(rec),
+        importance: rec.importance(),
+        source: index.linked_by(rec, "source").map(item_ref),
+        topics: rec.tags.clone(),
+        connections: index.connection_count(&rec.path),
+    }
+}
+
+/// High before low before none.
+fn weight(importance: Option<Importance>) -> u8 {
+    match importance {
+        Some(Importance::High) => 0,
+        Some(Importance::Low) => 1,
+        None => 2,
+    }
+}
+
+fn name_key(rec: &NoteRec) -> (String, String) {
+    (rec.stem.to_lowercase(), rec.path.clone())
+}
+
+/// Importance first, then the place in the list the page's note keeps, then the name.
+fn ranked<'a>(
+    index: &'a Index,
+    paths: impl IntoIterator<Item = &'a str>,
+    listed: &HashMap<String, usize>,
+) -> Vec<IdeaRef> {
+    let mut recs: Vec<&NoteRec> = paths.into_iter().filter_map(|p| index.get(p)).collect();
+    recs.sort_by_cached_key(|r| {
+        (
+            weight(r.importance()),
+            listed.get(&r.path).copied().unwrap_or(usize::MAX),
+            name_key(r),
+        )
+    });
+    recs.into_iter().map(|r| idea_ref(index, r)).collect()
+}
+
+/// What an incoming connection is shown with: the sentence of the other note that links here
+/// outside its list of connections, else what that note opens with, else the line itself.
+fn sentence(index: &Index, other: &NoteRec, path: &str, line: &str) -> String {
+    let prose = other.links.iter().enumerate().find(|(_, link)| {
+        !other.ties.iter().any(|t| t.line == link.line)
+            && index.resolve(&link.target, &other.path).as_deref() == Some(path)
+    });
+    match prose {
+        Some((i, _)) => other.link_context[i].clone(),
+        None => index
+            .opening(&other.path)
+            .unwrap_or_else(|| line.to_string()),
+    }
+}
+
+/// The connections of a note, grouped by relation, the written ones first, the strongest first.
+fn ties(index: &Index, path: &str) -> Vec<Tie> {
+    let mut found = index.ties_of(path);
+    found.sort_by_cached_key(|t| (t.relation, t.incoming, t.strength, name_key(t.other)));
+    let mut seen = HashSet::new();
+    found
+        .into_iter()
+        .filter(|t| seen.insert((t.relation, t.incoming, t.other.path.as_str())))
+        .map(|t| Tie {
+            item: item_ref(t.other),
+            relation: t.relation,
+            strength: t.strength,
+            direction: if t.incoming {
+                TieDirection::In
+            } else {
+                TieDirection::Out
+            },
+            context: if t.incoming {
+                sentence(index, t.other, path, &t.written.text)
+            } else {
+                t.written.text.clone()
+            },
+        })
+        .collect()
+}
+
+/// The ideas that name a concept on a `Concepts` line or are listed by it.
+fn sharing(index: &Index, concept: &NoteRec) -> HashSet<String> {
+    let mut out: HashSet<String> = index.listed_ideas(concept).into_keys().collect();
+    out.extend(
+        index
+            .ties_of(&concept.path)
+            .into_iter()
+            .filter(|t| {
+                t.incoming && t.relation == Relation::Concept && t.other.kind_of() == Kind::Idea
+            })
+            .map(|t| t.other.path.clone()),
+    );
+    out
+}
+
+/// The concepts that share ideas with this one, those sharing the most first.
+fn related_concepts(index: &Index, concept: &NoteRec, ideas: &HashSet<String>) -> Vec<ItemRef> {
+    let mut found: Vec<(usize, &NoteRec)> = index
+        .records()
+        .filter(|r| r.kind_of() == Kind::Concept && r.path != concept.path)
+        .filter_map(|r| {
+            let shared = sharing(index, r).intersection(ideas).count();
+            (shared > 0).then_some((shared, r))
+        })
+        .collect();
+    found.sort_by_cached_key(|(shared, r)| (Reverse(*shared), name_key(r)));
+    found
+        .into_iter()
+        .take(RELATED)
+        .map(|(_, r)| item_ref(r))
+        .collect()
+}
+
+/// Ideas of similar wording, topics or links that nothing ties to this one yet.
+fn related_ideas(index: &Index, path: &str) -> Vec<ItemRef> {
+    let tied: HashSet<&str> = index
+        .ties_of(path)
+        .into_iter()
+        .map(|t| t.other.path.as_str())
+        .collect();
+    index
+        .related(path, usize::MAX)
+        .into_iter()
+        .filter(|r| !r.linked && !tied.contains(r.path.as_str()))
+        .filter_map(|r| index.get(&r.path))
+        .filter(|r| r.kind_of() == Kind::Idea)
+        .take(RELATED)
+        .map(item_ref)
+        .collect()
+}
+
+/// The sections of the page of a note or a board. `None` when there is neither at the path.
+pub fn page(index: &Index, path: &str) -> Option<PageContext> {
+    let item = match index.get(path) {
+        Some(rec) => item_ref(rec),
+        None => board_ref(&index.items().into_iter().find(|i| i.path == path)?.path),
+    };
+    let mut page = PageContext {
+        item,
+        folder: vault::folder_of(path).to_string(),
+        ties: ties(index, path),
+        source: None,
+        source_text: None,
+        ideas: Vec::new(),
+        related: Vec::new(),
+        used: Vec::new(),
+        boards: index
+            .canvases_showing(|file| file == path)
+            .iter()
+            .map(|p| board_ref(p))
+            .collect(),
+    };
+    let Some(rec) = index.get(path) else {
+        return Some(page);
+    };
+    match rec.kind_of() {
+        Kind::Source => {
+            let all = index.source_ideas();
+            let ideas = all.get(path).into_iter().flatten().map(String::as_str);
+            page.ideas = ranked(index, ideas, &index.listed_ideas(rec));
+            page.source_text = index
+                .records()
+                .find(|r| {
+                    r.kind == "source-text"
+                        && index
+                            .linked_by(r, "source")
+                            .is_some_and(|s| s.path == rec.path)
+                })
+                .map(|r| r.path.clone());
+        }
+        Kind::Idea => {
+            page.source = index.linked_by(rec, "source").map(item_ref);
+            page.related = related_ideas(index, path);
+        }
+        Kind::Concept => {
+            let ideas = sharing(index, rec);
+            page.related = related_concepts(index, rec, &ideas);
+            page.ideas = ranked(
+                index,
+                ideas.iter().map(String::as_str),
+                &index.listed_ideas(rec),
+            );
+        }
+        Kind::Question => {
+            let mut seen = HashSet::from([rec.path.clone()]);
+            page.used = rec
+                .links_under("Notes used")
+                .into_iter()
+                .filter_map(|l| index.resolve(&l.target, &rec.path))
+                .filter(|p| seen.insert(p.clone()))
+                .filter_map(|p| index.get(&p))
+                .map(item_ref)
+                .collect();
+        }
+        Kind::Journal | Kind::Note | Kind::Board => {}
+    }
+    Some(page)
+}
+
+/// Where a kind stands on a topic's page: ideas first.
+const TOPIC_ORDER: [Kind; 7] = [
+    Kind::Idea,
+    Kind::Source,
+    Kind::Concept,
+    Kind::Question,
+    Kind::Note,
+    Kind::Journal,
+    Kind::Board,
+];
+
+/// The items with a topic or one nested under it, by kind; kinds with none are left out.
+pub fn topic_items(index: &Index, topic: &str) -> Vec<TopicItems> {
+    let mut recs: Vec<&NoteRec> = index
+        .notes_with_tag(topic)
+        .iter()
+        .filter_map(|p| index.get(p))
+        .filter(|r| r.is_item())
+        .collect();
+    recs.sort_by_cached_key(|r| (weight(r.importance()), name_key(r)));
+    TOPIC_ORDER
+        .into_iter()
+        .filter_map(|kind| {
+            let items: Vec<ItemRef> = recs
+                .iter()
+                .filter(|r| r.kind_of() == kind)
+                .map(|r| item_ref(r))
+                .collect();
+            (!items.is_empty()).then_some(TopicItems { kind, items })
+        })
+        .collect()
+}
+
+/// Ideas worth coming back to: of high importance, the longest unchanged first.
+#[allow(dead_code)] // X3's Home lists them.
+pub fn revisit(index: &Index, limit: usize) -> Vec<IdeaRef> {
+    let mut recs: Vec<&NoteRec> = index
+        .records()
+        .filter(|r| r.kind_of() == Kind::Idea && r.importance() == Some(Importance::High))
+        .collect();
+    recs.sort_by_cached_key(|r| (r.mtime, name_key(r)));
+    recs.into_iter()
+        .take(limit)
+        .map(|r| idea_ref(index, r))
+        .collect()
+}
+
+fn answered(rec: &NoteRec) -> bool {
+    match rec.prop("answered") {
+        Some(PropValue::Checkbox(done)) => *done,
+        Some(PropValue::Text(text)) => text.eq_ignore_ascii_case("true"),
+        _ => false,
+    }
+}
+
+/// The questions not marked answered, the last changed first.
+#[allow(dead_code)] // X3's Home lists them.
+pub fn open_questions(index: &Index) -> Vec<ItemRef> {
+    let mut recs: Vec<&NoteRec> = index
+        .records()
+        .filter(|r| r.kind_of() == Kind::Question && !answered(r))
+        .collect();
+    recs.sort_by_cached_key(|r| (Reverse(r.mtime), name_key(r)));
+    recs.into_iter().map(item_ref).collect()
+}
+
+/// How many items there are of every kind, also of those with none.
+#[allow(dead_code)] // X3's Home shows them.
+pub fn counts(index: &Index) -> BTreeMap<Kind, usize> {
+    let mut out: BTreeMap<Kind, usize> = Kind::ALL.into_iter().map(|k| (k, 0)).collect();
+    for rec in index.records().filter(|r| r.is_item()) {
+        *out.entry(rec.kind_of()).or_default() += 1;
+    }
+    out.insert(Kind::Board, index.items().len());
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::index::testing::{SAMPLE, fixture};
+
+    const GAPS: &str = "Ideas/Gaps should grow.md";
+    const TESTING: &str = "Ideas/Testing is a way of learning.md";
+    const DIFFICULTIES: &str = "Sources/Desirable Difficulties.md";
+
+    fn names<'a>(items: impl IntoIterator<Item = &'a ItemRef>) -> Vec<&'a str> {
+        items.into_iter().map(|i| i.name.as_str()).collect()
+    }
+
+    fn idea_names(page: &PageContext) -> Vec<&str> {
+        names(page.ideas.iter().map(|i| &i.item))
+    }
+
+    fn tied(
+        page: &PageContext,
+        direction: TieDirection,
+    ) -> Vec<(Relation, &str, Option<Strength>)> {
+        page.ties
+            .iter()
+            .filter(|t| t.direction == direction)
+            .map(|t| (t.relation, t.item.name.as_str(), t.strength))
+            .collect()
+    }
+
+    #[test]
+    fn knowledge_each_item_has_its_kind_and_the_counts_are_right() {
+        let (_d, _v, index) = fixture(SAMPLE);
+        let kind = |p: &str| page(&index, p).unwrap().item.kind;
+        assert_eq!(kind(DIFFICULTIES), Kind::Source);
+        assert_eq!(kind(GAPS), Kind::Idea);
+        assert_eq!(kind("Concepts/Effort.md"), Kind::Concept);
+        assert_eq!(kind("Questions/Why does testing help.md"), Kind::Question);
+        assert_eq!(kind("Journal/2026-10-14.md"), Kind::Journal);
+        assert_eq!(kind("Notes/Reading habits.md"), Kind::Note);
+        assert_eq!(kind("Map.canvas"), Kind::Board);
+        assert!(page(&index, "Nowhere.md").is_none());
+        assert_eq!(
+            counts(&index).into_iter().collect::<Vec<_>>(),
+            vec![
+                (Kind::Source, 7),
+                (Kind::Idea, 7),
+                (Kind::Concept, 3),
+                (Kind::Question, 2),
+                (Kind::Journal, 3),
+                (Kind::Note, 2),
+                (Kind::Board, 1),
+            ]
+        );
+    }
+
+    #[test]
+    fn knowledge_the_type_names_the_kind_and_never_the_folder() {
+        let (_d, _v, index) = fixture(&[
+            ("Journal/2026-01-01.md", "no type"),
+            ("Ideas/A.md", "no type"),
+            ("B.md", "---\ntype: Meeting\n---\nx"),
+        ]);
+        for path in ["Journal/2026-01-01.md", "Ideas/A.md", "B.md"] {
+            assert_eq!(page(&index, path).unwrap().item.kind, Kind::Note, "{path}");
+        }
+    }
+
+    #[test]
+    fn knowledge_an_idea_gives_its_source_importance_and_connections_from_both_ends() {
+        let (_d, _v, index) = fixture(SAMPLE);
+        let gaps = page(&index, GAPS).unwrap();
+        assert_eq!(gaps.source.as_ref().unwrap().name, "Talk on Forgetting");
+        assert_eq!(
+            tied(&gaps, TieDirection::Out),
+            vec![
+                (
+                    Relation::Supports,
+                    "Testing is a way of learning",
+                    Some(Strength::Medium)
+                ),
+                (
+                    Relation::AppliesTo,
+                    "Spaced repetition",
+                    Some(Strength::Strong)
+                ),
+                (Relation::Source, "Talk on Forgetting", None),
+            ]
+        );
+        assert_eq!(
+            tied(&gaps, TieDirection::In),
+            vec![(
+                Relation::Contradicts,
+                "Cramming buys a day",
+                Some(Strength::Weak)
+            )]
+        );
+        let incoming = gaps
+            .ties
+            .iter()
+            .find(|t| t.direction == TieDirection::In)
+            .unwrap();
+        assert_eq!(
+            incoming.context,
+            "Study massed the evening before lasts long enough for the exam and not much longer."
+        );
+        assert_eq!(
+            gaps.ties[0].context,
+            "- Supports: [[Testing is a way of learning]] (medium)"
+        );
+        let idea = idea_ref(&index, index.get(GAPS).unwrap());
+        assert_eq!(
+            (idea.importance, idea.connections),
+            (Some(Importance::High), 3)
+        );
+
+        // Found from the target too, with relation and strength.
+        let concept = page(&index, "Concepts/Spaced repetition.md").unwrap();
+        assert_eq!(
+            tied(&concept, TieDirection::In),
+            vec![
+                (
+                    Relation::Supports,
+                    "Testing is a way of learning",
+                    Some(Strength::Strong)
+                ),
+                (
+                    Relation::AppliesTo,
+                    "Gaps should grow",
+                    Some(Strength::Strong)
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn knowledge_a_line_of_another_shape_is_an_ordinary_link() {
+        let (_d, _v, index) = fixture(&[
+            (
+                "A.md",
+                "## Connections\n- Supports: [[B]]\n- Contradicts: [[C]] (weak)\n",
+            ),
+            ("B.md", "b"),
+            ("C.md", "c"),
+        ]);
+        let ties = page(&index, "A.md").unwrap().ties;
+        assert_eq!(names(ties.iter().map(|t| &t.item)), vec!["C"]);
+        assert_eq!(index.backlinks("B.md").len(), 1);
+        let strengths: Vec<Option<Strength>> =
+            index.graph().edges.iter().map(|e| e.strength).collect();
+        assert_eq!(strengths, vec![None, Some(Strength::Weak)]);
+        assert_eq!(
+            serde_json::to_value(&index.graph().edges[1]).unwrap(),
+            serde_json::json!(["A.md", "C.md", "weak"])
+        );
+    }
+
+    #[test]
+    fn knowledge_a_source_ranks_its_ideas_and_names_its_text() {
+        let (_d, _v, index) = fixture(SAMPLE);
+        let source = page(&index, DIFFICULTIES).unwrap();
+        // High importance first, each group in the order of the source's own list.
+        assert_eq!(
+            idea_names(&source),
+            vec![
+                "Testing is a way of learning",
+                "Mixing kinds of problems",
+                "Rereading feels like knowing",
+            ]
+        );
+        assert_eq!(
+            source.source_text.as_deref(),
+            Some("Sources/text/Desirable Difficulties (text).md")
+        );
+    }
+
+    #[test]
+    fn knowledge_the_rank_is_importance_then_the_list_then_the_name() {
+        let idea =
+            |importance: &str| format!("---\ntype: idea\nsource: \"[[S]]\"\n{importance}\n---\nx");
+        let (high, low, none) = (idea("importance: high"), idea("importance: low"), idea(""));
+        let (_d, _v, index) = fixture(&[
+            (
+                "S.md",
+                "---\ntype: source\n---\n## Ideas\n- [[Z]]\n- [[Y]]\n## Other\n- [[A]]\n",
+            ),
+            ("A.md", &high),
+            ("B.md", &low),
+            ("N.md", &none),
+            ("Y.md", &high),
+            ("Z.md", &high),
+        ]);
+        assert_eq!(
+            idea_names(&page(&index, "S.md").unwrap()),
+            vec!["Z", "Y", "A", "B", "N"]
+        );
+    }
+
+    #[test]
+    fn knowledge_a_concept_lists_the_ideas_that_share_it() {
+        let (_d, _v, index) = fixture(SAMPLE);
+        let retrieval = page(&index, "Concepts/Retrieval practice.md").unwrap();
+        assert_eq!(
+            idea_names(&retrieval),
+            vec!["Testing is a way of learning", "Mixing kinds of problems"]
+        );
+        assert_eq!(names(&retrieval.related), vec!["Effort"]);
+    }
+
+    #[test]
+    fn knowledge_a_question_names_the_notes_used_and_an_item_its_boards_and_related_ideas() {
+        let (_d, _v, index) = fixture(SAMPLE);
+        let answered = page(&index, "Questions/Why does testing help.md").unwrap();
+        assert_eq!(
+            names(&answered.used),
+            vec!["Testing is a way of learning", "Effort"]
+        );
+        assert_eq!(
+            names(&open_questions(&index)),
+            vec!["How long should the first gap be"]
+        );
+        let spaced = page(&index, "Concepts/Spaced repetition.md").unwrap();
+        assert_eq!(names(&spaced.boards), vec!["Map"]);
+        let testing = page(&index, TESTING).unwrap();
+        assert!(testing.related.iter().all(|r| r.kind == Kind::Idea));
+        let tied: Vec<&str> = names(testing.ties.iter().map(|t| &t.item));
+        assert!(
+            testing
+                .related
+                .iter()
+                .all(|r| !tied.contains(&r.name.as_str()))
+        );
+    }
+
+    #[test]
+    fn knowledge_a_topic_lists_its_items_by_kind_with_nested_topics() {
+        let (_d, _v, index) = fixture(SAMPLE);
+        let found = topic_items(&index, "#Learning");
+        let kinds: Vec<Kind> = found.iter().map(|g| g.kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                Kind::Idea,
+                Kind::Source,
+                Kind::Concept,
+                Kind::Question,
+                Kind::Note
+            ]
+        );
+        // Every idea is under `learning` or below it; the important ones first.
+        assert_eq!(
+            names(&found[0].items),
+            vec![
+                "Gaps should grow",
+                "Mixing kinds of problems",
+                "Testing is a way of learning",
+                "Cramming buys a day",
+                "Rereading feels like knowing",
+            ]
+        );
+        assert!(topic_items(&index, "nothing").is_empty());
+    }
+
+    #[test]
+    fn knowledge_worth_revisiting_is_important_and_longest_unchanged() {
+        let (_d, vault, _) = fixture(SAMPLE);
+        let set = |path: &str, seconds: u64| {
+            std::fs::File::options()
+                .write(true)
+                .open(vault.abs(path).unwrap())
+                .unwrap()
+                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds))
+                .unwrap();
+        };
+        set("Ideas/Mixing kinds of problems.md", 1_000);
+        set(GAPS, 2_000);
+        set(TESTING, 3_000);
+        let index = Index::build(&vault).unwrap();
+        let found = revisit(&index, 2);
+        assert_eq!(
+            names(found.iter().map(|i| &i.item)),
+            vec!["Mixing kinds of problems", "Gaps should grow"]
+        );
+    }
+
+    #[test]
+    fn knowledge_the_answers_follow_the_file() {
+        let (_d, vault, mut index) = fixture(SAMPLE);
+        let cramming = "Ideas/Cramming buys a day.md";
+        let changed = vault
+            .read(cramming)
+            .unwrap()
+            .replace("importance: low", "importance: high")
+            .replace("(weak)", "(strong)");
+        std::fs::write(vault.abs(cramming).unwrap(), changed).unwrap();
+        index.update_file(&vault, cramming).unwrap();
+        let talk = page(&index, "Sources/Talk on Forgetting.md").unwrap();
+        assert_eq!(talk.ideas[1].importance, Some(Importance::High));
+        assert_eq!(
+            tied(&page(&index, GAPS).unwrap(), TieDirection::In),
+            vec![(
+                Relation::Contradicts,
+                "Cramming buys a day",
+                Some(Strength::Strong)
+            )]
+        );
+        std::fs::remove_file(vault.abs(cramming).unwrap()).unwrap();
+        index.update_file(&vault, cramming).unwrap();
+        assert!(tied(&page(&index, GAPS).unwrap(), TieDirection::In).is_empty());
+    }
+}
