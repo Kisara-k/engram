@@ -6,6 +6,7 @@ import { KIND_LABEL, kindColor, useStore } from "../../core/store";
 import { localGraph } from "../../core/text";
 import { Empty } from "../../design/ui";
 import { GraphCanvas } from "./GraphCanvas";
+import "./graph.css";
 
 const LEGEND = ["idea", "source", "concept", "journal", "note"];
 

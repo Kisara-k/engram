@@ -1,0 +1,17 @@
+/* The drop area of Add a source. */
+.drop {
+  display: grid;
+  place-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-5);
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius-s);
+  text-align: center;
+  color: var(--muted);
+  background: var(--control);
+}
+.drop.over {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--text);
+}

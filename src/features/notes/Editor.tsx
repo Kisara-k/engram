@@ -25,21 +25,23 @@ import {
 import { tags as t } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
 
+// Looks are in notes.css, as classes.
 const highlight = HighlightStyle.define([
-  { tag: t.heading1, fontSize: "1.45em", fontWeight: "680", letterSpacing: "-0.015em" },
-  { tag: t.heading2, fontSize: "1.22em", fontWeight: "670" },
-  { tag: t.heading3, fontSize: "1.08em", fontWeight: "660" },
-  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: "650" },
-  { tag: t.strong, fontWeight: "700" },
-  { tag: t.emphasis, fontStyle: "italic" },
-  { tag: t.strikethrough, textDecoration: "line-through" },
-  { tag: [t.link, t.url], color: "var(--accent)" },
-  { tag: t.monospace, fontFamily: "var(--mono)", fontSize: "0.9em", color: "#d7e3dc" },
-  { tag: t.quote, color: "var(--muted)", fontStyle: "italic" },
-  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--faint)" },
-  { tag: [t.propertyName, t.definition(t.propertyName)], color: "var(--kind-journal)" },
-  { tag: [t.string, t.content], color: "inherit" },
-  { tag: t.comment, color: "var(--faint)" },
+  { tag: t.heading1, class: "cm-h1" },
+  { tag: t.heading2, class: "cm-h2" },
+  { tag: t.heading3, class: "cm-h3" },
+  { tag: t.heading4, class: "cm-h4" },
+  { tag: t.heading5, class: "cm-h5" },
+  { tag: t.heading6, class: "cm-h6" },
+  { tag: t.strong, class: "cm-strong" },
+  { tag: t.emphasis, class: "cm-emphasis" },
+  { tag: t.strikethrough, class: "cm-struck" },
+  { tag: [t.link, t.url], class: "cm-url" },
+  { tag: t.monospace, class: "cm-code" },
+  { tag: t.quote, class: "cm-quoted" },
+  { tag: [t.processingInstruction, t.meta, t.contentSeparator], class: "cm-syntax" },
+  { tag: [t.propertyName, t.definition(t.propertyName)], class: "cm-key" },
+  { tag: t.comment, class: "cm-remark" },
 ]);
 
 const wikiMatcher = new MatchDecorator({
@@ -175,5 +177,5 @@ export function Editor(props: {
     }
   }, [props.value]);
 
-  return <div ref={host} style={{ height: "100%" }} />;
+  return <div ref={host} className="note-editor" />;
 }

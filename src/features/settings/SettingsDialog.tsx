@@ -7,6 +7,7 @@ import { useStore } from "../../core/store";
 import { Dialog } from "../../design/ui";
 import { ModelsPanel } from "../models/ModelsPanel";
 import { useSettingsPart } from "../models/state";
+import "./settings.css";
 
 const DEFAULT_LOOK = { base_tint: "#1e3a30", accent: "#5fd3a8", solid: false };
 
@@ -65,7 +66,7 @@ export function SettingsDialog() {
         <>
           <div className="settings-group">
             <h3>Appearance</h3>
-            <div className="row wrap" style={{ gap: 16 }}>
+            <div className="row wrap settings-look">
               <label className="field">
                 Background tint
                 <input

@@ -17,6 +17,7 @@ import { UndoRequest } from "../assistant/Changes";
 import { ownWords } from "../assistant/text";
 import { IdeaRow } from "./IdeaRow";
 import { countsText, noteName, ordered, pickedCount, reportText } from "./text";
+import "./review.css";
 
 function Saved(props: { review: Review; request: AssistantRequest | null; reload: () => void }) {
   const { review, request } = props;
@@ -27,7 +28,7 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
   return (
     <div className="card">
       <div className="card-head">
-        <Check aria-hidden style={{ color: "var(--accent)" }} />
+        <Check aria-hidden className="review-saved-mark" />
         <p className="grow" role="status">
           {undone ? "Saved, then undone." : reportText(report)}
         </p>
@@ -155,7 +156,7 @@ export function ReviewView() {
               </button>
             </div>
             {error && (
-              <div className="banner error" style={{ margin: 0 }} role="alert">
+              <div className="banner error" role="alert">
                 <TriangleAlert aria-hidden />
                 <span>{error}</span>
               </div>
@@ -195,7 +196,7 @@ export function ReviewView() {
                     {review.sections
                       .filter((s) => s.error)
                       .map((section) => (
-                        <div key={section.title} className="banner error" style={{ margin: 0 }} role="alert">
+                        <div key={section.title} className="banner error" role="alert">
                           <TriangleAlert aria-hidden />
                           <span>
                             {section.title} could not be read: {section.error}

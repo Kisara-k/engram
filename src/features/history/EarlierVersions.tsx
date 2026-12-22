@@ -5,6 +5,7 @@ import { useStore } from "../../core/store";
 import { Dialog } from "../../design/ui";
 import { takeBack } from "./actions";
 import { when, WHO } from "./text";
+import "./history.css";
 
 export function EarlierVersions(props: { path: string; current: string; onClose: () => void }) {
   const { path, current, onClose } = props;

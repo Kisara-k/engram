@@ -1,6 +1,6 @@
 // Left panel: search, type and tag filters, the folder tree, and note and folder actions.
 import { CalendarDays, ChevronRight, FolderPlus, Plus, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { api, type NoteMeta, type SearchHit } from "../../core/api";
 import { useStore } from "../../core/store";
 import { ConfirmDialog, Dialog, Highlight, KindDot, PromptDialog } from "../../design/ui";
@@ -118,7 +118,7 @@ export function Sidebar() {
       key={note.path}
       type="button"
       className="tree-row"
-      style={{ paddingLeft: 8 + depth * 14 }}
+      style={{ "--depth": depth } as CSSProperties}
       aria-current={note.path === current}
       title={note.path}
       onClick={() => open(note.path)}
@@ -141,7 +141,7 @@ export function Sidebar() {
           key={`f:${child.path}`}
           type="button"
           className="tree-row folder"
-          style={{ paddingLeft: 6 + depth * 14 }}
+          style={{ "--depth": depth } as CSSProperties}
           aria-expanded={isOpen}
           onClick={() => toggle(child.path)}
           onContextMenu={(e) => {
@@ -247,9 +247,7 @@ export function Sidebar() {
       <div className="panel-body">
         {hits !== null ? (
           hits.length === 0 ? (
-            <p className="hint" style={{ padding: "8px 6px" }}>
-              Nothing matches "{query}".
-            </p>
+            <p className="hint sidebar-note">Nothing matches "{query}".</p>
           ) : (
             hits.map((hit) => (
               <button key={hit.path} type="button" className="hit" onClick={() => open(hit.path)}>
@@ -265,9 +263,7 @@ export function Sidebar() {
           )
         ) : filtered !== null ? (
           filtered.length === 0 ? (
-            <p className="hint" style={{ padding: "8px 6px" }}>
-              No notes of this kind yet.
-            </p>
+            <p className="hint sidebar-note">No notes of this kind yet.</p>
           ) : (
             <div className="tree">{filtered.map((n) => noteRow(n, 0))}</div>
           )
@@ -287,7 +283,7 @@ export function Sidebar() {
                     <button
                       key={tg.tag}
                       type="button"
-                      className="chip"
+                      className="chip pill"
                       onClick={() => set({ tagFilter: tg.tag })}
                     >
                       #{tg.tag} <span className="count">{tg.count}</span>
@@ -475,7 +471,7 @@ export function NewNoteDialog(props: {
         />
       </label>
       <div className="row">
-        <label className="field" style={{ width: 130 }}>
+        <label className="field new-note-type">
           Type
           <select
             value={kind}

@@ -1,0 +1,18 @@
+/* The general part of Settings. */
+.settings-parts {
+  justify-self: start;
+}
+.settings-group {
+  display: grid;
+  gap: var(--sp-3);
+}
+.settings-group + .settings-group {
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line-soft);
+}
+.settings-group h3 {
+  font-weight: var(--fw-medium);
+}
+.settings-look {
+  gap: var(--sp-5);
+}

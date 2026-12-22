@@ -13,15 +13,17 @@ import {
 } from "d3-force";
 import { useEffect, useRef } from "react";
 import type { Graph, GraphNode } from "../../core/api";
+import "./graph.css";
 
 interface SimNode extends SimulationNodeDatum, GraphNode {
   r: number;
 }
 type SimLink = SimulationLinkDatum<SimNode> & { source: SimNode; target: SimNode };
 
+/** The canvas draws with the same tokens as the style sheets. */
 function palette(el: Element): Record<string, string> {
   const css = getComputedStyle(el);
-  const read = (name: string) => css.getPropertyValue(name).trim() || "#cdd5d0";
+  const read = (name: string) => css.getPropertyValue(name).trim();
   return {
     idea: read("--kind-idea"),
     source: read("--kind-source"),
@@ -33,6 +35,10 @@ function palette(el: Element): Record<string, string> {
     text: read("--text"),
     muted: read("--muted"),
     accent: read("--accent"),
+    edge: read("--graph-edge"),
+    halo: read("--graph-halo"),
+    labelSize: read("--fs-ui-xs"),
+    labelFont: read("--ff-ui"),
   };
 }
 
@@ -142,7 +148,7 @@ export function GraphCanvas(props: {
       ctx.lineWidth = 1 / view.k;
       for (const l of links) {
         const lit = active && (l.source.id === active || l.target.id === active);
-        ctx.strokeStyle = lit ? colors.accent : "#ffffff";
+        ctx.strokeStyle = lit ? colors.accent : colors.edge;
         ctx.globalAlpha = lit ? 0.75 : active || (dim && (faded(l.source) || faded(l.target))) ? 0.04 : 0.13;
         ctx.beginPath();
         ctx.moveTo(l.source.x!, l.source.y!);
@@ -173,8 +179,8 @@ export function GraphCanvas(props: {
       }
       // Labels: always for the focus, the hovered node and its neighbours; for the rest when zoomed in
       // far enough that they do not pile up.
-      const size = 11.5 / view.k;
-      ctx.font = `${size}px "Segoe UI", system-ui, sans-serif`;
+      const size = parseFloat(colors.labelSize) / view.k;
+      ctx.font = `${size}px ${colors.labelFont}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       const roomy = view.k > (compact ? 0.75 : 1.15) || nodes.length <= (compact ? 16 : 40);
@@ -185,7 +191,7 @@ export function GraphCanvas(props: {
         ctx.globalAlpha = faded(n) ? 0.2 : special ? 1 : 0.82;
         const label = n.name.length > 34 ? `${n.name.slice(0, 32)}…` : n.name;
         ctx.lineWidth = 3 / view.k;
-        ctx.strokeStyle = "#101312";
+        ctx.strokeStyle = colors.halo;
         ctx.strokeText(label, n.x!, n.y! + n.r + 3 / view.k);
         ctx.fillStyle = special ? colors.text : colors.muted;
         ctx.fillText(label, n.x!, n.y! + n.r + 3 / view.k);

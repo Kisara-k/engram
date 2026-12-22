@@ -74,9 +74,15 @@ export function TopBar() {
           ))}
         </nav>
       )}
-      <span className="grow" data-tauri-drag-region style={{ alignSelf: "stretch" }} />
+      <span className="grow topbar-drag" data-tauri-drag-region />
       {vault && (
-        <button type="button" className="jump" onClick={() => set({ paletteOpen: true })}>
+        <button
+          type="button"
+          className="jump"
+          aria-label="Find or create a note"
+          title="Find or create a note (Ctrl+K)"
+          onClick={() => set({ paletteOpen: true })}
+        >
           <Search aria-hidden />
           <span>Find or create a note</span>
           <span className="kbd">Ctrl K</span>

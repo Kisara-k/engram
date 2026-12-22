@@ -323,7 +323,7 @@ export function NoteView(props: { missing: Set<string> }) {
         <span>{doc.meta.words.toLocaleString()} words</span>
         <span>Edited {relativeTime(doc.meta.mtime)}</span>
         {doc.meta.tags.map((tag) => (
-          <button key={tag} type="button" className="chip" onClick={() => set({ tagFilter: tag })}>
+          <button key={tag} type="button" className="chip pill" onClick={() => set({ tagFilter: tag })}>
             #{tag}
           </button>
         ))}

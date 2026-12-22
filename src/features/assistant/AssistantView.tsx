@@ -4,6 +4,7 @@ import { ArrowUp, MessagesSquare } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { api, events, subscribe } from "../../core/api";
 import { useStore } from "../../core/store";
+import "./assistant.css";
 import { Empty } from "../../design/ui";
 import { ASSISTANT, openModels, useTaskProblem } from "../models/state";
 import { AttachButtons, AttachedFiles } from "./Attach";
@@ -102,7 +103,7 @@ export function AssistantView() {
               <Empty icon={<MessagesSquare aria-hidden />} title="No requests yet">
                 <p>Answers name the notes they used. What gets done is listed here with an Undo.</p>
                 {ready && (
-                  <div className="row wrap" style={{ justifyContent: "center", marginTop: 6 }}>
+                  <div className="row wrap assistant-starters">
                     {STARTERS.map((q) => (
                       <button key={q} type="button" className="chip" onClick={() => void send(q)}>
                         {q}

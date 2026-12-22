@@ -1,0 +1,43 @@
+/* The Models page is the shared library's: it is styled through its --ak variables. The few rules
+   below bring its headings in line with the weights of docs/DESIGN.md. */
+.dialog:has(.models-panel) {
+  width: min(900px, calc(100vw - 40px));
+}
+.dialog-body:has(.models-panel) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.models-panel {
+  --ak-bg: transparent;
+  --ak-surface: var(--well);
+  --ak-border: var(--line);
+  --ak-text: var(--text);
+  --ak-muted: var(--muted);
+  --ak-accent: var(--accent);
+  --ak-danger: var(--danger);
+  --ak-radius: var(--radius-s);
+  --ak-gap: var(--sp-3);
+  min-width: 0;
+}
+.models-panel h2 {
+  font-size: var(--fs-ui-m);
+  line-height: var(--lh-ui-m);
+  font-weight: var(--fw-medium);
+}
+.models-panel h3,
+.models-panel .ak-models caption {
+  font-weight: var(--fw-medium);
+}
+.models-panel .ak-models thead th {
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
+  font-weight: var(--fw-regular);
+}
+.models-panel option {
+  background: var(--menu-fill);
+}
+.models-panel button:not([aria-disabled="true"]):hover {
+  background: var(--pressed);
+}
+.models-panel button[type="submit"]:not([aria-disabled="true"]) {
+  background: var(--accent-fill);
+}

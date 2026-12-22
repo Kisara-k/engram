@@ -5,6 +5,7 @@ import { useStore } from "../../core/store";
 import { ConnectionsPanel } from "./ConnectionsPanel";
 import { NoteView } from "./NoteView";
 import { Sidebar } from "./Sidebar";
+import "./notes.css";
 
 export function NotesView(props: { hidden: boolean }) {
   const current = useStore((s) => s.current);

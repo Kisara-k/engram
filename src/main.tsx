@@ -1,7 +1,12 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+// The design sheets come first, so a feature's own sheet wins over them.
+import "./design/tokens.css";
+import "./design/base.css";
+import "./design/controls.css";
+import "./design/shell.css";
+import "./design/content.css";
 import { App } from "./app/App";
-import "./design/app.css";
 
 /** Keeps a rendering fault from leaving a blank window. Notes are on disk; reloading is safe. */
 class Boundary extends React.Component<{ children: React.ReactNode }, { fault: string | null }> {
