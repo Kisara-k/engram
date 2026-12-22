@@ -135,7 +135,7 @@
 }
 :is(.md-editor, .md-input) .md-link,
 :is(.md-editor, .md-input) .md-wikilink,
-:is(.md-editor, .md-input) .md-embed,
+:is(.md-editor, .md-input) .cm-line span.md-embed,
 :is(.md-editor, .md-input) .md-src-link {
   color: var(--accent);
 }
@@ -215,7 +215,8 @@
 .md-editor .md-block {
   cursor: text;
   white-space: normal;
-  padding: var(--sp-2) 0;
+  /* Child margins stay inside, or the editor measures the block too short. */
+  display: flow-root;
 }
 .md-editor .md-block .md-read > * {
   margin-bottom: 0;

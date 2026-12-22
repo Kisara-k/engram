@@ -40,7 +40,7 @@
   min-width: 120px;
 }
 .details-toggle {
-  margin-left: auto;
+  color: var(--faint);
 }
 .details-more {
   margin-top: var(--sp-3);

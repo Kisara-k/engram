@@ -1,6 +1,7 @@
 export * from "./callouts.ts";
 export * from "./classes.ts";
 export * from "./comments.ts";
+export * from "./drawn.ts";
 export * from "./frontmatter.ts";
 export * from "./lezer.ts";
 export * from "./math.ts";

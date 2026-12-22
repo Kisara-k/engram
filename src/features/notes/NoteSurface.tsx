@@ -4,6 +4,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { ArrowLeft, Check, FolderOpen, History, LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorKind, errorMessage, type NoteDoc } from "../../core/api";
+import { drawnLines } from "../../core/markdown";
 import { KIND_LABEL, useStore } from "../../core/store";
 import { parseFrontmatter } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
@@ -284,6 +285,13 @@ export function NoteSurface(props: {
   }, [peek, save]);
 
   const front = useMemo(() => parseFrontmatter(text), [text]);
+  // Reading leaves out what the page draws below, keeping the line numbers.
+  const kind = doc?.meta.kind ?? "";
+  const read = useMemo(() => {
+    const lines = front.body.split("\n");
+    for (const [first, last] of drawnLines(front.body, kind)) lines.fill("", first - 1, last);
+    return lines.join("\n");
+  }, [front.body, kind]);
 
   const frame = peek ? "note-peek" : "panel glass";
   const away = peek
@@ -461,17 +469,18 @@ export function NoteSurface(props: {
             text={doc.content}
             hash={doc.hash}
             mode={mode === "source" ? "source" : "live"}
+            drawn={doc.meta.kind}
             onChange={onChange}
             onSaved={() => {}}
           />
         </div>
         {mode === "read" && (
           <div className="reader">
-            {front.body.trim() === "" ? (
+            {read.trim() === "" ? (
               <p className="muted">This note is empty. Press Ctrl+E to write.</p>
             ) : (
               <Markdown
-                text={front.body}
+                text={read}
                 from={path}
                 missing={props.missing}
                 lineOffset={front.lines}

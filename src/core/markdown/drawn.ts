@@ -1,0 +1,40 @@
+// The parts of a note its page draws itself (the list of a source's ideas, an idea's connections).
+// The text keeps them; showing them twice would not help. A part is left out only when every line
+// of it is of the form the page reads, so nothing the owner wrote goes unseen.
+
+const LINK = String.raw`\[\[[^\]\n]+\]\]`;
+const LISTED = new RegExp(`^[-*] ${LINK}$`);
+const TIE = new RegExp(
+  `^[-*] (?:source|concepts|supports|contradicts|example of|applies to): ${LINK}(?:, ${LINK})*(?: \\([^()\\n]*\\))?$`,
+  "i",
+);
+
+const SECTIONS: Record<string, [heading: string, line: RegExp]> = {
+  source: ["ideas", LISTED],
+  idea: ["connections", TIE],
+  concept: ["ideas", LISTED],
+  question: ["notes used", LISTED],
+};
+
+/** Runs of lines, from 1 and inclusive, that the page of a note of this kind draws. */
+export function drawnLines(text: string, kind: string): [number, number][] {
+  const section = SECTIONS[kind];
+  if (!section) return [];
+  const lines = text.split(/\r?\n/);
+  const out: [number, number][] = [];
+  for (let at = 0; at < lines.length; at++) {
+    if (kind === "source" && /^full text: \[\[[^\]\n]+\]\]$/i.test(lines[at].trim()))
+      out.push([at + 1, at + 1]);
+    const heading = /^#{1,6}\s+(.*?)\s*#*$/.exec(lines[at]);
+    if (heading?.[1].toLowerCase() !== section[0]) continue;
+    let end = at + 1;
+    let last = at;
+    for (; end < lines.length && !/^#{1,6}\s/.test(lines[end]); end++) {
+      if (!lines[end].trim()) continue;
+      if (!section[1].test(lines[end].trimEnd())) break;
+      last = end;
+    }
+    if (last > at && (end === lines.length || /^#{1,6}\s/.test(lines[end]))) out.push([at + 1, last + 1]);
+  }
+  return out;
+}

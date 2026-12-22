@@ -138,7 +138,7 @@ function Embed(props: { inner: string }) {
         className="quiet-button small embed-name"
         onClick={() => void useStore.getState().openTarget(named, outer.from)}
       >
-        {named}
+        {wikilinkLabel({ ...link, alias: null })}
       </button>
       <Markdown
         text={found.text}

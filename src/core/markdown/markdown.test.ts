@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { drawnLines } from "./drawn.ts";
 import { CALLOUT_ALIASES, CALLOUT_TYPES, calloutType, parseCalloutHeader } from "./callouts.ts";
 import { commentRanges, stripComments } from "./comments.ts";
 import { frontmatterLength } from "./frontmatter.ts";
@@ -171,5 +172,18 @@ describe("frontmatter", () => {
     expect(frontmatterLength("\uFEFF---\r\n---\r\n")).toBe(11);
     expect(frontmatterLength("---\nnever closed")).toBe(0);
     expect(frontmatterLength("text\n---\n---\n")).toBe(0);
+  });
+});
+
+describe("what a page draws itself", () => {
+  const idea = "Text\n\n## Connections\n- Source: [[S]] (ch 1)\n- Supports: [[A]] (strong)\n\n## Next\nx";
+  it("finds the section only when every line is of the drawn form", () => {
+    expect(drawnLines(idea, "idea")).toEqual([[3, 5]]);
+    expect(drawnLines(idea, "note")).toEqual([]);
+    expect(drawnLines(idea.replace("- Supports", "My own words\n- Supports"), "idea")).toEqual([]);
+    expect(drawnLines("Full text: [[T]]\n## Ideas\n- [[A]]\n", "source")).toEqual([
+      [1, 1],
+      [2, 3],
+    ]);
   });
 });

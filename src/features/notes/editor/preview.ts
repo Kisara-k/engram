@@ -10,10 +10,19 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
-import { ANCHOR_SEPARATOR, headingClass, type HeadingLevel, md, parseWikilink } from "../../../core/markdown";
+import {
+  ANCHOR_SEPARATOR,
+  headingClass,
+  type HeadingLevel,
+  isImageTarget,
+  md,
+  parseWikilink,
+  splitImageAlt,
+} from "../../../core/markdown";
 import { external } from "./document.ts";
 import type { SyntaxNode } from "./links.ts";
 import { MathWidget } from "./mathWidget.ts";
+import { notePath, PictureWidget } from "./pictureWidget.tsx";
 
 /** Whether a link target names something in the vault. */
 export const linkExists = Facet.define<(target: string) => boolean, (target: string) => boolean>({
@@ -199,6 +208,11 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
       out.push((at === 0 ? hidden : separator).range(from + at, from + at + 1));
   };
 
+  const picture = (node: SyntaxNode, src: string, alt: string, size: PictureWidget["size"]) => {
+    const widget = new PictureWidget(src, state.facet(notePath), alt, size);
+    out.push(Decoration.replace({ widget }).range(node.from, node.to));
+  };
+
   const inlineMath = (node: SyntaxNode) => {
     const [open, close] = node.getChildren("MathMark");
     if (touches(node.from, node.to) || !oneLine(node.from, node.to)) {
@@ -263,11 +277,20 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
           const parent = node.parent?.name;
           if (parent !== "Link" && parent !== "Image") mark(node.from, node.to, md.link);
         } else if (name === "Image") {
-          return false; // A picture alone on its line is a block; within text it stays as written.
+          const marks = node.getChildren("LinkMark");
+          const url = node.getChild("URL");
+          if (url && marks.length >= 2 && !touches(node.from, node.to) && oneLine(node.from, node.to)) {
+            const { alt, size } = splitImageAlt(text(marks[0].to, marks[1].from));
+            picture(node, text(url.from, url.to), alt, size);
+          }
+          return false;
         } else if (name === "Wikilink") {
           wikilink(node);
         } else if (name === "Embed") {
-          mark(node.from, node.to, md.embed);
+          const link = parseWikilink(text(node.from + 3, node.to - 2));
+          if (isImageTarget(link.target) && !touches(node.from, node.to))
+            picture(node, link.target, link.target, link.size);
+          else mark(node.from, node.to, md.embed);
         } else if (name === "Hashtag") {
           mark(node.from, node.to, md.tag);
         } else if (name === "InlineMath") {

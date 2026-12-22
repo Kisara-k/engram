@@ -106,10 +106,12 @@ describe("live preview, cursor elsewhere", () => {
     expect(textsOf(result.marks, "md-unresolved")).toEqual(["[[Interleaving]]"]);
   });
 
-  it("leaves plain brackets, images, embeds, code blocks and block math as typed", () => {
+  it("shows pictures and leaves plain brackets, code and block math as typed", () => {
     const source = "[sic] ![a](b.png) ![[c.png|10]]\n\n```\n**x** [[y]]\n```\n\n$$\nx\n$$\n";
     // Only the fences of the code block go; what is in it stays.
-    expect(preview(source).shown).toBe(source.replace(/```/g, ""));
+    expect(preview(source).shown).toBe(
+      source.replace(/```/g, "").replace("![a](b.png) ![[c.png|10]]", " › " + " " + " › "),
+    );
   });
 
   it("formats bullets, task boxes, quotes and rules", () => {

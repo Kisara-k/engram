@@ -66,7 +66,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                   <span className="ellipsis">{b.name}</span>
                 </span>
                 <span className="conn-context">
-                  {b.context.replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2")}
+                  {b.context.replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2").replace(/^[-*]\s+/, "")}
                 </span>
               </button>
             ))}

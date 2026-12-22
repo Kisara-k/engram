@@ -6,7 +6,8 @@ import { Compartment } from "@codemirror/state";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { useStore } from "../../../core/store";
 import { hidePreview, showPreview } from "../../../design/linkPreview";
-import { notePath } from "./blocks.tsx";
+import { drawnBy } from "./blocks.tsx";
+import { notePath } from "./pictureWidget.tsx";
 import { noteCompletion } from "./completion.ts";
 import { type FileShape, toEditorText, toFileText } from "./document.ts";
 import { followLinks, type LinkTarget } from "./links.ts";
@@ -40,6 +41,8 @@ export interface NoteEditorProps {
   /** The hash of the version `text` is. */
   hash: string;
   mode: EditorMode;
+  /** The kind whose page draws parts of the text itself, left out of live preview. */
+  drawn?: string;
   /** The user changed the text. `baseHash` is the version the edits were made on. */
   onChange: (text: string, baseHash: string) => void;
   /** The text shown is the saved version `hash`: nothing is left to save. */
@@ -57,6 +60,7 @@ export function NoteEditor(props: NoteEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const session = useRef<Session | null>(null);
   const resolver = useRef(new Compartment());
+  const drawing = useRef(new Compartment());
   const { names, exists } = useVaultNames();
   const shownMode = useRef(props.mode);
   const live = useRef({ props, names, exists });
@@ -76,6 +80,7 @@ export function NoteEditor(props: NoteEditorProps) {
       state: createEditorState(doc, mode, [
         resolver.current.of(linkExists.of(live.current.exists)),
         notePath.of(path),
+        drawing.current.of(drawnBy.of(live.current.props.drawn ?? "")),
         noteCompletion(() => live.current.names),
         followLinks(follow, (note, at) => (note ? showPreview(note, path, at) : hidePreview())),
         EditorView.updateListener.of((update) => {
@@ -107,6 +112,10 @@ export function NoteEditor(props: NoteEditorProps) {
   useEffect(() => {
     session.current?.view.dispatch({ effects: resolver.current.reconfigure(linkExists.of(exists)) });
   }, [exists]);
+
+  useEffect(() => {
+    session.current?.view.dispatch({ effects: drawing.current.reconfigure(drawnBy.of(props.drawn ?? "")) });
+  }, [props.drawn]);
 
   // The caller saved the text it was given: later edits are made on that version.
   useEffect(() => {
