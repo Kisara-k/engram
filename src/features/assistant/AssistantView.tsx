@@ -1,11 +1,10 @@
 // The instruction box: say what you want done or ask a question, and follow the requests below,
 // newest first.
-import { ArrowUp, MessagesSquare } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { api, events, subscribe } from "../../core/api";
 import { useStore } from "../../core/store";
 import "./assistant.css";
-import { Empty } from "../../design/ui";
 import { ASSISTANT, openModels, useTaskProblem } from "../models/state";
 import { AttachButtons, AttachedFiles } from "./Attach";
 import { RequestCard } from "./RequestCard";
@@ -21,7 +20,7 @@ export function AssistantView() {
   const draft = useAssistant((s) => s.draft);
   const requests = useAssistant((s) => s.requests);
   const limit = useAssistant((s) => s.limit);
-  const vault = useStore((s) => s.info?.vault?.root);
+  const root = useStore((s) => s.info?.brain?.root);
   const problem = useTaskProblem(ASSISTANT);
   const ready = problem === null;
   const sending = useRef(false);
@@ -32,15 +31,15 @@ export function AssistantView() {
     const reload = () => void loadRequests();
     const stops = [subscribe(events.requestsChanged(reload)), subscribe(events.historyChanged(reload))];
     return () => stops.forEach((stop) => stop());
-  }, [vault]);
+  }, [root]);
 
   const send = async (text: string) => {
     if (!text.trim() || !ready || sending.current) return;
     sending.current = true;
-    const { flush, fail } = useStore.getState();
+    const { flushAll, fail } = useStore.getState();
     try {
       // The Assistant reads the files, so typed text has to be in them.
-      await flush?.();
+      await flushAll();
       const { files } = useAssistant.getState();
       await api.requestSubmit(text, files);
       useAssistant.setState((s) => (s.draft === text ? { draft: "", files: [] } : {}));
@@ -63,7 +62,7 @@ export function AssistantView() {
                 autoFocus
                 value={draft}
                 aria-label="Instruction or question"
-                placeholder={problem ?? "Tell Engram what to do, or ask your notes"}
+                placeholder={problem ?? "Tell Engram what to do, or ask a question"}
                 disabled={!ready}
                 onChange={(e) => useAssistant.setState({ draft: e.target.value })}
                 onKeyDown={(e) => {
@@ -100,10 +99,13 @@ export function AssistantView() {
         <div className="assistant-scroll">
           <div className="assistant-inner">
             {requests?.length === 0 && (
-              <Empty icon={<MessagesSquare aria-hidden />} title="No requests yet">
-                <p>Answers name the notes they used. What gets done is listed here with an Undo.</p>
+              <div className="state">
+                <p className="muted">
+                  No requests yet. Answers name the notes they used, and what gets done is listed here with an
+                  Undo.
+                </p>
                 {ready && (
-                  <div className="row wrap assistant-starters">
+                  <div className="row wrap">
                     {STARTERS.map((q) => (
                       <button key={q} type="button" className="chip" onClick={() => void send(q)}>
                         {q}
@@ -111,7 +113,7 @@ export function AssistantView() {
                     ))}
                   </div>
                 )}
-              </Empty>
+              </div>
             )}
             {requests?.map((request) => (
               <RequestCard key={request.id} request={request} />

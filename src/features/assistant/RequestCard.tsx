@@ -18,7 +18,7 @@ import { when } from "../history/text";
 import { fileName } from "../ingest/files";
 import { UndoRequest } from "./Changes";
 import { loadRequests, useAssistant } from "./state";
-import { answerNote, changesText, isAnswer, ownWords, stateText } from "./text";
+import { changesText, isAnswer, ownWords, stateText } from "./text";
 
 const ICONS: Record<RequestState, ReactNode> = {
   waiting: <Clock aria-hidden />,
@@ -45,7 +45,7 @@ function QuestionForm(props: { id: number; question: Question }) {
   const [text, setText] = useState("");
   const answer = (value: string) =>
     void act(async () => {
-      await useStore.getState().flush?.();
+      await useStore.getState().flushAll();
       await api.requestAnswer(id, question.id, value);
     });
   return (
@@ -112,15 +112,14 @@ function AnswerBlock(props: { request: AssistantRequest }) {
 
   const save = async () => {
     try {
-      const content = answerNote(
-        request.user_words,
+      const path = await api.answerSave(
+        request.user_words.trim() || request.text,
         request.answer ?? "",
-        used.map((n) => n.name),
+        request.notes_used,
       );
-      const path = await api.create("Inbox", request.user_words.slice(0, 80), { content });
       await refresh();
       useAssistant.setState((s) => ({ saved: { ...s.saved, [request.id]: path } }));
-      toast("Saved the answer to Inbox.", "ok");
+      toast(`Saved in Questions as "${path.replace(/^.*\//, "").replace(/\.md$/i, "")}".`, "ok");
     } catch (e) {
       fail(e);
     }
@@ -129,7 +128,7 @@ function AnswerBlock(props: { request: AssistantRequest }) {
   return (
     <>
       <div className="reader">
-        <Markdown text={request.answer ?? ""} from="Inbox/answer.md" />
+        <Markdown text={request.answer ?? ""} from="Questions/answer.md" />
       </div>
       <div className="row wrap">
         {used.map((note) => (
@@ -138,7 +137,7 @@ function AnswerBlock(props: { request: AssistantRequest }) {
             type="button"
             className="chip"
             disabled={!note.here}
-            onClick={() => open(note.path)}
+            onClick={() => void open(note.path)}
           >
             <KindDot kind={note.kind} /> {note.name}
           </button>
@@ -146,7 +145,7 @@ function AnswerBlock(props: { request: AssistantRequest }) {
         {used.length === 0 && <span className="hint">No note was used for this answer.</span>}
         <span className="grow" />
         {saved ? (
-          <button type="button" className="quiet-button small" onClick={() => open(saved)}>
+          <button type="button" className="quiet-button small" onClick={() => void open(saved)}>
             Open saved note
           </button>
         ) : (
@@ -199,7 +198,7 @@ export function RequestCard(props: { request: AssistantRequest }) {
           <button
             type="button"
             className="primary-button small"
-            onClick={() => useStore.getState().openReview(id)}
+            onClick={() => void useStore.getState().openReview(id)}
           >
             Review
           </button>
@@ -241,7 +240,7 @@ export function RequestCard(props: { request: AssistantRequest }) {
           <button
             type="button"
             className="quiet-button small"
-            onClick={() => useStore.getState().showChanges(request.history_ids)}
+            onClick={() => void useStore.getState().showChanges(request.history_ids)}
           >
             Show changes
           </button>

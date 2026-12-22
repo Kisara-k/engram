@@ -53,7 +53,7 @@ export const Markdown = memo(function Markdown(props: {
   missing?: Set<string>;
 }) {
   const openTarget = useStore((s) => s.openTarget);
-  const set = useStore((s) => s.set);
+  const go = useStore((s) => s.go);
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkWiki]}
@@ -84,7 +84,7 @@ export const Markdown = memo(function Markdown(props: {
                 className="tag"
                 onClick={(e) => {
                   e.preventDefault();
-                  set({ tagFilter: tag, view: "notes" });
+                  void go({ at: "topic", topic: tag });
                 }}
               >
                 {children}

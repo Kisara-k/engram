@@ -442,6 +442,26 @@ button.mark-label[aria-pressed="true"] {
   color: var(--danger);
 }
 
+/* A row of a list to pick from. */
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--h-row);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  text-align: left;
+  min-width: 0;
+}
+.menu-row:hover {
+  background: var(--hover);
+}
+.menu-row:focus-visible {
+  outline-offset: -2px;
+}
+
 /* A side panel and the peek. */
 .ui-side-panel > .panel-head {
   min-height: var(--h-row);

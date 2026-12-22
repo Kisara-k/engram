@@ -9,13 +9,14 @@ export async function takeBack(
   work: () => Promise<UndoOutcome>,
   rows: ChangeRow[],
 ): Promise<UndoOutcome | null> {
-  const { flush, current, fail } = useStore.getState();
+  const { flushAll, currentPath, moved, fail } = useStore.getState();
+  const current = currentPath();
   try {
-    await flush?.();
+    await flushAll();
     const outcome = await work();
     await settle();
     const next = current && followMoves(current, rows);
-    if (next && next !== current && outcome.conflicts.length === 0) useStore.setState({ current: next });
+    if (current && next && next !== current && outcome.conflicts.length === 0) moved(current, next);
     return outcome;
   } catch (e) {
     await settle();

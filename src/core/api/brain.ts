@@ -1,7 +1,7 @@
 // The one location: first-run setup and moving it. Part of the typed client in ./index.ts.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { withShim, type BrainInfo } from "./app";
+import type { AppInfo } from "./app";
 
 /** Files copied so far while the location moves. */
 export interface BrainMoveProgress {
@@ -10,8 +10,8 @@ export interface BrainMoveProgress {
 }
 
 export const brainApi = {
-  brainSetup: (path: string) => invoke<BrainInfo>("brain_setup", { path }).then(withShim),
-  brainMove: (path: string) => invoke<BrainInfo>("brain_move", { path }).then(withShim),
+  brainSetup: (path: string) => invoke<AppInfo>("brain_setup", { path }),
+  brainMove: (path: string) => invoke<AppInfo>("brain_move", { path }),
 };
 
 export const brainEvents = {

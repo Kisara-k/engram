@@ -49,10 +49,6 @@
   display: grid;
   gap: var(--sp-3);
 }
-.assistant-starters {
-  justify-content: center;
-  margin-top: var(--sp-2);
-}
 .assistant-asked {
   font-weight: var(--fw-medium);
   white-space: pre-wrap;

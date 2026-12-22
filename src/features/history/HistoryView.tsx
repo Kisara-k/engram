@@ -1,6 +1,6 @@
 // Recent activity, newest first: a request (one action that changed several things) is one row that
 // opens to its changes, every other change is a row of its own. Each can be undone, and redone.
-import { ChevronRight, History, Redo2, Trash2, Undo2 } from "lucide-react";
+import { ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
@@ -12,7 +12,7 @@ import {
   type UndoOutcome,
 } from "../../core/api";
 import { useStore } from "../../core/store";
-import { ConfirmDialog, Empty } from "../../design/ui";
+import { ConfirmDialog, EmptyState } from "../../design/ui";
 import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
 import { describe, describeRow, rowsOf, shortName, subject, when, WHO } from "./text";
@@ -26,8 +26,8 @@ type Item = { at: string } & ({ request: RequestRow } | { row: ChangeRow });
 
 export function HistoryView() {
   const go = useStore((s) => s.go);
-  const vaultRoot = useStore((s) => s.info?.vault?.root);
-  const notes = useStore((s) => s.listing.notes);
+  const brainRoot = useStore((s) => s.info?.brain?.root);
+  const listing = useStore((s) => s.listing);
   const only = useStore((s) => s.historyOnly);
   const [limit, setLimit] = useState(PAGE);
   const [items, setItems] = useState<Item[] | null>(null);
@@ -71,7 +71,7 @@ export function HistoryView() {
   useEffect(() => {
     void load();
     return subscribe(events.historyChanged(() => void load()));
-  }, [load, vaultRoot]);
+  }, [load, brainRoot]);
 
   const run = async (work: () => Promise<UndoOutcome>, rows: ChangeRow[]) => {
     setBusy(true);
@@ -145,7 +145,8 @@ export function HistoryView() {
     const several = rows.length > 1;
     const undone = row.undone_by !== null;
     const path = row.target.id;
-    const openable = row.target.kind === "note" && notes.some((n) => n.path === path);
+    const openable =
+      row.target.kind === "note" && [...listing.notes, ...listing.files].some((n) => n.path === path);
     const words = describeRow(rows);
     const name = shortName(row);
     const named = openable && words.endsWith(name);
@@ -156,7 +157,7 @@ export function HistoryView() {
             {named ? (
               <>
                 {words.slice(0, -name.length)}
-                <button type="button" className="link" onClick={() => useStore.getState().open(path)}>
+                <button type="button" className="link" onClick={() => void useStore.getState().open(path)}>
                   {name}
                 </button>
               </>
@@ -263,21 +264,23 @@ export function HistoryView() {
               <p>
                 {only
                   ? "Undo one change, or all of them. Undo keeps what you wrote afterwards."
-                  : "What changed in this vault and in the settings. Undo keeps what you wrote afterwards."}
+                  : "What changed in your second brain and in the settings. Undo keeps what you wrote afterwards."}
               </p>
             </div>
             {only && (
               <div className="row">
-                <button type="button" className="soft-button small" onClick={() => go("history")}>
+                <button
+                  type="button"
+                  className="soft-button small"
+                  onClick={() => void go({ at: "history" })}
+                >
                   Show all history
                 </button>
               </div>
             )}
             {items?.length === 0 ? (
               <div className="card">
-                <Empty icon={<History aria-hidden />} title="Nothing recorded yet">
-                  <p>Changes appear here as you make them.</p>
-                </Empty>
+                <EmptyState>Nothing is recorded yet. Changes appear here as you make them.</EmptyState>
               </div>
             ) : (
               items && (

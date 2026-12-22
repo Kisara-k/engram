@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api, type Listing } from "./api";
+import { lastItem, type Surface, useStore } from "./store";
+
+const note = (path: string) => ({
+  path,
+  name: path,
+  folder: "",
+  kind: "note",
+  mtime: 0,
+  words: 0,
+  tags: [],
+  aliases: [],
+  excerpt: "",
+});
+const LISTING: Listing = { notes: [note("A.md"), note("B.md")], folders: [], tags: [], files: [] };
+const item = (path: string) => ({ at: "item" as const, path, anchor: undefined });
+
+const surface = (path: string, over: Partial<Surface> = {}): Surface => ({
+  id: Symbol(path),
+  path,
+  flush: vi.fn(() => Promise.resolve()),
+  apply: vi.fn(),
+  focus: vi.fn(),
+  ...over,
+});
+
+const initial = useStore.getState();
+beforeEach(() => {
+  localStorage.clear();
+  useStore.setState({ ...initial, listing: LISTING, surfaces: new Map(), toasts: [] }, true);
+});
+
+describe("store: places", () => {
+  it("shows a place and steps back through the trail", async () => {
+    const s = useStore.getState();
+    await s.open("A.md");
+    await s.open("B.md");
+    await s.go({ at: "topic", topic: "x" });
+    expect(useStore.getState().trail).toEqual([{ at: "home" }, item("A.md"), item("B.md")]);
+    expect(useStore.getState().currentPath()).toBeNull();
+    expect(lastItem(useStore.getState())).toBe("B.md");
+    await s.back();
+    expect(useStore.getState().currentPath()).toBe("B.md");
+    await s.back();
+    await s.back();
+    expect(useStore.getState().place).toEqual({ at: "home" });
+    await s.back();
+    expect(useStore.getState().place).toEqual({ at: "home" });
+  });
+
+  it("does not repeat a place and skips items that are gone", async () => {
+    const s = useStore.getState();
+    await s.open("Gone.md");
+    await s.open("A.md");
+    await s.open("A.md");
+    expect(useStore.getState().trail).toHaveLength(2);
+    await s.back();
+    expect(useStore.getState().place).toEqual({ at: "home" });
+  });
+
+  it("follows a rename in the place, the trail and the peek", async () => {
+    const s = useStore.getState();
+    await s.open("A.md");
+    await s.open("B.md");
+    useStore.setState({ peek: { path: "A.md" } });
+    s.moved("A.md", "C.md");
+    expect(useStore.getState().trail).toContainEqual(item("C.md"));
+    expect(useStore.getState().peek).toEqual({ path: "C.md" });
+  });
+});
+
+describe("store: surfaces", () => {
+  it("writes pending edits before going, and stays when that fails", async () => {
+    const s = useStore.getState();
+    const ok = surface("A.md");
+    const unregister = s.register(ok);
+    await s.go({ at: "graph" });
+    expect(ok.flush).toHaveBeenCalled();
+    unregister();
+    s.register(surface("A.md", { flush: () => Promise.reject(new Error("Not saved.")) }));
+    await s.go({ at: "history" });
+    await s.back();
+    expect(useStore.getState().place).toEqual({ at: "graph" });
+    expect(useStore.getState().toasts[0].text).toBe("Not saved.");
+  });
+
+  it("flushes one path only", async () => {
+    const [a, b] = [surface("A.md"), surface("B.md")];
+    useStore.getState().register(a);
+    useStore.getState().register(b);
+    await useStore.getState().flushPath("A.md");
+    expect(a.flush).toHaveBeenCalled();
+    expect(b.flush).not.toHaveBeenCalled();
+  });
+
+  it("gives a saved version to the other surfaces of the same file", () => {
+    const [mine, twin, other] = [surface("A.md"), surface("A.md"), surface("B.md")];
+    for (const one of [mine, twin, other]) useStore.getState().register(one);
+    useStore.getState().saved("A.md", "text", "h2", mine.id);
+    expect(twin.apply).toHaveBeenCalledWith("text", "h2");
+    expect(mine.apply).not.toHaveBeenCalled();
+    expect(other.apply).not.toHaveBeenCalled();
+  });
+});
+
+describe("store: peek and panels", () => {
+  it("peeks a note, and focuses the page when the note is already shown", async () => {
+    const s = useStore.getState();
+    await s.open("A.md");
+    await s.openPeek("B.md");
+    expect(useStore.getState().peek).toEqual({ path: "B.md" });
+    const page = surface("A.md");
+    s.register(page);
+    await s.openPeek("A.md");
+    expect(useStore.getState().peek).toBeNull();
+    expect(page.focus).toHaveBeenCalled();
+  });
+
+  it("opens a board as a place instead of peeking it", async () => {
+    await useStore.getState().openPeek("Map.canvas");
+    expect(useStore.getState().currentPath()).toBe("Map.canvas");
+    expect(useStore.getState().peek).toBeNull();
+  });
+
+  it("closes the peek when the view changes", async () => {
+    await useStore.getState().openPeek("B.md");
+    await useStore.getState().go({ at: "graph" });
+    expect(useStore.getState().peek).toBeNull();
+  });
+
+  it("keeps the panel switches, and leaves the right one closed in a narrow window", () => {
+    const s = useStore.getState();
+    s.togglePanel("rail");
+    expect(JSON.parse(localStorage.getItem("engram.panels")!)).toEqual({ rail: false, right: true });
+    s.setNarrow(true);
+    expect(useStore.getState().panels.right).toBe(false);
+    s.togglePanel("right");
+    expect(useStore.getState().panels.right).toBe(true);
+    s.setNarrow(true);
+    s.setNarrow(false);
+    expect(useStore.getState().panels).toEqual({ rail: false, right: true });
+  });
+
+  it("keeps today's journal entry one step away", async () => {
+    vi.spyOn(api, "daily").mockResolvedValue("Journal/2026-12-22.md");
+    vi.spyOn(api, "list").mockResolvedValue(LISTING);
+    useStore.setState({ info: { brain: { root: "C:\\b", notes: 2 } } as never });
+    await useStore.getState().openJournal();
+    expect(useStore.getState().currentPath()).toBe("Journal/2026-12-22.md");
+  });
+});

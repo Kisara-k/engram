@@ -1,6 +1,6 @@
-// Settings: appearance and the open vault, and the Models page.
+// Settings: appearance, the location of the second brain and the Models page.
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { FolderOpen, LogOut } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -119,40 +119,24 @@ export function SettingsDialog() {
             )}
           </div>
 
-          {info.vault && (
+          {info.brain && (
             <div className="settings-group">
-              <h3>Vault</h3>
+              <h3>Location</h3>
               <div className="row">
-                <span className="grow ellipsis muted" title={info.vault.root}>
-                  {info.vault.root}
+                <span className="grow ellipsis muted" title={info.brain.root}>
+                  {info.brain.root}
                 </span>
                 <button
                   type="button"
                   className="soft-button small"
-                  onClick={() => void revealItemInDir(info.vault!.root).catch(fail)}
+                  onClick={() => void revealItemInDir(info.brain!.root).catch(fail)}
                 >
-                  <FolderOpen aria-hidden /> Show in Explorer
-                </button>
-                <button
-                  type="button"
-                  className="soft-button small"
-                  onClick={async () => {
-                    await useStore.getState().flush?.();
-                    api
-                      .vaultClose()
-                      .then((next) => {
-                        close();
-                        setInfo(next);
-                      })
-                      .catch(fail);
-                  }}
-                >
-                  <LogOut aria-hidden /> Switch vault
+                  <FolderOpen aria-hidden /> Show in folder
                 </button>
               </div>
               <p className="hint">
-                The vault is a plain folder of Markdown files. It opens in Obsidian or any editor, and nothing
-                in it depends on Engram.
+                Your second brain is a plain folder of Markdown files. It opens in Obsidian or any editor, and
+                nothing in it depends on Engram.
               </p>
             </div>
           )}

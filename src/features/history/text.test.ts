@@ -22,7 +22,7 @@ describe("history text", () => {
   it("names what changed", () => {
     expect(subject(row(1, "note", "Ideas/C.md", "Ideas/B.md"))).toBe("Ideas/B to Ideas/C");
     expect(subject(row(1, "folder", "Box", null))).toBe("folder Box");
-    expect(subject(row(-1, "setting", "vault_parent", null))).toBe("Folder for new vaults");
+    expect(subject(row(-1, "setting", "vault_parent", null))).toBe("Default parent folder");
   });
 
   it("names the note in delete and undo rows", () => {

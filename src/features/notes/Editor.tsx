@@ -152,6 +152,8 @@ export function Editor(props: {
     const created = new EditorView({ state, parent: host.current });
     view.current = created;
     const goto = (e: Event) => {
+      // The outline belongs to the page behind the peek.
+      if (created.dom.closest(".ui-side-panel")) return;
       const line = Math.min((e as CustomEvent<number>).detail, created.state.doc.lines);
       const at = created.state.doc.line(Math.max(1, line)).from;
       created.dispatch({

@@ -1,8 +1,8 @@
-// Quick find (Ctrl+K): jump to a note by name, search note text, run a command, or create a note.
+// Find or ask (Ctrl+K): jump to a note or board by name, search note text, go somewhere, or create a note.
 import { CalendarDays, CornerDownLeft, FilePlus2, Search, TextSearch } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { api, type SearchHit } from "../core/api";
-import { useStore, type View } from "../core/store";
+import { type Place, useStore } from "../core/store";
 import { fuzzyRank } from "../core/text";
 import { Highlight, KindDot } from "../design/ui";
 
@@ -14,18 +14,24 @@ interface Item {
   run: () => void | Promise<unknown>;
 }
 
-const VIEW_COMMANDS: [View, string][] = [
-  ["assistant", "Ask or tell the Assistant"],
-  ["notes", "Go to Notes"],
-  ["graph", "Go to Graph"],
-  ["ingest", "Add a source"],
-  ["health", "Vault health"],
+const PLACES: [Place, string][] = [
+  [{ at: "home" }, "Go to Home"],
+  [{ at: "assistant" }, "Ask or tell the Assistant"],
+  [{ at: "collection", kind: "source" }, "Go to Sources"],
+  [{ at: "collection", kind: "idea" }, "Go to Ideas"],
+  [{ at: "topics" }, "Go to Topics"],
+  [{ at: "collection", kind: "note" }, "Go to Notes"],
+  [{ at: "collection", kind: "board" }, "Go to Boards"],
+  [{ at: "graph" }, "Go to Graph"],
+  [{ at: "add_source" }, "Add a source"],
+  [{ at: "history" }, "Go to History"],
+  [{ at: "health" }, "Go to Health"],
 ];
 
 export function Palette() {
   const notes = useStore((s) => s.listing.notes);
-  const folders = useStore((s) => s.listing.folders);
-  const { open, go, set, createNote, fail } = useStore.getState();
+  const files = useStore((s) => s.listing.files);
+  const { open, go, set, createNote, openJournal } = useStore.getState();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [at, setAt] = useState(0);
@@ -63,8 +69,15 @@ export function Palette() {
         key: `note:${n.path}`,
         icon: <KindDot kind={n.kind} />,
         label: n.name,
-        sub: n.folder || undefined,
         run: () => open(n.path),
+      });
+    }
+    for (const board of files.filter((f) => f.kind === "canvas" && q && fuzzyRank(q, f.name) !== null)) {
+      out.push({
+        key: `board:${board.path}`,
+        icon: <KindDot kind="board" />,
+        label: board.name,
+        run: () => open(board.path),
       });
     }
     for (const h of hits.filter((h) => !seen.has(h.path)).slice(0, 6)) {
@@ -80,31 +93,23 @@ export function Palette() {
       out.push({
         key: "create",
         icon: <FilePlus2 aria-hidden />,
-        label: `Create note "${q}"`,
-        sub: folders.includes("Inbox") ? "Inbox" : undefined,
-        run: () => createNote(folders.includes("Inbox") ? "Inbox" : "", q),
+        label: `New note "${q}"`,
+        run: () => createNote(q),
       });
     }
     const commands: Item[] = [
       {
         key: "daily",
         icon: <CalendarDays aria-hidden />,
-        label: "Open today's journal",
+        label: "Open today's journal entry",
         sub: <span className="kbd">Ctrl D</span>,
-        run: () =>
-          api
-            .daily()
-            .then(async (path) => {
-              await useStore.getState().refresh();
-              open(path);
-            })
-            .catch(fail),
+        run: () => openJournal(),
       },
-      ...VIEW_COMMANDS.map(([view, label]) => ({
-        key: `view:${view}`,
+      ...PLACES.map(([place, label]) => ({
+        key: label,
         icon: <CornerDownLeft aria-hidden />,
         label,
-        run: () => go(view),
+        run: () => go(place),
       })),
       {
         key: "settings",
@@ -115,7 +120,7 @@ export function Palette() {
     ];
     out.push(...commands.filter((c) => !q || fuzzyRank(q, String(c.label)) !== null));
     return out;
-  }, [q, notes, folders, hits, open, go, set, createNote, fail]);
+  }, [q, notes, files, hits, open, go, set, createNote, openJournal]);
 
   const active = Math.min(at, Math.max(0, items.length - 1));
   useEffect(() => {
@@ -131,13 +136,13 @@ export function Palette() {
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="palette glass" role="dialog" aria-modal="true" aria-label="Find or create a note">
+      <div className="palette glass" role="dialog" aria-modal="true" aria-label="Find or ask">
         <div className="palette-input">
           <Search aria-hidden />
           <input
             autoFocus
             value={query}
-            placeholder="Find a note, search text, or type a new note's name"
+            placeholder="Find a note or board, search text, or type a new name"
             aria-label="Find"
             role="combobox"
             aria-expanded="true"

@@ -10,7 +10,8 @@ export const WHO: Record<ChangeOrigin, string> = {
 const SETTINGS: Record<string, string> = {
   appearance: "Appearance",
   provider: "Model provider",
-  vault_parent: "Folder for new vaults",
+  location: "Location of the second brain",
+  vault_parent: "Default parent folder",
 };
 
 export function when(at: string): string {
