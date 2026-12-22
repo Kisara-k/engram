@@ -43,6 +43,15 @@ pub enum Relation {
     AppliesTo,
 }
 
+impl Importance {
+    fn label(self) -> &'static str {
+        match self {
+            Importance::High => "high",
+            Importance::Low => "low",
+        }
+    }
+}
+
 impl Relation {
     fn label(self) -> &'static str {
         match self {
@@ -932,30 +941,47 @@ fn judge_prompt(instruction: &str, batch: &[(ReviewIdea, Vec<Note>)]) -> String 
 // ---------------------------------------------------------------------------------------------
 // Step 3: write
 
-/// Inserts lines at the end of the section under `## heading`, adding the heading when missing.
-pub fn append_under_heading(content: &str, heading: &str, new_lines: &[String]) -> String {
-    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
-    let is_heading = |l: &str| l.trim_start().starts_with('#');
-    let start = lines.iter().position(|l| {
+/// The line ending a note is written with, so that adding to it does not rewrite its other lines.
+fn newline_of(content: &str) -> &'static str {
+    if content.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    }
+}
+
+fn heading_at(lines: &[String], heading: &str) -> Option<usize> {
+    lines.iter().position(|l| {
         let t = l.trim();
         t.starts_with('#')
             && t.trim_start_matches('#')
                 .trim()
                 .eq_ignore_ascii_case(heading)
-    });
-    match start {
+    })
+}
+
+/// Inserts lines at the end of the section under `## heading`, adding the heading when missing. A
+/// blank line stays between the heading and the first line under it.
+pub fn append_under_heading(content: &str, heading: &str, new_lines: &[String]) -> String {
+    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
+    let is_heading = |l: &str| l.trim_start().starts_with('#');
+    match heading_at(&lines, heading) {
         Some(start) => {
-            let mut end = lines[start + 1..]
+            let mut at = lines[start + 1..]
                 .iter()
                 .position(|l| is_heading(l))
                 .map(|i| start + 1 + i)
                 .unwrap_or(lines.len());
-            while end > start + 1 && lines[end - 1].trim().is_empty() {
-                end -= 1;
+            while at > start + 1 && lines[at - 1].trim().is_empty() {
+                at -= 1;
             }
-            for (i, line) in new_lines.iter().enumerate() {
-                lines.insert(end + i, line.clone());
+            if at == start + 1 {
+                if lines.get(at).is_none_or(|l| !l.trim().is_empty()) {
+                    lines.insert(at, String::new());
+                }
+                at += 1;
             }
+            lines.splice(at..at, new_lines.iter().cloned());
         }
         None => {
             while lines.last().is_some_and(|l| l.trim().is_empty()) {
@@ -963,12 +989,53 @@ pub fn append_under_heading(content: &str, heading: &str, new_lines: &[String]) 
             }
             lines.push(String::new());
             lines.push(format!("## {heading}"));
+            lines.push(String::new());
             lines.extend(new_lines.iter().cloned());
         }
     }
-    let mut out = lines.join("\n");
-    out.push('\n');
+    let end = newline_of(content);
+    let mut out = lines.join(end);
+    out.push_str(end);
     out
+}
+
+/// Puts a block of sections in front of `## heading`; at the end when there is no such heading.
+fn insert_before_heading(content: &str, heading: &str, block: &str) -> String {
+    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
+    let at = heading_at(&lines, heading).unwrap_or(lines.len());
+    let mut new: Vec<String> = block.trim().lines().map(str::to_string).collect();
+    if at > 0 && !lines[at - 1].trim().is_empty() {
+        new.insert(0, String::new());
+    }
+    new.push(String::new());
+    lines.splice(at..at, new);
+    let end = newline_of(content);
+    let mut out = lines.join(end);
+    out.push_str(end);
+    out
+}
+
+/// Tags as they are written: cleaned, each once.
+fn clean_tags<'a>(tags: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for tag in tags.into_iter().map(|t| markdown::clean_tag(t)) {
+        if !tag.is_empty() && !out.contains(&tag) {
+            out.push(tag);
+        }
+    }
+    out
+}
+
+/// The frontmatter of an idea or concept: `tags` comes last and is there even when empty.
+fn head_with_tags(fields: &[(&str, FmValue)], tags: Vec<String>) -> String {
+    let mut fields = fields.to_vec();
+    let empty = tags.is_empty();
+    fields.push(("tags", FmValue::List(tags)));
+    let mut head = markdown::frontmatter(&fields);
+    if empty {
+        head.insert_str(head.len() - "---\n".len(), "tags: []\n");
+    }
+    head
 }
 
 fn wikilinks(names: &[String]) -> String {
@@ -988,18 +1055,9 @@ fn bullets(items: &[String]) -> String {
         .collect()
 }
 
-/// The explanation, examples, action steps and quote of an idea, headings at `level`.
+/// The explanation, quote, examples and action steps of an idea, headings at `level`.
 fn idea_text(idea: &ReviewIdea, level: &str) -> String {
     let mut text = format!("{}\n", idea.body.trim());
-    for (heading, items) in [
-        ("Examples", &idea.examples),
-        ("Action steps", &idea.actions),
-    ] {
-        let list = bullets(items);
-        if !list.is_empty() {
-            text.push_str(&format!("\n{level} {heading}\n{list}"));
-        }
-    }
     if let Some(quote) = idea
         .quote
         .as_deref()
@@ -1007,6 +1065,15 @@ fn idea_text(idea: &ReviewIdea, level: &str) -> String {
         .filter(|q| !q.is_empty())
     {
         text.push_str(&format!("\n> {}\n", quote.replace('\n', " ")));
+    }
+    for (heading, items) in [
+        ("Examples", &idea.examples),
+        ("Action steps", &idea.actions),
+    ] {
+        let list = bullets(items);
+        if !list.is_empty() {
+            text.push_str(&format!("\n{level} {heading}\n\n{list}"));
+        }
     }
     text
 }
@@ -1054,6 +1121,14 @@ impl Writer<'_> {
         let written = self.ws.append(&ctx, path, text)?;
         self.written.push(written);
         Ok((self.last)())
+    }
+
+    fn replace(&mut self, path: &str, text: &str, label: &str) -> Result<()> {
+        let ctx = self.ctx_for(label, None);
+        let written = self.ws.replace_file(&ctx, path, text)?;
+        self.written.push(written);
+        self.ws.index.update_file(&self.ws.vault, path)?;
+        Ok(())
     }
 
     /// Adds a list line under a heading, unless the note already has it.
@@ -1209,10 +1284,10 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
     });
 
     // Each idea's ticked links that still lead somewhere.
-    let mut link_lines: Vec<String> = Vec::new();
+    let mut link_lines: Vec<Vec<String>> = Vec::new();
     let mut link_count = 0;
     for (i, idea) in picked.iter().enumerate() {
-        let mut lines = String::new();
+        let mut lines = Vec::new();
         for link in idea.links.iter().filter(|l| l.ticked) {
             let Some(rec) = w.ws.index.get(&link.note) else {
                 continue;
@@ -1226,8 +1301,8 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
                     at.push(i);
                 }
             }
-            lines.push_str(&format!(
-                "- {}: [[{}]] ({})\n",
+            lines.push(format!(
+                "- {}: [[{}]] ({})",
                 link.relation.label(),
                 w.ws.index.link_text_for(&link.note, "Ideas/x.md"),
                 link.strength.label()
@@ -1249,12 +1324,12 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         } else {
             format!(" ({section})")
         };
-        let mut text = format!("- Source: [[{source_link}]]{place}\n");
+        let mut lines = vec![format!("- Source: [[{source_link}]]{place}")];
         if !concept_links[i].is_empty() {
-            text.push_str(&format!("- Concepts: {}\n", wikilinks(&concept_links[i])));
+            lines.push(format!("- Concepts: {}", wikilinks(&concept_links[i])));
         }
-        text.push_str(&link_lines[i]);
-        text
+        lines.extend(link_lines[i].iter().cloned());
+        lines
     };
 
     // The first change of each idea; the others of that idea depend on it.
@@ -1263,35 +1338,34 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         let root = match &targets[i] {
             None => {
                 let path = format!("Ideas/{}.md", names[i]);
-                let mut text = markdown::frontmatter(&[
-                    ("type", FmValue::Scalar("idea".into())),
-                    ("source", FmValue::Scalar(format!("[[{source_link}]]"))),
-                    ("created", FmValue::Scalar(date.into())),
-                    (
-                        "tags",
-                        FmValue::List(
-                            idea.tags
-                                .iter()
-                                .map(|t| markdown::clean_tag(t))
-                                .filter(|t| !t.is_empty())
-                                .collect(),
+                let mut text = head_with_tags(
+                    &[
+                        ("type", FmValue::Scalar("idea".into())),
+                        ("source", FmValue::Scalar(format!("[[{source_link}]]"))),
+                        (
+                            "importance",
+                            FmValue::Scalar(idea.importance.label().into()),
                         ),
-                    ),
-                ]);
+                        ("created", FmValue::Scalar(date.into())),
+                    ],
+                    clean_tags(&idea.tags),
+                );
                 text.push_str(&idea_text(idea, "##"));
-                text.push_str(&format!("\n## Connections\n{}", connections(i)));
+                text.push_str(&format!(
+                    "\n## Connections\n\n{}\n",
+                    connections(i).join("\n")
+                ));
                 let root = w.create(&path, &text, "Add idea", None)?;
                 report.new_notes.push(path);
                 root
             }
             Some(path) => {
-                let text = format!(
-                    "\n## {}\n{}\n{}",
-                    idea.title.trim(),
-                    idea_text(idea, "###"),
-                    connections(i)
-                );
+                let text = format!("\n## {}\n\n{}", idea.title.trim(), idea_text(idea, "###"));
                 let root = w.append(path, &text, "Add to note", None)?;
+                // Under the note's own heading, where a connection is read as one.
+                for line in connections(i) {
+                    w.line(path, "Connections", &line, "Link idea", root)?;
+                }
                 report.added_to.push(path.clone());
                 root
             }
@@ -1300,17 +1374,20 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
     }
 
     for (name, ideas) in &new_concepts {
-        let mut text = markdown::frontmatter(&[
-            ("type", FmValue::Scalar("concept".into())),
-            ("created", FmValue::Scalar(date.into())),
-        ]);
+        let mut text = head_with_tags(
+            &[
+                ("type", FmValue::Scalar("concept".into())),
+                ("created", FmValue::Scalar(date.into())),
+            ],
+            clean_tags(ideas.iter().flat_map(|&i| &picked[i].tags)),
+        );
         if let Some(concept) = review.concepts.iter().find(|c| {
             vault::sanitize_name(&c.name).eq_ignore_ascii_case(name) && !c.definition.is_empty()
         }) {
             text.push_str(&concept.definition);
-            text.push('\n');
+            text.push_str("\n\n");
         }
-        text.push_str("\n## Ideas\n");
+        text.push_str("## Ideas\n\n");
         let path = format!("Concepts/{name}.md");
         // A concept only one idea uses goes when that idea is undone; a shared one stays.
         let on = match ideas.as_slice() {
@@ -1337,18 +1414,17 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
     } else {
         HashSet::new()
     };
-    let mut heading_of: HashMap<&str, String> = HashMap::new();
+    // A section of the source is never mistaken for the note's own lists.
+    headings.extend(["ideas".to_string(), "connections".to_string()]);
     for section in &review.sections {
         let has_ideas = picked.iter().any(|i| i.section == section.title);
         if section.summary.trim().is_empty() && !has_ideas {
             continue;
         }
-        let heading = unique(&section.title, &mut headings);
-        source_block.push_str(&format!("\n## {heading}\n"));
         if !section.summary.trim().is_empty() {
-            source_block.push_str(&format!("{}\n", section.summary.trim()));
+            let heading = unique(&section.title, &mut headings);
+            source_block.push_str(&format!("\n## {heading}\n\n{}\n", section.summary.trim()));
         }
-        heading_of.insert(section.title.as_str(), heading);
         if let Some((_, text)) = doc.sections.iter().find(|(t, _)| *t == section.title) {
             text_block.push_str(&format!("\n## {}\n\n{}\n", section.title, text.trim()));
         }
@@ -1369,7 +1445,11 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         }
     }
     if exists {
-        w.append(&source_path, &source_block, "Add source", None)?;
+        if !source_block.is_empty() {
+            let content = w.ws.vault.read(&source_path)?;
+            let text = insert_before_heading(&content, "Ideas", &source_block);
+            w.replace(&source_path, &text, "Add source")?;
+        }
     } else {
         let mut head = markdown::frontmatter(&[
             ("type", FmValue::Scalar("source".into())),
@@ -1384,15 +1464,15 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         if !text_block.is_empty() {
             head.push_str(&format!("Full text: [[{text_stem}]]\n"));
         }
-        let text = format!("{head}{source_block}");
+        let text = format!("{head}{source_block}\n## Ideas\n\n");
         w.create(&source_path, &text, "Add source", None)?;
     }
-    for (i, idea) in picked.iter().enumerate() {
-        let heading = heading_of
-            .get(idea.section.as_str())
-            .map_or(idea.section.as_str(), String::as_str);
+    // Ranked as the review left it: what the owner marked high comes first.
+    let mut ranked: Vec<usize> = (0..picked.len()).collect();
+    ranked.sort_by_key(|&i| (picked[i].importance == Importance::Low, picked[i].rank));
+    for i in ranked {
         let line = format!("- [[{}]]", names[i]);
-        w.line(&source_path, heading, &line, "Link idea", roots[i])?;
+        w.line(&source_path, "Ideas", &line, "Link idea", roots[i])?;
     }
     for (path, ideas) in &listed {
         for &i in ideas {
@@ -1513,10 +1593,67 @@ mod tests {
     }
 
     #[test]
+    fn source_templates_write_the_properties_of_their_kind() {
+        let typed = |kind: &str| {
+            let parsed = markdown::parse(&crate::notes::template(kind, "2026-12-22"));
+            assert!(!parsed.broken, "{kind}");
+            assert_eq!(parsed.note_type().as_deref(), Some(kind));
+            let keys: Vec<String> = parsed.props.iter().map(|p| p.key.clone()).collect();
+            let headings: Vec<String> = parsed.headings.into_iter().map(|h| h.text).collect();
+            (keys.join(" "), headings)
+        };
+        assert_eq!(
+            typed("idea"),
+            (
+                "type source importance created tags".into(),
+                vec![
+                    "Examples".into(),
+                    "Action steps".into(),
+                    "Connections".into()
+                ]
+            )
+        );
+        assert_eq!(
+            typed("source"),
+            (
+                "type kind author created tags".into(),
+                vec!["Summary".into(), "Ideas".into()]
+            )
+        );
+        assert_eq!(
+            typed("concept"),
+            ("type created tags".into(), vec!["Ideas".into()])
+        );
+        assert_eq!(
+            typed("question"),
+            (
+                "type answered created tags".into(),
+                vec!["Answer".into(), "Notes used".into()]
+            )
+        );
+    }
+
+    #[test]
     fn source_appends_under_heading() {
         assert_eq!(
             append_under_heading("Text\n", "Ideas", &["- a".into()]),
-            "Text\n\n## Ideas\n- a\n"
+            "Text\n\n## Ideas\n\n- a\n"
+        );
+        assert_eq!(
+            append_under_heading("## Ideas\n\n", "Ideas", &["- a".into()]),
+            "## Ideas\n\n- a\n"
+        );
+        assert_eq!(
+            append_under_heading("## Ideas\n## Next\n", "Ideas", &["- a".into()]),
+            "## Ideas\n\n- a\n## Next\n"
+        );
+        assert_eq!(
+            append_under_heading("One\r\nTwo\r\n", "Ideas", &["- a".into()]),
+            "One\r\nTwo\r\n\r\n## Ideas\r\n\r\n- a\r\n"
+        );
+        assert_eq!(
+            insert_before_heading("A\n\n## Ideas\n\n- x\n", "Ideas", "\n## P\n\nS\n"),
+            "A\n\n## P\n\nS\n\n## Ideas\n\n- x\n"
         );
         assert_eq!(
             append_under_heading(
