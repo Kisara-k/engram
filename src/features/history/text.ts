@@ -67,6 +67,37 @@ export function describe(row: ChangeRow): string {
   return `${back ? "Undid" : "Redid"}: ${did[0].toLowerCase()}${did.slice(1)}`;
 }
 
+const isLink = (row: ChangeRow) =>
+  row.target.kind === "note" &&
+  row.label.startsWith("Link") &&
+  !row.created &&
+  !row.deleted &&
+  row.moved_from === null &&
+  !row.erased;
+
+/** The changes of one request as its rows: links added to the same note are told once, with their
+ * number, so that a large request does not repeat one line many times. Order is kept. */
+export function rowsOf(changes: ChangeRow[]): ChangeRow[][] {
+  const out: ChangeRow[][] = [];
+  const links = new Map<string, ChangeRow[]>();
+  for (const row of changes) {
+    const key = `${row.target.id}|${row.undone_by === null}`;
+    const group = isLink(row) ? links.get(key) : undefined;
+    if (group) group.push(row);
+    else {
+      const started = [row];
+      if (isLink(row)) links.set(key, started);
+      out.push(started);
+    }
+  }
+  return out;
+}
+
+/** A row in words: one change, or several links in one note. */
+export function describeRow(rows: ChangeRow[]): string {
+  return rows.length === 1 ? describe(rows[0]) : `Added ${rows.length} links in ${shortName(rows[0])}`;
+}
+
 /** Where the open note is after these changes are undone: a taken back move takes it along. */
 export function followMoves(path: string, undone: ChangeRow[]): string {
   // Newest first, the order the journal undoes in.

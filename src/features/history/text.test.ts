@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeRow } from "../../core/api";
-import { describe as inWords, followMoves, subject } from "./text";
+import { describe as inWords, describeRow, followMoves, rowsOf, subject } from "./text";
 
 const row = (id: number, kind: string, target: string, from: string | null): ChangeRow => ({
   id,
@@ -41,5 +41,23 @@ describe("history text", () => {
     expect(followMoves("B.md", moves)).toBe("A.md");
     expect(followMoves("Crate/N.md", moves)).toBe("Box/N.md");
     expect(followMoves("Other.md", moves)).toBe("Other.md");
+  });
+
+  it("tells the links added to one note of a request once, with their number", () => {
+    const link = (id: number, target: string) => ({ ...row(id, "note", target, null), label: "Link idea" });
+    const rows = rowsOf([
+      link(5, "Concepts/Memory.md"),
+      { ...row(4, "note", "Ideas/A.md", null), created: true },
+      link(3, "Concepts/Memory.md"),
+      link(2, "Sources/S.md"),
+      { ...link(1, "Concepts/Memory.md"), undone_by: 9 },
+    ]);
+    expect(rows.map((group) => group.map((r) => r.id))).toEqual([[5, 3], [4], [2], [1]]);
+    expect(rows.map(describeRow)).toEqual([
+      "Added 2 links in Memory",
+      "Created A",
+      "Added a link in S",
+      "Added a link in Memory",
+    ]);
   });
 });

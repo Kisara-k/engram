@@ -15,7 +15,7 @@ import { useStore } from "../../core/store";
 import { ConfirmDialog, Empty } from "../../design/ui";
 import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
-import { describe, shortName, subject, when, WHO } from "./text";
+import { describe, describeRow, rowsOf, shortName, subject, when, WHO } from "./text";
 
 const PAGE = 100;
 /** Enough to hold the requests a view is narrowed to, however old. */
@@ -139,11 +139,13 @@ export function HistoryView() {
     }
   };
 
-  const changeRow = (row: ChangeRow) => {
+  const changeRow = (rows: ChangeRow[]) => {
+    const row = rows[0];
+    const several = rows.length > 1;
     const undone = row.undone_by !== null;
     const path = row.target.id;
     const openable = row.target.kind === "note" && notes.some((n) => n.path === path);
-    const words = describe(row);
+    const words = describeRow(rows);
     const name = shortName(row);
     const named = openable && words.endsWith(name);
     return (
@@ -173,20 +175,34 @@ export function HistoryView() {
               type="button"
               className="quiet-button small"
               disabled={busy}
-              onClick={() => guard(undone ? redo([row]) : run(() => api.historyUndoChange(row.id), [row]))}
+              onClick={() =>
+                guard(
+                  undone
+                    ? redo(rows)
+                    : run(
+                        () =>
+                          several
+                            ? api.historyUndoSome(rows.map((r) => r.id))
+                            : api.historyUndoChange(row.id),
+                        rows,
+                      ),
+                )
+              }
             >
               {undone ? <Redo2 aria-hidden /> : <Undo2 aria-hidden />} {undone ? "Redo" : "Undo"}
             </button>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={`Erase for good: ${subject(row)}`}
-              title="Erase for good"
-              disabled={busy}
-              onClick={() => setErasing(row)}
-            >
-              <Trash2 aria-hidden />
-            </button>
+            {!several && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`Erase for good: ${subject(row)}`}
+                title="Erase for good"
+                disabled={busy}
+                onClick={() => setErasing(row)}
+              >
+                <Trash2 aria-hidden />
+              </button>
+            )}
           </>
         )}
       </div>
@@ -231,7 +247,7 @@ export function HistoryView() {
             {undone ? <Redo2 aria-hidden /> : <Undo2 aria-hidden />} {undone ? "Redo" : "Undo"}
           </button>
         </div>
-        {rows && <div className="history-changes">{rows.map(changeRow)}</div>}
+        {rows && <div className="history-changes">{rowsOf(rows).map(changeRow)}</div>}
       </div>
     );
   };
@@ -267,7 +283,7 @@ export function HistoryView() {
                 <div className="card">
                   <div>
                     {items.map((item) =>
-                      "request" in item ? requestRow(item.request) : changeRow(item.row),
+                      "request" in item ? requestRow(item.request) : changeRow([item.row]),
                     )}
                   </div>
                   {more && (
