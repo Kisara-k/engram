@@ -584,6 +584,7 @@ mod tests {
     use crate::ai::source::{Relation, Strength, skips_review};
     use crate::changes::JournalLog;
     use crate::engine::EventSink;
+    use crate::markdown::PropValue;
     use crate::requests::{NewRequest, Options, RequestView, Review as ReviewOption};
     use serde_json::{Value, json};
     use std::fs;
@@ -860,8 +861,8 @@ mod tests {
         assert_eq!(report.added_to, [SLEEP_PATH]);
         let new = f.read(NEW_NOTE).unwrap();
         assert!(new.contains("source: \"[[Study]]\""), "{new}");
-        assert!(new.contains("## Examples\n- Flash cards.\n"));
-        assert!(new.contains("## Action steps\n- Close the book and recall.\n"));
+        assert!(new.contains("## Examples\n\n- Flash cards.\n"));
+        assert!(new.contains("## Action steps\n\n- Close the book and recall.\n"));
         assert!(new.contains("- Supports: [[Retrieval practice]] (strong)\n"));
         assert!(!new.contains("Spacing beats cramming"), "unticked: {new}");
         let sleep = f.read(SLEEP_PATH).unwrap();
@@ -937,6 +938,106 @@ mod tests {
         assert!(!new.contains("Retrieval practice]]"));
         assert!(f.read("Ideas/Spacing matters.md").is_some());
         assert_eq!(f.read(SLEEP_PATH).as_deref(), Some(SLEEP));
+    }
+
+    #[tokio::test]
+    async fn source_notes_are_in_the_frozen_form_and_read_back_typed() {
+        let f = Fixture::new(script("auto")).await;
+        let review = f.reviewed().await;
+        // The owner turns the order round in the review: the added idea stays high.
+        let patch = serde_json::from_value::<ReviewPatch>(json!({ "ideas": [
+            { "id": 2, "importance": "low" }
+        ] }))
+        .unwrap();
+        f.engine.review_update(review.id, patch).unwrap();
+        f.engine.review_apply(review.id).unwrap();
+        let today = notes::today();
+
+        assert_eq!(
+            f.read(NEW_NOTE).unwrap(),
+            format!(
+                "---\ntype: idea\nsource: \"[[Study]]\"\nimportance: low\ncreated: {today}\n\
+                 tags: [learning]\n---\nRecall practice builds memory that lasts.\n\n\
+                 > Space your practice.\n\n## Examples\n\n- Flash cards.\n\n\
+                 ## Action steps\n\n- Close the book and recall.\n\n## Connections\n\n\
+                 - Source: [[Study]]\n- Concepts: [[Memory]], [[Consolidation]]\n\
+                 - Supports: [[Retrieval practice]] (strong)\n"
+            )
+        );
+        assert_eq!(
+            f.read(SLEEP_PATH).unwrap(),
+            format!(
+                "{SLEEP}\n## Naps aid recall\n\n\
+                 A short nap helps memory keep what was studied.\n\n> Space your practice.\n\n\
+                 ### Examples\n\n- Flash cards.\n\n\
+                 ### Action steps\n\n- Close the book and recall.\n\n## Connections\n\n\
+                 - Source: [[Study]]\n- Concepts: [[Memory]], [[Consolidation]]\n\
+                 - Applies to: [[Spacing beats cramming]] (medium)\n"
+            )
+        );
+        // Listed with what is now high first.
+        assert_eq!(
+            f.read("Sources/Study.md").unwrap(),
+            format!(
+                "---\ntype: source\nkind: text\ncreated: {today}\ntags: [source]\n---\n\
+                 Full text: [[Study (text)]]\n\n## Study\n\nHow to remember what you study.\n\n\
+                 ## Ideas\n\n- [[Sleep helps memory]]\n- [[Testing yourself beats rereading]]\n"
+            )
+        );
+        assert_eq!(
+            f.read("Concepts/Consolidation.md").unwrap(),
+            format!(
+                "---\ntype: concept\ncreated: {today}\ntags: [learning]\n---\n\
+                 Memories settle over time.\n\n## Ideas\n\n\
+                 - [[Testing yourself beats rereading]]\n- [[Sleep helps memory]]\n"
+            )
+        );
+
+        let prop = |path: &str, key: &str| {
+            let doc = f.engine.note_read(path).unwrap();
+            assert!(!doc.frontmatter_broken);
+            let found = doc.properties.into_iter().find(|p| p.key == key);
+            found.map(|p| p.value)
+        };
+        for path in [NEW_NOTE, "Sources/Study.md", "Concepts/Consolidation.md"] {
+            assert_eq!(prop(path, "created"), Some(PropValue::Date(today.clone())));
+            assert!(matches!(prop(path, "tags"), Some(PropValue::Tags(_))));
+        }
+        assert_eq!(
+            prop(NEW_NOTE, "source"),
+            Some(PropValue::Text("[[Study]]".into()))
+        );
+        assert_eq!(
+            prop(NEW_NOTE, "importance"),
+            Some(PropValue::Text("low".into()))
+        );
+        assert_eq!(
+            prop("Sources/Study.md", "kind"),
+            Some(PropValue::Text("text".into()))
+        );
+    }
+
+    #[tokio::test]
+    async fn source_added_again_keeps_one_list_of_ideas_at_the_end() {
+        let mut replies = script("auto");
+        replies.extend(script("auto"));
+        let f = Fixture::new(replies).await;
+        for _ in 0..2 {
+            let review = f.reviewed().await;
+            f.engine.review_apply(review.id).unwrap();
+        }
+        let source = f.read("Sources/Study.md").unwrap();
+        assert_eq!(source.matches("## Ideas").count(), 1, "{source}");
+        let second = source.find("## Study (2)\n\nHow to remember").unwrap();
+        assert!(second < source.find("## Ideas").unwrap(), "{source}");
+        // Lines of the first time stay; only the new note is added to the list.
+        assert!(
+            source.ends_with(
+                "## Ideas\n\n- [[Testing yourself beats rereading]]\n- [[Sleep helps memory]]\n\
+                 - [[Testing yourself beats rereading 2]]\n"
+            ),
+            "{source}"
+        );
     }
 
     #[tokio::test]

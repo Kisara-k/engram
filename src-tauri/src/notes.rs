@@ -200,33 +200,24 @@ pub fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
+/// What a new note of a kind starts with: the properties and headings adding a source writes, the
+/// values the owner has still to give left empty.
 pub fn template(kind: &str, date: &str) -> String {
     match kind {
         "idea" => format!(
-            "{}\n\n\n## Why it matters\n\n\n## Connections\n\n",
-            markdown::frontmatter(&[
-                ("type", FmValue::Scalar("idea".into())),
-                ("created", FmValue::Scalar(date.into())),
-                ("tags", FmValue::List(vec![]))
-            ])
-            .trim_end()
+            "---\ntype: idea\nsource:\nimportance:\ncreated: {date}\ntags: []\n---\n\n\n\
+             ## Examples\n\n\n## Action steps\n\n\n## Connections\n\n"
         ),
         "source" => format!(
-            "{}\n\n## Summary\n\n\n## Ideas\n\n",
-            markdown::frontmatter(&[
-                ("type", FmValue::Scalar("source".into())),
-                ("created", FmValue::Scalar(date.into())),
-                ("tags", FmValue::List(vec!["source".into()]))
-            ])
-            .trim_end()
+            "---\ntype: source\nkind:\nauthor:\ncreated: {date}\ntags: [source]\n---\n\n\
+             ## Summary\n\n\n## Ideas\n\n"
         ),
-        "concept" => format!(
-            "{}\n\n\n## Ideas\n\n",
-            markdown::frontmatter(&[
-                ("type", FmValue::Scalar("concept".into())),
-                ("created", FmValue::Scalar(date.into()))
-            ])
-            .trim_end()
+        "concept" => {
+            format!("---\ntype: concept\ncreated: {date}\ntags: []\n---\n\n\n## Ideas\n\n")
+        }
+        "question" => format!(
+            "---\ntype: question\nanswered: false\ncreated: {date}\ntags: []\n---\n\
+             ## Answer\n\n\n## Notes used\n\n"
         ),
         "journal" => format!(
             "{}\n\n## Notes\n\n\n## Read and watched\n\n",
