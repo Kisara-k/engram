@@ -171,6 +171,7 @@ describe("presentation system", () => {
     );
     // Set from code, per row.
     defined.add("--depth");
+    defined.add("--md-input-lines"); // set per input from its maxLines
     defined.add("--card-color"); // set per card from the board's own colour
     const missing = files
       .filter((f) => f.endsWith(".css") && !f.startsWith("agent-kit/"))
