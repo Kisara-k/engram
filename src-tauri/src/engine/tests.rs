@@ -273,7 +273,6 @@ async fn engine_records_folders_and_settings() {
         appearance.solid = true;
         SettingsPatch {
             appearance: Some(appearance),
-            ..Default::default()
         }
     };
     let before = serde_json::to_value(engine.settings().unwrap().appearance).unwrap();

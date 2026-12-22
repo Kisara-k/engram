@@ -177,6 +177,53 @@ impl Reader<'_> {
     }
 }
 
+/// A query as a model or Franziska writes it: everything optional, values as plain JSON.
+pub fn plain_spec(given: &serde_json::Value) -> Result<CollectionSpec> {
+    use serde_json::{Value, json};
+    let pick = |value: &Value, otherwise: Value| {
+        if value.is_null() {
+            otherwise
+        } else {
+            value.clone()
+        }
+    };
+    let direction = |d: &Value| match d.as_str() {
+        Some(d) => d.to_uppercase(),
+        None => "ASC".to_string(),
+    };
+    let key = |k: &Value| match k {
+        Value::String(property) => json!({ "property": property, "direction": "ASC" }),
+        k => json!({ "property": k["property"], "direction": direction(&k["direction"]) }),
+    };
+    let mut conditions = Vec::new();
+    for c in given["where"].as_array().into_iter().flatten() {
+        let property = c["property"].as_str().unwrap_or_default();
+        let value = crate::engine::plain_value(property, &c["value"])?;
+        conditions.push(json!({ "property": property, "op": c["op"], "value": value }));
+    }
+    let sort: Vec<Value> = given["sort"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(key)
+        .collect();
+    let group = match &given["group"] {
+        Value::Null => Value::Null,
+        group => key(group),
+    };
+    serde_json::from_value(json!({
+        "kind": given["kind"],
+        "topic": given["topic"],
+        "source": given["source"],
+        "where": conditions,
+        "sort": sort,
+        "group": group,
+        "columns": given["columns"],
+        "limit": pick(&given["limit"], json!(100)),
+    }))
+    .map_err(|e| AppError::invalid(format!("That is not a collection query: {e}.")))
+}
+
 fn word(kind: Kind) -> &'static str {
     match kind {
         Kind::Source => "source",

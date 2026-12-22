@@ -722,3 +722,46 @@ async fn requests_need_text_and_a_model() {
     });
     assert_eq!(refused.unwrap_err().kind, "no_model");
 }
+
+#[tokio::test]
+async fn assistant_reads_the_second_brain_and_changes_properties_and_topics() {
+    let f = Fixture::new(
+        &[("A.md", "---\ntype: idea\ntags: [old]\n---\nText.\n")],
+        vec![tools(
+            vec![
+                call(
+                    "set_properties",
+                    json!({ "path": "A", "properties": { "importance": "high" } }),
+                ),
+                call("rename_topic", json!({ "from": "old", "to": "new" })),
+                call("list_topics", json!({})),
+                call("read_collection", json!({ "kind": "idea" })),
+                call("read_home", json!({})),
+                call("read_page", json!({ "path": "A" })),
+            ],
+            "Done.",
+        )],
+    )
+    .await;
+    let done = f
+        .settled(f.submit("Mark A important and rename old to new"))
+        .await;
+    let steps = f
+        .engine
+        .request_store()
+        .unwrap()
+        .get(done.id)
+        .unwrap()
+        .steps;
+    assert!(steps.iter().all(|s| !s.is_error), "{steps:?}");
+    let text = fs::read_to_string(f.vault.path().join("A.md")).unwrap();
+    assert!(
+        text.contains("importance: high") && text.contains("new"),
+        "{text}"
+    );
+    f.undo(&done);
+    assert_eq!(
+        fs::read_to_string(f.vault.path().join("A.md")).unwrap(),
+        "---\ntype: idea\ntags: [old]\n---\nText.\n"
+    );
+}

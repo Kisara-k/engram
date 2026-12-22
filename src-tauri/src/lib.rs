@@ -2,6 +2,7 @@
 
 mod ai;
 mod assets;
+mod board;
 mod changes;
 mod collections;
 mod commands;

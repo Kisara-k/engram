@@ -12,6 +12,7 @@ mod learned;
 mod link;
 mod notes;
 mod properties;
+pub use properties::plain_value;
 mod query;
 mod requests;
 mod settings;

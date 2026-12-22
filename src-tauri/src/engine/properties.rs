@@ -2,7 +2,7 @@
 
 use super::Engine;
 use crate::changes::ChangeCtx;
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::markdown::PropValue;
 use crate::notes::NoteDoc;
 use crate::props;
@@ -34,6 +34,40 @@ impl Engine {
             })
         })
     }
+}
+
+/// A property value as a model or Franziska writes it: the JSON value alone, its type read from
+/// it. `null` means remove.
+pub fn plain_value(key: &str, value: &serde_json::Value) -> Result<Option<PropValue>> {
+    use serde_json::Value;
+    let unfit = || {
+        AppError::invalid(format!(
+            "\"{key}\" takes a text, a number, true or false, a list of texts, or null."
+        ))
+    };
+    let dated = |text: &str, format: &str| chrono::NaiveDateTime::parse_from_str(text, format);
+    Ok(Some(match value {
+        Value::Null => return Ok(None),
+        Value::Bool(b) => PropValue::Checkbox(*b),
+        Value::Number(n) => PropValue::Number(n.as_f64().ok_or_else(unfit)?),
+        Value::String(s) if chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok() => {
+            PropValue::Date(s.clone())
+        }
+        Value::String(s) if dated(s, "%Y-%m-%dT%H:%M").is_ok() => PropValue::DateTime(s.clone()),
+        Value::String(s) => PropValue::Text(s.clone()),
+        Value::Array(items) => {
+            let items = items
+                .iter()
+                .map(|i| i.as_str().map(str::to_string).ok_or_else(unfit))
+                .collect::<Result<Vec<_>>>()?;
+            if key == "tags" {
+                PropValue::Tags(items)
+            } else {
+                PropValue::List(items)
+            }
+        }
+        Value::Object(_) => return Err(unfit()),
+    }))
 }
 
 /// An engine on a temporary vault with a real journal.

@@ -164,14 +164,36 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
     assert_eq!(
         names(&described["read"]),
         [
-            "notes", "note", "search", "graph", "health", "requests", "request", "review",
-            "history", "versions", "settings"
+            "notes",
+            "note",
+            "search",
+            "home",
+            "page",
+            "collection",
+            "topics",
+            "board",
+            "properties",
+            "graph",
+            "health",
+            "requests",
+            "request",
+            "review",
+            "history",
+            "versions",
+            "settings"
         ]
     );
     assert_eq!(names(&described["workflows"]), ["ask", "add_source"]);
     assert_eq!(
         names(&described["actions"]),
-        ["daily_note", "append", "create_note"]
+        [
+            "daily_note",
+            "journal_add",
+            "set_property",
+            "rename_topic",
+            "append",
+            "create_note"
+        ]
     );
     assert_eq!(described["settings"].as_array().unwrap().len(), 5);
 
@@ -575,9 +597,114 @@ async fn connect_without_a_vault_says_so_and_can_show_the_window() {
     )
     .await;
     assert_eq!(no["kind"], "no_vault");
-    assert!(no["message"].as_str().unwrap().contains("No vault is open"));
+    assert!(
+        no["message"]
+            .as_str()
+            .unwrap()
+            .contains("has not been set up")
+    );
     ok(&client, "open", json!({ "what": "item", "id": "Spacing" })).await;
     assert_eq!(f.shown.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn connect_reads_what_the_owner_sees_and_changes_properties_and_topics() {
+    let f = Fixture::new(vec![]).await;
+    let client = f.client().await;
+    let action = |name: &str, args: Value| json!({ "name": name, "args": args });
+    ok(
+        &client,
+        "action",
+        action(
+            "create_note",
+            json!({ "folder": "Ideas", "title": "Gaps",
+            "text": "---\ntype: idea\nimportance: low\ntags: [memory]\n---\nWider gaps.\n" }),
+        ),
+    )
+    .await;
+    ok(
+        &client,
+        "action",
+        action(
+            "set_property",
+            json!({ "note": "Gaps", "key": "importance", "value": "high" }),
+        ),
+    )
+    .await;
+    ok(
+        &client,
+        "action",
+        action("rename_topic", json!({ "from": "memory", "to": "recall" })),
+    )
+    .await;
+    ok(
+        &client,
+        "action",
+        action("journal_add", json!({ "text": "Read about gaps." })),
+    )
+    .await;
+
+    let ideas = ok(
+        &client,
+        "read",
+        json!({ "what": "collection", "id": "idea",
+                "query": "{\"where\":[{\"property\":\"importance\",\"op\":\"is\",\"value\":\"high\"}]}" }),
+    )
+    .await;
+    assert_eq!(ideas["items"][0]["name"], "Gaps", "{ideas}");
+    let topics = ok(&client, "read", json!({ "what": "topics" })).await;
+    assert_eq!(topics["items"][0]["tag"], "recall");
+    ok(&client, "read", json!({ "what": "home" })).await;
+    ok(&client, "read", json!({ "what": "page", "id": "Gaps" })).await;
+    let props = ok(
+        &client,
+        "read",
+        json!({ "what": "properties", "id": "Gaps" }),
+    )
+    .await;
+    assert!(props["properties"].to_string().contains("high"), "{props}");
+}
+
+/// AC21: a request followed to a review through the client.
+#[tokio::test]
+async fn connect_follows_a_request_to_review_ready() {
+    let extraction = json!({
+        "summary": "About practice.",
+        "ideas": [{ "title": "Practice spreads well", "explanation": "Spread it out.",
+                    "examples": [], "actions": [], "quote": "", "tags": ["learning"],
+                    "concepts": [] }],
+        "concepts": []
+    });
+    let judgement = json!({ "ideas": [
+        { "id": 1, "importance": "high", "rank": 1, "reason": "New.",
+          "place": "new", "note": null, "links": [] }
+    ] });
+    let f = Fixture::new(vec![
+        Ok(Reply::Tools(
+            vec![(
+                "add_source".into(),
+                json!({ "instruction": "Key insights", "title": "A talk",
+                        "text": "Spread practice out." }),
+            )],
+            String::new(),
+        )),
+        Ok(Reply::Structured(extraction)),
+        Ok(Reply::Structured(judgement)),
+    ])
+    .await;
+    let client = f.client().await;
+    let id = ok(
+        &client,
+        "workflow",
+        json!({ "name": "add_source",
+                "input": { "title": "A talk", "text": "Spread practice out." } }),
+    )
+    .await["request_id"]
+        .clone();
+    let done = settled(&client, &id).await;
+    assert_eq!(done["state"], "review_ready", "{done}");
+    let review = done["review_id"].as_str().unwrap();
+    ok(&client, "read", json!({ "what": "review", "id": review })).await;
 }
 
 #[test]

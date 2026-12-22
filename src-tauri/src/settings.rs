@@ -53,9 +53,6 @@ pub struct Settings {
     /// Whether Franziska, the owner's assistant application, can reach Engram.
     pub franziska_access: bool,
     pub graph_groups: Vec<GraphGroup>,
-    /// Not kept any more. It is here only until the Assistant stops reading it.
-    #[serde(skip)]
-    pub vault_parent: String,
 }
 
 impl Default for Settings {
@@ -65,7 +62,6 @@ impl Default for Settings {
             appearance: Appearance::default(),
             franziska_access: true,
             graph_groups: Vec::new(),
-            vault_parent: String::new(),
         }
     }
 }
@@ -140,7 +136,6 @@ mod tests {
         .unwrap();
         let old = Settings::load(dir.path()).unwrap();
         assert_eq!(old.location.as_deref(), Some("D:\\K\\A"));
-        assert_eq!(old.vault_parent, "");
     }
 
     #[test]

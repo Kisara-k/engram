@@ -3,8 +3,10 @@
 //! request or the argument of one of the few actions below.
 
 use super::ShowWindow;
+use crate::board;
 use crate::changes::{ChangeCtx, Origin};
-use crate::engine::{Engine, HistoryQuery, SettingsPatch};
+use crate::collections;
+use crate::engine::{Engine, HistoryQuery, SettingsPatch, plain_value};
 use crate::error::{AppError, Result};
 use crate::index::{MARK_CLOSE, MARK_OPEN};
 use crate::requests::{NewRequest, Options, QuestionKind, RequestView, Requester, Review, State};
@@ -56,10 +58,10 @@ const SETTINGS: [(&str, &str, &str, bool); 5] = [
         true,
     ),
     (
-        "vault_parent",
+        "location",
         "string",
-        "The folder new vaults are created in.",
-        true,
+        "The folder of the second brain. The owner moves it, in Engram.",
+        false,
     ),
     (
         "franziska_access",
@@ -256,7 +258,8 @@ fn read_kinds() -> Vec<protocol::Entry> {
     vec![
         offer(
             "notes",
-            "The notes and folders of the open vault. id narrows to a folder, query to a name.",
+            "The notes, with their kinds, and the folders. id narrows to a folder, query to a \
+             name.",
             paged(json!({ "id": s(), "query": s() })),
         ),
         offer(
@@ -269,6 +272,43 @@ fn read_kinds() -> Vec<protocol::Entry> {
             "search",
             "Notes matching the words in query.",
             paged(json!({ "query": s() })),
+        ),
+        offer(
+            "home",
+            "What waits for the owner, what was learned lately, ideas worth revisiting and open \
+             questions.",
+            object(json!({}), &[]),
+        ),
+        offer(
+            "page",
+            "What a note's page shows: connections, source, ideas and related items. id is its \
+             path or name.",
+            note("path or name"),
+        ),
+        offer(
+            "collection",
+            "The sources, ideas, concepts, questions, journal entries, notes or boards with their \
+             properties, as the owner's tables show them. id is the kind, or #topic for one topic. \
+             query, when given, is JSON: {source, where: [{property, op, value}], sort: \
+             [{property, direction}], group: {property, direction}, columns}; op is is, is_not, \
+             contains, gt, lt, before, after, empty or not_empty.",
+            paged(json!({ "id": s(), "query": s() })),
+        ),
+        offer(
+            "topics",
+            "The topics (tags) with how many notes carry each, nested ones included.",
+            paged(json!({})),
+        ),
+        offer(
+            "board",
+            "A board's cards, groups and connections. id is its path.",
+            note("path"),
+        ),
+        offer(
+            "properties",
+            "The properties of the note named by id; without id, every property in use and its \
+             type.",
+            object(json!({ "id": s() }), &[]),
         ),
         offer(
             "graph",
@@ -336,6 +376,25 @@ fn actions() -> Vec<protocol::Entry> {
             "daily_note",
             "Opens today's journal note, creating it when missing.",
             object(json!({}), &[]),
+        ),
+        offer(
+            "journal_add",
+            "Adds a line to today's journal entry, creating it.",
+            object(json!({ "text": s() }), &["text"]),
+        ),
+        offer(
+            "set_property",
+            "Sets a property of a note, such as importance or answered. value is a text, a number, \
+             true or false, a list of texts, or null to remove it.",
+            object(
+                json!({ "note": s(), "key": s(), "value": {} }),
+                &["note", "key", "value"],
+            ),
+        ),
+        offer(
+            "rename_topic",
+            "Renames a topic in every note that has it, or merges it into an existing one.",
+            object(json!({ "from": s(), "to": s() }), &["from", "to"]),
         ),
         offer(
             "append",
@@ -557,6 +616,22 @@ impl Functions {
                     .collect::<Result<_>>()?;
                 page(items, args.limit, cursor)
             }
+            "home" => value(self.engine.knowledge_home()?),
+            "page" => value(self.engine.knowledge_page(&self.note(needed(id, "id")?)?)?),
+            "collection" => self.collection(needed(id, "id")?, query, args.limit, cursor),
+            "topics" => page(values(self.engine.tags_tree()?)?, args.limit, cursor),
+            "board" => {
+                let doc = self.engine.item_read(needed(id, "id")?)?;
+                Ok(json!({ "path": id, "outline": board::outline(&doc.content)? }))
+            }
+            "properties" => match id {
+                Some(id) => {
+                    let doc = self.engine.note_read(&self.note(id)?)?;
+                    let props = crate::markdown::parse(&doc.content).props;
+                    Ok(json!({ "path": doc.meta.path, "properties": value(props)? }))
+                }
+                None => Ok(json!({ "items": value(self.engine.properties_catalogue()?)? })),
+            },
             "graph" => {
                 let graph = self.engine.graph()?;
                 let mut nodes = graph.nodes;
@@ -613,6 +688,52 @@ impl Functions {
                 "There is nothing called {other} to read."
             ))),
         }
+    }
+
+    /// A collection as one row per item, so that it pages like every other list.
+    fn collection(
+        &self,
+        of: &str,
+        query: Option<&str>,
+        limit: Option<usize>,
+        cursor: Option<&str>,
+    ) -> Result<Value> {
+        let mut given = match query.filter(|q| !q.trim().is_empty()) {
+            Some(q) => serde_json::from_str::<Value>(q)
+                .ok()
+                .filter(Value::is_object)
+                .ok_or_else(|| AppError::invalid("query is a JSON object."))?,
+            None => json!({}),
+        };
+        match of.strip_prefix('#') {
+            Some(topic) => given["topic"] = json!(topic),
+            None => given["kind"] = json!(of),
+        }
+        let mut spec = collections::plain_spec(&given)?;
+        spec.limit = None;
+        let found = self.engine.collection_query(&spec)?;
+        let mut rows = Vec::new();
+        for group in &found.groups {
+            for row in &group.rows {
+                let mut item = value(&row.item)?;
+                if spec.group.is_some() {
+                    item["group"] = json!(group.label);
+                }
+                let mut cells = Map::new();
+                for (column, cell) in found.columns.iter().zip(&row.cells) {
+                    if let Some(cell) = cell
+                        && column.id != "name"
+                    {
+                        cells.insert(column.id.clone(), value(cell)?["value"].clone());
+                    }
+                }
+                item["values"] = Value::Object(cells);
+                rows.push(item);
+            }
+        }
+        let mut out = page(rows, limit, cursor)?;
+        out["total"] = json!(found.total);
+        Ok(out)
     }
 
     fn read_note(&self, given: &str, limit: Option<usize>, cursor: Option<&str>) -> Result<Value> {
@@ -685,9 +806,6 @@ impl Functions {
                         look.solid = given
                             .as_bool()
                             .ok_or_else(|| AppError::invalid("Give true or false."))?;
-                    }
-                    "vault_parent" => {
-                        patch.vault_parent = Some(needed(given.as_str(), "value")?.to_string());
                     }
                     _ => {
                         return Err(AppError::invalid(format!(
@@ -875,6 +993,36 @@ impl Functions {
             "daily_note" => {
                 Ok(json!({ "path": self.engine.daily_note(&ctx("Open today's note"))? }))
             }
+            "journal_add" => {
+                let text = text_of(&given, "text")?;
+                let path = self
+                    .engine
+                    .journal_add(&ctx("Added to the journal"), text)?;
+                Ok(json!({ "path": path }))
+            }
+            "set_property" => {
+                let path = self.note(text_of(&given, "note")?)?;
+                let key = text_of(&given, "key")?;
+                let new = given
+                    .get("value")
+                    .ok_or_else(|| AppError::invalid("Give \"value\"."))?;
+                self.engine.property_set(
+                    &ctx("Change a property"),
+                    &path,
+                    key,
+                    plain_value(key, new)?,
+                )?;
+                Ok(json!({ "path": path }))
+            }
+            "rename_topic" => {
+                let done = self.engine.tag_rename(
+                    &ctx("Rename topic"),
+                    text_of(&given, "from")?,
+                    text_of(&given, "to")?,
+                )?;
+                Ok(json!({ "notes_changed": done.notes,
+                           "request_id": entry(done.request) }))
+            }
             "append" => {
                 let path = self.note(text_of(&given, "note")?)?;
                 let text = text_of(&given, "text")?;
@@ -920,7 +1068,8 @@ impl Functions {
         match name {
             "describe" => value(protocol::Describe {
                 app:
-                    "Engram: the owner's notes and second brain, a vault of linked Markdown notes. \
+                    "Engram: the owner's second brain, one folder of linked Markdown notes holding \
+                     sources, ideas, concepts, questions, journal entries, notes and boards. \
                      What is listed here is done directly. Everything else the owner could ask \
                      (write, edit, rename, move, tag, delete or reorganise notes, add a source) is \
                      handed to Engram's Assistant with request; its changes are in the history and \
@@ -1002,13 +1151,7 @@ impl ToolHost for Functions {
             match self.run(name, args).await {
                 Ok(result) => ToolResult::ok(result.to_string()),
                 Err(e) => {
-                    let message = if e.kind == "no_vault" {
-                        "No vault is open in Engram. Open one in its window, then ask again."
-                            .to_string()
-                    } else {
-                        e.message
-                    };
-                    ToolResult::error(json!({ "kind": e.kind, "message": message }).to_string())
+                    ToolResult::error(json!({ "kind": e.kind, "message": e.message }).to_string())
                 }
             }
         })

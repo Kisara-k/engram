@@ -11,7 +11,6 @@ use serde_json::Value;
 #[derive(Default, Deserialize)]
 pub struct SettingsPatch {
     pub appearance: Option<Appearance>,
-    pub vault_parent: Option<String>,
 }
 
 /// The `settings-changed` payload.
@@ -124,11 +123,6 @@ impl Engine {
         patch: SettingsPatch,
         graph_groups: Option<Vec<GraphGroup>>,
     ) -> Result<AppInfo> {
-        if patch.vault_parent.is_some() {
-            return Err(AppError::invalid(
-                "There is one second brain. Its location is moved in Engram's Settings.",
-            ));
-        }
         self.update_settings(ctx, |s| {
             if let Some(appearance) = patch.appearance {
                 s.appearance = appearance;

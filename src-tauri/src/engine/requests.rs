@@ -4,10 +4,17 @@
 
 use super::{Engine, Inner};
 use crate::ai::{assistant, model};
+use crate::board;
 use crate::changes::{ChangeCtx, Origin};
+use crate::collections::{self, CollectionResult, CollectionSpec};
+use crate::commands::Home;
+use crate::engine::TagRename;
 use crate::error::{AppError, Result};
+use crate::index::TagNode;
 use crate::index::{Connections, NoteMeta, SearchHit, content_hash, key_terms};
+use crate::knowledge::PageContext;
 use crate::markdown;
+use crate::markdown::PropValue;
 use crate::notes::{NoteDoc, RenameReport, Workspace};
 use crate::requests::{Failure, NewRequest, Request, RequestView, State, Store, now};
 use crate::vault;
@@ -277,6 +284,45 @@ impl Scoped<'_> {
             }
             Ok(clean)
         })
+    }
+
+    pub fn property_set(
+        &self,
+        ctx: &ChangeCtx,
+        path: &str,
+        key: &str,
+        value: Option<PropValue>,
+    ) -> Result<NoteDoc> {
+        self.read_with(|_| Ok(()))?;
+        self.engine.property_set(ctx, path, key, value)
+    }
+
+    pub fn tags_tree(&self) -> Result<Vec<TagNode>> {
+        self.read_with(|ws| Ok(ws.index.tag_tree()))
+    }
+
+    pub fn tag_rename(&self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<TagRename> {
+        self.read_with(|_| Ok(()))?;
+        self.engine.tag_rename(ctx, from, to)
+    }
+
+    pub fn page(&self, path: &str) -> Result<PageContext> {
+        self.read_with(|_| Ok(()))?;
+        self.engine.knowledge_page(path)
+    }
+
+    pub fn collection(&self, spec: &CollectionSpec) -> Result<CollectionResult> {
+        self.read_with(|ws| collections::query(&ws.index, spec))
+    }
+
+    pub fn home(&self) -> Result<Home> {
+        self.read_with(|_| Ok(()))?;
+        self.engine.knowledge_home()
+    }
+
+    /// The cards and connections of a board, as text.
+    pub fn board(&self, path: &str) -> Result<String> {
+        self.read_with(|ws| board::outline(&ws.read_item(path)?.content))
     }
 
     /// The history request that groups a request's changes; `None` when no history is kept.
