@@ -1,11 +1,12 @@
 //! Opening, creating and closing the vault, and following changes made to it on disk.
 
 use super::{Engine, VaultChanged};
+use crate::ai::model;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
 use crate::index::{Change, Index};
 use crate::notes::Workspace;
-use crate::settings::{self, Settings};
+use crate::settings::Settings;
 use crate::vault::{self, Vault};
 use crate::watch;
 use serde::Serialize;
@@ -22,7 +23,7 @@ pub struct VaultInfo {
 #[derive(Debug, Serialize)]
 pub struct AppInfo {
     settings: Settings,
-    has_key: bool,
+    /// Whether the assistant task, which answers and suggests, has a model it can run on.
     ai_ready: bool,
     vault: Option<VaultInfo>,
 }
@@ -39,8 +40,7 @@ impl Engine {
     pub fn app_info(&self) -> Result<AppInfo> {
         let settings = self.settings()?;
         Ok(AppInfo {
-            has_key: settings::key_get(&self.inner.key_service).is_some(),
-            ai_ready: settings.ai_ready(),
+            ai_ready: self.inner.model.available(model::ASSISTANT).is_ok(),
             vault: self
                 .inner
                 .workspace

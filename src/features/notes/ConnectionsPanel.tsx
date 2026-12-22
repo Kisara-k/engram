@@ -7,6 +7,7 @@ import { useStore } from "../../core/store";
 import { linkMention, localGraph } from "../../core/text";
 import { KindDot } from "../../design/ui";
 import { GraphCanvas } from "../graph/GraphCanvas";
+import { openModels } from "../models/state";
 
 type Tab = "links" | "related" | "outline";
 
@@ -15,7 +16,7 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
   const revision = useStore((s) => s.revision);
   const aiReady = useStore((s) => s.info?.ai_ready ?? false);
   const insertLink = useStore((s) => s.insertLink);
-  const { open, openTarget, refresh, toast, fail, set } = useStore.getState();
+  const { open, openTarget, refresh, toast, fail } = useStore.getState();
   const c = props.connections;
 
   const [tab, setTab] = useState<Tab>("links");
@@ -218,15 +219,15 @@ export function ConnectionsPanel(props: { connections: Connections | null }) {
             <div className="section-label">Suggested by the model</div>
             {!aiReady ? (
               <p className="hint" style={{ padding: "0 6px" }}>
-                Add an AI model to get suggested connections with reasons.
+                No model is chosen for the Assistant task, which suggests connections with reasons.
                 <br />
                 <button
                   type="button"
                   className="soft-button small"
                   style={{ marginTop: 8 }}
-                  onClick={() => set({ settingsOpen: true })}
+                  onClick={openModels}
                 >
-                  Open Settings
+                  Open Settings on Models
                 </button>
               </p>
             ) : (

@@ -1691,6 +1691,45 @@ mark {
   font-size: 13px;
   font-weight: 660;
 }
+/* Models page (the shared library's, styled only through its --ak variables). */
+.dialog:has(.models-panel) {
+  width: min(900px, calc(100vw - 40px));
+}
+.dialog-body:has(.models-panel) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.settings-parts {
+  justify-self: start;
+}
+.models-panel {
+  --ak-bg: transparent;
+  --ak-surface: var(--well);
+  --ak-border: var(--line);
+  --ak-text: var(--text);
+  --ak-muted: var(--muted);
+  --ak-accent: var(--accent);
+  --ak-danger: var(--danger);
+  --ak-radius: var(--radius-s);
+  --ak-gap: 10px;
+  min-width: 0;
+}
+.models-panel h2 {
+  font-size: 14px;
+  font-weight: 670;
+}
+.models-panel h3 {
+  font-size: 13px;
+  font-weight: 660;
+}
+.models-panel option {
+  background: #1f2421;
+}
+.models-panel button:not([aria-disabled="true"]):hover {
+  background: var(--pressed);
+}
+.models-panel button[type="submit"]:not([aria-disabled="true"]) {
+  background: var(--accent-fill);
+}
 .toasts {
   position: fixed;
   z-index: 40;

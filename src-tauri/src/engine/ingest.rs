@@ -2,6 +2,7 @@
 
 use super::Engine;
 use crate::ai::ingest::{self, ApplyReport, Proposal, SectionResult};
+use crate::ai::model;
 use crate::ai::readers::{self, Section};
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
@@ -122,7 +123,8 @@ impl Engine {
     /// Starts extraction in the background. Progress arrives as `ingest-progress` events carrying
     /// the job. Must be called inside a Tokio runtime.
     pub async fn ingest_start(&self, request: IngestRequest) -> Result<JobView> {
-        let provider = self.provider()?;
+        self.inner.model.available(model::ADD_SOURCE)?;
+        let model = self.inner.model.clone();
         self.with_ws(|_| Ok(()))?;
         let doc = self
             .inner
@@ -173,16 +175,14 @@ impl Engine {
                     .with_ws(|ws| Ok(ingest::context_for(&ws.index, text)))
                     .unwrap_or_default()
             };
-            let provider = &provider;
+            let model = model.as_ref();
             let (title, guidance, cancel, context) = (&title, &guidance, &cancel, &context);
             let mut results = futures_util::stream::iter(picked.into_iter().enumerate())
                 .map(|(i, section)| async move {
                     (
                         i,
-                        ingest::extract_section(
-                            provider, title, &section, context, guidance, cancel,
-                        )
-                        .await,
+                        ingest::extract_section(model, title, &section, context, guidance, cancel)
+                            .await,
                     )
                 })
                 .buffer_unordered(3);

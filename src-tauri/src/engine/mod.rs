@@ -22,6 +22,7 @@ use settings::SettingsChanged;
 pub use settings::SettingsPatch;
 pub use vault::AppInfo;
 
+use crate::ai::model::{self, Model};
 use crate::ai::readers::SourceDoc;
 use crate::changes::ChangeLog;
 use crate::error::{AppError, Result};
@@ -50,7 +51,7 @@ pub struct Engine {
 
 struct Inner {
     config_dir: PathBuf,
-    key_service: String,
+    model: Arc<dyn Model>,
     events: Arc<dyn EventSink>,
     log: Arc<dyn ChangeLog>,
     /// None until the file has been read without error.
@@ -76,14 +77,14 @@ struct VaultChanged {
 impl Engine {
     pub fn new(
         config_dir: PathBuf,
-        identifier: &str,
+        _identifier: &str,
         events: Arc<dyn EventSink>,
         log: Arc<dyn ChangeLog>,
     ) -> Engine {
         Engine {
             inner: Arc::new(Inner {
                 config_dir,
-                key_service: identifier.replace("studio.engram.desktop", "engram"),
+                model: model::default_model(),
                 events,
                 log,
                 settings: Mutex::default(),
@@ -95,6 +96,13 @@ impl Engine {
                 counter: AtomicU64::new(1),
             }),
         }
+    }
+
+    /// Replaces the scripted model a test engine starts with.
+    #[cfg(test)]
+    fn with_model(mut self, model: Arc<dyn Model>) -> Engine {
+        Arc::get_mut(&mut self.inner).expect("not shared yet").model = model;
+        self
     }
 
     fn next_id(&self, prefix: &str) -> String {

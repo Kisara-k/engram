@@ -2,7 +2,7 @@
 //! `extract_section` asks the model for a summary and atomic ideas and returns proposals;
 //! `apply` writes the accepted proposals as notes. Nothing is written before `apply`.
 
-use crate::ai::provider::{self, ChatProvider};
+use crate::ai::model::{self, Model};
 use crate::ai::readers::Section;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
@@ -10,8 +10,9 @@ use crate::index::{self, Index};
 use crate::markdown::{self, FmValue};
 use crate::notes::{Workspace, Written};
 use crate::vault;
+use agent_kit::models::{AnswerRequest, Message, Role, quote_untrusted};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use tokio_util::sync::CancellationToken;
 
@@ -170,7 +171,7 @@ fn user_prompt(
             guidance.trim()
         ));
     }
-    prompt.push_str(&format!("\n<passage>\n{passage}\n</passage>"));
+    prompt.push_str(&format!("\n{}", quote_untrusted(source, passage)));
     prompt
 }
 
@@ -211,6 +212,38 @@ pub fn parse_extraction(answer: &str) -> Result<SectionResult> {
     };
     let value: Value = serde_json::from_str(json)
         .map_err(|e| AppError::ai(format!("The model's JSON could not be read: {e}")))?;
+    read_extraction(&value)
+}
+
+/// The form asked for, as JSON Schema, for providers that can hold a model to it.
+fn extraction_schema() -> Value {
+    let text = json!({ "type": "string" });
+    let list = json!({ "type": "array", "items": { "type": "string" } });
+    let object = |properties: Value| {
+        let required: Vec<&String> = properties
+            .as_object()
+            .into_iter()
+            .flat_map(|p| p.keys())
+            .collect();
+        json!({ "type": "object", "properties": properties, "required": required, "additionalProperties": false })
+    };
+    let idea = object(json!({
+        "title": text,
+        "body": text,
+        "quote": { "type": ["string", "null"] },
+        "tags": list,
+        "concepts": list,
+        "related": list,
+    }));
+    let concept = object(json!({ "name": text, "definition": text }));
+    object(json!({
+        "summary": text,
+        "ideas": { "type": "array", "items": idea },
+        "concepts": { "type": "array", "items": concept },
+    }))
+}
+
+fn read_extraction(value: &Value) -> Result<SectionResult> {
     let mut ideas = Vec::new();
     for item in value["ideas"].as_array().into_iter().flatten() {
         let title = text_of(&item["title"]).trim_end_matches('.').to_string();
@@ -266,10 +299,37 @@ pub fn parse_extraction(answer: &str) -> Result<SectionResult> {
     })
 }
 
+/// One request's ideas. The fixed form is read when the provider returns it; otherwise the text is
+/// parsed leniently, with one chance to repair it.
+async fn extract_passage(model: &dyn Model, request: AnswerRequest) -> Result<SectionResult> {
+    let mut retry = request.clone();
+    let answer = model.answer(model::ADD_SOURCE, request).await?;
+    if let Some(value) = &answer.structured {
+        return read_extraction(value);
+    }
+    if let Ok(parsed) = parse_extraction(&answer.text) {
+        return Ok(parsed);
+    }
+    // One repair attempt: show the model its answer and ask for the object alone.
+    retry.messages.push(Message {
+        role: Role::Assistant,
+        content: answer.text,
+    });
+    retry.messages.push(Message {
+        role: Role::User,
+        content: "That was not a valid JSON object. Answer again with only the JSON object.".into(),
+    });
+    let second = model.answer(model::ADD_SOURCE, retry).await?;
+    match &second.structured {
+        Some(value) => read_extraction(value),
+        None => parse_extraction(&second.text),
+    }
+}
+
 /// Extracts one section, chunk by chunk. A failure becomes the section's `error`, never a panic or
 /// an early return for the whole source, unless the run was cancelled.
 pub async fn extract_section(
-    provider: &dyn ChatProvider,
+    model: &dyn Model,
     source_title: &str,
     section: &Section,
     context: &(dyn Fn(&str) -> VaultContext + Send + Sync),
@@ -283,34 +343,18 @@ pub async fn extract_section(
     let mut summaries = Vec::new();
     for passage in chunk(&section.text, CHUNK_CHARS) {
         let ctx = context(&passage);
-        let messages = vec![
-            provider::system(SYSTEM),
-            provider::user(&user_prompt(
-                source_title,
-                &section.title,
-                &passage,
-                &ctx,
-                guidance,
-            )),
-        ];
-        let outcome = match provider::complete(provider, messages.clone(), cancel).await {
-            Ok(answer) => {
-                match parse_extraction(&answer) {
-                    Ok(parsed) => Ok(parsed),
-                    Err(_) => {
-                        // One repair attempt: show the model its answer and ask for the object alone.
-                        let mut retry = messages;
-                        retry.push(provider::assistant(&answer));
-                        retry.push(provider::user("That was not a valid JSON object. Answer again with only the JSON object."));
-                        match provider::complete(provider, retry, cancel).await {
-                            Ok(second) => parse_extraction(&second),
-                            Err(e) => Err(e),
-                        }
-                    }
-                }
-            }
-            Err(e) => Err(e),
+        let prompt = user_prompt(source_title, &section.title, &passage, &ctx, guidance);
+        let request = AnswerRequest {
+            system: SYSTEM.into(),
+            messages: vec![Message {
+                role: Role::User,
+                content: prompt,
+            }],
+            schema: Some(extraction_schema()),
+            cancel: cancel.clone(),
+            ..Default::default()
         };
+        let outcome = extract_passage(model, request).await;
         match outcome {
             Ok(parsed) => {
                 if !parsed.summary.is_empty() {
@@ -723,7 +767,7 @@ pub fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::provider::StubProvider;
+    use crate::ai::model::{Reply, Scripted};
     use crate::notes::testing::workspace;
 
     const ANSWER_ONE: &str = r#"Here you go:
@@ -757,23 +801,16 @@ mod tests {
         ]
     }
 
-    async fn extract_all(provider: &StubProvider, ws: &Workspace) -> Proposal {
+    async fn extract_all(model: &Scripted, ws: &Workspace) -> Proposal {
         let cancel = CancellationToken::new();
         let mut sections = Vec::new();
         for section in doc() {
             let found = context_for(&ws.index, &section.text);
             let ctx = move |_: &str| found.clone();
             sections.push(
-                extract_section(
-                    provider,
-                    "Deep Work",
-                    &section,
-                    &ctx,
-                    "career advice",
-                    &cancel,
-                )
-                .await
-                .unwrap(),
+                extract_section(model, "Deep Work", &section, &ctx, "career advice", &cancel)
+                    .await
+                    .unwrap(),
             );
         }
         Proposal {
@@ -801,7 +838,7 @@ mod tests {
             ),
             ("log.md", "# Log\n"),
         ]);
-        let provider = StubProvider::matching(vec![
+        let model = Scripted::matching(vec![
             ("FIRST passage", Ok(ANSWER_ONE.to_string())),
             ("SECOND passage", Ok(ANSWER_TWO.to_string())),
             (
@@ -809,12 +846,26 @@ mod tests {
                 Err(AppError::ai("The model provider could not be reached.")),
             ),
         ]);
-        let proposal = extract_all(&provider, &ws).await;
+        let proposal = extract_all(&model, &ws).await;
         // The prompt carried the vault context and the guidance; the source text is fenced as data.
-        let first = provider.request_text(0);
+        let first = model.request_text(0);
         assert!(first.contains("Existing concepts: Cal Newport"));
         assert!(first.contains("Flow needs clear goals"));
-        assert!(first.contains("career advice") && first.contains("<passage>"));
+        assert!(first.contains("career advice"));
+        let request = model.request(0);
+        assert_eq!(request.task, "engram.add_source");
+        let schema = request.schema.unwrap();
+        assert_eq!(schema["required"], json!(["concepts", "ideas", "summary"]));
+        assert_eq!(
+            schema["properties"]["ideas"]["items"]["additionalProperties"],
+            false
+        );
+        let passage = "FIRST passage about attention residue and switching.";
+        assert!(
+            request.messages[0]
+                .1
+                .contains(&quote_untrusted("Deep Work", passage))
+        );
         assert_eq!(proposal.sections[0].ideas.len(), 2);
         assert_eq!(
             proposal.sections[0].ideas[0].tags,
@@ -922,7 +973,7 @@ mod tests {
     #[tokio::test]
     async fn ingest_respects_rejections_repairs_json_and_cancels() {
         let (_d, mut ws) = workspace(&[]);
-        let provider = StubProvider::replying(vec![
+        let model = Scripted::replying(vec![
             Ok("Sure! I found three ideas.".into()),
             Ok(ANSWER_TWO.to_string()),
         ]);
@@ -932,7 +983,7 @@ mod tests {
             title: "Only".into(),
             text: "text".into(),
         };
-        let mut result = extract_section(&provider, "S", &section, &ctx, "", &cancel)
+        let mut result = extract_section(&model, "S", &section, &ctx, "", &cancel)
             .await
             .unwrap();
         assert_eq!(
@@ -940,7 +991,8 @@ mod tests {
             1,
             "the second answer repaired the first"
         );
-        assert_eq!(provider.requests.lock().unwrap().len(), 2);
+        assert_eq!(model.requests.lock().unwrap().len(), 2);
+        assert_eq!(model.request(1).task, "engram.add_source");
 
         result.ideas[0].accepted = false;
         result.summary.clear();
@@ -966,12 +1018,30 @@ mod tests {
 
         cancel.cancel();
         assert_eq!(
-            extract_section(&provider, "S", &section, &ctx, "", &cancel)
+            extract_section(&model, "S", &section, &ctx, "", &cancel)
                 .await
                 .unwrap_err()
                 .kind,
             "cancelled"
         );
+    }
+
+    #[tokio::test]
+    async fn ingest_reads_the_fixed_form_without_a_second_request() {
+        let form: Value = serde_json::from_str(ANSWER_TWO).unwrap();
+        let model = Scripted::with(vec![Ok(Reply::Structured(form))]);
+        let section = Section {
+            title: "Only".into(),
+            text: "text".into(),
+        };
+        let ctx = |_: &str| VaultContext::default();
+        let cancel = CancellationToken::new();
+        let result = extract_section(&model, "S", &section, &ctx, "", &cancel)
+            .await
+            .unwrap();
+        assert_eq!(result.summary, "Rituals make depth a habit.");
+        assert_eq!(result.ideas.len(), 1);
+        assert_eq!(model.requests.lock().unwrap().len(), 1);
     }
 
     #[test]

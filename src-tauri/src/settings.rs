@@ -1,5 +1,5 @@
-//! App settings (a JSON file in the config directory) and the provider key (Windows Credential
-//! Manager). The key never touches the settings file.
+//! App settings: a JSON file in the config directory. It holds no key and no model choice; those
+//! are the shared models library's.
 
 use crate::error::{AppError, Result};
 use crate::vault;
@@ -8,13 +8,6 @@ use std::io::Write;
 use std::path::Path;
 
 const FILE: &str = "settings.json";
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct ProviderSettings {
-    pub base_url: String,
-    pub model: String,
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -41,7 +34,6 @@ pub struct Settings {
     pub last_vault: Option<String>,
     /// Where new vaults are created by default.
     pub vault_parent: String,
-    pub provider: ProviderSettings,
     pub appearance: Appearance,
 }
 
@@ -51,7 +43,6 @@ impl Default for Settings {
             recent_vaults: Vec::new(),
             last_vault: None,
             vault_parent: "C:\\Knowledge".into(),
-            provider: ProviderSettings::default(),
             appearance: Appearance::default(),
         }
     }
@@ -106,39 +97,6 @@ impl Settings {
         self.recent_vaults.truncate(8);
         self.last_vault = Some(path.to_string());
     }
-
-    pub fn ai_ready(&self) -> bool {
-        !self.provider.base_url.trim().is_empty() && !self.provider.model.trim().is_empty()
-    }
-}
-
-const KEY_USER: &str = "provider-key";
-
-pub fn key_get(service: &str) -> Option<String> {
-    keyring::Entry::new(service, KEY_USER)
-        .ok()?
-        .get_password()
-        .ok()
-        .filter(|k| !k.is_empty())
-}
-
-/// Stores the key, or removes it when empty.
-pub fn key_set(service: &str, key: &str) -> Result<()> {
-    let entry = keyring::Entry::new(service, KEY_USER)
-        .map_err(|e| AppError::new("io", format!("The credential store is unavailable: {e}")))?;
-    if key.trim().is_empty() {
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(AppError::new(
-                "io",
-                format!("The key could not be removed: {e}"),
-            )),
-        }
-    } else {
-        entry
-            .set_password(key.trim())
-            .map_err(|e| AppError::new("io", format!("The key could not be stored: {e}")))
-    }
 }
 
 #[cfg(test)]
@@ -150,11 +108,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut settings = Settings::load(dir.path()).unwrap();
         assert_eq!(settings, Settings::default());
-        assert!(!settings.ai_ready());
-        settings.provider = ProviderSettings {
-            base_url: "http://localhost:11434".into(),
-            model: "m".into(),
-        };
         settings.remember_vault("C:\\Knowledge\\A");
         settings.remember_vault("C:\\Knowledge\\B");
         settings.remember_vault("c:\\knowledge\\a");
@@ -164,12 +117,13 @@ mod tests {
             loaded.recent_vaults,
             vec!["c:\\knowledge\\a", "C:\\Knowledge\\B"]
         );
-        assert!(loaded.ai_ready());
         let text = std::fs::read_to_string(dir.path().join("settings.json"))
             .unwrap()
             .to_lowercase();
-        assert!(!text.contains("key") && !text.contains("secret") && !text.contains("token"));
-        // Unknown and missing fields are tolerated.
+        for word in ["key", "secret", "token", "provider", "model"] {
+            assert!(!text.contains(word), "{word}");
+        }
+        // Unknown and missing fields are tolerated, so a file from an earlier version still loads.
         std::fs::write(
             dir.path().join("settings.json"),
             "{\"vault_parent\":\"D:\\\\K\",\"extra\":1}",
