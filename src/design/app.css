@@ -1513,6 +1513,11 @@ mark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.assistant-handed {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+}
 .assistant-state {
   color: var(--muted);
 }

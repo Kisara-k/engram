@@ -18,7 +18,7 @@ import { when } from "../history/text";
 import { fileName } from "../ingest/files";
 import { UndoRequest } from "./Changes";
 import { loadRequests, useAssistant } from "./state";
-import { answerNote, changesText, isAnswer, stateText } from "./text";
+import { answerNote, changesText, isAnswer, ownWords, stateText } from "./text";
 
 const ICONS: Record<RequestState, ReactNode> = {
   waiting: <Clock aria-hidden />,
@@ -168,7 +168,18 @@ export function RequestCard(props: { request: AssistantRequest }) {
 
   return (
     <article className={`card assistant-request ${state}`} aria-label={request.text}>
-      <p className="assistant-asked">{request.text}</p>
+      {request.origin === "franziska" ? (
+        <>
+          <p className="muted">Through Franziska</p>
+          <p className="assistant-asked">{ownWords(request)}</p>
+          <details>
+            <summary className="muted">What Franziska handed over</summary>
+            <p className="assistant-handed">{request.text}</p>
+          </details>
+        </>
+      ) : (
+        <p className="assistant-asked">{request.text}</p>
+      )}
       {request.files.length > 0 && (
         <div className="row wrap">
           {request.files.map((path) => (

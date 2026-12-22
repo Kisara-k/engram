@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantRequest } from "../../core/api";
-import { answerNote, changesText, isAnswer, stateText } from "./text";
+import { answerNote, changesText, isAnswer, ownWords, stateText } from "./text";
 
 const request = (over: Partial<AssistantRequest>) =>
   ({ state: "done", progress: [], changes: 0, undone: 0, answer: null, ...over }) as AssistantRequest;
@@ -30,5 +30,13 @@ describe("requests in words", () => {
   it("keeps the question and the notes used in a saved answer", () => {
     const note = answerNote("Why?\nReally?", " Because [[A]]. ", ["A", "B"]);
     expect(note).toContain("> Why?\n> Really?\n\nBecause [[A]].\n\n## Notes used\n- [[A]]\n- [[B]]\n");
+  });
+
+  it("shows the owner's own words, not the wording handed over, cut between words", () => {
+    expect(ownWords({ text: "Append a line to Spacing.", user_words: " add it to spacing " })).toBe(
+      "add it to spacing",
+    );
+    expect(ownWords({ text: "Typed here", user_words: "" })).toBe("Typed here");
+    expect(ownWords({ text: "", user_words: "one two three four" }, 12)).toBe("one two...");
   });
 });

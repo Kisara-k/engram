@@ -14,6 +14,7 @@ import {
 } from "../../core/api";
 import { useStore } from "../../core/store";
 import { UndoRequest } from "../assistant/Changes";
+import { ownWords } from "../assistant/text";
 import { IdeaRow } from "./IdeaRow";
 import { countsText, noteName, ordered, pickedCount, reportText } from "./text";
 
@@ -169,7 +170,7 @@ export function ReviewView() {
                 <div className="page-head">
                   <h2>Review: {review.title}</h2>
                   <p>
-                    {countsText(review)}. Instruction: {review.instruction}
+                    {countsText(review)}. Instruction: {request ? ownWords(request) : review.instruction}
                   </p>
                 </div>
                 {review.status === "applied" && review.report && (

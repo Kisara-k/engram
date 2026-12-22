@@ -39,3 +39,13 @@ export function answerNote(question: string, answer: string, notes: string[]): s
   const quoted = question.replace(/\n/g, "\n> ");
   return `---\ntype: note\ntags: [answer]\n---\n> ${quoted}\n\n${answer.trim()}\n\n## Notes used\n${used}\n`;
 }
+
+/** What the owner said, in their own words, cut to a readable length. Franziska hands over her
+ * wording as the request's text and the owner's message beside it. */
+export function ownWords(request: Pick<AssistantRequest, "text" | "user_words">, max = 400): string {
+  const said = request.user_words.trim() || request.text.trim();
+  if (said.length <= max) return said;
+  const cut = said.slice(0, max);
+  const at = cut.lastIndexOf(" ");
+  return `${cut.slice(0, at > max / 2 ? at : max).trimEnd()}...`;
+}
