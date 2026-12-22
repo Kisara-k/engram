@@ -169,21 +169,21 @@ export function AddSourceView() {
                   onSubmit={() => ready && !busy && void submit()}
                 />
               </div>
-              <div className="row">
-                <span className="hint grow">
-                  The text is sent to the model chosen for Add a source. Say "just add them" to skip the
-                  review.
-                </span>
-                <button
-                  type="button"
-                  className="primary-button"
-                  disabled={!ready || busy}
-                  onClick={() => void submit()}
-                >
-                  {busy ? <LoaderCircle className="spin" aria-hidden /> : <Sparkles aria-hidden />}
-                  Add source
-                </button>
-              </div>
+            </div>
+
+            <div className="sticky-foot glass">
+              <span className="hint grow">
+                The text is sent to the model chosen for Add a source. Say "just add them" to skip the review.
+              </span>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={!ready || busy}
+                onClick={() => void submit()}
+              >
+                {busy ? <LoaderCircle className="spin" aria-hidden /> : <Sparkles aria-hidden />}
+                Add source
+              </button>
             </div>
           </div>
         </div>

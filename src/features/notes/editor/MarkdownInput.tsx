@@ -11,7 +11,7 @@ import { GFM } from "@lezer/markdown";
 import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { engramMarkdown } from "../../../core/markdown";
 import { noteCompletion } from "./completion.ts";
-import { linkExists, livePreview } from "./preview.ts";
+import { inlineOnly, linkExists, livePreview } from "./preview.ts";
 import { highlight, replaceDocument, external } from "./setup.ts";
 import { useVaultNames } from "./vaultNames.ts";
 import "./editor.css";
@@ -94,6 +94,7 @@ export function MarkdownInput(props: MarkdownInputProps) {
           language,
           syntaxHighlighting(highlight),
           livePreview,
+          inlineOnly.of(true),
           resolver.of(linkExists.of(live.current.exists)),
           disabled.of(whenDisabled(!!live.current.props.disabled)),
           hint.of(placeholder(live.current.props.placeholder ?? "")),

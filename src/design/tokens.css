@@ -16,6 +16,8 @@
   --lh-meta: 20px;
   --fs-text: 16px;
   --lh-text: 1.5;
+  /* Live preview: a blank line is the 1em between paragraphs. */
+  --lh-blank: 1;
   --fs-h6: 16px;
   --fs-h5: 17px;
   --fs-h4: 19px;

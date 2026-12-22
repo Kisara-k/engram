@@ -202,6 +202,20 @@ export interface MenuItem {
   checked?: boolean;
 }
 
+/**
+ * Where a menu of `height` goes: under `at`, else above it, else on the side with more room with the
+ * rest scrolling. It never reaches over the title bar.
+ */
+export function menuRows(at: MenuPlace, height: number, screen: number, bar: number) {
+  const top = bar + 4;
+  const below = screen - 8 - at.y;
+  const end = at.above ?? at.y;
+  const above = end - top;
+  if (height <= below) return { top: at.y };
+  if (height <= above) return { top: end - height };
+  return below >= above ? { top: at.y, maxHeight: below } : { top, maxHeight: above };
+}
+
 export interface MenuPlace {
   x: number;
   y: number;
@@ -224,16 +238,18 @@ export function MenuList(props: {
   const box = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const [host] = useState(() => opener?.closest(".workspace") ?? document.body);
-  const [place, setPlace] = useState({ left: at.x, top: at.y });
+  const [place, setPlace] = useState<{ left: number; top: number; maxHeight?: number }>({
+    left: at.x,
+    top: at.y,
+  });
 
   const items = () => [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
   useLayoutEffect(() => {
     const menu = box.current!;
     const { width, height } = menu.getBoundingClientRect();
-    const fits = at.y + height <= window.innerHeight - 8;
     setPlace({
       left: Math.max(8, Math.min(at.x, window.innerWidth - 8 - width)),
-      top: fits ? at.y : Math.max(8, (at.above ?? at.y) - height),
+      ...menuRows(at, height, window.innerHeight, document.querySelector(".topbar")?.clientHeight ?? 0),
     });
   }, [at.x, at.y, at.above]);
   useEffect(() => {

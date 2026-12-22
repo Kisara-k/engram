@@ -89,7 +89,7 @@ describe("live preview, cursor elsewhere", () => {
   it("formats headings of every level and setext headings", () => {
     const result = preview("# one\n\n###### six ##\n\nset\n===\n");
     expect(result.shown).toBe("one\n\nsix\n\nset\n\n");
-    expect(result.lines.map((l) => l.class)).toEqual([
+    expect(result.lines.map((l) => l.class).filter((c) => c.includes("md-heading"))).toEqual([
       "md-heading md-h1",
       "md-heading md-h6",
       "md-heading md-h1",

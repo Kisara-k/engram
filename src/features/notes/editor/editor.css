@@ -40,7 +40,11 @@
   font-size: var(--fs-meta);
 }
 
-/* The compact input takes its surroundings' font size; its box is the mounting view's to draw. */
+/* The compact input is note text in a field (the instruction box sets its own size); its box is the
+   mounting view's to draw. */
+.md-input {
+  font-size: var(--fs-text);
+}
 .md-input .cm-editor {
   height: auto;
   font-size: inherit;
@@ -175,9 +179,23 @@
 :is(.md-editor, .md-input) .md-src-key {
   color: var(--muted);
 }
-/* Nothing is above a short input's first line. */
-.md-input .cm-line.md-heading {
-  padding-top: 0;
+/* The space around blocks as in reading: 2em above h1 to h3, 1.25em above h4 to h6, 1em between
+   paragraphs. A blank line of the file is that 1em; a heading adds the rest. */
+.md-editor .cm-line.md-blank {
+  line-height: var(--lh-blank);
+}
+.md-editor .cm-line.md-blank.md-after-heading {
+  line-height: var(--lh-ui-xs);
+}
+.md-editor .cm-line:is(.md-h4, .md-h5, .md-h6) {
+  padding-top: var(--sp-2);
+}
+.md-editor .cm-line.md-item {
+  padding-left: var(--sp-4);
+}
+.md-editor .md-blockid {
+  color: var(--faint);
+  font-size: var(--fs-ui-xs);
 }
 
 .cm-tooltip {
@@ -221,11 +239,9 @@
 .md-editor .md-block .md-read > * {
   margin-bottom: 0;
 }
-:is(.md-editor, .md-input) .md-bullet {
-  color: var(--faint);
-}
+:is(.md-editor, .md-input) .md-bullet,
 :is(.md-editor, .md-input) .md-list {
-  color: var(--faint);
+  color: var(--muted);
 }
 :is(.md-editor, .md-input) input.md-task {
   margin: 0 var(--sp-3) 0 0;
@@ -247,6 +263,9 @@
   width: 100%;
   vertical-align: middle;
   border-top: 1px solid var(--line);
+}
+.md-editor .cm-line.md-code-line.md-fence {
+  line-height: var(--lh-ui-xs);
 }
 .md-editor .cm-line.md-footnote-def {
   color: var(--muted);

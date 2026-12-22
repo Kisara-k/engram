@@ -29,6 +29,9 @@ export const linkExists = Facet.define<(target: string) => boolean, (target: str
   combine: (values) => values[0] ?? (() => true),
 });
 
+/** The compact input formats inline only: a pasted heading stays at the size of the text around it. */
+export const inlineOnly = Facet.define<boolean, boolean>({ combine: (values) => values.includes(true) });
+
 /** The list bullet, the divider line. */
 class MarkWidget extends WidgetType {
   constructor(
@@ -235,9 +238,37 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
     return touches(line.from, line.to);
   };
 
+  const inCode = (at: number) => {
+    for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(at, 1); node; node = node.parent)
+      if (node.name === "FencedCode" || node.name === "CodeBlock") return true;
+    return false;
+  };
+
+  /** What a line is by itself: the space between blocks, or one ending in a block's id. */
+  const plainLines = () => {
+    for (const range of options.ranges)
+      for (let at = range.from; at <= range.to; at = state.doc.lineAt(at).to + 1) {
+        const line = state.doc.lineAt(at);
+        if (!seen.has(`line:${line.from}`) && !inCode(line.from)) {
+          seen.add(`line:${line.from}`);
+          if (!line.text.trim()) {
+            const above = line.number > 1 ? state.doc.line(line.number - 1).text : "";
+            lineClass(line.from, /^#{1,6}\s/.test(above) ? "md-blank md-after-heading" : "md-blank");
+          }
+          const id = /(?:^|[ \t])(\^[\w-]+)[ \t]*$/.exec(line.text);
+          if (id) {
+            const from = line.from + line.text.lastIndexOf(id[1]);
+            mark(from, from + id[1].length, "md-blockid");
+          }
+        }
+        if (line.to >= state.doc.length) break;
+      }
+  };
+
   /** A bullet becomes a dot, or nothing before a task box. */
   const listMark = (node: SyntaxNode) => {
     const item = node.parent;
+    lineClass(node.from, "md-item");
     const task = item?.getChild("Task");
     if (touches(node.from, node.to)) return;
     if (task) {
@@ -248,6 +279,8 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
     else mark(node.from, node.to, md.list);
   };
 
+  if (!state.facet(inlineOnly)) plainLines();
+
   for (const range of options.ranges) {
     syntaxTree(state).iterate({
       from: range.from,
@@ -257,6 +290,7 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
         const found = /^(ATX|Setext)Heading([1-6])$/.exec(name);
         const styled = STYLED[name];
         if (!found && !styled && !HANDLED.has(name)) return;
+        if (found && state.facet(inlineOnly)) return;
         // A node may reach into two visible ranges.
         const key = `${name}:${ref.from}:${ref.to}`;
         if (seen.has(key)) return;
@@ -314,8 +348,14 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
           const shown = touches(node.from, node.to);
           lines(node.from, node.to, "md-code-line");
           const info = node.getChild("CodeInfo");
-          for (const child of node.getChildren("CodeMark")) syntax(child.from, child.to, shown);
+          const fences = node.getChildren("CodeMark");
+          for (const child of fences) syntax(child.from, child.to, shown);
           if (info) mark(info.from, info.to, md.syntax);
+          // A fence with nothing left to show is the block's padding, not an empty row.
+          if (!shown)
+            fences.forEach((fence, i) => {
+              if (i > 0 || !info) lineClass(fence.from, "md-fence");
+            });
         } else if (name === "HorizontalRule") {
           if (!touches(node.from, node.to)) out.push(divider.range(node.from, node.to));
         } else if (name === "FootnoteDefinition") {
