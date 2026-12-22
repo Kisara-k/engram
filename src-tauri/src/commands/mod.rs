@@ -4,24 +4,32 @@
 mod ask;
 mod health;
 mod history;
+mod items;
 mod models;
 mod notes;
+mod properties;
 mod requests;
 mod search;
 mod settings;
 mod source;
+mod tags;
 mod vault;
+mod views;
 
 pub use ask::*;
 pub use health::*;
 pub use history::*;
+pub use items::*;
 pub use models::*;
 pub use notes::*;
+pub use properties::*;
 pub use requests::*;
 pub use search::*;
 pub use settings::*;
 pub use source::*;
+pub use tags::*;
 pub use vault::*;
+pub use views::*;
 
 use crate::engine::EventSink;
 use tauri::{AppHandle, Emitter};

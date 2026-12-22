@@ -132,7 +132,7 @@ impl Engine {
         Ok(info)
     }
 
-    /// Applies watcher events to the index and tells listeners which notes changed. The engine's
+    /// Applies watcher events to the index and tells listeners which files changed. The engine's
     /// own writes are already indexed, so their echo is dropped.
     fn on_disk_change(&self, paths: Option<Vec<PathBuf>>) {
         let mut guard = self.inner.workspace.lock().unwrap();
@@ -146,7 +146,7 @@ impl Engine {
             if rel.split('/').any(|part| part.starts_with('.')) {
                 continue;
             }
-            if vault::is_note_path(&rel) {
+            if vault::is_item_path(&rel) {
                 match ws.index.update_file(&ws.vault, &rel) {
                     Ok(Change::Unchanged) | Err(_) => {}
                     Ok(_) => changed.push(rel),
@@ -170,5 +170,98 @@ impl Engine {
                 },
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod item_tests {
+    use super::super::EventSink;
+    use super::*;
+    use crate::changes::JournalLog;
+    use serde_json::Value;
+    use std::fs;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Sink(Mutex<Vec<Value>>);
+
+    impl EventSink for Sink {
+        fn emit(&self, name: &str, payload: Value) {
+            if name == "vault-changed" && payload["source"] == "disk" {
+                self.0.lock().unwrap().push(payload);
+            }
+        }
+    }
+
+    const CANVAS: &str = "{\"nodes\":[{\"id\":\"n\",\"type\":\"file\",\"file\":\"Box/N.md\",\"x\":0,\"y\":0,\"width\":1,\"height\":1}],\"edges\":[]}";
+
+    async fn open() -> (tempfile::TempDir, tempfile::TempDir, Arc<Sink>, Engine) {
+        let vault = tempfile::tempdir().unwrap();
+        let config = tempfile::tempdir().unwrap();
+        fs::create_dir(vault.path().join("Box")).unwrap();
+        fs::write(vault.path().join("Box/N.md"), "n").unwrap();
+        fs::write(vault.path().join("Map.canvas"), CANVAS).unwrap();
+        let sink = Arc::new(Sink::default());
+        let engine = Engine::new(
+            config.path().to_path_buf(),
+            "engram-items-test",
+            sink.clone(),
+            Arc::new(JournalLog::new(config.path().to_path_buf())),
+        );
+        engine
+            .vault_open(&ChangeCtx::user("Open"), vault.path().to_str().unwrap())
+            .await
+            .unwrap();
+        (vault, config, sink, engine)
+    }
+
+    #[tokio::test]
+    async fn items_card_rewrites_undo_with_the_rename() {
+        let (vault, _config, _sink, engine) = open().await;
+        let canvas = || fs::read_to_string(vault.path().join("Map.canvas")).unwrap();
+        let user = ChangeCtx::user("Edit");
+        for (rename, text) in [
+            ("note", "Renamed N to M"),
+            ("folder", "Renamed folder Box to Crate"),
+        ] {
+            match rename {
+                "note" => drop(engine.note_rename(&user, "Box/N.md", "Box/M.md").unwrap()),
+                _ => engine.folder_rename(&user, "Box", "Crate").unwrap(),
+            }
+            assert_ne!(canvas(), CANVAS);
+            let requests = engine.history_requests(10).unwrap();
+            let request = requests.iter().find(|r| r.text == text).unwrap();
+            let outcome = engine.history_undo_request(&user, request.id.0).unwrap();
+            assert!(outcome.conflicts.is_empty());
+            assert_eq!(canvas(), CANVAS, "{rename}");
+            assert!(vault.path().join("Box/N.md").is_file());
+        }
+    }
+
+    #[tokio::test]
+    async fn items_own_writes_are_not_reported_as_disk_changes() {
+        let (vault, _config, sink, engine) = open().await;
+        let map = vault.path().join("Map.canvas");
+        engine
+            .note_rename(&ChangeCtx::user("Edit"), "Box/N.md", "Box/M.md")
+            .unwrap();
+        let named = || {
+            let events = sink.0.lock().unwrap();
+            events
+                .iter()
+                .filter(|e| {
+                    e["paths"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&"Map.canvas".into())
+                })
+                .count()
+        };
+        engine.on_disk_change(Some(vec![map.clone()]));
+        assert_eq!(named(), 0);
+        fs::write(&map, CANVAS).unwrap();
+        engine.on_disk_change(Some(vec![map.clone()]));
+        // The real watcher may report the same change first; either way it is told once.
+        assert_eq!(named(), 1);
     }
 }

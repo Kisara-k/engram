@@ -2,7 +2,7 @@
 
 use super::Engine;
 use crate::error::{AppError, Result};
-use crate::index::{Connections, Graph, Health, SearchHit};
+use crate::index::{Connections, Graph, Health, PropInfo, SearchHit, Section, TagNode};
 
 impl Engine {
     pub fn search(&self, query: &str, limit: Option<usize>) -> Result<Vec<SearchHit>> {
@@ -23,6 +23,23 @@ impl Engine {
 
     pub fn health(&self) -> Result<Health> {
         self.with_ws(|ws| Ok(ws.index.health()))
+    }
+
+    /// The text of a note, or of the heading section or block the anchor names.
+    pub fn note_section(&self, path: &str, anchor: Option<&str>, limit: usize) -> Result<Section> {
+        self.with_ws(|ws| {
+            ws.index
+                .section(path, anchor, limit)
+                .ok_or_else(|| AppError::not_found(format!("{path} is not in the vault.")))
+        })
+    }
+
+    pub fn properties_catalogue(&self) -> Result<Vec<PropInfo>> {
+        self.with_ws(|ws| Ok(ws.index.props_catalogue()))
+    }
+
+    pub fn tags_tree(&self) -> Result<Vec<TagNode>> {
+        self.with_ws(|ws| Ok(ws.index.tag_tree()))
     }
 
     pub fn resolve_link(&self, target: &str, from: &str) -> Result<Option<String>> {

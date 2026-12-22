@@ -4,6 +4,7 @@
 //! `create_new`, `rename` and `trash` refuse to clobber an existing file.
 
 use crate::error::{AppError, Result};
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,27 @@ pub struct Vault {
 pub struct FileEntry {
     pub path: String,
     pub mtime: i64,
+    pub ctime: i64,
+}
+
+/// The kinds of file the vault shows as content of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ItemKind {
+    Note,
+    Canvas,
+    Base,
+}
+
+impl ItemKind {
+    /// The file extension, without the dot.
+    pub fn ext(self) -> &'static str {
+        match self {
+            ItemKind::Note => "md",
+            ItemKind::Canvas => "canvas",
+            ItemKind::Base => "base",
+        }
+    }
 }
 
 /// Normalizes a vault-relative path to forward slashes and rejects anything that could leave the vault.
@@ -94,9 +116,31 @@ fn hidden(name: &str) -> bool {
     name.starts_with('.') || name == "node_modules"
 }
 
-/// True for a path the index should hold: a Markdown file outside hidden folders.
+/// What a path is by its extension, whatever folder it is in.
+pub fn item_kind(rel: &str) -> Option<ItemKind> {
+    let (_, ext) = rel.rsplit_once('.')?;
+    [ItemKind::Note, ItemKind::Canvas, ItemKind::Base]
+        .into_iter()
+        .find(|k| ext.eq_ignore_ascii_case(k.ext()))
+}
+
+/// The file name of an item without its extension.
+pub fn name_of(rel: &str) -> &str {
+    let file = rel.rsplit('/').next().unwrap_or(rel);
+    match (item_kind(file), file.rsplit_once('.')) {
+        (Some(_), Some((name, _))) => name,
+        _ => file,
+    }
+}
+
+/// True for a note, canvas or view file outside hidden folders.
+pub fn is_item_path(rel: &str) -> bool {
+    item_kind(rel).is_some() && !rel.split('/').any(hidden)
+}
+
+/// True for a path the note index should hold: a Markdown file outside hidden folders.
 pub fn is_note_path(rel: &str) -> bool {
-    rel.to_lowercase().ends_with(".md") && !rel.split('/').any(hidden)
+    is_item_path(rel) && item_kind(rel) == Some(ItemKind::Note)
 }
 
 impl Vault {
@@ -278,14 +322,24 @@ impl Vault {
     }
 
     pub fn list_notes(&self) -> Result<Vec<FileEntry>> {
+        self.list_files(is_note_path)
+    }
+
+    /// Notes, canvases and views.
+    pub fn list_items(&self) -> Result<Vec<FileEntry>> {
+        self.list_files(is_item_path)
+    }
+
+    fn list_files(&self, wanted: fn(&str) -> bool) -> Result<Vec<FileEntry>> {
         let mut out = Vec::new();
         self.walk(&self.root, &mut |path, meta| {
             if let Some(rel) = self.rel(path)
-                && is_note_path(&rel)
+                && wanted(&rel)
             {
                 out.push(FileEntry {
                     path: rel,
                     mtime: mtime_of(meta),
+                    ctime: ctime_of(meta),
                 });
             }
         })?;
@@ -349,12 +403,18 @@ impl Vault {
     }
 }
 
+fn millis(time: std::io::Result<std::time::SystemTime>) -> Option<i64> {
+    let since = time.ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since.as_millis() as i64)
+}
+
 pub fn mtime_of(meta: &fs::Metadata) -> i64 {
-    meta.modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    millis(meta.modified()).unwrap_or(0)
+}
+
+/// When the file was made; the modification time where the file system does not say.
+pub fn ctime_of(meta: &fs::Metadata) -> i64 {
+    millis(meta.created()).unwrap_or_else(|| mtime_of(meta))
 }
 
 /// Antivirus and sync tools hold files open for a moment; a sharing violation is retried briefly.

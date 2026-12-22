@@ -5,9 +5,10 @@
 use crate::changes::{Change, ChangeCtx, ChangeLog};
 use crate::error::{AppError, Result};
 use crate::index::{Index, NoteMeta, content_hash};
-use crate::markdown::{self, FmValue};
-use crate::vault::{self, Vault};
+use crate::markdown::{self, FmValue, Property};
+use crate::vault::{self, ItemKind, Vault};
 use serde::Serialize;
+use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -39,6 +40,20 @@ pub struct NoteDoc {
     pub content: String,
     /// Hash of the content as read; sent back with a save to detect a change made elsewhere.
     pub hash: String,
+    pub properties: Vec<Property>,
+    /// The frontmatter is not valid YAML: it is shown as written and never rewritten.
+    pub frontmatter_broken: bool,
+}
+
+/// A note, canvas or view file as text.
+#[derive(Debug, Serialize)]
+#[allow(dead_code)] // `item_read` and `item_save` (M3) return it.
+pub struct ItemDoc {
+    pub path: String,
+    pub kind: ItemKind,
+    pub content: String,
+    pub hash: String,
+    pub mtime: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -56,6 +71,132 @@ fn note_path(rel: &str) -> Result<String> {
         )));
     }
     Ok(rel)
+}
+
+/// A note, canvas or view inside the vault.
+fn item_path(rel: &str) -> Result<(String, ItemKind)> {
+    let rel = vault::normalize_rel(rel)?;
+    match vault::item_kind(&rel) {
+        Some(kind) if vault::is_item_path(&rel) => Ok((rel, kind)),
+        _ => Err(AppError::invalid(format!(
+            "{rel} is not a note, canvas or view in this vault."
+        ))),
+    }
+}
+
+/// What a JSON Canvas 1.0 card or connection must have. Anything more is kept as it is.
+fn canvas_problem(content: &str) -> Option<String> {
+    let canvas: Value = match serde_json::from_str(content) {
+        Ok(canvas) => canvas,
+        Err(e) => return Some(format!("it is not JSON ({e})")),
+    };
+    let text = |item: &Value, key: &str| item[key].is_string();
+    let (Some(nodes), Some(edges)) = (canvas["nodes"].as_array(), canvas["edges"].as_array())
+    else {
+        return Some("it needs the lists \"nodes\" and \"edges\"".into());
+    };
+    for node in nodes {
+        let placed = ["x", "y", "width", "height"]
+            .iter()
+            .all(|key| node[*key].is_number());
+        let filled = match node["type"].as_str() {
+            Some("text") => text(node, "text"),
+            Some("file") => text(node, "file"),
+            Some("link") => text(node, "url"),
+            Some(_) => true,
+            None => false,
+        };
+        if !(text(node, "id") && placed && filled) {
+            return Some(format!("the card {} is incomplete", node["id"]));
+        }
+    }
+    edges
+        .iter()
+        .find(|edge| {
+            !["id", "fromNode", "toNode"]
+                .iter()
+                .all(|key| text(edge, key))
+        })
+        .map(|edge| format!("the connection {} is incomplete", edge["id"]))
+}
+
+/// Refuses text that would not open again as what the file's extension says.
+fn validate(rel: &str, kind: ItemKind, content: &str) -> Result<()> {
+    let problem = match kind {
+        ItemKind::Note => None,
+        ItemKind::Canvas => canvas_problem(content),
+        ItemKind::Base => serde_norway::from_str::<serde_norway::Value>(content)
+            .err()
+            .map(|e| format!("it is not valid YAML ({e})")),
+    };
+    match problem {
+        Some(problem) => Err(AppError::invalid(format!(
+            "{rel} was not saved: {problem}."
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Byte ranges of the JSON strings that are the `file` of a card (`nodes[].file`), with their
+/// values. `json` must be valid JSON.
+fn card_files(json: &str) -> Vec<(usize, usize, String)> {
+    // One entry per open object or list: the key whose value is being read, or nothing in a list.
+    let mut open: Vec<Option<String>> = Vec::new();
+    let mut out = Vec::new();
+    let mut chars = json.char_indices().peekable();
+    while let Some((start, c)) = chars.next() {
+        match c {
+            '{' | '[' => open.push(None),
+            '}' | ']' => {
+                open.pop();
+            }
+            '"' => {
+                let mut end = start + 1;
+                while let Some((at, c)) = chars.next() {
+                    if c == '\\' {
+                        chars.next();
+                    } else if c == '"' {
+                        end = at + 1;
+                        break;
+                    }
+                }
+                let Ok(value) = serde_json::from_str::<String>(&json[start..end]) else {
+                    continue;
+                };
+                if json[end..].trim_start().starts_with(':') {
+                    if let Some(key) = open.last_mut() {
+                        *key = Some(value);
+                    }
+                } else if let [Some(top), None, Some(key)] = open.as_slice()
+                    && top == "nodes"
+                    && key == "file"
+                {
+                    out.push((start, end, value));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Points cards at moved files. Only the changed strings are rewritten, so the rest of the canvas,
+/// unknown fields included, stays byte for byte. `None` when nothing changed or it is not JSON.
+fn rewrite_card_files(json: &str, new_path: impl Fn(&str) -> Option<String>) -> Option<String> {
+    serde_json::from_str::<Value>(json).ok()?;
+    let mut out = String::with_capacity(json.len());
+    let mut last = 0;
+    for (start, end, file) in card_files(json) {
+        if let Some(new) = new_path(&file) {
+            out.push_str(&json[last..start]);
+            out.push_str(&Value::String(new).to_string());
+            last = end;
+        }
+    }
+    (last > 0).then(|| {
+        out.push_str(&json[last..]);
+        out
+    })
 }
 
 pub fn today() -> String {
@@ -203,11 +344,110 @@ impl Workspace {
             .index
             .meta(&rel)
             .ok_or_else(|| AppError::not_found(format!("{rel} is not in the vault.")))?;
+        let parsed = markdown::parse(&content);
         Ok(NoteDoc {
             hash: content_hash(&content).to_string(),
             meta,
             content,
+            properties: parsed.props,
+            frontmatter_broken: parsed.broken,
         })
+    }
+
+    /// Reads a note, canvas or view as text.
+    #[allow(dead_code)] // `item_read` (M3) calls it.
+    pub fn read_item(&self, rel: &str) -> Result<ItemDoc> {
+        let (rel, kind) = item_path(rel)?;
+        let content = self.vault.read(&rel)?;
+        let mtime = std::fs::metadata(self.vault.abs(&rel)?)
+            .map(|m| vault::mtime_of(&m))
+            .unwrap_or_default();
+        Ok(ItemDoc {
+            hash: content_hash(&content).to_string(),
+            path: rel,
+            kind,
+            content,
+            mtime,
+        })
+    }
+
+    /// Replaces a note, canvas or view. Refused when the text is not one, or when the file changed
+    /// on disk since `base_hash` was read; without a hash it overwrites.
+    #[allow(dead_code)] // `item_save` (M3) calls it.
+    pub fn save_item(
+        &mut self,
+        ctx: &ChangeCtx,
+        rel: &str,
+        content: &str,
+        base_hash: Option<&str>,
+    ) -> Result<ItemDoc> {
+        let (rel, kind) = item_path(rel)?;
+        validate(&rel, kind, content)?;
+        if let Some(base) = base_hash {
+            self.unchanged_since(&rel, base)?;
+        }
+        self.replace_file(ctx, &rel, content)?;
+        self.index.update_file(&self.vault, &rel)?;
+        self.read_item(&rel)
+    }
+
+    /// Creates a note, canvas or view that must not exist; without `content`, an empty one.
+    #[allow(dead_code)] // `item_create` (M3) calls it.
+    pub fn create_item(
+        &mut self,
+        ctx: &ChangeCtx,
+        folder: &str,
+        name: &str,
+        kind: ItemKind,
+        content: Option<&str>,
+    ) -> Result<String> {
+        let content = content.unwrap_or(match kind {
+            ItemKind::Note => "",
+            ItemKind::Canvas => "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}\n",
+            ItemKind::Base => "views:\n  - type: table\n    name: Table\n",
+        });
+        let stem = vault::sanitize_name(name);
+        let file = format!("{stem}.{}", kind.ext());
+        let rel = if folder.trim().is_empty() {
+            file
+        } else {
+            format!("{}/{file}", vault::normalize_rel(folder)?)
+        };
+        let (rel, kind) = item_path(&rel)?;
+        validate(&rel, kind, content)?;
+        if self.index.contains_path_ci(&rel) {
+            return Err(AppError::exists(format!("{rel} already exists.")));
+        }
+        self.new_file(ctx, &rel, content)?;
+        self.index.update_file(&self.vault, &rel)?;
+        Ok(rel)
+    }
+
+    fn unchanged_since(&self, rel: &str, base_hash: &str) -> Result<()> {
+        let on_disk = self.vault.read(rel)?;
+        if content_hash(&on_disk).to_string() != base_hash {
+            return Err(AppError::conflict(format!(
+                "{rel} was changed outside the editor since it was opened."
+            )));
+        }
+        Ok(())
+    }
+
+    /// Points the cards of these canvases at the new paths, in the same request as the move.
+    fn rewrite_cards(
+        &mut self,
+        ctx: &ChangeCtx,
+        canvases: Vec<String>,
+        new_path: impl Fn(&str) -> Option<String>,
+    ) -> Result<()> {
+        for canvas in canvases {
+            let content = self.vault.read(&canvas)?;
+            if let Some(text) = rewrite_card_files(&content, &new_path) {
+                self.replace_file(ctx, &canvas, &text)?;
+                self.index.update_file(&self.vault, &canvas)?;
+            }
+        }
+        Ok(())
     }
 
     /// Creates a note that must not exist. `folder` may be empty for the vault root.
@@ -243,12 +483,7 @@ impl Workspace {
     ) -> Result<NoteDoc> {
         let rel = note_path(rel)?;
         if let Some(base) = base_hash {
-            let on_disk = self.vault.read(&rel)?;
-            if content_hash(&on_disk).to_string() != base {
-                return Err(AppError::conflict(format!(
-                    "{rel} was changed outside the editor since it was opened."
-                )));
-            }
+            self.unchanged_since(&rel, base)?;
         }
         self.replace_file(ctx, &rel, content)?;
         self.index.update_file(&self.vault, &rel)?;
@@ -272,17 +507,24 @@ impl Workspace {
         Ok(written)
     }
 
-    /// Renames or moves a note and rewrites every link that pointed to it, keeping headings and
-    /// aliases. Links are decided before the move, while they still resolve.
+    /// Renames or moves a note, canvas or view; its extension stays. Every canvas card showing it
+    /// follows, and for a note every link that pointed to it, keeping headings and aliases. Links
+    /// are decided before the move, while they still resolve.
     pub fn rename(&mut self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<RenameReport> {
-        let from = note_path(from)?;
+        let (from, kind) = item_path(from)?;
         let to_folder = vault::folder_of(&vault::normalize_rel(to)?).to_string();
-        let to_stem =
-            vault::sanitize_name(vault::stem_of(to.rsplit(['/', '\\']).next().unwrap_or(to)));
-        let to = note_path(&if to_folder.is_empty() {
-            format!("{to_stem}.md")
+        let to_file = to.rsplit(['/', '\\']).next().unwrap_or(to);
+        let ext = kind.ext();
+        let to_stem = vault::sanitize_name(
+            to_file
+                .rsplit_once('.')
+                .filter(|(_, e)| e.eq_ignore_ascii_case(ext))
+                .map_or(to_file, |(stem, _)| stem),
+        );
+        let (to, _) = item_path(&if to_folder.is_empty() {
+            format!("{to_stem}.{ext}")
         } else {
-            format!("{to_folder}/{to_stem}.md")
+            format!("{to_folder}/{to_stem}.{ext}")
         })?;
         if from == to {
             return Ok(RenameReport {
@@ -304,9 +546,10 @@ impl Workspace {
         // With the note at its new place, a bare name is used when it reaches the note, a path otherwise.
         let mut updated = Vec::new();
         let old_stem = vault::stem_of(&from).to_lowercase();
-        let old_path = from[..from.len() - 3].to_lowercase();
+        let old_path = from.strip_suffix(".md").unwrap_or(&from).to_lowercase();
         // The renamed note's links to itself are rewritten too, but not reported.
-        for source in sources.into_iter().chain([to.clone()]) {
+        let note = (kind == ItemKind::Note).then(|| to.clone());
+        for source in sources.into_iter().chain(note) {
             let content = self.vault.read(&source)?;
             let new_text = self.index.link_text_for(&to, &source);
             let rewritten = markdown::rewrite_links(&content, |link| {
@@ -331,11 +574,15 @@ impl Workspace {
                 }
             }
         }
+        let old = from.to_lowercase();
+        let shows = |file: &str| file.to_lowercase() == old;
+        let canvases = self.index.canvases_showing(shows);
+        self.rewrite_cards(ctx, canvases, |file| shows(file).then(|| to.clone()))?;
         Ok(RenameReport { path: to, updated })
     }
 
     pub fn delete(&mut self, ctx: &ChangeCtx, rel: &str) -> Result<String> {
-        let rel = note_path(rel)?;
+        let (rel, _) = item_path(rel)?;
         let before = self.current(&rel)?;
         let record = self.record(ctx, "note", &rel, before.as_deref(), None)?;
         let trashed = self.commit(record, self.vault.trash(&rel))?;
@@ -356,7 +603,8 @@ impl Workspace {
         Ok(())
     }
 
-    /// Moves a folder. Links by note name keep resolving; the index is rebuilt.
+    /// Moves a folder. Links by note name keep resolving; canvas cards of files under it follow;
+    /// the index is rebuilt.
     pub fn rename_folder(&mut self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<()> {
         let from = vault::normalize_rel(from)?;
         let to = vault::normalize_rel(to)?;
@@ -364,7 +612,17 @@ impl Workspace {
         self.commit(record, self.vault.rename(&from, &to))?;
         self.changed.full = true;
         self.index = Index::build(&self.vault)?;
-        Ok(())
+        let prefix = format!("{}/", from.to_lowercase());
+        let moved = |file: &str| {
+            let under = file.to_lowercase().starts_with(&prefix);
+            // Lower case can change the length of a path, so cut at its slashes, not by bytes.
+            under.then(|| {
+                let rest: Vec<&str> = file.split('/').skip(from.split('/').count()).collect();
+                format!("{to}/{}", rest.join("/"))
+            })
+        };
+        let canvases = self.index.canvases_showing(|file| moved(file).is_some());
+        self.rewrite_cards(ctx, canvases, moved)
     }
 
     /// Removes an empty folder.
@@ -381,7 +639,7 @@ impl Workspace {
     pub fn content_of(&self, kind: &str, rel: &str) -> Result<Option<String>> {
         match kind {
             "folder" => Ok(self.vault.abs(rel)?.is_dir().then(String::new)),
-            _ => self.current(&note_path(rel)?),
+            _ => self.current(&item_path(rel)?.0),
         }
     }
 
@@ -396,7 +654,7 @@ impl Workspace {
             self.changed.full = true;
             return Ok(());
         }
-        let rel = note_path(rel)?;
+        let (rel, _) = item_path(rel)?;
         match content {
             Some(content) => self.vault.write(&rel, content)?,
             None => {
@@ -415,11 +673,10 @@ impl Workspace {
             self.changed.full = true;
             self.index = Index::build(&self.vault)?;
         } else {
-            self.changed
-                .paths
-                .extend([from.to_string(), to.to_string()]);
-            self.index.remove(from)?;
-            self.index.update_file(&self.vault, to)?;
+            let (from, to) = (item_path(from)?.0, item_path(to)?.0);
+            self.changed.paths.extend([from.clone(), to.clone()]);
+            self.index.remove(&from)?;
+            self.index.update_file(&self.vault, &to)?;
         }
         Ok(())
     }
@@ -556,5 +813,131 @@ mod tests {
             "journal"
         );
         assert!(ws.read(".trash/What is flow.md").is_err());
+    }
+
+    const MAP: &str = include_str!("../../scripts/sample-vault/Map.canvas");
+    const VIEW: &str = include_str!("../../scripts/sample-vault/Reading.base");
+
+    /// A canvas with one card for `file`, and fields this app does not know.
+    fn card(file: &str) -> String {
+        format!(
+            "{{\"nodes\":[{{\"id\":\"n\",\"type\":\"file\",\"file\":\"{file}\",\"subpath\":\"#H\",\"x\":0,\"y\":0,\"width\":1,\"height\":1,\"mine\":{{\"file\":\"{file}\"}}}},\n  {{\"id\":\"u\",\"type\":\"widget\",\"x\":0,\"y\":0,\"width\":1,\"height\":1}}],\n \"edges\":[], \"extra\": \"{file}\"}}"
+        )
+    }
+
+    #[test]
+    fn items_are_listed_saved_and_guarded() {
+        let (_d, mut ws) = workspace(&[("Map.canvas", MAP), ("Sub/Reading.base", VIEW)]);
+        let listed: Vec<(String, ItemKind)> = ws
+            .index
+            .items()
+            .into_iter()
+            .map(|i| (i.name, i.kind))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                ("Map".to_string(), ItemKind::Canvas),
+                ("Reading".to_string(), ItemKind::Base)
+            ]
+        );
+        assert_eq!(ws.index.len(), 0);
+
+        let doc = ws.read_item("Map.canvas").unwrap();
+        assert_eq!((doc.kind, doc.content.as_str()), (ItemKind::Canvas, MAP));
+        for bad in [
+            "not json",
+            "{}",
+            "{\"nodes\":[],\"edges\":[{\"id\":\"e\"}]}",
+            "{\"nodes\":[{\"id\":\"n\",\"type\":\"text\",\"x\":0,\"y\":0,\"width\":1,\"height\":1}],\"edges\":[]}",
+        ] {
+            let err = ws.save_item(&ctx(), "Map.canvas", bad, None).unwrap_err();
+            assert_eq!(err.kind, "invalid", "{bad}");
+        }
+        assert!(
+            ws.save_item(&ctx(), "Sub/Reading.base", "a: [", None)
+                .is_err()
+        );
+        assert_eq!(ws.vault.read("Map.canvas").unwrap(), MAP);
+
+        // Unknown fields and card types survive; the app's own write is not news.
+        let next = card("x.md");
+        let saved = ws
+            .save_item(&ctx(), "Map.canvas", &next, Some(&doc.hash))
+            .unwrap();
+        assert_eq!(saved.content, next);
+        assert_eq!(
+            ws.index.update_file(&ws.vault, "Map.canvas").unwrap(),
+            crate::index::Change::Unchanged
+        );
+        std::fs::write(ws.vault.abs("Map.canvas").unwrap(), MAP).unwrap();
+        let err = ws
+            .save_item(&ctx(), "Map.canvas", &next, Some(&saved.hash))
+            .unwrap_err();
+        assert_eq!(err.kind, "conflict");
+        assert_eq!(
+            ws.index.update_file(&ws.vault, "Map.canvas").unwrap(),
+            crate::index::Change::Updated
+        );
+    }
+
+    #[test]
+    fn items_are_created_moved_and_trashed() {
+        let (_d, mut ws) = workspace(&[]);
+        let canvas = ws
+            .create_item(&ctx(), "Boards", "Plan", ItemKind::Canvas, None)
+            .unwrap();
+        let view = ws
+            .create_item(&ctx(), "", "All", ItemKind::Base, None)
+            .unwrap();
+        assert_eq!(
+            (canvas.as_str(), view.as_str()),
+            ("Boards/Plan.canvas", "All.base")
+        );
+        assert_eq!(
+            ws.create_item(&ctx(), "boards", "plan", ItemKind::Canvas, None)
+                .unwrap_err()
+                .kind,
+            "exists"
+        );
+        let moved = ws.rename(&ctx(), &canvas, "Boards/Next.canvas").unwrap();
+        assert_eq!(moved.path, "Boards/Next.canvas");
+        assert_eq!(ws.delete(&ctx(), "All.base").unwrap(), ".trash/All.base");
+        let paths: Vec<String> = ws.index.items().into_iter().map(|i| i.path).collect();
+        assert_eq!(paths, ["Boards/Next.canvas"]);
+
+        // What undo uses.
+        let content = ws.content_of("note", &moved.path).unwrap().unwrap();
+        ws.move_back("note", &moved.path, &canvas).unwrap();
+        ws.put_back("note", &canvas, None).unwrap();
+        assert!(ws.index.items().is_empty());
+        ws.put_back("note", &canvas, Some(&content)).unwrap();
+        assert_eq!(ws.index.items()[0].path, canvas);
+        assert!(ws.content_of("note", "x.png").is_err());
+    }
+
+    #[test]
+    fn items_canvas_cards_follow_a_renamed_note_and_folder() {
+        let (_d, mut ws) = workspace(&[
+            ("Box/N.md", "n"),
+            ("Box/Map.canvas", &card("Box/N.md")),
+            ("Other.canvas", &card("Elsewhere.md")),
+        ]);
+        ws.rename(&ctx(), "Box/N.md", "Box/M.md").unwrap();
+        let expect = |file: &str| {
+            // Only the card's own `file` changes; the same text elsewhere stays.
+            card("Box/N.md").replacen("\"Box/N.md\"", &format!("\"{file}\""), 1)
+        };
+        assert_eq!(ws.vault.read("Box/Map.canvas").unwrap(), expect("Box/M.md"));
+        ws.rename_folder(&ctx(), "Box", "Crate").unwrap();
+        assert_eq!(
+            ws.vault.read("Crate/Map.canvas").unwrap(),
+            expect("Crate/M.md")
+        );
+        assert_eq!(ws.vault.read("Other.canvas").unwrap(), card("Elsewhere.md"));
+        assert_eq!(
+            ws.index.canvases_showing(|f| f == "Crate/M.md"),
+            ["Crate/Map.canvas"]
+        );
     }
 }

@@ -3,7 +3,7 @@
 use super::Engine;
 use crate::changes::{ChangeCtx, Origin};
 use crate::error::Result;
-use crate::index::{NoteMeta, TagCount};
+use crate::index::{ItemMeta, NoteMeta, TagCount};
 use crate::notes::{self, NoteDoc, RenameReport};
 use crate::vault::{folder_of, stem_of};
 use serde::Serialize;
@@ -13,6 +13,8 @@ pub struct Listing {
     notes: Vec<NoteMeta>,
     folders: Vec<String>,
     tags: Vec<TagCount>,
+    /// Canvases and views; notes are in `notes`.
+    files: Vec<ItemMeta>,
 }
 
 impl Engine {
@@ -22,6 +24,7 @@ impl Engine {
                 notes: ws.index.list(),
                 folders: ws.vault.list_dirs()?,
                 tags: ws.index.tags(),
+                files: ws.index.items(),
             })
         })
     }

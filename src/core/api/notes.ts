@@ -1,6 +1,8 @@
 // Notes, folders and vault changes. Part of the typed client in ./index.ts.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { ItemMeta } from "./items";
+import type { Property } from "./properties";
 
 export interface NoteMeta {
   path: string;
@@ -10,17 +12,30 @@ export interface NoteMeta {
   mtime: number;
   words: number;
   tags: string[];
+  aliases: string[];
   excerpt: string;
 }
 export interface Listing {
   notes: NoteMeta[];
   folders: string[];
   tags: { tag: string; count: number }[];
+  /** Canvases and views. Always sent by the core. */
+  files?: ItemMeta[];
 }
 export interface NoteDoc {
   meta: NoteMeta;
   content: string;
   hash: string;
+  properties: Property[];
+  /** The frontmatter is not valid YAML: shown as written, never rewritten. */
+  frontmatter_broken: boolean;
+}
+
+/** A heading's section or a block. `line` is the file line it starts on. */
+export interface NoteSection {
+  text: string;
+  line: number | null;
+  found: boolean;
 }
 
 /** `source` is "app" for Engram's own writes and "disk" for changes seen by the file watcher. */
@@ -44,6 +59,9 @@ export const notesApi = {
   folderCreate: (path: string) => invoke<void>("folder_create", { path }),
   folderRename: (from: string, to: string) => invoke<void>("folder_rename", { from, to }),
   folderDelete: (path: string) => invoke<void>("folder_delete", { path }),
+  /** `anchor` is `Heading`, `Heading#Sub` or `^id`; `limit` counts characters. */
+  section: (path: string, anchor: string | null, limit: number) =>
+    invoke<NoteSection>("note_section", { path, anchor, limit }),
   daily: () => invoke<string>("daily_note"),
 };
 

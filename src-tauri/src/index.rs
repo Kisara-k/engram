@@ -5,8 +5,8 @@
 //! checks and rename all go through it.
 
 use crate::error::Result;
-use crate::markdown::{self, Heading, Link};
-use crate::vault::{self, Vault};
+use crate::markdown::{self, Heading, Link, PropType, Property};
+use crate::vault::{self, FileEntry, ItemKind, Vault};
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -21,6 +21,8 @@ pub struct NoteRec {
     pub stem: String,
     pub kind: String,
     pub mtime: i64,
+    #[allow(dead_code)] // The view engine (V1) shows it as `file.ctime`.
+    pub ctime: i64,
     pub hash: u64,
     pub words: usize,
     pub tags: Vec<String>,
@@ -29,6 +31,63 @@ pub struct NoteRec {
     pub link_context: Vec<String>,
     pub headings: Vec<Heading>,
     pub excerpt: String,
+    /// Typed frontmatter, as `markdown::Parsed` reads it.
+    pub props: Vec<Property>,
+    /// Block ids with the line each is written on.
+    pub blocks: Vec<(String, usize)>,
+    /// 1-based line of the file where the body starts.
+    pub body_line: usize,
+}
+
+/// What is kept of a canvas or view file.
+#[derive(Debug, Clone)]
+pub struct ItemRec {
+    pub kind: ItemKind,
+    pub mtime: i64,
+    pub hash: u64,
+    /// The files a canvas shows as cards, as written.
+    pub files: Vec<String>,
+}
+
+/// A canvas or view in the listing.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ItemMeta {
+    pub path: String,
+    pub name: String,
+    pub folder: String,
+    pub kind: ItemKind,
+    pub mtime: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct TagNode {
+    /// The whole name, `a/b`.
+    pub tag: String,
+    /// The last level, `b`.
+    pub name: String,
+    /// Notes with exactly this tag.
+    pub own: usize,
+    /// Notes with this tag or one below it.
+    pub count: usize,
+    pub children: Vec<TagNode>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct PropInfo {
+    pub key: String,
+    /// The type most of its filled values have; text when all are empty.
+    #[serde(rename = "type")]
+    pub kind: PropType,
+    pub count: usize,
+}
+
+/// A heading's section or a block, for embeds and previews.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Section {
+    pub text: String,
+    /// The file line it starts on; none without an anchor or when the anchor is missing.
+    pub line: Option<usize>,
+    pub found: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -40,6 +99,7 @@ pub struct NoteMeta {
     pub mtime: i64,
     pub words: usize,
     pub tags: Vec<String>,
+    pub aliases: Vec<String>,
     pub excerpt: String,
 }
 
@@ -149,6 +209,7 @@ struct Names {
 
 pub struct Index {
     notes: BTreeMap<String, NoteRec>,
+    items: BTreeMap<String, ItemRec>,
     names: Names,
     conn: Connection,
 }
@@ -198,6 +259,14 @@ const STOPWORDS: &[&str] = &[
     "https",
 ];
 
+/// A tag as the tree compares it: empty levels dropped.
+fn tag_key(tag: &str) -> String {
+    tag.split('/')
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 /// Words worth searching for: lowercased, at least 3 letters, no stopwords.
 pub fn key_terms(text: &str) -> Vec<String> {
     text.split(|c: char| !c.is_alphanumeric())
@@ -220,6 +289,20 @@ pub fn top_terms(text: &str, n: usize) -> Vec<String> {
     ranked.into_iter().take(n).map(|(t, _)| t).collect()
 }
 
+/// The `file` of every file card of a canvas; nothing when the text is not a canvas.
+fn canvas_files(content: &str) -> Vec<String> {
+    let Ok(canvas) = serde_json::from_str::<serde_json::Value>(content) else {
+        return Vec::new();
+    };
+    canvas["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|node| node["type"] == "file")
+        .filter_map(|node| node["file"].as_str().map(str::to_string))
+        .collect()
+}
+
 fn fts_or(terms: &[String]) -> String {
     terms
         .iter()
@@ -236,6 +319,7 @@ impl Index {
         )?;
         Ok(Index {
             notes: BTreeMap::new(),
+            items: BTreeMap::new(),
             names: Names::default(),
             conn,
         })
@@ -243,11 +327,11 @@ impl Index {
 
     pub fn build(vault: &Vault) -> Result<Index> {
         let mut index = Index::new()?;
-        let entries = vault.list_notes()?;
+        let entries = vault.list_items()?;
         index.conn.execute_batch("BEGIN")?;
         for entry in entries {
             if let Ok(content) = vault.read(&entry.path) {
-                index.put(&entry.path, &content, entry.mtime)?;
+                index.put(&entry, &content)?;
             }
         }
         index.conn.execute_batch("COMMIT")?;
@@ -255,12 +339,30 @@ impl Index {
         Ok(index)
     }
 
-    fn put(&mut self, path: &str, content: &str, mtime: i64) -> Result<()> {
+    fn put(&mut self, entry: &FileEntry, content: &str) -> Result<()> {
+        let path = entry.path.as_str();
+        let kind = vault::item_kind(path).unwrap_or(ItemKind::Note);
+        if kind != ItemKind::Note {
+            let files = match kind {
+                ItemKind::Canvas => canvas_files(content),
+                _ => Vec::new(),
+            };
+            self.items.insert(
+                path.to_string(),
+                ItemRec {
+                    kind,
+                    mtime: entry.mtime,
+                    hash: content_hash(content),
+                    files,
+                },
+            );
+            return Ok(());
+        }
         let parsed = markdown::parse(content);
         let lines: Vec<&str> = content.lines().collect();
         let stem = vault::stem_of(path).to_string();
         let folder = vault::folder_of(path);
-        let kind = match parsed.scalar("type") {
+        let kind = match parsed.note_type() {
             Some(t) => t.to_lowercase(),
             None if folder.eq_ignore_ascii_case("Journal") => "journal".to_string(),
             None => "note".to_string(),
@@ -276,14 +378,14 @@ impl Index {
         let rec = NoteRec {
             path: path.to_string(),
             kind,
-            mtime,
+            mtime: entry.mtime,
+            ctime: entry.ctime,
             hash: content_hash(content),
             words: markdown::word_count(content),
-            aliases: parsed
-                .list("aliases")
-                .into_iter()
-                .chain(parsed.list("alias"))
-                .collect(),
+            aliases: parsed.aliases(),
+            body_line: content[..parsed.body_start].matches('\n').count() + 1,
+            blocks: parsed.blocks,
+            props: parsed.props,
             excerpt: markdown::excerpt(content, 180),
             tags: parsed.tags,
             links: parsed.links,
@@ -337,7 +439,7 @@ impl Index {
 
     /// Reads one file from disk into the index, or drops it when the file is gone.
     pub fn update_file(&mut self, vault: &Vault, rel: &str) -> Result<Change> {
-        if !vault::is_note_path(rel) {
+        if !vault::is_item_path(rel) {
             return Ok(Change::Unchanged);
         }
         let abs = vault.abs(rel)?;
@@ -349,27 +451,35 @@ impl Index {
             });
         };
         let content = vault.read(rel)?;
-        if let Some(rec) = self.notes.get(rel)
-            && rec.hash == content_hash(&content)
-        {
+        let held = self.notes.get(rel).map(|n| n.hash);
+        if held.or_else(|| self.items.get(rel).map(|i| i.hash)) == Some(content_hash(&content)) {
             return Ok(Change::Unchanged);
         }
         // A file renamed by letter case only keeps one entry.
         let stale: Vec<String> = self
             .notes
             .keys()
+            .chain(self.items.keys())
             .filter(|k| k.as_str() != rel && k.to_lowercase() == rel.to_lowercase())
             .cloned()
             .collect();
         for key in stale {
             self.remove(&key)?;
         }
-        self.put(rel, &content, vault::mtime_of(&meta))?;
+        let entry = FileEntry {
+            path: rel.to_string(),
+            mtime: vault::mtime_of(&meta),
+            ctime: vault::ctime_of(&meta),
+        };
+        self.put(&entry, &content)?;
         self.rebuild_names();
         Ok(Change::Updated)
     }
 
     pub fn remove(&mut self, rel: &str) -> Result<bool> {
+        if self.items.remove(rel).is_some() {
+            return Ok(true);
+        }
         let existed = self.notes.remove(rel).is_some();
         if existed {
             self.conn
@@ -388,6 +498,10 @@ impl Index {
     }
 
     pub fn contains_path_ci(&self, rel: &str) -> bool {
+        if vault::item_kind(rel) != Some(ItemKind::Note) {
+            let rel = rel.to_lowercase();
+            return self.items.keys().any(|k| k.to_lowercase() == rel);
+        }
         let rel = rel.to_lowercase();
         rel.len() > 3 && self.names.by_path.contains_key(&rel[..rel.len() - 3])
     }
@@ -401,8 +515,178 @@ impl Index {
             mtime: rec.mtime,
             words: rec.words,
             tags: rec.tags.clone(),
+            aliases: rec.aliases.clone(),
             excerpt: rec.excerpt.clone(),
         }
+    }
+
+    /// The canvases and views of the vault.
+    pub fn items(&self) -> Vec<ItemMeta> {
+        self.items
+            .iter()
+            .map(|(path, rec)| ItemMeta {
+                path: path.clone(),
+                name: vault::name_of(path).to_string(),
+                folder: vault::folder_of(path).to_string(),
+                kind: rec.kind,
+                mtime: rec.mtime,
+            })
+            .collect()
+    }
+
+    /// Canvases with a card showing a file whose path passes `test`.
+    pub fn canvases_showing(&self, test: impl Fn(&str) -> bool) -> Vec<String> {
+        self.items
+            .iter()
+            .filter(|(_, rec)| rec.files.iter().any(|f| test(f)))
+            .map(|(path, _)| path.clone())
+            .collect()
+    }
+
+    /// Every note, for the view engine.
+    #[allow(dead_code)] // The view engine (V1) reads them.
+    pub fn records(&self) -> impl Iterator<Item = &NoteRec> {
+        self.notes.values()
+    }
+
+    fn anchor_in(&self, rec: &NoteRec, body: &[&str], anchor: &str) -> Option<(usize, usize)> {
+        markdown::anchor_range(body, rec.body_line, &rec.headings, &rec.blocks, anchor)
+    }
+
+    /// The line a `#Heading`, `#Heading#Sub` or `#^id` anchor of a note starts on.
+    #[allow(dead_code)] // Commands use `section`; this is for callers that only need the line.
+    pub fn anchor(&self, rel: &str, anchor: &str) -> Option<usize> {
+        let rec = self.notes.get(rel)?;
+        let text = self.body_of(rel);
+        let body: Vec<&str> = text.lines().collect();
+        self.anchor_in(rec, &body, anchor).map(|(start, _)| start)
+    }
+
+    /// The text of a note, or of the heading section or block the anchor names, at most `limit`
+    /// characters. `None` when there is no such note.
+    pub fn section(&self, rel: &str, anchor: Option<&str>, limit: usize) -> Option<Section> {
+        let rec = self.notes.get(rel)?;
+        let text = self.body_of(rel);
+        let body: Vec<&str> = text.lines().collect();
+        let Some(anchor) = anchor else {
+            return Some(Section {
+                text: markdown::text_of(&body, limit),
+                line: None,
+                found: true,
+            });
+        };
+        Some(match self.anchor_in(rec, &body, anchor) {
+            Some((start, end)) => Section {
+                text: markdown::text_of(&body[start - rec.body_line..=end - rec.body_line], limit),
+                line: Some(start),
+                found: true,
+            },
+            None => Section {
+                text: String::new(),
+                line: None,
+                found: false,
+            },
+        })
+    }
+
+    /// The tree of nested tags (`a/b` is below `a`), siblings by name.
+    pub fn tag_tree(&self) -> Vec<TagNode> {
+        #[derive(Default)]
+        struct Node {
+            own: usize,
+            count: usize,
+            children: BTreeMap<String, Node>,
+        }
+        let mut root = Node::default();
+        for rec in self.notes.values() {
+            let own: HashSet<String> = rec.tags.iter().map(|t| tag_key(t)).collect();
+            let mut all: HashSet<String> = HashSet::new();
+            for tag in &own {
+                let mut prefix = String::new();
+                for part in tag.split('/') {
+                    if !prefix.is_empty() {
+                        prefix.push('/');
+                    }
+                    prefix.push_str(part);
+                    all.insert(prefix.clone());
+                }
+            }
+            for tag in all.iter().filter(|t| !t.is_empty()) {
+                let node = tag.split('/').fold(&mut root, |node, part| {
+                    node.children.entry(part.to_string()).or_default()
+                });
+                node.count += 1;
+                node.own += usize::from(own.contains(tag));
+            }
+        }
+        fn build(prefix: &str, children: BTreeMap<String, Node>) -> Vec<TagNode> {
+            children
+                .into_iter()
+                .map(|(name, node)| {
+                    let tag = if prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{prefix}/{name}")
+                    };
+                    TagNode {
+                        own: node.own,
+                        count: node.count,
+                        children: build(&tag, node.children),
+                        tag,
+                        name,
+                    }
+                })
+                .collect()
+        }
+        build("", root.children)
+    }
+
+    /// The notes with a tag or one below it.
+    #[allow(dead_code)] // The tag rename (M2) finds its notes with it.
+    pub fn notes_with_tag(&self, tag: &str) -> Vec<String> {
+        let wanted = tag_key(&markdown::clean_tag(tag));
+        let below = format!("{wanted}/");
+        self.notes
+            .values()
+            .filter(|n| {
+                n.tags.iter().any(|t| {
+                    let t = tag_key(t);
+                    t == wanted || t.starts_with(&below)
+                })
+            })
+            .map(|n| n.path.clone())
+            .collect()
+    }
+
+    /// Every property name in the vault, the most used first. Names differing only in case are one.
+    pub fn props_catalogue(&self) -> Vec<PropInfo> {
+        let mut found: BTreeMap<String, (String, usize, BTreeMap<PropType, usize>)> =
+            BTreeMap::new();
+        for rec in self.notes.values() {
+            for prop in &rec.props {
+                let entry = found
+                    .entry(prop.key.to_lowercase())
+                    .or_insert_with(|| (prop.key.clone(), 0, BTreeMap::new()));
+                entry.1 += 1;
+                if prop.editable && !prop.value.is_empty() {
+                    *entry.2.entry(prop.value.kind()).or_default() += 1;
+                }
+            }
+        }
+        let mut out: Vec<PropInfo> = found
+            .into_values()
+            .map(|(key, count, types)| PropInfo {
+                kind: types
+                    .into_iter()
+                    .rev()
+                    .max_by_key(|(_, n)| *n)
+                    .map_or(PropType::Text, |(kind, _)| kind),
+                key,
+                count,
+            })
+            .collect();
+        out.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.key.cmp(&b.key)));
+        out
     }
 
     pub fn meta(&self, rel: &str) -> Option<NoteMeta> {
@@ -417,6 +701,10 @@ impl Index {
     /// a bare name matches a note of that name anywhere (the same folder first, then the shallowest),
     /// a path matches that path or any path ending with it, then aliases.
     pub fn resolve(&self, target: &str, from: &str) -> Option<String> {
+        // `[[#Heading]]` points into the note it is written in.
+        if target.trim().is_empty() {
+            return self.notes.contains_key(from).then(|| from.to_string());
+        }
         let t = target.trim().replace('\\', "/");
         let t = t.trim_start_matches("./");
         let lower = t.to_lowercase();
@@ -1149,5 +1437,114 @@ mod tests {
         );
         assert!(built.as_secs_f32() < 5.0);
         assert!(searched.as_millis() < 100);
+    }
+
+    const SPACED: &str = include_str!("../../scripts/sample-vault/Concepts/Spaced repetition.md");
+    const EFFORT: &str = include_str!("../../scripts/sample-vault/Concepts/Effort.md");
+
+    #[test]
+    fn anchor_resolves_to_the_note_and_the_line() {
+        let (_d, _v, index) = fixture(&[
+            ("Concepts/Spaced repetition.md", SPACED),
+            ("Concepts/Effort.md", EFFORT),
+        ]);
+        let path = "Concepts/Spaced repetition.md";
+        assert_eq!(
+            index
+                .resolve("Spaced repetition", "Concepts/Effort.md")
+                .as_deref(),
+            Some(path)
+        );
+        // `[[#Heading]]` is the note itself.
+        assert_eq!(index.resolve("", path).as_deref(), Some(path));
+        let line = |text: &str| SPACED.lines().position(|l| l.starts_with(text)).unwrap() + 1;
+        let why = line("## Why it works");
+        assert_eq!(index.anchor(path, "Why it works"), Some(why));
+        assert_eq!(
+            index.anchor(path, "why it works#effort"),
+            Some(line("### Effort"))
+        );
+        assert_eq!(index.anchor(path, "A rule of thumb#Effort"), None);
+        assert_eq!(
+            index.anchor(path, "^interval-rule"),
+            Some(line("Double the"))
+        );
+
+        let section = index.section(path, Some("Why it works"), 1000).unwrap();
+        assert_eq!(section.line, Some(why));
+        assert!(section.text.starts_with("## Why it works\n"));
+        assert!(
+            section.text.ends_with("the longer it lasts."),
+            "{}",
+            section.text
+        );
+        let block = index.section(path, Some("^interval-rule"), 1000).unwrap();
+        assert_eq!(
+            block.text,
+            "Double the interval after each successful recall."
+        );
+
+        for missing in ["No such heading", "^nope"] {
+            let found = index.section(path, Some(missing), 1000).unwrap();
+            assert!(!found.found && found.line.is_none(), "{missing}");
+        }
+        assert_eq!(index.section(path, None, 3).unwrap().text, "# S");
+        assert!(index.section("Missing.md", None, 10).is_none());
+    }
+
+    #[test]
+    fn anchor_block_takes_the_whole_block() {
+        let (_d, _v, index) = fixture(&[(
+            "B.md",
+            "intro\n\nfirst line\nsecond line ^para\n\n- item ^item\n  more\n- next\n\n| a |\n| - |\n\n^table\n",
+        )]);
+        let text = |id: &str| index.section("B.md", Some(id), 100).unwrap().text;
+        assert_eq!(text("^para"), "first line\nsecond line");
+        assert_eq!(index.anchor("B.md", "^para"), Some(3));
+        assert_eq!(text("^item"), "- item\n  more");
+        assert_eq!(text("^table"), "| a |\n| - |");
+    }
+
+    #[test]
+    fn tags_tree_counts_a_tag_with_those_below_it() {
+        let (_d, _v, index) = fixture(&[
+            ("1.md", "#a and #a/b"),
+            ("2.md", "---\ntags: [A/B]\n---\n"),
+            ("3.md", "#ab `#a`\n```\n#a\n```\n"),
+            ("4.md", "---\ntags:\n  - a\n---\n"),
+        ]);
+        let tree = index.tag_tree();
+        assert_eq!(tree.len(), 2);
+        let a = &tree[0];
+        assert_eq!((a.tag.as_str(), a.own, a.count), ("a", 2, 3));
+        let b = &a.children[0];
+        assert_eq!(
+            (b.tag.as_str(), b.name.as_str(), b.own, b.count),
+            ("a/b", "b", 2, 2)
+        );
+        assert_eq!((tree[1].tag.as_str(), tree[1].count), ("ab", 1));
+        assert_eq!(index.notes_with_tag("#A"), ["1.md", "2.md", "4.md"]);
+    }
+
+    #[test]
+    fn props_are_kept_with_their_types_and_counted() {
+        let (_d, _v, index) = fixture(&[
+            ("A.md", "---\ndue: 2026-01-01\nrating: 3\n---\n"),
+            ("B.md", "---\nDue: 2026-02-01\nrating:\n---\n"),
+            ("C.md", "---\ndue: someday\n---\n"),
+        ]);
+        assert_eq!(index.get("A.md").unwrap().props.len(), 2);
+        let got: Vec<(String, PropType, usize)> = index
+            .props_catalogue()
+            .into_iter()
+            .map(|p| (p.key, p.kind, p.count))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("due".to_string(), PropType::Date, 3),
+                ("rating".to_string(), PropType::Number, 2)
+            ]
+        );
     }
 }

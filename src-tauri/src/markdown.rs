@@ -3,13 +3,17 @@
 //! One scanner (`scan_links`) finds links for both indexing and rewriting, so the two can never
 //! disagree about what counts as a link. Links inside fenced code and inline code are not links.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_norway::Value as Yaml;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Link {
     /// Target note as written, without heading or alias.
     pub target: String,
+    /// The heading path after `#` as written, `A#B` for a heading below a heading.
     pub heading: Option<String>,
+    /// The block id of `#^id`, without the `^`.
+    pub block: Option<String>,
     pub alias: Option<String>,
     pub embed: bool,
     /// 1-based line in the whole file.
@@ -35,36 +39,112 @@ pub enum FmValue {
     List(Vec<String>),
 }
 
+/// The type of a property, inferred from its YAML value and never stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PropType {
+    Text,
+    Number,
+    Checkbox,
+    Date,
+    DateTime,
+    List,
+    Tags,
+}
+
+/// A frontmatter value as read. `FmValue` stays the form new notes are written from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "value", rename_all = "lowercase")]
+pub enum PropValue {
+    Text(String),
+    Number(f64),
+    Checkbox(bool),
+    /// `YYYY-MM-DD`.
+    Date(String),
+    /// `YYYY-MM-DDTHH:MM[:SS]`.
+    DateTime(String),
+    List(Vec<String>),
+    Tags(Vec<String>),
+}
+
+impl PropValue {
+    pub fn kind(&self) -> PropType {
+        match self {
+            PropValue::Text(_) => PropType::Text,
+            PropValue::Number(_) => PropType::Number,
+            PropValue::Checkbox(_) => PropType::Checkbox,
+            PropValue::Date(_) => PropType::Date,
+            PropValue::DateTime(_) => PropType::DateTime,
+            PropValue::List(_) => PropType::List,
+            PropValue::Tags(_) => PropType::Tags,
+        }
+    }
+
+    /// True for an empty value: `key:`, `""` or an empty list.
+    pub fn is_empty(&self) -> bool {
+        match self {
+            PropValue::Text(s) => s.is_empty(),
+            PropValue::List(items) | PropValue::Tags(items) => items.is_empty(),
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Property {
+    pub key: String,
+    pub value: PropValue,
+    /// False for what an input cannot hold without loss: nested values, YAML tags and text over
+    /// several lines. Their value is the text of the source.
+    pub editable: bool,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Parsed {
-    pub fields: Vec<(String, FmValue)>,
     pub links: Vec<Link>,
     pub tags: Vec<String>,
     pub headings: Vec<Heading>,
     /// Byte offset where the body starts (after the frontmatter block).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub body_start: usize,
+    /// Typed frontmatter, in the order written. When the block is not valid YAML this holds only
+    /// `type`, `tags` and `aliases` as the line reader finds them, none editable.
+    pub props: Vec<Property>,
+    /// The frontmatter block is not a YAML mapping.
+    pub broken: bool,
+    /// Block ids (`^id` at a line's end) with the line they are written on.
+    pub blocks: Vec<(String, usize)>,
 }
 
 impl Parsed {
-    pub fn scalar(&self, key: &str) -> Option<&str> {
-        self.fields.iter().find_map(|(k, v)| match v {
-            FmValue::Scalar(s) if k.eq_ignore_ascii_case(key) && !s.is_empty() => Some(s.as_str()),
+    /// The type named by the `type` property.
+    pub fn note_type(&self) -> Option<String> {
+        self.props.iter().find_map(|p| match &p.value {
+            PropValue::Text(s) if p.editable && p.key.eq_ignore_ascii_case("type") => {
+                (!s.is_empty()).then(|| s.clone())
+            }
             _ => None,
         })
     }
 
-    pub fn list(&self, key: &str) -> Vec<String> {
-        self.fields
+    /// The items of a list property, or of text written as `a, b`.
+    fn items(&self, key: &str, split: &[char]) -> Vec<String> {
+        self.props
             .iter()
-            .filter(|(k, _)| k.eq_ignore_ascii_case(key))
-            .flat_map(|(_, v)| match v {
-                FmValue::List(items) => items.clone(),
-                FmValue::Scalar(s) => s.split([',', ' ']).map(str::to_string).collect(),
+            .filter(|p| p.key.eq_ignore_ascii_case(key))
+            .flat_map(|p| match &p.value {
+                PropValue::List(items) | PropValue::Tags(items) => items.clone(),
+                PropValue::Text(s) if p.editable => s.split(split).map(str::to_string).collect(),
+                _ => Vec::new(),
             })
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect()
+    }
+
+    pub fn aliases(&self) -> Vec<String> {
+        let mut out = self.items("aliases", &[',']);
+        out.extend(self.items("alias", &[',']));
+        out
     }
 }
 
@@ -209,6 +289,168 @@ pub fn frontmatter(fields: &[(&str, FmValue)]) -> String {
     out
 }
 
+fn is_date(s: &str) -> bool {
+    s.len() == 10 && chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
+}
+
+fn is_date_time(s: &str) -> bool {
+    let format = match s.len() {
+        16 => "%Y-%m-%dT%H:%M",
+        19 => "%Y-%m-%dT%H:%M:%S",
+        _ => return false,
+    };
+    chrono::NaiveDateTime::parse_from_str(s, format).is_ok()
+}
+
+/// The text of a YAML scalar; `None` for anything nested.
+fn scalar_text(value: &Yaml) -> Option<String> {
+    match value {
+        Yaml::Null => Some(String::new()),
+        Yaml::Bool(b) => Some(b.to_string()),
+        Yaml::Number(n) => Some(n.to_string()),
+        Yaml::String(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+/// The lines that write one top-level key's value, as they are written.
+fn source_of(fm: &str, key: &str) -> Option<String> {
+    let mut lines = fm.lines();
+    let first = lines.by_ref().find_map(|line| {
+        let (written, rest) = line.split_once(':')?;
+        (!line.starts_with([' ', '\t']) && unquote(written) == key).then_some(rest.trim())
+    })?;
+    let mut out: Vec<&str> = Vec::new();
+    if !first.is_empty() {
+        out.push(first);
+    }
+    out.extend(lines.take_while(|l| l.starts_with([' ', '\t', '-']) || l.trim().is_empty()));
+    Some(out.join("\n").trim_end().to_string())
+}
+
+fn property(fm: &str, key: String, value: &Yaml) -> Property {
+    let tags = key.eq_ignore_ascii_case("tags") || key.eq_ignore_ascii_case("tag");
+    let aliases = key.eq_ignore_ascii_case("aliases") || key.eq_ignore_ascii_case("alias");
+    let list = |items: Vec<String>| {
+        if tags {
+            PropValue::Tags(items)
+        } else {
+            PropValue::List(items)
+        }
+    };
+    let scalars = match value {
+        Yaml::Sequence(items) => items.iter().map(scalar_text).collect::<Option<Vec<_>>>(),
+        _ => None,
+    };
+    let typed = match value {
+        Yaml::Sequence(_) => scalars.map(|mut items| {
+            if tags || aliases {
+                items.retain(|i| !i.is_empty());
+            }
+            list(items)
+        }),
+        Yaml::Mapping(_) | Yaml::Tagged(_) => None,
+        _ if tags || aliases => scalar_text(value).map(|s| {
+            let split: &[char] = if tags { &[',', ' '] } else { &[','] };
+            list(
+                s.split(split)
+                    .map(|i| i.trim().to_string())
+                    .filter(|i| !i.is_empty())
+                    .collect(),
+            )
+        }),
+        Yaml::Null => Some(PropValue::Text(String::new())),
+        Yaml::Bool(b) => Some(PropValue::Checkbox(*b)),
+        // A number the UI cannot hold exactly stays text, so that a save cannot round it.
+        Yaml::Number(n) => n
+            .as_f64()
+            .filter(|f| f.is_finite() && (n.is_f64() || f.abs() < 9e15))
+            .map(PropValue::Number),
+        Yaml::String(s) if s.contains('\n') => None,
+        Yaml::String(s) if is_date(s) => Some(PropValue::Date(s.clone())),
+        Yaml::String(s) if is_date_time(s) => Some(PropValue::DateTime(s.clone())),
+        Yaml::String(s) => Some(PropValue::Text(s.clone())),
+    };
+    match typed {
+        Some(value) => Property {
+            key,
+            value,
+            editable: true,
+        },
+        None => Property {
+            value: PropValue::Text(
+                source_of(fm, &key)
+                    .or_else(|| serde_norway::to_string(value).ok())
+                    .unwrap_or_default(),
+            ),
+            key,
+            editable: false,
+        },
+    }
+}
+
+/// Every top-level key of the block with its type; `None` when the block is not a YAML mapping.
+fn read_properties(fm: &str) -> Option<Vec<Property>> {
+    if fm.trim().is_empty() {
+        return Some(Vec::new());
+    }
+    match serde_norway::from_str::<Yaml>(fm).ok()? {
+        Yaml::Null => Some(Vec::new()),
+        Yaml::Mapping(map) => Some(
+            map.iter()
+                .map(|(key, value)| {
+                    let key = scalar_text(key).unwrap_or_else(|| {
+                        serde_norway::to_string(key)
+                            .unwrap_or_default()
+                            .trim()
+                            .to_string()
+                    });
+                    property(fm, key, value)
+                })
+                .collect(),
+        ),
+        _ => None,
+    }
+}
+
+/// What a broken block still tells: `type`, `tags` and `aliases`, as the line reader finds them.
+fn fallback_properties(fields: &[(String, FmValue)]) -> Vec<Property> {
+    fields
+        .iter()
+        .filter_map(|(key, value)| {
+            let value = match (key.to_ascii_lowercase().as_str(), value) {
+                ("type", FmValue::Scalar(s)) => PropValue::Text(s.clone()),
+                (name @ ("tags" | "tag" | "aliases" | "alias"), value) => {
+                    let items = match value {
+                        FmValue::List(items) => items.clone(),
+                        FmValue::Scalar(s) => s
+                            .split(if name.starts_with("tag") {
+                                &[',', ' '][..]
+                            } else {
+                                &[','][..]
+                            })
+                            .map(|i| i.trim().to_string())
+                            .filter(|i| !i.is_empty())
+                            .collect(),
+                    };
+                    if name.starts_with("tag") {
+                        PropValue::Tags(items)
+                    } else {
+                        PropValue::List(items)
+                    }
+                }
+                _ => return None,
+            };
+            Some(Property {
+                key: key.clone(),
+                value,
+                // `type` is read through `editable`; nothing of a broken block is rewritten.
+                editable: key.eq_ignore_ascii_case("type"),
+            })
+        })
+        .collect()
+}
+
 /// Lowercase kebab form of a tag, without the leading `#`.
 pub fn clean_tag(tag: &str) -> String {
     let mut out = String::new();
@@ -256,6 +498,211 @@ fn for_body_lines(src: &str, body_start: usize, mut visit: impl FnMut(usize, usi
     }
 }
 
+/// What follows `#` in a link: a heading path, or `^id` of a block.
+fn split_anchor(anchor: Option<&str>) -> (Option<String>, Option<String>) {
+    match anchor.map(str::trim) {
+        Some(a) => match a.strip_prefix('^') {
+            Some(id) => (None, Some(id.to_string())),
+            None => (Some(a.to_string()), None),
+        },
+        None => (None, None),
+    }
+}
+
+/// The block id a line ends with, and the line without it.
+fn split_block_id(line: &str) -> Option<(&str, &str)> {
+    let line = line.trim_end();
+    let at = line.rfind('^')?;
+    let (before, id) = (&line[..at], &line[at + 1..]);
+    let own_word = before.is_empty() || before.ends_with(char::is_whitespace);
+    (own_word && !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        .then(|| (before.trim_end(), id))
+}
+
+/// Byte ranges of the tags written in the text, without their `#`. The one scanner for indexing
+/// and renaming.
+fn scan_tags(src: &str, body_start: usize) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for_body_lines(src, body_start, |_, base, line, in_fence| {
+        if in_fence {
+            return;
+        }
+        let mut in_code = false;
+        let mut before: [char; 2] = [' ', ' '];
+        let mut chars = line.char_indices().peekable();
+        while let Some((i, c)) = chars.next() {
+            if c == '`' {
+                in_code = !in_code;
+            } else if c == '#'
+                && !in_code
+                // `(#a` is a tag, the anchor of `[text](#a)` is not.
+                && (before[1].is_whitespace() || (before[1] == '(' && before[0] != ']'))
+            {
+                let mut end = i + 1;
+                let mut named = false;
+                while let Some(&(at, next)) = chars.peek()
+                    && is_tag_char(next)
+                {
+                    named |= !next.is_ascii_digit();
+                    end = at + next.len_utf8();
+                    chars.next();
+                }
+                if named {
+                    out.push((base + i + 1, base + end));
+                }
+            }
+            before = [before[1], c];
+        }
+    });
+    out
+}
+
+/// The new name of a tag when `from` is renamed to `to`: the tag itself or one nested under it.
+/// Matching ignores case as the index does; the levels below `from` stay as written.
+#[allow(dead_code)] // The tag rename (M2) rewrites frontmatter lists with it.
+pub fn renamed_tag(tag: &str, from: &str, to: &str) -> Option<String> {
+    let from = clean_tag(from);
+    let clean = clean_tag(tag);
+    let below = clean.strip_prefix(&from)?;
+    if from.is_empty() || !(below.is_empty() || below.starts_with('/')) {
+        return None;
+    }
+    let mut out = to.trim().trim_start_matches('#').to_string();
+    for part in tag
+        .trim()
+        .trim_start_matches('#')
+        .split('/')
+        .skip(from.split('/').count())
+    {
+        out.push('/');
+        out.push_str(part);
+    }
+    Some(out)
+}
+
+/// Renames a tag in the text of a note, leaving code and the frontmatter alone. `None` when
+/// nothing changed.
+#[allow(dead_code)] // The tag rename (M2) calls it.
+pub fn rewrite_body_tags(src: &str, from: &str, to: &str) -> Option<String> {
+    let (_, body_start) = split_frontmatter(src);
+    let mut out = String::with_capacity(src.len());
+    let mut last = 0;
+    for (start, end) in scan_tags(src, body_start) {
+        if let Some(new) = renamed_tag(&src[start..end], from, to) {
+            out.push_str(&src[last..start]);
+            out.push_str(&new);
+            last = end;
+        }
+    }
+    (last > 0).then(|| {
+        out.push_str(&src[last..]);
+        out
+    })
+}
+
+/// How a heading and a link to it are compared: case and the characters a link cannot hold ignored.
+fn anchor_key(text: &str) -> String {
+    text.replace("%20", " ")
+        .replace(['#', '^', '[', ']', '|', ':', '*', '`'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+fn is_list_item(line: &str) -> bool {
+    let t = line.trim_start();
+    let digits = t.chars().take_while(char::is_ascii_digit).count();
+    t.starts_with("- ")
+        || t.starts_with("* ")
+        || t.starts_with("+ ")
+        || (digits > 0 && (t[digits..].starts_with(". ") || t[digits..].starts_with(") ")))
+}
+
+fn indent_of(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+/// The first and last line (indices) of the block the id on line `at` names.
+fn block_bounds(lines: &[&str], at: usize) -> Option<(usize, usize)> {
+    let alone = split_block_id(lines[at]).is_some_and(|(before, _)| before.is_empty());
+    // An id on its own line names the block above it.
+    let end = if alone {
+        (0..at).rev().find(|&i| !lines[i].trim().is_empty())?
+    } else {
+        at
+    };
+    let line = lines[end];
+    let fence = |l: &str| l.trim_start().starts_with("```") || l.trim_start().starts_with("~~~");
+    if alone && fence(line) {
+        return Some(((0..end).rev().find(|&i| fence(lines[i]))?, end));
+    }
+    if is_list_item(line) && !alone {
+        let deeper = lines[end + 1..]
+            .iter()
+            .take_while(|l| !l.trim().is_empty() && indent_of(l) > indent_of(line))
+            .count();
+        return Some((end, end + deeper));
+    }
+    let mut start = end;
+    while start > 0 {
+        let previous = lines[start - 1];
+        let t = previous.trim_start();
+        let breaks = t.is_empty() || t.starts_with('#') || fence(previous);
+        // A paragraph does not reach into the list above it.
+        if breaks || (!alone && is_list_item(previous)) {
+            break;
+        }
+        start -= 1;
+    }
+    Some((start, end))
+}
+
+/// The lines a `#Heading`, `#Heading#Sub` or `#^id` anchor names, as 1-based file lines, both
+/// ends included. `body` holds the lines from file line `first_line` on.
+pub fn anchor_range(
+    body: &[&str],
+    first_line: usize,
+    headings: &[Heading],
+    blocks: &[(String, usize)],
+    anchor: &str,
+) -> Option<(usize, usize)> {
+    let anchor = anchor.trim().trim_start_matches('#');
+    if let Some(id) = anchor.strip_prefix('^') {
+        let (_, line) = blocks.iter().find(|(b, _)| b.eq_ignore_ascii_case(id))?;
+        let (start, end) = block_bounds(body, line.checked_sub(first_line)?)?;
+        return Some((start + first_line, end + first_line));
+    }
+    let mut from = 0;
+    let mut until = headings.len();
+    let mut found = None;
+    for part in anchor.split('#').filter(|p| !p.trim().is_empty()) {
+        let key = anchor_key(part);
+        let at = (from..until).find(|&i| anchor_key(&headings[i].text) == key)?;
+        from = at + 1;
+        until = (from..until)
+            .find(|&i| headings[i].level <= headings[at].level)
+            .unwrap_or(until);
+        found = Some(at);
+    }
+    let at = found?;
+    let end = headings[at + 1..]
+        .iter()
+        .find(|h| h.level <= headings[at].level)
+        .map(|h| h.line - 1)
+        .unwrap_or(first_line + body.len() - 1);
+    Some((headings[at].line, end))
+}
+
+/// The text of a range of body lines without block ids, at most `limit` characters.
+pub fn text_of(body: &[&str], limit: usize) -> String {
+    let lines: Vec<&str> = body
+        .iter()
+        .map(|l| split_block_id(l).map_or(*l, |(before, _)| before))
+        .collect();
+    lines.join("\n").trim_end().chars().take(limit).collect()
+}
+
 /// Finds every link in the body: `[[Target#Heading|Alias]]`, `![[Embed]]` and `[text](Note.md)`.
 pub fn scan_links(src: &str, body_start: usize) -> Vec<Link> {
     let mut links = Vec::new();
@@ -280,19 +727,25 @@ pub fn scan_links(src: &str, body_start: usize) -> Vec<Link> {
                     let inner = &line[i + 2..i + 2 + close];
                     if !inner.contains('[') && !inner.contains('\n') {
                         let (target_part, alias) = match inner.split_once('|') {
-                            Some((t, a)) => (t, Some(a.trim().to_string())),
+                            // In a table the pipe is written `\|`; the backslash is not the target's.
+                            Some((t, a)) => (
+                                t.strip_suffix('\\').unwrap_or(t),
+                                Some(a.trim().to_string()),
+                            ),
                             None => (inner, None),
                         };
-                        let (target, heading) = match target_part.split_once('#') {
-                            Some((t, h)) => (t, Some(h.trim().to_string())),
+                        let (target, anchor) = match target_part.split_once('#') {
+                            Some((t, a)) => (t, Some(a)),
                             None => (target_part, None),
                         };
+                        let (heading, block) = split_anchor(anchor);
                         if !target.trim().is_empty() {
                             let lead = target.len() - target.trim_start().len();
                             let start = base + i + 2 + lead;
                             links.push(Link {
                                 target: target.trim().to_string(),
                                 heading,
+                                block,
                                 alias,
                                 embed: i > 0 && bytes[i - 1] == b'!',
                                 line: line_no,
@@ -315,9 +768,11 @@ pub fn scan_links(src: &str, body_start: usize) -> Vec<Link> {
                         && !path.contains(' ')
                     {
                         let decoded = path.replace("%20", " ");
+                        let (heading, block) = split_anchor(url.split_once('#').map(|(_, a)| a));
                         links.push(Link {
                             target: decoded[..decoded.len() - 3].to_string(),
-                            heading: url.split_once('#').map(|(_, h)| h.to_string()),
+                            heading,
+                            block,
                             alias: None,
                             embed: false,
                             line: line_no,
@@ -337,25 +792,36 @@ pub fn scan_links(src: &str, body_start: usize) -> Vec<Link> {
 pub fn parse(src: &str) -> Parsed {
     let (fm, body_start) = split_frontmatter(src);
     let fields = fm.map(parse_frontmatter).unwrap_or_default();
+    let typed = fm.map_or_else(|| Some(Vec::new()), read_properties);
+    let broken = typed.is_none();
+    let props = typed.unwrap_or_else(|| fallback_properties(&fields));
     let mut parsed = Parsed {
-        fields,
         body_start,
+        props,
+        broken,
         ..Default::default()
     };
     parsed.links = scan_links(src, body_start);
 
-    let mut tags: Vec<String> = parsed
-        .list("tags")
-        .iter()
-        .chain(parsed.list("tag").iter())
-        .map(|t| clean_tag(t))
-        .collect();
+    let mut written = parsed.items("tags", &[',', ' ']);
+    written.extend(parsed.items("tag", &[',', ' ']));
+    let mut tags: Vec<String> = written.iter().map(|t| clean_tag(t)).collect();
+    tags.extend(
+        scan_tags(src, body_start)
+            .into_iter()
+            .map(|(start, end)| clean_tag(&src[start..end])),
+    );
     let mut headings = Vec::new();
+    let mut blocks = Vec::new();
     for_body_lines(src, body_start, |line_no, _, line, in_fence| {
         if in_fence {
             return;
         }
-        let t = line.trim_start();
+        let id = split_block_id(line);
+        if let Some((_, id)) = id {
+            blocks.push((id.to_string(), line_no));
+        }
+        let t = id.map_or(line, |(before, _)| before).trim_start();
         let level = t.chars().take_while(|c| *c == '#').count();
         if (1..=6).contains(&level) && t[level..].starts_with(' ') {
             headings.push(Heading {
@@ -363,28 +829,6 @@ pub fn parse(src: &str) -> Parsed {
                 text: t[level..].trim().trim_end_matches('#').trim().to_string(),
                 line: line_no,
             });
-            return;
-        }
-        let chars: Vec<char> = line.chars().collect();
-        let mut in_code = false;
-        let mut i = 0;
-        while i < chars.len() {
-            if chars[i] == '`' {
-                in_code = !in_code;
-            } else if chars[i] == '#'
-                && !in_code
-                && (i == 0 || chars[i - 1].is_whitespace() || chars[i - 1] == '(')
-            {
-                let tag: String = chars[i + 1..]
-                    .iter()
-                    .take_while(|c| is_tag_char(**c))
-                    .collect();
-                if !tag.is_empty() && tag.chars().any(|c| !c.is_ascii_digit()) {
-                    tags.push(clean_tag(&tag));
-                    i += tag.chars().count();
-                }
-            }
-            i += 1;
         }
     });
     tags.retain(|t| !t.is_empty());
@@ -392,6 +836,7 @@ pub fn parse(src: &str) -> Parsed {
     tags.dedup();
     parsed.tags = tags;
     parsed.headings = headings;
+    parsed.blocks = blocks;
     parsed
 }
 
@@ -469,9 +914,13 @@ mod tests {
     fn frontmatter_forms() {
         let src = "---\ntype: idea\ntags: [alpha, \"two words\", '#Beta']\naliases:\n  - First Alias\n  - \"Second: one\"\nsource: \"[[Deep Work]]\"\nempty:\n---\nBody #inline and [[Link]]\n";
         let p = parse(src);
-        assert_eq!(p.scalar("type"), Some("idea"));
-        assert_eq!(p.list("aliases"), vec!["First Alias", "Second: one"]);
-        assert_eq!(p.scalar("source"), Some("[[Deep Work]]"));
+        assert_eq!(p.note_type().as_deref(), Some("idea"));
+        assert_eq!(p.aliases(), vec!["First Alias", "Second: one"]);
+        assert!(
+            p.props
+                .iter()
+                .any(|p| p.value == PropValue::Text("[[Deep Work]]".into()))
+        );
         assert_eq!(p.tags, vec!["alpha", "beta", "inline", "two-words"]);
         assert_eq!(p.links.len(), 1);
         assert_eq!(p.links[0].line, 10);
@@ -550,5 +999,138 @@ mod tests {
             ),
             "A bold link line next"
         );
+    }
+
+    const TYPED: &str = include_str!("../../scripts/sample-vault/Typed properties.md");
+    const BROKEN: &str = include_str!("../../scripts/sample-vault/Broken frontmatter.md");
+    const TOUR: &str = include_str!("../../scripts/sample-vault/Markdown tour.md");
+
+    #[test]
+    fn props_every_type_is_read_from_the_fixture() {
+        let p = parse(TYPED);
+        assert!(!p.broken);
+        let got: Vec<(&str, &PropValue, bool)> = p
+            .props
+            .iter()
+            .map(|p| (p.key.as_str(), &p.value, p.editable))
+            .collect();
+        let text = |s: &str| PropValue::Text(s.into());
+        let list = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let expected = [
+            ("type", text("note"), true),
+            ("status", text("draft"), true),
+            ("summary", text("A text with: a colon"), true),
+            (
+                "authors",
+                PropValue::List(list(&["A. Example", "B. Sample"])),
+                true,
+            ),
+            ("count", PropValue::Number(42.0), true),
+            ("ratio", PropValue::Number(0.75), true),
+            ("done", PropValue::Checkbox(false), true),
+            ("due", PropValue::Date("2026-10-05".into()), true),
+            (
+                "reviewed",
+                PropValue::DateTime("2026-10-05T18:30".into()),
+                true,
+            ),
+            ("source", text("[[Effort]]"), true),
+            (
+                "aliases",
+                PropValue::List(list(&["Property tour", "Typed"])),
+                true,
+            ),
+            (
+                "tags",
+                PropValue::Tags(list(&["reference", "learning/memory"])),
+                true,
+            ),
+            ("nested", text("  unit: days\n  values: [1, 2, 4]"), false),
+            ("empty", text(""), true),
+        ];
+        assert_eq!(got.len(), expected.len(), "{got:?}");
+        for (got, want) in got.iter().zip(&expected) {
+            assert_eq!(*got, (want.0, &want.1, want.2));
+        }
+        assert_eq!(p.aliases(), ["Property tour", "Typed"]);
+        assert_eq!(p.tags, ["learning/memory", "reference"]);
+    }
+
+    #[test]
+    fn props_broken_frontmatter_keeps_type_tags_and_aliases() {
+        let p = parse(BROKEN);
+        assert!(p.broken);
+        assert_eq!(p.note_type().as_deref(), Some("note"));
+        assert_eq!(p.tags, ["reference"]);
+        assert!(p.props.iter().all(|p| p.key != "title"));
+        // A key written twice is not valid YAML either.
+        assert!(parse("---\na: 1\na: 2\n---\n").broken);
+        // A list is not a set of properties; an empty block is none.
+        assert!(parse("---\n- a\n---\n").broken);
+        let empty = parse("---\n---\nx");
+        assert!(!empty.broken && empty.props.is_empty());
+    }
+
+    #[test]
+    fn props_values_an_input_cannot_hold_are_not_editable() {
+        let p = parse(
+            "---\nlong: |\n  one\n  two\nbig: 12345678901234567890\nobjects:\n  - a: 1\nlink: [[A]]\nyear: \"2026\"\nday: 2026-13-40\n---\n",
+        );
+        let editable: Vec<&str> = p
+            .props
+            .iter()
+            .filter(|p| p.editable)
+            .map(|p| p.key.as_str())
+            .collect();
+        assert_eq!(editable, ["year", "day"], "{:?}", p.props);
+        assert!(p.props.iter().all(|p| p.value.kind() == PropType::Text));
+    }
+
+    #[test]
+    fn anchor_links_carry_heading_block_and_an_escaped_pipe() {
+        let p = parse(TOUR);
+        let find = |alias: Option<&str>, block: bool| {
+            p.links
+                .iter()
+                .find(|l| l.alias.as_deref() == alias && l.block.is_some() == block)
+                .unwrap()
+        };
+        let table = find(Some("a link"), false);
+        assert_eq!(table.target, "Spaced repetition");
+        assert_eq!(&TOUR[table.span.0..table.span.1], "Spaced repetition");
+        assert!(p.links.iter().all(|l| !l.target.ends_with('\\')));
+        assert_eq!(find(None, true).block.as_deref(), Some("interval-rule"));
+        assert!(
+            p.links
+                .iter()
+                .any(|l| l.heading.as_deref() == Some("Why it works#Effort"))
+        );
+        let renamed = rewrite_links("| [[A\\|b]] |\n", |_| Some("C".into())).unwrap();
+        assert_eq!(renamed, "| [[C\\|b]] |\n");
+        let md = scan_links("[x](N.md#^id)", 0);
+        assert_eq!(
+            (md[0].block.as_deref(), md[0].heading.as_deref()),
+            (Some("id"), None)
+        );
+    }
+
+    #[test]
+    fn anchor_block_ids_are_read_at_line_ends_only() {
+        let p = parse("a ^one\n`b ^two`\nx^2\n^[inline note]\n```\n^no\n```\n^three\n## H ^four\n");
+        let ids: Vec<(&str, usize)> = p.blocks.iter().map(|(i, l)| (i.as_str(), *l)).collect();
+        assert_eq!(ids, [("one", 1), ("three", 8), ("four", 9)]);
+        assert_eq!(p.headings[0].text, "H");
+    }
+
+    #[test]
+    fn tags_are_renamed_in_text_but_not_in_code_or_link_anchors() {
+        let src = "---\ntags: [a]\n---\n## Head #a\n#a #a/B (#A) #ab `#a` [x](#a)\n```\n#a\n```\n";
+        assert_eq!(
+            rewrite_body_tags(src, "a", "c").unwrap(),
+            "---\ntags: [a]\n---\n## Head #c\n#c #c/B (#c) #ab `#a` [x](#a)\n```\n#a\n```\n"
+        );
+        assert_eq!(rewrite_body_tags("#ab only", "a", "c"), None);
+        assert_eq!(renamed_tag("#A/b/C", "a/b", "x").as_deref(), Some("x/C"));
+        assert_eq!(renamed_tag("ab", "a", "x"), None);
     }
 }

@@ -1,6 +1,7 @@
 use crate::changes::ChangeCtx;
 use crate::engine::{Engine, Listing};
 use crate::error::Result;
+use crate::index::Section;
 use crate::notes::{NoteDoc, RenameReport};
 use tauri::State;
 
@@ -12,6 +13,17 @@ pub fn notes_list(engine: State<'_, Engine>) -> Result<Listing> {
 #[tauri::command]
 pub fn note_read(engine: State<'_, Engine>, path: String) -> Result<NoteDoc> {
     engine.note_read(&path)
+}
+
+/// `limit` is the most characters of text to return.
+#[tauri::command]
+pub fn note_section(
+    engine: State<'_, Engine>,
+    path: String,
+    anchor: Option<String>,
+    limit: usize,
+) -> Result<Section> {
+    engine.note_section(&path, anchor.as_deref(), limit)
 }
 
 #[tauri::command]
