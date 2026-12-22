@@ -720,3 +720,15 @@ button.mark-label[aria-pressed="true"] {
 .list-row .link:focus-visible {
   outline-offset: -2px;
 }
+
+/* The box around a compact Markdown input. */
+.input-box {
+  padding: var(--sp-3);
+  border-radius: var(--radius-s);
+  background: var(--well);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.input-box:hover {
+  border-color: var(--line-strong);
+}
