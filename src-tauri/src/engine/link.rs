@@ -105,7 +105,7 @@ impl Engine {
         let earlier = self.request_get(id)?;
         if earlier.state == State::NeedsReview {
             return Err(AppError::invalid(
-                "Changing an open review through the connection is not available yet.",
+                "This request waits for its review. Open the review in Engram to change or save it.",
             ));
         }
         let extended = self.request_update(id, |r| {
@@ -149,12 +149,12 @@ impl Engine {
         })
     }
 
-    /// The seam for `read` of a saved review. Saved reviews come with adding a source; until the
-    /// engine has `review_get`, this says so.
-    pub fn saved_review(&self, _id: &str) -> Result<Value> {
-        Err(AppError::new(
-            "unavailable",
-            "Reading a saved review is not available yet.",
-        ))
+    /// A saved review in full, for `read`. A review has the id of its request.
+    pub fn review_for_link(&self, id: &str) -> Result<Value> {
+        let id: i64 = id
+            .parse()
+            .map_err(|_| AppError::invalid("That is not the id of a review."))?;
+        serde_json::to_value(self.review_get(id)?)
+            .map_err(|e| AppError::new("internal", e.to_string()))
     }
 }

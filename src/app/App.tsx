@@ -43,6 +43,9 @@ export function App() {
           if (e.what === "note" && e.path) s.open(e.path);
           else if (e.what === "history") s.go("history");
           else if (e.what === "settings") s.set({ settingsOpen: true });
+          else if (e.what === "request") s.go("assistant");
+          else if (e.what === "review" && e.path && Number.isFinite(Number(e.path)))
+            s.openReview(Number(e.path));
         }),
       ),
     ];

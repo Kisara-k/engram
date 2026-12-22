@@ -201,8 +201,9 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
     for what in ["graph", "health", "requests", "history", "settings"] {
         ok(&client, "read", json!({ "what": what })).await;
     }
+    // No request 1 has a review here; a real one is read through the same call.
     let review = refused(&client, "read", json!({ "what": "review", "id": "1" })).await;
-    assert_eq!(review["kind"], "unavailable");
+    assert_eq!(review["kind"], "not_found");
 
     let file = f.shared.path().join("source.txt");
     fs::write(&file, "text").unwrap();

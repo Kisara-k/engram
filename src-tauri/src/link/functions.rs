@@ -598,7 +598,7 @@ impl Functions {
                     .request_get(request_number(needed(id, "id")?)?)?;
                 request_item(&view)
             }
-            "review" => self.engine.saved_review(needed(id, "id")?),
+            "review" => self.engine.review_for_link(needed(id, "id")?),
             "history" => self.history_list(id, args.limit, cursor),
             "versions" => {
                 let path = self.note(needed(id, "id")?)?;
