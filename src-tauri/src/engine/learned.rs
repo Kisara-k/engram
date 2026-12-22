@@ -306,7 +306,12 @@ mod tests {
         assert!(home.learned.is_empty());
         let waiting = &home.waiting[0];
         assert_eq!(
-            (waiting.what, waiting.review, waiting.title.as_str(), waiting.ideas),
+            (
+                waiting.what,
+                waiting.review,
+                waiting.title.as_str(),
+                waiting.ideas
+            ),
             (
                 WaitingFor::Review,
                 Some(review.id),
