@@ -18,7 +18,10 @@ import "./graph.css";
 interface SimNode extends SimulationNodeDatum, GraphNode {
   r: number;
 }
-type SimLink = SimulationLinkDatum<SimNode> & { source: SimNode; target: SimNode };
+type SimLink = SimulationLinkDatum<SimNode> & { source: SimNode; target: SimNode; weight: number };
+
+/** A stronger connection is a heavier line; a plain link is the lightest. */
+const WEIGHT = { weak: 1, medium: 2, strong: 3 };
 
 /** The canvas draws with the same tokens as the style sheets. */
 function palette(el: Element): Record<string, string> {
@@ -29,6 +32,7 @@ function palette(el: Element): Record<string, string> {
     source: read("--kind-source"),
     "source-text": read("--kind-source"),
     concept: read("--kind-concept"),
+    question: read("--kind-question"),
     journal: read("--kind-journal"),
     note: read("--kind-note"),
     missing: read("--kind-missing"),
@@ -49,6 +53,8 @@ export function GraphCanvas(props: {
   /** Lowercased text; nodes whose name does not contain it are dimmed. */
   dim?: string;
   compact?: boolean;
+  /** The colour of a node's group; its kind's colour otherwise. */
+  colour?: (node: GraphNode) => string | undefined;
   onOpen: (node: GraphNode) => void;
   onHover?: (node: GraphNode | null) => void;
 }) {
@@ -80,7 +86,11 @@ export function GraphCanvas(props: {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const links: SimLink[] = props.graph.edges
       .filter(([a, b]) => byId.has(a) && byId.has(b))
-      .map(([a, b]) => ({ source: byId.get(a)!, target: byId.get(b)! }));
+      .map(([a, b, strength]) => ({
+        source: byId.get(a)!,
+        target: byId.get(b)!,
+        weight: strength ? WEIGHT[strength] : 0,
+      }));
     const near = new Map<string, Set<string>>();
     for (const l of links) {
       (near.get(l.source.id) ?? near.set(l.source.id, new Set()).get(l.source.id)!).add(l.target.id);
@@ -145,11 +155,15 @@ export function GraphCanvas(props: {
       const faded = (n: SimNode) =>
         active ? n.id !== active && !around?.has(n.id) : !!dim && !n.name.toLowerCase().includes(dim);
 
-      ctx.lineWidth = 1 / view.k;
       for (const l of links) {
+        ctx.lineWidth = Math.max(1, l.weight * 1.4) / view.k;
         const lit = active && (l.source.id === active || l.target.id === active);
         ctx.strokeStyle = lit ? colors.accent : colors.edge;
-        ctx.globalAlpha = lit ? 0.75 : active || (dim && (faded(l.source) || faded(l.target))) ? 0.04 : 0.13;
+        ctx.globalAlpha = lit
+          ? 0.75
+          : active || (dim && (faded(l.source) || faded(l.target)))
+            ? 0.04
+            : 0.13 + l.weight * 0.09;
         ctx.beginPath();
         ctx.moveTo(l.source.x!, l.source.y!);
         ctx.lineTo(l.target.x!, l.target.y!);
@@ -166,7 +180,7 @@ export function GraphCanvas(props: {
           ctx.stroke();
           ctx.setLineDash([]);
         } else {
-          ctx.fillStyle = colors[n.kind] ?? colors.note;
+          ctx.fillStyle = live.current.colour?.(n) ?? colors[n.kind] ?? colors.note;
           ctx.fill();
         }
         if (n.id === focus || n.id === active) {
@@ -335,7 +349,7 @@ export function GraphCanvas(props: {
     };
   }, [props.graph, props.compact]);
 
-  useEffect(() => redraw.current(), [props.dim, props.focus]);
+  useEffect(() => redraw.current(), [props.dim, props.focus, props.colour]);
 
   const count = props.graph.nodes.length;
   return (

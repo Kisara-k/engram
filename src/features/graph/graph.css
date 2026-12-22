@@ -19,13 +19,39 @@
 }
 .graph-controls {
   position: absolute;
-  top: 12px;
+  top: 56px;
   left: 12px;
-  width: 250px;
+  width: 270px;
+  max-height: calc(100% - 68px);
+  overflow-y: auto;
   padding: var(--sp-4);
   display: grid;
   gap: var(--sp-3);
   border-radius: var(--radius-s);
+}
+.graph-controls[hidden] {
+  display: none;
+}
+.graph-toggle {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+.group-list {
+  display: grid;
+  gap: var(--sp-2);
+}
+.group-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.group-item input[type="color"] {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .graph-info {
   position: absolute;
