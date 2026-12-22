@@ -20,7 +20,7 @@ export interface Listing {
   folders: string[];
   tags: { tag: string; count: number }[];
   /** Canvases. Always sent by the core. */
-  files?: ItemMeta[];
+  files: ItemMeta[];
 }
 export interface NoteDoc {
   meta: NoteMeta;

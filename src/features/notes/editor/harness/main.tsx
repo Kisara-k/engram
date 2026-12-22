@@ -107,6 +107,7 @@ function Harness() {
 
 useStore.setState({
   listing: {
+    files: [],
     notes,
     folders: [],
     tags: ["reference/markdown", "learning/memory", "a/b"].map((tag) => ({ tag, count: 1 })),
