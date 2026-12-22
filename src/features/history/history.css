@@ -69,3 +69,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A single change lines up with the groups, which have a chevron before their words. */
+:not(.history-changes) > .history-row > .history-what {
+  padding-left: calc(14px + var(--sp-2));
+}

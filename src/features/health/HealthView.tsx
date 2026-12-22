@@ -110,7 +110,7 @@ export function HealthView() {
               </div>
               <div className="tile">
                 <strong>{health.stats.tags.toLocaleString()}</strong>
-                <span>tags</span>
+                <span>topics</span>
               </div>
             </div>
 
@@ -176,9 +176,9 @@ export function HealthView() {
               <NoteRows notes={health.empty} />
             </Group>
             <Group
-              title="Notes without tags"
+              title="Notes without topics"
               count={health.untagged.length}
-              hint="Tags are optional. They group notes into topics."
+              hint="Topics are optional. Write a #tag in a note to put it in one."
             >
               <NoteRows notes={health.untagged} />
             </Group>

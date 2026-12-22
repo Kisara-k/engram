@@ -240,6 +240,29 @@
   .rail-label {
     display: none;
   }
+  /* The names show beside the icons on hover and focus, so nothing may clip them. */
+  .rail.glass {
+    position: relative;
+    z-index: 20;
+    overflow: visible;
+  }
+  .rail button {
+    position: relative;
+  }
+  .rail button:is(:hover, :focus-visible) .rail-label {
+    display: block;
+    position: absolute;
+    left: calc(100% + var(--sp-4));
+    top: 50%;
+    translate: 0 -50%;
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xs);
+    background: var(--shell);
+    color: var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+  }
   .rail .rail-row,
   .rail .rail-add {
     justify-content: center;

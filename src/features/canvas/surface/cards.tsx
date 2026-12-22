@@ -164,8 +164,18 @@ function FileCard({ data, selected }: NodeProps<CardNode>) {
   const card = data.card;
   const file = card.file!;
   const image = IMAGE.test(file) ? env.imageUrl(file) : null;
+  // The address of a picture that could not be loaded.
+  const [gone, setGone] = useState<string | null>(null);
   let body: ReactNode;
-  if (image) body = <img src={image} alt={baseName(file)} draggable={false} />;
+  if (image && gone !== image)
+    body = <img src={image} alt={baseName(file)} draggable={false} onError={() => setGone(image)} />;
+  else if (image)
+    body = (
+      <div className="canvas-title faint">
+        <ImageIcon aria-hidden />
+        <span>This picture is gone: {file}</span>
+      </div>
+    );
   else if (/\.md$/i.test(file)) body = <NoteBody card={card} selected={!!selected} />;
   else
     body = (
