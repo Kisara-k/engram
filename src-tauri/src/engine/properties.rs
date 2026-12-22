@@ -1,20 +1,164 @@
-//! Property changes. The body is M2's.
+//! Property changes.
 
-use super::{Engine, not_built};
+use super::Engine;
 use crate::changes::ChangeCtx;
 use crate::error::Result;
 use crate::markdown::PropValue;
 use crate::notes::NoteDoc;
+use crate::props;
+use crate::vault::stem_of;
 
 impl Engine {
-    /// Sets one top-level frontmatter key of the current file; `None` removes it.
+    /// Sets one top-level frontmatter key of the current file; `None` removes it. One history entry
+    /// of its own, which the editor's next save does not extend.
     pub fn property_set(
         &self,
-        _ctx: &ChangeCtx,
-        _path: &str,
-        _key: &str,
-        _value: Option<PropValue>,
+        ctx: &ChangeCtx,
+        path: &str,
+        key: &str,
+        value: Option<PropValue>,
     ) -> Result<NoteDoc> {
-        Err(not_built())
+        let note = stem_of(path);
+        let text = match value {
+            Some(_) => format!("Changed {key} in {note}"),
+            None => format!("Removed {key} from {note}"),
+        };
+        self.grouped(ctx, &text, |ctx| {
+            self.write(|ws| {
+                let doc = ws.read(path)?;
+                let content = props::set(&doc.content, key, value)?;
+                if content == doc.content {
+                    return Ok(doc);
+                }
+                ws.save(ctx, &doc.meta.path, &content, Some(&doc.hash))
+            })
+        })
+    }
+}
+
+/// An engine on a temporary vault with a real journal.
+#[cfg(test)]
+pub(super) mod testing {
+    use crate::changes::{ChangeCtx, JournalLog};
+    use crate::engine::{Engine, EventSink, HistoryQuery};
+    use serde_json::Value;
+    use std::fs;
+    use std::sync::Arc;
+
+    struct Silent;
+
+    impl EventSink for Silent {
+        fn emit(&self, _name: &str, _payload: Value) {}
+    }
+
+    pub struct Fixture {
+        pub engine: Engine,
+        vault: tempfile::TempDir,
+        _config: tempfile::TempDir,
+    }
+
+    impl Fixture {
+        pub async fn new(notes: &[(&str, &str)]) -> Fixture {
+            let vault = tempfile::tempdir().unwrap();
+            let config = tempfile::tempdir().unwrap();
+            for (path, content) in notes {
+                let path = vault.path().join(path);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, content).unwrap();
+            }
+            let engine = Engine::new(
+                config.path().to_path_buf(),
+                "engram-property-test",
+                Arc::new(Silent),
+                Arc::new(JournalLog::new(config.path().to_path_buf())),
+            );
+            engine
+                .vault_open(&ctx(), vault.path().to_str().unwrap())
+                .await
+                .unwrap();
+            Fixture {
+                engine,
+                vault,
+                _config: config,
+            }
+        }
+
+        pub fn read(&self, path: &str) -> String {
+            fs::read_to_string(self.vault.path().join(path)).unwrap()
+        }
+
+        /// The texts of the history's requests and how many changes each holds, newest first.
+        pub fn requests(&self) -> Vec<(i64, String, usize)> {
+            self.engine
+                .history_requests(100)
+                .unwrap()
+                .into_iter()
+                .filter(|r| r.id.0 > 0)
+                .map(|r| (r.id.0, r.text, r.changes))
+                .collect()
+        }
+
+        pub fn changes(&self) -> usize {
+            let all = self.engine.history_changes(&HistoryQuery::default());
+            all.unwrap().into_iter().filter(|r| r.id.0 > 0).count()
+        }
+    }
+
+    pub fn ctx() -> ChangeCtx {
+        ChangeCtx::user("Edit")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::{Fixture, ctx};
+    use crate::markdown::PropValue;
+
+    const TYPED: &str = include_str!("../../../scripts/sample-vault/Typed properties.md");
+
+    #[tokio::test]
+    async fn props_each_change_is_one_history_entry_that_undoes_alone() {
+        let f = Fixture::new(&[("T.md", TYPED)]).await;
+        let e = &f.engine;
+        let done = e
+            .property_set(
+                &ctx(),
+                "T.md",
+                "status",
+                Some(PropValue::Text("done".into())),
+            )
+            .unwrap();
+        assert_eq!(done.content, f.read("T.md"));
+        assert_eq!(done.content, TYPED.replace("status: draft", "status: done"));
+        e.property_set(&ctx(), "T.md", "count", None).unwrap();
+        // The editor's next save does not join either entry.
+        let saved = f.read("T.md") + "more\n";
+        e.note_save(&ctx(), "T.md", &saved, None).unwrap();
+        assert_eq!(f.changes(), 3);
+        let requests = f.requests();
+        let texts: Vec<&str> = requests.iter().map(|r| r.1.as_str()).collect();
+        assert_eq!(texts, ["Removed count from T", "Changed status in T"]);
+
+        let outcome = e.history_undo_request(&ctx(), requests[1].0).unwrap();
+        assert!(outcome.conflicts.is_empty());
+        assert_eq!(
+            f.read("T.md"),
+            saved.replace("status: done", "status: draft")
+        );
+    }
+
+    #[tokio::test]
+    async fn props_a_refused_or_empty_change_records_nothing() {
+        let f = Fixture::new(&[("T.md", TYPED), ("B.md", "---\na: \"\n---\n")]).await;
+        let e = &f.engine;
+        let value = || Some(PropValue::Text("x".into()));
+        for (path, key) in [("T.md", "nested"), ("B.md", "a")] {
+            let err = e.property_set(&ctx(), path, key, value()).unwrap_err();
+            assert_eq!(err.kind, "invalid");
+        }
+        let draft = Some(PropValue::Text("draft".into()));
+        e.property_set(&ctx(), "T.md", "status", draft).unwrap();
+        assert_eq!(f.read("T.md"), TYPED);
+        assert_eq!(f.changes(), 0);
     }
 }

@@ -9,6 +9,7 @@ mod index;
 mod link;
 mod markdown;
 mod notes;
+mod props;
 mod requests;
 mod settings;
 mod vault;
