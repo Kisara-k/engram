@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { api, errorMessage, type AppInfo, type Listing } from "./api";
 
-export type View = "notes" | "graph" | "ingest" | "ask" | "health";
+export type View = "notes" | "graph" | "ingest" | "ask" | "health" | "history";
 export interface Toast {
   id: number;
   text: string;

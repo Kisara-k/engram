@@ -5,6 +5,7 @@ import { useStore } from "../core/store";
 import { AskView } from "../features/ask/AskView";
 import { GraphView } from "../features/graph/GraphView";
 import { HealthView } from "../features/health/HealthView";
+import { HistoryView } from "../features/history/HistoryView";
 import { IngestView } from "../features/ingest/IngestView";
 import { NotesView } from "../features/notes/NotesView";
 import { NewNoteDialog } from "../features/notes/Sidebar";
@@ -78,6 +79,7 @@ export function App() {
           {view === "ingest" && <IngestView />}
           {view === "ask" && <AskView />}
           {view === "health" && <HealthView />}
+          {view === "history" && <HistoryView />}
         </>
       )}
       {hasVault && paletteOpen && <Palette />}

@@ -5,6 +5,7 @@ import {
   BrainCircuit,
   Copy,
   HeartPulse,
+  History,
   MessagesSquare,
   Minus,
   Network,
@@ -23,6 +24,7 @@ const VIEWS: { id: View; label: string; icon: ReactNode }[] = [
   { id: "ingest", label: "Ingest", icon: <BookOpenText aria-hidden /> },
   { id: "ask", label: "Ask", icon: <MessagesSquare aria-hidden /> },
   { id: "health", label: "Health", icon: <HeartPulse aria-hidden /> },
+  { id: "history", label: "History", icon: <History aria-hidden /> },
 ];
 
 export function TopBar() {

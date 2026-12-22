@@ -1,0 +1,271 @@
+// Recent activity, newest first: a request (one action that changed several things) is one row that
+// opens to its changes, every other change is a row of its own. Each can be undone, and redone.
+import { ChevronRight, History, Redo2, Trash2, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  api,
+  type ChangeRow,
+  events,
+  type RequestRow,
+  subscribe,
+  type UndoConflict,
+  type UndoOutcome,
+} from "../../core/api";
+import { useStore } from "../../core/store";
+import { ConfirmDialog, Empty } from "../../design/ui";
+import { settle, takeBack } from "./actions";
+import { ConflictDialog } from "./ConflictDialog";
+import { subject, when, WHO } from "./text";
+
+const PAGE = 100;
+
+type Item = { at: string } & ({ request: RequestRow } | { row: ChangeRow });
+
+export function HistoryView() {
+  const vaultRoot = useStore((s) => s.info?.vault?.root);
+  const notes = useStore((s) => s.listing.notes);
+  const [limit, setLimit] = useState(PAGE);
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [open, setOpen] = useState<Record<number, ChangeRow[]>>({});
+  const [conflicts, setConflicts] = useState<UndoConflict[]>([]);
+  const [erasing, setErasing] = useState<ChangeRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const openIds = useRef<number[]>([]);
+  openIds.current = Object.keys(open).map(Number);
+
+  const load = useCallback(async () => {
+    try {
+      const [requests, rows] = await Promise.all([api.historyRequests(limit), api.historyChanges({ limit })]);
+      const expanded = await Promise.all(
+        openIds.current.map(async (id) => [id, await api.historyChanges({ request: id })] as const),
+      );
+      // Beyond the oldest loose row read, rows are missing; older requests wait for the next page.
+      const floor = rows.length === limit ? rows[rows.length - 1].at : "";
+      const all: Item[] = [
+        ...requests.filter((r) => r.at >= floor).map((request) => ({ at: request.at, request })),
+        ...rows.filter((r) => r.request === null).map((row) => ({ at: row.at, row })),
+      ];
+      setItems(all.sort((a, b) => b.at.localeCompare(a.at)));
+      setMore(rows.length === limit || requests.length === limit);
+      setOpen(Object.fromEntries(expanded));
+    } catch (e) {
+      useStore.getState().fail(e);
+      setItems([]);
+    }
+  }, [limit]);
+
+  useEffect(() => {
+    void load();
+    return subscribe(events.historyChanged(() => void load()));
+  }, [load, vaultRoot]);
+
+  const run = async (work: () => Promise<UndoOutcome>, rows: ChangeRow[]) => {
+    setBusy(true);
+    const outcome = await takeBack(work, rows);
+    setBusy(false);
+    if (!outcome) return;
+    if (outcome.conflicts.length > 0) setConflicts(outcome.conflicts);
+    else useStore.getState().toast("Done.", "ok");
+    await load();
+  };
+
+  const toggle = async (id: number) => {
+    if (open[id]) {
+      setOpen(({ [id]: _closed, ...rest }) => rest);
+      return;
+    }
+    try {
+      const rows = await api.historyChanges({ request: id });
+      setOpen((old) => ({ ...old, [id]: rows }));
+    } catch (e) {
+      useStore.getState().fail(e);
+    }
+  };
+
+  const undoRequest = async (request: RequestRow) => {
+    const rows = await api.historyChanges({ request: request.id });
+    const left = rows.filter((r) => r.undone_by === null);
+    // Erased changes cannot be undone; the others still can.
+    const work = left.some((r) => r.erased)
+      ? () => api.historyUndoSome(left.filter((r) => !r.erased).map((r) => r.id))
+      : () => api.historyUndoRequest(request.id);
+    await run(work, left);
+  };
+
+  /** Undoes the undo. */
+  const redo = async (rows: ChangeRow[]) => {
+    const ids = rows.flatMap((r) => r.undone_by ?? []);
+    const undos = await api.historyChanges({});
+    await run(
+      () => api.historyUndoSome(ids),
+      undos.filter((r) => ids.includes(r.id)),
+    );
+  };
+
+  const guard = (work: Promise<unknown>) => void work.catch(useStore.getState().fail);
+
+  const keep = async (choice: "current" | "wanted") => {
+    try {
+      await api.historyResolve(conflicts[0], choice);
+      await settle();
+      setConflicts((all) => all.slice(1));
+      await load();
+    } catch (e) {
+      setConflicts([]);
+      useStore.getState().fail(e);
+    }
+  };
+
+  const erase = async (row: ChangeRow) => {
+    try {
+      await api.historyErase(row.id, true);
+      useStore.getState().toast("Erased from the history.", "ok");
+      await load();
+    } catch (e) {
+      useStore.getState().fail(e);
+    }
+  };
+
+  const changeRow = (row: ChangeRow) => {
+    const undone = row.undone_by !== null;
+    const path = row.target.id;
+    const openable = row.target.kind === "note" && notes.some((n) => n.path === path);
+    return (
+      <div key={row.id} className={`list-row history-row ${undone ? "undone" : ""}`}>
+        <span className="grow history-what">
+          <span className="history-title">
+            {row.label}:{" "}
+            {openable ? (
+              <button type="button" className="link" onClick={() => useStore.getState().open(path)}>
+                {subject(row)}
+              </button>
+            ) : (
+              <b>{subject(row)}</b>
+            )}
+          </span>
+          <span className="count">
+            {WHO[row.origin]}, {when(row.at)}
+            {undone && ", undone"}
+            {row.erased && ", erased"}
+          </span>
+        </span>
+        {!row.erased && (
+          <>
+            <button
+              type="button"
+              className="quiet-button small"
+              disabled={busy}
+              onClick={() => guard(undone ? redo([row]) : run(() => api.historyUndoChange(row.id), [row]))}
+            >
+              {undone ? <Redo2 aria-hidden /> : <Undo2 aria-hidden />} {undone ? "Redo" : "Undo"}
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={`Erase for good: ${subject(row)}`}
+              title="Erase for good"
+              disabled={busy}
+              onClick={() => setErasing(row)}
+            >
+              <Trash2 aria-hidden />
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const requestRow = (request: RequestRow) => {
+    const rows = open[request.id];
+    const undone = request.undone === request.changes;
+    return (
+      <div key={`r${request.id}`}>
+        <div className={`list-row history-row ${undone ? "undone" : ""}`}>
+          <button
+            type="button"
+            className="history-toggle grow"
+            aria-expanded={Boolean(rows)}
+            onClick={() => void toggle(request.id)}
+          >
+            <ChevronRight className="chevron" aria-hidden />
+            <span className="history-what">
+              <span className="history-title">{request.text}</span>
+              <span className="count">
+                {WHO[request.origin]}, {when(request.at)}, {request.changes}{" "}
+                {request.changes === 1 ? "change" : "changes"}
+                {undone ? ", undone" : request.undone > 0 && ", partly undone"}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="quiet-button small"
+            disabled={busy}
+            onClick={() =>
+              guard(undone ? api.historyChanges({ request: request.id }).then(redo) : undoRequest(request))
+            }
+          >
+            {undone ? <Redo2 aria-hidden /> : <Undo2 aria-hidden />} {undone ? "Redo" : "Undo"}
+          </button>
+        </div>
+        {rows && <div className="history-changes">{rows.map(changeRow)}</div>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="main single">
+      <section className="panel glass" aria-label="History">
+        <div className="page">
+          <div className="page-inner">
+            <div className="page-head">
+              <h2>History</h2>
+              <p>What changed in this vault and in the settings. Undo keeps what you wrote afterwards.</p>
+            </div>
+            {items?.length === 0 ? (
+              <div className="card">
+                <Empty icon={<History aria-hidden />} title="Nothing recorded yet">
+                  <p>Changes appear here as you make them.</p>
+                </Empty>
+              </div>
+            ) : (
+              items && (
+                <div className="card">
+                  <div>
+                    {items.map((item) =>
+                      "request" in item ? requestRow(item.request) : changeRow(item.row),
+                    )}
+                  </div>
+                  {more && (
+                    <button type="button" className="quiet-button" onClick={() => setLimit(limit + PAGE)}>
+                      Show older
+                    </button>
+                  )}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      </section>
+      {conflicts.length > 0 && (
+        <ConflictDialog
+          conflict={conflicts[0]}
+          onKeep={(choice) => void keep(choice)}
+          onClose={() => setConflicts([])}
+        />
+      )}
+      {erasing && (
+        <ConfirmDialog
+          title="Erase this change for good?"
+          action="Erase for good"
+          onConfirm={() => erase(erasing)}
+          onClose={() => setErasing(null)}
+        >
+          The recorded text of "{subject(erasing)}" is removed from the history, with copies of it in other
+          entries. This cannot be undone. The note or setting itself stays as it is.
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}

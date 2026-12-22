@@ -5,6 +5,7 @@ import {
   Check,
   Eye,
   FolderOpen,
+  History,
   LoaderCircle,
   PencilLine,
   Trash2,
@@ -16,6 +17,7 @@ import { KIND_LABEL, useStore } from "../../core/store";
 import { appendUnderHeading, parseFrontmatter, relativeTime } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
 import { ConfirmDialog, Empty, KindDot } from "../../design/ui";
+import { EarlierVersions } from "../history/EarlierVersions";
 import { Editor } from "./Editor";
 
 type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
@@ -36,6 +38,8 @@ export function NoteView(props: { missing: Set<string> }) {
   const [problem, setProblem] = useState("");
   const [title, setTitle] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [versionsOf, setVersionsOf] = useState<string | null>(null);
+  const closeVersions = useCallback(() => setVersionsOf(null), []);
 
   // What the save routine needs, readable without re-creating it on every keystroke.
   const live = useRef({ path: null as string | null, text: "", hash: null as string | null, dirty: false });
@@ -75,7 +79,8 @@ export function NoteView(props: { missing: Set<string> }) {
       setDoc(loaded);
       setText(loaded.content);
       setTitle(loaded.meta.name);
-      setDocKey(`${path}#${loaded.hash}`);
+      // The ticket rebuilds the editor even when the text is the one it was first opened with.
+      setDocKey(`${path}#${ticket}`);
       setState("saved");
       if (!keepMode) setMode(parseFrontmatter(loaded.content).body.trim() === "" ? "edit" : "read");
     } catch (e) {
@@ -118,6 +123,8 @@ export function NoteView(props: { missing: Set<string> }) {
     const path = live.current.path;
     if (!path || external.revision === 0) return;
     if (!external.full && !external.paths.includes(path)) return;
+    // Removed or renamed: the choice of the open note follows, there is nothing to reload.
+    if (!useStore.getState().listing.notes.some((n) => n.path === path)) return;
     if (live.current.dirty) {
       setState("conflict");
       setProblem("This note was changed outside Engram while you were editing it.");
@@ -281,6 +288,15 @@ export function NoteView(props: { missing: Set<string> }) {
         <button
           type="button"
           className="icon-button"
+          aria-label="Earlier versions"
+          title="Earlier versions"
+          onClick={() => void save().then(() => setVersionsOf(doc.meta.path))}
+        >
+          <History aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
           aria-label="Show in Explorer"
           title="Show in Explorer"
           onClick={() =>
@@ -385,6 +401,9 @@ export function NoteView(props: { missing: Set<string> }) {
           </div>
         )}
       </div>
+      {versionsOf === doc.meta.path && (
+        <EarlierVersions path={versionsOf} current={text} onClose={closeVersions} />
+      )}
       {confirmDelete && (
         <ConfirmDialog
           title="Delete this note?"

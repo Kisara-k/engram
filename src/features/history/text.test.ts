@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import type { ChangeRow } from "../../core/api";
+import { followMoves, subject } from "./text";
+
+const row = (id: number, kind: string, target: string, from: string | null): ChangeRow => ({
+  id,
+  request: null,
+  at: "2026-12-22T10:00:00.000Z",
+  origin: "user",
+  target: { kind, id: target },
+  label: "Edit",
+  created: false,
+  deleted: false,
+  moved_from: from,
+  undoes: null,
+  undone_by: null,
+  depends_on: null,
+  erased: false,
+});
+
+describe("history text", () => {
+  it("names what changed", () => {
+    expect(subject(row(1, "note", "Ideas/C.md", "Ideas/B.md"))).toBe("Ideas/B to Ideas/C");
+    expect(subject(row(1, "folder", "Box", null))).toBe("folder Box");
+    expect(subject(row(-1, "setting", "vault_parent", null))).toBe("Folder for new vaults");
+  });
+
+  it("follows the open note through undone moves", () => {
+    const moves = [row(1, "note", "B.md", "A.md"), row(2, "folder", "Crate", "Box")];
+    expect(followMoves("B.md", moves)).toBe("A.md");
+    expect(followMoves("Crate/N.md", moves)).toBe("Box/N.md");
+    expect(followMoves("Other.md", moves)).toBe("Other.md");
+  });
+});
