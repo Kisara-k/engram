@@ -377,6 +377,53 @@ impl Workspace {
         Ok(())
     }
 
+    /// What a note or folder holds now, in the form `Change` uses. For undo.
+    pub fn content_of(&self, kind: &str, rel: &str) -> Result<Option<String>> {
+        match kind {
+            "folder" => Ok(self.vault.abs(rel)?.is_dir().then(String::new)),
+            _ => self.current(&note_path(rel)?),
+        }
+    }
+
+    /// Puts a note or folder into an earlier state; `None` removes it (a note goes to the trash).
+    /// Not recorded: the journal records undo itself.
+    pub fn put_back(&mut self, kind: &str, rel: &str, content: Option<&str>) -> Result<()> {
+        if kind == "folder" {
+            match content {
+                Some(_) => self.vault.create_dir(rel)?,
+                None => self.vault.remove_empty_dir(rel)?,
+            }
+            self.changed.full = true;
+            return Ok(());
+        }
+        let rel = note_path(rel)?;
+        match content {
+            Some(content) => self.vault.write(&rel, content)?,
+            None => {
+                self.vault.trash(&rel)?;
+            }
+        }
+        self.changed.paths.insert(rel.clone());
+        self.index.update_file(&self.vault, &rel)?;
+        Ok(())
+    }
+
+    /// Takes a rename back. Not recorded, as `put_back`.
+    pub fn move_back(&mut self, kind: &str, from: &str, to: &str) -> Result<()> {
+        self.vault.rename(from, to)?;
+        if kind == "folder" {
+            self.changed.full = true;
+            self.index = Index::build(&self.vault)?;
+        } else {
+            self.changed
+                .paths
+                .extend([from.to_string(), to.to_string()]);
+            self.index.remove(from)?;
+            self.index.update_file(&self.vault, to)?;
+        }
+        Ok(())
+    }
+
     pub fn daily(&mut self, ctx: &ChangeCtx, date: &str) -> Result<String> {
         let rel = format!("Journal/{date}.md");
         if !self.vault.exists(&rel) {

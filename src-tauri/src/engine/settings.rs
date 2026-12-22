@@ -17,9 +17,9 @@ pub struct SettingsPatch {
 
 /// The `settings-changed` payload.
 #[derive(Serialize)]
-struct SettingsChanged {
-    fields: Vec<String>,
-    source: &'static str,
+pub(super) struct SettingsChanged {
+    pub(super) fields: Vec<String>,
+    pub(super) source: &'static str,
 }
 
 fn as_object(settings: &Settings) -> Result<serde_json::Map<String, Value>> {
@@ -88,6 +88,7 @@ impl Engine {
                     source: "app",
                 },
             );
+            self.history_changed();
         }
         Ok(())
     }

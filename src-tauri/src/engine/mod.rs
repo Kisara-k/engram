@@ -6,6 +6,7 @@
 //! Every method that writes takes a `ChangeCtx` saying who asked.
 
 mod ask;
+mod history;
 mod ingest;
 mod notes;
 mod query;
@@ -14,8 +15,10 @@ mod settings;
 mod tests;
 mod vault;
 
+pub use history::{HistoryQuery, NoteVersion};
 pub use ingest::{DocOutline, IngestRequest, JobView};
 pub use notes::Listing;
+use settings::SettingsChanged;
 pub use settings::SettingsPatch;
 pub use vault::AppInfo;
 
@@ -139,6 +142,7 @@ impl Engine {
                     source: "app",
                 },
             );
+            self.history_changed();
         }
         outcome
     }

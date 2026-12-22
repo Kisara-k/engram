@@ -84,6 +84,9 @@ impl Engine {
         self.settings()?;
         *self.inner.watcher.lock().unwrap() = None;
         *self.inner.workspace.lock().unwrap() = None;
+        if let Some(history) = self.inner.log.history() {
+            history.use_vault(None);
+        }
         self.update_settings(ctx, |s| s.last_vault = None)?;
         self.app_info()
     }
@@ -103,8 +106,20 @@ impl Engine {
         .map_err(|e| AppError::new("io", format!("The vault could not be opened: {e}")))??;
         let info = vault_info(&ws);
         let root = ws.vault.root().to_path_buf();
+        let journal = self
+            .inner
+            .log
+            .history()
+            .map(|h| h.load_vault(&root))
+            .transpose()?;
         *self.inner.watcher.lock().unwrap() = None;
-        *self.inner.workspace.lock().unwrap() = Some(ws);
+        {
+            let mut guard = self.inner.workspace.lock().unwrap();
+            if let Some(history) = self.inner.log.history() {
+                history.use_vault(journal);
+            }
+            *guard = Some(ws);
+        }
         // Weak: the watcher is owned by the engine it reports to.
         let engine = Arc::downgrade(&self.inner);
         let watcher = watch::watch(&root, move |paths| {

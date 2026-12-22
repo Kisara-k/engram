@@ -44,7 +44,7 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let identifier = app.config().identifier.clone();
             let events = Arc::new(commands::WindowEvents(app.handle().clone()));
-            let log = Arc::new(changes::NoLog::default());
+            let log = Arc::new(changes::JournalLog::new(config_dir.clone()));
             app.manage(engine::Engine::new(config_dir, &identifier, events, log));
             Ok(())
         })
@@ -82,6 +82,15 @@ pub fn run() {
             commands::ask_cancel,
             commands::suggest_connections,
             commands::supported_sources,
+            commands::history_requests,
+            commands::history_changes,
+            commands::history_versions,
+            commands::history_undo_change,
+            commands::history_undo_request,
+            commands::history_undo_some,
+            commands::history_restore,
+            commands::history_resolve,
+            commands::history_erase,
         ])
         .run(context)
         .expect("error while running tauri application");

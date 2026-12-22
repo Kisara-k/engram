@@ -5,6 +5,7 @@ use crate::changes::{ChangeCtx, Origin};
 use crate::error::Result;
 use crate::index::{NoteMeta, TagCount};
 use crate::notes::{self, NoteDoc, RenameReport};
+use crate::vault::{folder_of, stem_of};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -64,7 +65,13 @@ impl Engine {
     }
 
     pub fn note_rename(&self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<RenameReport> {
-        self.write(|ws| ws.rename(ctx, from, to))
+        let (old, new) = (stem_of(from), stem_of(to));
+        let text = if folder_of(from) == folder_of(to) {
+            format!("Renamed {old} to {new}")
+        } else {
+            format!("Moved {old} to {}", to.trim_end_matches(".md"))
+        };
+        self.grouped(ctx, &text, |ctx| self.write(|ws| ws.rename(ctx, from, to)))
     }
 
     pub fn note_delete(&self, ctx: &ChangeCtx, path: &str) -> Result<String> {
@@ -80,11 +87,15 @@ impl Engine {
     }
 
     pub fn folder_rename(&self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<()> {
-        self.write(|ws| ws.rename_folder(ctx, from, to))
+        self.grouped(ctx, &format!("Renamed folder {from} to {to}"), |ctx| {
+            self.write(|ws| ws.rename_folder(ctx, from, to))
+        })
     }
 
     pub fn folder_delete(&self, ctx: &ChangeCtx, path: &str) -> Result<()> {
-        self.write(|ws| ws.delete_folder(ctx, path))
+        self.grouped(ctx, &format!("Removed folder {path}"), |ctx| {
+            self.write(|ws| ws.delete_folder(ctx, path))
+        })
     }
 
     /// Today's journal note, created when missing.
