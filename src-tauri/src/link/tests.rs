@@ -66,7 +66,7 @@ impl Fixture {
         let link = Link::new(
             engine.clone(),
             "studio.engram.desktop.dev",
-            Ok(Apps::at(shared.path().into())),
+            Some(shared.path().into()),
             Arc::new(move || {
                 counted.fetch_add(1, Ordering::SeqCst);
             }),
@@ -482,13 +482,15 @@ async fn connect_needs_the_token_and_the_switch() {
 
     f.engine.franziska_access_set(&owner, false).unwrap();
     f.link.sync().await;
-    let cleared = f.registration().unwrap();
-    assert_eq!((cleared.port, cleared.token), (None, None));
+    // Nothing is left to find, so Franziska does not try to start an Engram that is closed to her.
+    assert_eq!(f.registration(), None);
     assert!(!apps.is_running(&registration).await);
     assert!(http.post(&url).body("{}").send().await.is_err());
 
     // Nothing starts again once the app is exiting.
+    // An exit while allowed leaves where Engram is, so that it can be started again.
     f.engine.franziska_access_set(&owner, true).unwrap();
+    f.link.sync().await;
     f.link.close().await;
     f.link.sync().await;
     assert_eq!(f.registration().unwrap().port, None);
@@ -532,6 +534,27 @@ async fn connect_actions_write_as_franziska() {
             "{target}: {rows:?}"
         );
     }
+
+    // A direct action is no request, and is still listed so that it can be undone.
+    let listed = ok(&client, "history", json!({ "op": "list" })).await;
+    let appended = listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| {
+            i["text"]
+                .as_str()
+                .is_some_and(|t| t.ends_with("Spacing.md"))
+        })
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(appended["origin"], "franziska");
+    ok(
+        &client,
+        "history",
+        json!({ "op": "undo_change", "id": appended["change_id"] }),
+    )
+    .await;
+    assert!(!f.read("Spacing.md").contains("One more."));
 
     ok(&client, "open", json!({ "what": "item", "id": "Spacing" })).await;
     assert_eq!(f.shown.load(Ordering::SeqCst), 1);

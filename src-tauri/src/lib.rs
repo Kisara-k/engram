@@ -69,7 +69,7 @@ pub fn run() {
             let link = Arc::new(link::Link::new(
                 engine.clone(),
                 &identifier,
-                agent_kit::connect::Apps::open(),
+                agent_kit::paths::shared_dir(),
                 Arc::new(move || show_main(&window)),
             ));
             app.manage(link.clone());

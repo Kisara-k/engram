@@ -11,6 +11,7 @@ use crate::error::Result;
 use agent_kit::connect::{self, Apps, ServerHandle};
 use functions::Functions;
 use std::ffi::OsStr;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::State;
 
@@ -29,7 +30,8 @@ pub type ShowWindow = Arc<dyn Fn() + Send + Sync>;
 pub struct Link {
     engine: Engine,
     name: &'static str,
-    apps: connect::Result<Apps>,
+    /// The folder shared between the owner's applications, when there is one.
+    shared: Option<PathBuf>,
     show: ShowWindow,
     server: tokio::sync::Mutex<Server>,
     failure: Mutex<Option<String>>,
@@ -46,7 +48,7 @@ impl Link {
     pub fn new(
         engine: Engine,
         identifier: &str,
-        apps: connect::Result<Apps>,
+        shared: Option<PathBuf>,
         show: ShowWindow,
     ) -> Link {
         Link {
@@ -56,7 +58,7 @@ impl Link {
             } else {
                 "engram"
             },
-            apps,
+            shared,
             show,
             server: tokio::sync::Mutex::default(),
             failure: Mutex::default(),
@@ -81,6 +83,7 @@ impl Link {
                 if let Some(handle) = server.handle.take() {
                     handle.stop().await;
                 }
+                self.unregister();
                 allowed.map(|_| ()).map_err(|e| e.message)
             }
         };
@@ -91,11 +94,24 @@ impl Link {
     }
 
     async fn serve(&self) -> std::result::Result<ServerHandle, String> {
-        let apps = self.apps.as_ref().map_err(ToString::to_string)?;
+        let apps = self
+            .shared
+            .clone()
+            .map(Apps::at)
+            .ok_or_else(|| connect::Error::NotFound("The shared folder".into()).to_string())?;
         let functions = Arc::new(Functions::new(self.engine.clone(), self.show.clone()));
         apps.serve(self.name, "Engram", env!("CARGO_PKG_VERSION"), functions)
             .await
             .map_err(|e| e.to_string())
+    }
+
+    /// Removes the registration (`<shared>/apps/<name>.json`, as the library documents it). A
+    /// stopped server leaves it behind so that a closed Engram can be started; with the switch off
+    /// Franziska must find nothing, or she would try to start an Engram that will not answer her.
+    fn unregister(&self) {
+        if let Some(shared) = &self.shared {
+            let _ = std::fs::remove_file(shared.join("apps").join(format!("{}.json", self.name)));
+        }
     }
 
     /// Stops serving for good, clearing the registration.

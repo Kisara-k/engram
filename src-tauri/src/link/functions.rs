@@ -751,6 +751,22 @@ impl Functions {
                     item["request"] = json!(request_of(row.id.0));
                     items.push(item);
                 }
+                // A change made outside a request (a direct action, a setting, an edit by hand)
+                // is listed on its own, as History shows it, or it could not be found and undone.
+                for row in self.engine.history_changes(&HistoryQuery::default())? {
+                    if row.request.is_some() || row.undoes.is_some() {
+                        continue;
+                    }
+                    items.push(json!({
+                        "change_id": row.id.0.to_string(),
+                        "at": row.at,
+                        "origin": row.origin,
+                        "text": format!("{}: {}", row.label, row.target.id),
+                        "undone": row.undone_by.is_some(),
+                        "undo": "undo_change with this change_id as id",
+                    }));
+                }
+                items.sort_by(|a, b| b["at"].as_str().cmp(&a["at"].as_str()));
             }
             Some(id) => {
                 for of in self.entries(id)? {
@@ -901,7 +917,12 @@ impl Functions {
         match name {
             "describe" => value(protocol::Describe {
                 app:
-                    "Engram: the owner's notes and second brain, a vault of linked Markdown notes."
+                    "Engram: the owner's notes and second brain, a vault of linked Markdown notes. \
+                     What is listed here is done directly. Everything else the owner could ask \
+                     (write, edit, rename, move, tag, delete or reorganise notes, add a source) is \
+                     handed to Engram's Assistant with request; its changes are in the history and \
+                     can be undone, and it asks the owner in Engram's window before a deletion of \
+                     many notes."
                         .into(),
                 version: env!("CARGO_PKG_VERSION").into(),
                 read: read_kinds(),
