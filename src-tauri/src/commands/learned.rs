@@ -46,6 +46,8 @@ pub struct Waiting {
     pub title: String,
     pub what: WaitingFor,
     pub review: Option<i64>,
+    /// How many ideas a review has to be decided; `title` is then the source's name.
+    pub ideas: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -94,15 +94,16 @@ impl Engine {
                     State::NeedsAnswer => (WaitingFor::Question, None),
                     _ => return None,
                 };
+                // A review is named by its source; a broken one falls back to what was asked.
+                let source = match what {
+                    WaitingFor::Review => self.waiting_review(r.id).ok().flatten(),
+                    WaitingFor::Question => None,
+                };
+                let asked = r.user_words.trim().lines().next().unwrap_or_default();
                 Some(Waiting {
                     request: r.id,
-                    title: r
-                        .user_words
-                        .trim()
-                        .lines()
-                        .next()
-                        .unwrap_or_default()
-                        .to_string(),
+                    ideas: source.as_ref().map(|(_, ideas)| *ideas),
+                    title: source.map_or_else(|| asked.to_string(), |(title, _)| title),
                     what,
                     review,
                 })
@@ -305,8 +306,13 @@ mod tests {
         assert!(home.learned.is_empty());
         let waiting = &home.waiting[0];
         assert_eq!(
-            (waiting.what, waiting.review, waiting.title.as_str()),
-            (WaitingFor::Review, Some(review.id), "Add the key insights")
+            (waiting.what, waiting.review, waiting.title.as_str(), waiting.ideas),
+            (
+                WaitingFor::Review,
+                Some(review.id),
+                review.review.title.as_str(),
+                Some(review.review.ideas.len())
+            )
         );
 
         f.engine.review_apply(review.id).unwrap();

@@ -11,9 +11,9 @@ import { useUndoRequests } from "../history/useUndoRequests";
 import { MarkdownInput } from "../notes/editor";
 import "./home.css";
 
-function Section(props: { title: string; children: ReactNode }) {
+function Section(props: { title: string; first?: boolean; children: ReactNode }) {
   return (
-    <section className="home-section" aria-label={props.title}>
+    <section className={props.first ? "home-section home-first" : "home-section"} aria-label={props.title}>
       <h3 className="section-label">{props.title}</h3>
       <ul>{props.children}</ul>
     </section>
@@ -130,13 +130,20 @@ export function HomeView() {
           ) : (
             <>
               {home.waiting.length > 0 && (
-                <Section title="Waiting for you">
-                  {home.waiting.map((item) => (
+                <Section title="Waiting for you" first>
+                  {home.waiting.map((item, i) => (
                     <li key={item.request} className="home-row">
-                      <span className="home-main">{item.title}</span>
+                      <span className="home-main">
+                        <span className="home-title-link">{item.title}</span>
+                        {item.ideas !== null && (
+                          <span className="muted">
+                            {item.ideas} {item.ideas === 1 ? "idea" : "ideas"} to review
+                          </span>
+                        )}
+                      </span>
                       <button
                         type="button"
-                        className="soft-button small"
+                        className={i === 0 ? "primary-button small" : "soft-button small"}
                         onClick={() => {
                           const { openReview, go } = useStore.getState();
                           if (item.review !== null) void openReview(item.review);
@@ -149,9 +156,12 @@ export function HomeView() {
                   ))}
                 </Section>
               )}
-              {home.learned.length > 0 ? (
-                <Section title="Learned lately">{home.learned.map(learnedRow)}</Section>
-              ) : (
+              {home.learned.length > 0 && (
+                <Section title="Learned lately" first={home.waiting.length === 0}>
+                  {home.learned.map(learnedRow)}
+                </Section>
+              )}
+              {home.learned.length === 0 && home.waiting.length === 0 && (
                 <EmptyState
                   action={{
                     label: "Add a source",

@@ -57,7 +57,14 @@ export interface Learned {
   connections: number;
 }
 export interface Home {
-  waiting: { request: number; title: string; what: "review" | "question"; review: number | null }[];
+  waiting: {
+    request: number;
+    /** The source's name for a review, else what was asked. */
+    title: string;
+    what: "review" | "question";
+    review: number | null;
+    ideas: number | null;
+  }[];
   learned: Learned[];
   revisit: IdeaRef[];
   open_questions: ItemRef[];

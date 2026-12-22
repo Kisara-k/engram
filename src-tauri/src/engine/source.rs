@@ -208,6 +208,14 @@ fn history_label(text: &str) -> String {
 }
 
 impl Engine {
+    /// The source's name and the number of ideas of a request whose review is ready.
+    pub(super) fn waiting_review(&self, id: i64) -> Result<Option<(String, usize)>> {
+        Ok(self
+            .source_job(id)?
+            .and_then(|job| job.review)
+            .map(|review| (review.title, review.ideas.len())))
+    }
+
     fn source_job(&self, id: i64) -> Result<Option<SourceJob>> {
         self.request_store()?
             .review(id)?

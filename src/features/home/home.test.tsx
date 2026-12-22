@@ -6,7 +6,7 @@ import { useStore } from "../../core/store";
 import { HomeView } from "./HomeView";
 
 const home: Home = {
-  waiting: [{ request: 1, title: "Read the talk", what: "review", review: 4 }],
+  waiting: [{ request: 1, title: "Why breaks help", what: "review", review: 4, ideas: 3 }],
   learned: [],
   revisit: [],
   open_questions: [],
@@ -41,7 +41,10 @@ describe("home", () => {
     expect(openReview).toHaveBeenCalledWith(4);
     expect(screen.queryByText("Learned lately")).toBeNull();
     expect(screen.queryByText("Open questions")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add a source" })).toBeTruthy();
+    // A waiting review is what Home is for: no empty block competes with it.
+    expect(screen.queryByRole("button", { name: "Add a source" })).toBeNull();
+    expect(screen.getByText("Why breaks help")).toBeTruthy();
+    expect(screen.getByText("3 ideas to review")).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Jot something down" })).toBeTruthy();
   });
 
