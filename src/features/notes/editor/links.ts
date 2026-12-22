@@ -15,9 +15,13 @@ export interface NameEntry {
 
 /**
  * Tells whether a target resolves, by the index's rules (path or path ending, file name, alias).
- * Files that are not notes are not listed, so a target with their extension counts as present.
+ * A board is looked up among `files`. Other files are not listed, so they count as present.
  */
-export function targetResolver(notes: readonly NameEntry[]): (target: string) => boolean {
+export function targetResolver(
+  notes: readonly NameEntry[],
+  files: readonly { path: string }[] = [],
+): (target: string) => boolean {
+  const boards = files.map((f) => `/${f.path.toLowerCase()}`).filter((p) => p.endsWith(".canvas"));
   const names = new Set<string>();
   const paths: string[] = [];
   for (const note of notes) {
@@ -33,7 +37,8 @@ export function targetResolver(notes: readonly NameEntry[]): (target: string) =>
       .replace(/^(\.?\/)+/, "")
       .toLowerCase()
       .replace(/\.md$/, "");
-    if (/\.(canvas|base|pdf|png|jpe?g|gif|bmp|svg|webp|avif|mp3|wav|mp4|webm)$/.test(wanted)) return true;
+    if (wanted.endsWith(".canvas")) return boards.some((p) => p.endsWith(`/${wanted}`));
+    if (/\.(base|pdf|png|jpe?g|gif|bmp|svg|webp|avif|mp3|wav|mp4|webm)$/.test(wanted)) return true;
     return wanted.includes("/") ? paths.some((p) => p.endsWith(`/${wanted}`)) : names.has(wanted);
   };
 }

@@ -7,9 +7,10 @@ import { linkAt, targetResolver } from "./links.ts";
 import { linkExists, previewDecorations } from "./preview.ts";
 import { createEditorState, noteLanguage } from "./setup.ts";
 
-const resolve = targetResolver([
-  { path: "Concepts/Spaced repetition.md", name: "Spaced repetition", aliases: ["Spacing"] },
-]);
+const resolve = targetResolver(
+  [{ path: "Concepts/Spaced repetition.md", name: "Spaced repetition", aliases: ["Spacing"] }],
+  [{ path: "Boards/Map.canvas" }],
+);
 
 /** The state with the whole document parsed, as the editor has it once parsing has caught up. */
 function parsed(state: EditorState) {
@@ -102,8 +103,8 @@ describe("live preview, cursor elsewhere", () => {
   });
 
   it("dims a link to a note that does not exist", () => {
-    const result = preview("[[Interleaving]] [[spacing]] [[#Here]] [[Map.canvas]]");
-    expect(textsOf(result.marks, "md-unresolved")).toEqual(["[[Interleaving]]"]);
+    const result = preview("[[Interleaving]] [[spacing]] [[#Here]] [[Map.canvas]] [[Nope.canvas]]");
+    expect(textsOf(result.marks, "md-unresolved")).toEqual(["[[Interleaving]]", "[[Nope.canvas]]"]);
   });
 
   it("shows pictures and leaves plain brackets, code and block math as typed", () => {

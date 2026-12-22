@@ -1,7 +1,7 @@
 // Home: what needs the owner, what the second brain took in, and a line to jot something down.
 // A section shows only when it has something.
 import { type ReactNode, useEffect, useState } from "react";
-import { api, type Home, type Learned } from "../../core/api";
+import { api, events, type Home, type Learned, subscribe } from "../../core/api";
 import { errorMessage } from "../../core/api/app";
 import { useStore } from "../../core/store";
 import { EmptyState, ErrorState, KindDot, LoadingRows, RevealGroup } from "../../design/ui";
@@ -61,6 +61,13 @@ export function HomeView() {
   const [attempt, setAttempt] = useState(0);
   const undo = useUndoRequests(() => void useStore.getState().refresh());
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+
+  // A request that finishes while Home is open shows up without leaving the screen.
+  useEffect(() => {
+    const again = () => setAttempt((n) => n + 1);
+    const stops = [subscribe(events.requestsChanged(again)), subscribe(events.historyChanged(again))];
+    return () => stops.forEach((stop) => stop());
+  }, []);
 
   useEffect(() => {
     let live = true;

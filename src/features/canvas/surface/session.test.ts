@@ -81,6 +81,6 @@ describe("canvas session", () => {
     disk.text = "# a note";
     await session.open();
     expect(session.getState()).toMatchObject({ status: "error" });
-    expect(session.getState().error).toContain("JSON");
+    expect(session.getState().error).toContain("is not a board");
   });
 });

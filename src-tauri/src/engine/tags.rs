@@ -113,7 +113,7 @@ impl Engine {
             return Err(AppError::invalid("Choose a tag to rename."));
         }
         let to = new_name(to)?;
-        let text = format!("Renamed tag #{from} to #{to}");
+        let text = format!("Renamed topic #{from} to #{to}");
         self.grouped(ctx, &text, |ctx| {
             Ok(TagRename {
                 notes: self.write(|ws| rename_all(ws, ctx, &from, to))?,
@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(f.read("Other.md"), NOTES[4].1);
         assert_eq!(
             f.requests(),
-            [(done.request, "Renamed tag #a to #c".to_string(), 4)]
+            [(done.request, "Renamed topic #a to #c".to_string(), 4)]
         );
         let tags: Vec<String> = e.tags_tree().unwrap().into_iter().map(|t| t.tag).collect();
         assert_eq!(tags, ["ab", "c", "x"]);

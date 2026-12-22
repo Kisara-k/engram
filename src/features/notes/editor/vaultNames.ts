@@ -14,7 +14,7 @@ export function useVaultNames(): { names: EditorNames; exists: (target: string) 
           .map((n) => ({ name: n.name, detail: n.folder || KIND_LABEL[n.kind] || "" })),
         tags: listing.tags.map((tag) => tag.tag),
       },
-      exists: targetResolver(listing.notes),
+      exists: targetResolver(listing.notes, listing.files),
     }),
     [listing],
   );

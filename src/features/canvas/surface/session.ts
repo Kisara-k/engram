@@ -1,5 +1,6 @@
 // One open canvas: loading, the undo stack, saving each gesture, and changes made on disk.
 import {
+  CanvasParseError,
   commit,
   createUndoStack,
   parseCanvas,
@@ -28,7 +29,12 @@ export interface CanvasState {
 
 export type DiskChange = "same" | "adopted" | "conflict" | "unreadable";
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown) =>
+  error instanceof CanvasParseError
+    ? "The file is damaged or is not a board. It is left as it is."
+    : error instanceof Error
+      ? error.message
+      : String(error);
 const EMPTY: CanvasDoc = { nodes: [], edges: [] };
 
 export class CanvasSession {

@@ -29,7 +29,7 @@ export async function putOn(board: string, file: string): Promise<boolean> {
   const doc = parseCanvas(item.content);
   const next = withNote(doc, file);
   if (next === doc) return false;
-  await api.itemSave(board, serializeCanvas(next), item.hash, "Put on board");
+  await api.itemSave(board, serializeCanvas(next), item.hash, "Add card");
   return true;
 }
 
