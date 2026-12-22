@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-08
+updated: 2026-12-22
 ---
 
 # Plan
@@ -14,12 +14,16 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | Id | Goal | Covers | Status | Detailed plan |
 |---|---|---|---|---|
 | M1 | First usable version: vault, notes, connections, graph, ingest, ask, health, settings | R1-R20, AC1-AC15 | done | none |
-| M2 | Proven on the owner's real material: live-model quality, real EPUB and PDF files, first fixes from use | R9-R13, AC13, AC15 | active | none (tasks below) |
+| M2 | Proven on the owner's real material: live-model quality, real EPUB and PDF files, first fixes from use | R9-R13, AC13, AC15 | paused for M4 | none (tasks below) |
+| M4 | Instructions, undo and Franziska: Assistant, add a source by instruction with ranked review, change history, model presets, the connection for Franziska | R18, R21-R27, AC16-AC23 | active | [plans/m4-assistant.md](plans/m4-assistant.md) |
 | M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 
-## Current milestone: M2
+## Current milestone: M4
+Tasks, ownership and waves are in [plans/m4-assistant.md](plans/m4-assistant.md).
+
+## Paused milestone: M2
 `needs` lists task ids that must finish first. Mark independent tasks `[P]`; they need `owns` (paths
 only that task may edit) and a frozen shared interface. Tick a task only after its check has passed.
 - [ ] T1 Live-model ingest of a real chapter - needs: owner sets a provider in Settings; done when: AC13 observed (progress, proposals, notes written, links resolve); verify: runtime walk in the release build
