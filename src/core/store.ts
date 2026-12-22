@@ -32,6 +32,8 @@ export interface Toast {
   id: number;
   text: string;
   tone: "info" | "ok" | "error";
+  /** One thing to do about it, such as taking it back; such a message stays longer. */
+  action?: { label: string; run: () => void };
 }
 
 interface Store {
@@ -89,7 +91,7 @@ interface Store {
   flushPath: (path: string) => Promise<void>;
   saved: (path: string, content: string, hash: string, from: symbol) => void;
 
-  toast: (text: string, tone?: Toast["tone"]) => void;
+  toast: (text: string, tone?: Toast["tone"], action?: Toast["action"]) => void;
   fail: (e: unknown) => void;
   dismiss: (id: number) => void;
   set: (patch: Partial<Store>) => void;
@@ -334,10 +336,10 @@ export const useStore = create<Store>((set, get) => {
         if (surface.path === path && surface.id !== from) surface.apply?.(content, hash);
     },
 
-    toast: (text, tone = "info") => {
+    toast: (text, tone = "info", action) => {
       const id = toastId++;
-      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }));
-      window.setTimeout(() => get().dismiss(id), tone === "error" ? 9000 : 4200);
+      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone, action }] }));
+      window.setTimeout(() => get().dismiss(id), action ? 12000 : tone === "error" ? 9000 : 4200);
     },
     fail: (e) => get().toast(errorMessage(e), "error"),
     dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),

@@ -17,6 +17,18 @@ export function Toasts() {
             <Info aria-hidden />
           )}
           <span className="grow">{t.text}</span>
+          {t.action && (
+            <button
+              type="button"
+              className="soft-button small"
+              onClick={() => {
+                dismiss(t.id);
+                t.action?.run();
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
           <button
             type="button"
             className="icon-button tiny"

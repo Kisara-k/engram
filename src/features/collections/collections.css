@@ -4,6 +4,9 @@
   min-height: 0;
   min-width: 0;
 }
+.collection.embedded {
+  flex: 1;
+}
 .collection-toolbar {
   display: flex;
   flex-wrap: wrap;
