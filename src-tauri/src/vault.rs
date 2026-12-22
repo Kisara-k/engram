@@ -348,7 +348,10 @@ impl Vault {
     /// or bare name; the one beside `from` wins, then the shortest path.
     pub fn find_file(&self, target: &str, from: &str) -> Result<Option<String>> {
         let wanted = target.trim().replace('\\', "/");
-        let wanted = wanted.trim_start_matches("./").trim_start_matches('/').to_lowercase();
+        let wanted = wanted
+            .trim_start_matches("./")
+            .trim_start_matches('/')
+            .to_lowercase();
         if wanted.is_empty() || wanted.ends_with(".md") || !wanted.contains('.') {
             return Ok(None);
         }

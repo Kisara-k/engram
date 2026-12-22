@@ -168,6 +168,13 @@ function Task(props: { checked: boolean }) {
 
 type Element = HTMLAttributes<HTMLElement> & { node?: unknown } & Record<string, unknown>;
 
+/** The props of an element without the tree node react-markdown passes along. */
+function plainProps(props: object): Element {
+  const rest = { ...props } as Element;
+  delete rest.node;
+  return rest;
+}
+
 function Anchor(props: { href?: string; children?: ReactNode }) {
   const { href, children } = props;
   const from = useContext(Context).from;
@@ -219,7 +226,7 @@ const components: Components = {
   a: ({ href, children }) => <Anchor href={href}>{children}</Anchor>,
   img: ({ src, alt }) => <Image src={String(src ?? "")} alt={alt ?? ""} />,
   span(props) {
-    const { node: _node, children, ...rest } = props as Element;
+    const { children, ...rest } = plainProps(props);
     const embed = rest["data-embed"];
     if (typeof embed === "string") return <Embed inner={embed} />;
     const icon = rest["data-icon"];
@@ -235,7 +242,7 @@ const components: Components = {
   },
   input: (props) => <Task checked={!!props.checked} />,
   li(props) {
-    const { node: _node, children, ...rest } = props as Element;
+    const { children, ...rest } = plainProps(props);
     const line = Number(rest["data-line"]) || null;
     return (
       <li {...rest}>
@@ -257,14 +264,18 @@ const components: Components = {
     return <CodeBlock code={text} language={language} line={line} />;
   },
   code(props) {
-    const { node: _node, className, children } = props;
+    const { className, children } = props;
     if (className?.includes("math-inline")) return <Formula tex={String(children)} display={false} />;
     if (className?.includes("math-display")) return <Formula tex={String(children)} display />;
     return <code className={md.code}>{children}</code>;
   },
   table(props) {
-    const { node: _node, ...rest } = props;
-    return <table {...rest} className={md.table} />;
+    const { children, ...rest } = plainProps(props);
+    return (
+      <table {...rest} className={md.table}>
+        {children as ReactNode}
+      </table>
+    );
   },
 };
 

@@ -235,6 +235,10 @@ export function NoteSurface(props: {
     [mode],
   );
 
+  // Scrolling to a link's place must not repeat when only the mode changes.
+  const reveal = useRef(gotoLine);
+  reveal.current = gotoLine;
+
   // A link to a heading or a block opens the note at that place.
   const anchor = !peek && place.at === "item" && place.path === path ? place.anchor : undefined;
   const loaded = doc !== null;
@@ -244,7 +248,7 @@ export function NoteSurface(props: {
     void api
       .section(path, anchor, 0)
       .then((found) => {
-        if (alive && found.line !== null) requestAnimationFrame(() => gotoLine(found.line!));
+        if (alive && found.line !== null) requestAnimationFrame(() => reveal.current(found.line!));
       })
       .catch(() => {});
     return () => {
