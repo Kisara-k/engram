@@ -1,0 +1,126 @@
+/* A page's details line and the sections of its kind. */
+.details {
+  margin-bottom: var(--sp-5);
+}
+.details-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-5);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+.detail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.detail-name,
+.detail-empty,
+.page-faint {
+  color: var(--faint);
+}
+.detail-value,
+.detail-select {
+  min-height: var(--h-row);
+  padding: 0 var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background-color: transparent;
+}
+.detail-value:hover,
+.detail-select:hover {
+  background-color: var(--hover);
+}
+.detail-select option {
+  background: var(--menu-fill);
+}
+.detail-input {
+  display: inline-flex;
+  min-width: 120px;
+}
+.details-toggle {
+  margin-left: auto;
+}
+.details-more {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-block: 1px solid var(--line-soft);
+}
+.details-place {
+  margin-top: var(--sp-3);
+  color: var(--faint);
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
+}
+
+.page-section {
+  margin-bottom: var(--sp-6);
+}
+.page-section-title,
+.tie-group-title {
+  margin-bottom: var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
+}
+.tie-group {
+  margin-bottom: var(--sp-4);
+}
+.tie-group-title {
+  color: var(--faint);
+}
+.page-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-height: var(--h-control);
+  margin: 0 calc(-1 * var(--sp-3));
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-xs);
+}
+.page-row:hover {
+  background: var(--hover);
+}
+.page-row-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.page-row-name {
+  font-weight: var(--fw-medium);
+}
+.page-row-facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+}
+.tie-context {
+  margin: 0 0 var(--sp-3) var(--sp-5);
+  color: var(--muted);
+}
+.page-muted {
+  color: var(--muted);
+}
+.page-action {
+  margin-top: var(--sp-3);
+}
+.page-connect-button {
+  width: auto;
+  padding: 0 var(--sp-3);
+}
+.learned-entry {
+  margin-bottom: var(--sp-4);
+}
+.learned-entry a {
+  color: var(--accent);
+  text-decoration: none;
+}

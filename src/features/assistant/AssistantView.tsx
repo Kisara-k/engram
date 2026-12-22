@@ -25,6 +25,13 @@ export function AssistantView() {
   const ready = problem === null;
   const sending = useRef(false);
 
+  const handed = useStore((s) => s.handed);
+  useEffect(() => {
+    if (handed === null) return;
+    useAssistant.setState({ draft: handed });
+    useStore.getState().set({ handed: null });
+  }, [handed]);
+
   useEffect(() => {
     useAssistant.setState({ requests: null });
     void loadRequests();

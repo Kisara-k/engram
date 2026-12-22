@@ -1,5 +1,5 @@
 // How history rows read: who, when, and what they touched.
-import type { ChangeOrigin, ChangeRow } from "../../core/api";
+import type { ChangeOrigin, ChangeRow, Learned } from "../../core/api";
 
 export const WHO: Record<ChangeOrigin, string> = {
   user: "You",
@@ -110,4 +110,17 @@ export function followMoves(path: string, undone: ChangeRow[]): string {
       if (kind === "note") return current === id ? row.moved_from : current;
       return current.startsWith(`${id}/`) ? row.moved_from + current.slice(id.length) : current;
     }, path);
+}
+
+const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+/** "5 new ideas, 2 added to existing notes, 7 connections": what a request added to the knowledge. */
+export function learnedParts(entry: Learned): string {
+  const parts = [
+    entry.new_ideas > 0 && many(entry.new_ideas, "new idea"),
+    entry.added_to.length > 0 && `${entry.added_to.length} added to existing notes`,
+    entry.concepts > 0 && many(entry.concepts, "new concept"),
+    entry.connections > 0 && many(entry.connections, "connection"),
+  ].filter(Boolean);
+  return parts.join(", ") || "Changed";
 }

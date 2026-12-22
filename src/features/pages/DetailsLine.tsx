@@ -1,0 +1,142 @@
+// The few properties that mean something for the kind, in one wrapping line under the title; all
+// of them fold out under "Details".
+import { type ReactNode, useState } from "react";
+import type { NoteDoc, PageContext, PropType, PropValue } from "../../core/api";
+import { useStore } from "../../core/store";
+import { Chip, Pill } from "../../design/ui";
+import { PropInput } from "../notes/properties/inputs";
+import { PropertyStrip } from "../notes/properties/PropertyStrip";
+import { trySetProperty } from "../notes/properties/set";
+
+const value = (doc: NoteDoc, key: string): PropValue | null =>
+  doc.properties.find((p) => p.key === key)?.value ?? null;
+
+const written = (v: PropValue | null) => {
+  if (v === null || v.value === "" || (Array.isArray(v.value) && v.value.length === 0)) return null;
+  if (v.type === "date") {
+    const [y, m, d] = v.value.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { dateStyle: "medium" });
+  }
+  if (v.type === "checkbox") return v.value ? "Yes" : "No";
+  return Array.isArray(v.value) ? v.value.join(", ") : String(v.value);
+};
+
+/** A value shown as words until it is clicked, then as the input of its type. */
+function Detail(props: { doc: NoteDoc; name: string; label: string; type: PropType }) {
+  const { doc, name, label, type } = props;
+  const [editing, setEditing] = useState(false);
+  const stored = value(doc, name);
+  const shown = written(stored);
+  return (
+    <span className="detail">
+      <span className="detail-name">{label}</span>
+      {editing ? (
+        <span className="detail-input">
+          <PropInput
+            type={stored && stored.type !== "text" ? stored.type : type}
+            value={stored}
+            label={label}
+            autoFocus
+            onDone={() => setEditing(false)}
+            onCommit={(next) => void trySetProperty(doc.meta.path, name, next)}
+          />
+        </span>
+      ) : (
+        <button type="button" className="detail-value" onClick={() => setEditing(true)}>
+          {shown ?? <span className="detail-empty">Empty</span>}
+        </button>
+      )}
+    </span>
+  );
+}
+
+function Importance(props: { doc: NoteDoc }) {
+  const stored = value(props.doc, "importance");
+  const now = stored && typeof stored.value === "string" ? stored.value.toLowerCase() : "";
+  return (
+    <span className="detail">
+      <span className="detail-name">Importance</span>
+      <select
+        className="detail-select"
+        aria-label="Importance"
+        value={now}
+        onChange={(e) =>
+          void trySetProperty(
+            props.doc.meta.path,
+            "importance",
+            e.target.value ? { type: "text", value: e.target.value } : null,
+          )
+        }
+      >
+        <option value="">Not set</option>
+        <option value="high">High</option>
+        <option value="low">Low</option>
+      </select>
+    </span>
+  );
+}
+
+export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
+  const { doc, page } = props;
+  const [open, setOpen] = useState(false);
+  const { open: openItem, go } = useStore.getState();
+  const kind = doc.meta.kind;
+
+  const parts: ReactNode[] = [];
+  const detail = (name: string, label: string, type: PropType) => (
+    <Detail key={name} doc={doc} name={name} label={label} type={type} />
+  );
+  if (kind === "source")
+    parts.push(
+      detail("author", "Author", "text"),
+      detail("kind", "Kind", "text"),
+      detail("created", "Added", "date"),
+    );
+  if (kind === "idea") {
+    if (page?.source)
+      parts.push(
+        <span key="source" className="detail">
+          <span className="detail-name">Source</span>
+          <Chip kind="source" onClick={() => void openItem(page.source!.path)}>
+            {page.source.name}
+          </Chip>
+        </span>,
+      );
+    parts.push(<Importance key="importance" doc={doc} />, detail("created", "Date", "date"));
+  }
+  if (kind === "question")
+    parts.push(detail("answered", "Answered", "checkbox"), detail("created", "Asked", "date"));
+  if (kind === "concept") parts.push(detail("created", "Date", "date"));
+  const topics = doc.meta.tags.filter((t) => t !== "source");
+
+  return (
+    <div className="details">
+      <div className="details-line">
+        {parts}
+        {topics.length > 0 && (
+          <span className="detail">
+            {topics.map((tag) => (
+              <Pill key={tag} size="note" onClick={() => void go({ at: "topic", topic: tag })}>
+                #{tag}
+              </Pill>
+            ))}
+          </span>
+        )}
+        <button
+          type="button"
+          className="quiet-button small details-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          Details
+        </button>
+      </div>
+      {open && (
+        <div className="details-more">
+          <PropertyStrip doc={doc} />
+          <p className="details-place">In {doc.meta.folder || "the top of your second brain"}</p>
+        </div>
+      )}
+    </div>
+  );
+}

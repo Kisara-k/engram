@@ -56,9 +56,9 @@ interface Store {
   settingsOpen: boolean;
   newNoteOpen: boolean;
   toasts: Toast[];
+  /** Words handed to the Assistant's input, which takes them when it is shown. */
+  handed: string | null;
   surfaces: Map<symbol, Surface>;
-  /** Set by the open note: adds a link line to its text. */
-  insertLink: ((name: string, reason?: string) => void) | null;
 
   boot: () => Promise<void>;
   setInfo: (info: AppInfo) => void;
@@ -73,6 +73,8 @@ interface Store {
   back: () => Promise<void>;
   currentPath: () => string | null;
   openReview: (id: number) => Promise<void>;
+  /** Opens the Assistant with `text` in its input. */
+  ask: (text: string) => Promise<void>;
   showChanges: (historyIds: number[]) => Promise<void>;
   openTarget: (target: string, from: string) => Promise<void>;
   openJournal: () => Promise<void>;
@@ -157,8 +159,8 @@ export const useStore = create<Store>((set, get) => {
     settingsOpen: false,
     newNoteOpen: false,
     toasts: [],
+    handed: null,
     surfaces: new Map(),
-    insertLink: null,
 
     boot: async () => {
       try {
@@ -239,6 +241,11 @@ export const useStore = create<Store>((set, get) => {
     },
 
     openReview: (id) => get().go({ at: "review", id }),
+
+    ask: (text) => {
+      set({ handed: text });
+      return get().go({ at: "assistant" });
+    },
 
     showChanges: async (historyIds) => {
       await get().go({ at: "history" });

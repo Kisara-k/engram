@@ -5,7 +5,7 @@ import { ArrowLeft, Check, FolderOpen, History, LoaderCircle, Trash2, TriangleAl
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorKind, errorMessage, type NoteDoc } from "../../core/api";
 import { KIND_LABEL, useStore } from "../../core/store";
-import { appendUnderHeading, parseFrontmatter } from "../../core/text";
+import { parseFrontmatter } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
 import { ConfirmDialog, ErrorState, IconButton, KindDot, LoadingRows } from "../../design/ui";
 import { EarlierVersions } from "../history/EarlierVersions";
@@ -222,18 +222,6 @@ export function NoteSurface(props: {
     [onChange],
   );
   const toggle = useCallback((line: number) => edit(toggleTask(live.current.text, line)), [edit]);
-
-  // Other parts add a link line to the page's note; the peek is not the page.
-  useEffect(() => {
-    if (peek) return;
-    set({
-      insertLink: (name, reason) => {
-        const line = reason ? `- [[${name}]]: ${reason}` : `- [[${name}]]`;
-        edit(appendUnderHeading(live.current.text, "Related", line));
-      },
-    });
-    return () => set({ insertLink: null });
-  }, [peek, edit, set]);
 
   const gotoLine = useCallback(
     (line: number, focus = false) => {

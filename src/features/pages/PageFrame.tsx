@@ -1,7 +1,74 @@
-// The page of one note, in the main view or in the peek.
+// The page of one item, in the main view or in the peek: the note surface, the details line under
+// the title and the kind's sections after the text.
+import { useEffect, useState } from "react";
+import { api, errorMessage, type NoteDoc, type PageContext } from "../../core/api";
+import { useStore } from "../../core/store";
+import { ErrorState, LoadingRows } from "../../design/ui";
 import { NoteSurface } from "../notes/NoteSurface";
+import { DetailsLine } from "./DetailsLine";
+import { ConceptSections, IdeaSections, QuestionSections } from "./sections";
+import { SourceSections } from "./source/SourceSections";
+import "./pages.css";
+
+interface Loaded {
+  page: PageContext | null;
+  error: string | null;
+  retry: () => void;
+}
+
+function usePage(path: string): Loaded {
+  const revision = useStore((s) => s.revision);
+  const [attempt, setAttempt] = useState(0);
+  const [found, setFound] = useState<{ page: PageContext | null; error: string | null }>({
+    page: null,
+    error: null,
+  });
+  useEffect(() => {
+    let alive = true;
+    api.knowledgePage(path).then(
+      (page) => alive && setFound({ page, error: null }),
+      (e) => alive && setFound({ page: null, error: errorMessage(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [path, revision, attempt]);
+  return { ...found, retry: () => setAttempt((n) => n + 1) };
+}
+
+export function Sections(props: { doc: NoteDoc; loaded: Loaded }) {
+  const { doc, loaded } = props;
+  const kind = doc.meta.kind;
+  if (kind !== "source" && kind !== "idea" && kind !== "concept" && kind !== "question") return null;
+  const { page, error, retry } = loaded;
+  if (error)
+    return (
+      <ErrorState
+        title="What this page connects to cannot be shown."
+        reason={error}
+        actions={[{ label: "Try again", onClick: retry }]}
+      />
+    );
+  if (!page) return <LoadingRows />;
+  if (kind === "source") return <SourceSections page={page} />;
+  if (kind === "idea") return <IdeaSections page={page} />;
+  if (kind === "concept") return <ConceptSections page={page} />;
+  const answered = doc.properties.some((p) => p.key === "answered" && p.value.value === true);
+  return <QuestionSections page={page} answered={answered} />;
+}
+
+function Page(props: { path: string; peek?: boolean; missing?: Set<string> }) {
+  const loaded = usePage(props.path);
+  return (
+    <NoteSurface
+      {...props}
+      header={(doc) => <DetailsLine doc={doc} page={loaded.page} />}
+      below={(doc) => <Sections doc={doc} loaded={loaded} />}
+    />
+  );
+}
 
 export function PageFrame(props: { path: string; peek?: boolean; missing?: Set<string> }) {
   // A new path is a new view: its own text, save queue and editor.
-  return <NoteSurface key={props.path} {...props} />;
+  return <Page key={props.path} {...props} />;
 }
