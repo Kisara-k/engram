@@ -171,10 +171,13 @@ function FileCard({ data, selected }: NodeProps<CardNode>) {
     body = <img src={image} alt={baseName(file)} draggable={false} onError={() => setGone(image)} />;
   else if (image)
     body = (
-      <div className="canvas-title faint">
-        <ImageIcon aria-hidden />
-        <span>This picture is gone: {file}</span>
-      </div>
+      <>
+        <div className="canvas-title">
+          <ImageIcon aria-hidden />
+          <span>{baseName(file)}</span>
+        </div>
+        <div className="canvas-body canvas-faint">This picture is gone: {file}</div>
+      </>
     );
   else if (/\.md$/i.test(file)) body = <NoteBody card={card} selected={!!selected} />;
   else
@@ -185,7 +188,7 @@ function FileCard({ data, selected }: NodeProps<CardNode>) {
       </div>
     );
   return (
-    <Card card={card} selected={!!selected} className={image ? "canvas-image" : "canvas-file"}>
+    <Card card={card} selected={!!selected} className={image && gone !== image ? "canvas-image" : "canvas-file"}>
       {body}
     </Card>
   );

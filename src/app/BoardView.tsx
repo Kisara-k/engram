@@ -1,7 +1,7 @@
 // A board: the canvas wired to the engine, the store's surfaces and the pickers its tools ask for.
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../core/api";
 import { kindAt, NOTES_FOLDER, useStore } from "../core/store";
@@ -122,6 +122,11 @@ export function BoardView(props: { path: string }) {
             imageUrl={(file) => convertFileSrc(file, "vault")}
             onOpenNote={(file) => void useStore.getState().openPeek(file)}
             onOpenLink={(url) => void openUrl(url).catch(useStore.getState().fail)}
+            onShowFolder={() => {
+              const { info, fail } = useStore.getState();
+              const file = `${info?.brain?.root ?? ""}\\${path.replace(/\//g, "\\")}`;
+              void revealItemInDir(file).catch(fail);
+            }}
             pickNote={pickNote}
             pickImage={pickImage}
             headingsOf={headingsOf}

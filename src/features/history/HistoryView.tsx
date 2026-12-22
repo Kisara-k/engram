@@ -13,7 +13,7 @@ import {
   type UndoOutcome,
 } from "../../core/api";
 import { useStore } from "../../core/store";
-import { ConfirmDialog, EmptyState, ErrorState, LoadingRows } from "../../design/ui";
+import { ConfirmDialog, EmptyState, ErrorState, LoadingRows, RevealGroup } from "../../design/ui";
 import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
 import { describe, describeRow, rowsOf, shortName, subject, when, WHO } from "./text";
@@ -142,7 +142,7 @@ export function HistoryView() {
     }
   };
 
-  const changeRow = (rows: ChangeRow[]) => {
+  const changeRow = (rows: ChangeRow[], newest = false) => {
     const row = rows[0];
     const several = rows.length > 1;
     const undone = row.undone_by !== null;
@@ -153,7 +153,7 @@ export function HistoryView() {
     const name = shortName(row);
     const named = openable && words.endsWith(name);
     return (
-      <div key={row.id} className={`list-row history-row ${undone ? "undone" : ""}`}>
+      <RevealGroup key={row.id} className={`list-row history-row ${undone ? "undone" : ""}`}>
         <span className="grow history-what">
           <span className="history-title" title={subject(row)}>
             {named ? (
@@ -177,7 +177,7 @@ export function HistoryView() {
           <>
             <button
               type="button"
-              className="quiet-button small"
+              className={newest ? "quiet-button small" : "quiet-button small reveal"}
               disabled={busy}
               onClick={() =>
                 guard(
@@ -198,7 +198,7 @@ export function HistoryView() {
             {!several && (
               <button
                 type="button"
-                className="icon-button"
+                className="icon-button reveal"
                 aria-label={`Erase for good: ${subject(row)}`}
                 title="Erase for good"
                 disabled={busy}
@@ -209,11 +209,11 @@ export function HistoryView() {
             )}
           </>
         )}
-      </div>
+      </RevealGroup>
     );
   };
 
-  const requestRow = (request: RequestRow) => {
+  const requestRow = (request: RequestRow, newest: boolean) => {
     const rows = open[request.id];
     const undone = request.undone === request.changes;
     const single = request.changes === 1 ? singles[request.id] : undefined;
@@ -223,7 +223,7 @@ export function HistoryView() {
         : request.text.replace(/^Undo: /, "Undid: ");
     return (
       <div key={`r${request.id}`}>
-        <div className={`list-row history-row ${undone ? "undone" : ""}`}>
+        <RevealGroup className={`list-row history-row ${undone ? "undone" : ""}`}>
           <button
             type="button"
             className="history-toggle grow"
@@ -242,7 +242,7 @@ export function HistoryView() {
           </button>
           <button
             type="button"
-            className="quiet-button small"
+            className={newest ? "quiet-button small" : "quiet-button small reveal"}
             disabled={busy}
             onClick={() =>
               guard(undone ? api.historyChanges({ request: request.id }).then(redo) : undoRequest(request))
@@ -250,8 +250,8 @@ export function HistoryView() {
           >
             {undone ? <Redo2 aria-hidden /> : <Undo2 aria-hidden />} {undone ? "Redo" : "Undo"}
           </button>
-        </div>
-        {rows && <div className="history-changes">{rowsOf(rows).map(changeRow)}</div>}
+        </RevealGroup>
+        {rows && <div className="history-changes">{rowsOf(rows).map((r) => changeRow(r))}</div>}
       </div>
     );
   };
@@ -295,8 +295,8 @@ export function HistoryView() {
             ) : (
               <div className="card">
                 <div>
-                  {items.map((item) =>
-                    "request" in item ? requestRow(item.request) : changeRow([item.row]),
+                  {items.map((item, i) =>
+                    "request" in item ? requestRow(item.request, i === 0) : changeRow([item.row], i === 0),
                   )}
                 </div>
                 {more && (

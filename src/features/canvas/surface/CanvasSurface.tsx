@@ -24,7 +24,7 @@ import {
   type KeyboardEvent,
   type Ref,
 } from "react";
-import { Empty } from "../../../design/ui";
+import { Empty, ErrorState } from "../../../design/ui";
 import {
   GRID,
   addEdge,
@@ -71,6 +71,8 @@ export interface CanvasViewProps extends CanvasIO, CanvasSources {
   imageUrl?: (file: string) => string | null;
   onOpenNote?: (file: string, subpath?: string) => void;
   onOpenLink?: (url: string) => void;
+  /** Offered when the board cannot be shown: its file is where it is mended. */
+  onShowFolder?: () => void;
   /** Raise this when the file may have changed: the watcher, another surface, a History undo. */
   revision?: number;
   /** Opens with nothing movable or editable; the user's own switch is added to this. */
@@ -599,12 +601,14 @@ export function CanvasSurface(props: CanvasViewProps) {
   if (state.status === "error")
     return (
       <div className="canvas-surface" role="alert">
-        <Empty icon={<AlertTriangle aria-hidden />} title="This board cannot be shown">
-          <p>{state.error}</p>
-          <button type="button" className="soft-button" onClick={() => void session.open()}>
-            Try again
-          </button>
-        </Empty>
+        <ErrorState
+          title="This board cannot be shown."
+          reason={state.error ?? undefined}
+          actions={[
+            { label: "Try again", onClick: () => void session.open() },
+            ...(props.onShowFolder ? [{ label: "Show in folder", onClick: props.onShowFolder }] : []),
+          ]}
+        />
       </div>
     );
 

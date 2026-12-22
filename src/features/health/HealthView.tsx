@@ -43,6 +43,17 @@ function NoteRows(props: { notes: NoteMeta[] }) {
   );
 }
 
+/** The size of the second brain as one quiet line. */
+function totals(stats: Health["stats"]): string {
+  const part = (n: number, one: string) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`;
+  return [
+    part(stats.notes, "note"),
+    part(stats.links, "link"),
+    part(stats.words, "word"),
+    part(stats.tags, "topic"),
+  ].join(", ");
+}
+
 export function HealthView() {
   const revision = useStore((s) => s.revision);
   const { open, openTarget } = useStore.getState();
@@ -95,24 +106,7 @@ export function HealthView() {
               <h2>Health</h2>
               <p>What your second brain holds, and the loose ends worth tidying so ideas stay connected.</p>
             </div>
-            <div className="tiles">
-              <div className="tile">
-                <strong>{health.stats.notes.toLocaleString()}</strong>
-                <span>notes</span>
-              </div>
-              <div className="tile">
-                <strong>{health.stats.links.toLocaleString()}</strong>
-                <span>links</span>
-              </div>
-              <div className="tile">
-                <strong>{health.stats.words.toLocaleString()}</strong>
-                <span>words</span>
-              </div>
-              <div className="tile">
-                <strong>{health.stats.tags.toLocaleString()}</strong>
-                <span>topics</span>
-              </div>
-            </div>
+            <p className="muted">{totals(health.stats)}</p>
 
             {clean && (
               <div className="card">

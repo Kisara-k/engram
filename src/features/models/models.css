@@ -1,5 +1,6 @@
 /* The Models page is the shared library's: it is styled through its --ak variables. The few rules
-   below bring its headings in line with the weights of docs/DESIGN.md. */
+   below bring it in line with docs/DESIGN.md: the task table first (it is what the page is for),
+   flat parts, soft buttons and no bold labels. */
 .dialog:has(.models-panel) {
   width: min(900px, calc(100vw - 40px));
 }
@@ -9,7 +10,7 @@
 .models-panel {
   --ak-bg: transparent;
   --ak-surface: var(--well);
-  --ak-border: var(--line);
+  --ak-border: var(--line-soft);
   --ak-text: var(--text);
   --ak-muted: var(--muted);
   --ak-accent: var(--accent);
@@ -41,3 +42,19 @@
 .models-panel button[type="submit"]:not([aria-disabled="true"]) {
   background: var(--accent-fill);
 }
+.models-panel .ak-part[aria-label="Tasks"] {
+  order: -1;
+}
+.models-panel strong,
+.models-panel b {
+  font-weight: var(--fw-regular);
+}
+.models-panel .ak-provider,
+.models-panel .ak-setup {
+  background: transparent;
+}
+.models-panel button {
+  background: var(--control);
+  border-color: transparent;
+}
+
