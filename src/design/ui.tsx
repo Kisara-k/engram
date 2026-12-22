@@ -368,6 +368,8 @@ export function SidePanel(props: {
   onClose?: () => void;
   actions?: ReactNode;
   overlay?: boolean;
+  /** The accessible name of a panel without a title. */
+  label?: string;
   children: ReactNode;
 }) {
   const box = useRef<HTMLElement>(null);
@@ -386,7 +388,7 @@ export function SidePanel(props: {
     <aside
       ref={box}
       className={`panel glass ui-side-panel${overlay ? " overlay" : ""}`}
-      aria-label={props.title}
+      aria-label={props.label ?? props.title}
       tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !onClose || e.defaultPrevented) return;

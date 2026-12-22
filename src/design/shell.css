@@ -185,9 +185,9 @@
   color: var(--muted);
   text-align: left;
 }
+/* A fill only: the label stays as it is, so hover never reads as a second current entry. */
 .rail-row:hover {
   background: var(--hover);
-  color: var(--text);
 }
 .rail-row[aria-current="page"],
 .soft-button.rail-add[aria-current="page"] {

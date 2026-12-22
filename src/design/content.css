@@ -111,14 +111,9 @@
 .reader a:hover {
   text-decoration: underline;
 }
-.reader a.md-wikilink {
-  background: var(--accent-tint);
-  border-radius: var(--radius-xs);
-  padding: 0 var(--sp-2);
-}
+/* A link is plain accent text, as in live preview; only a tag is a pill. */
 .reader a.md-wikilink.md-unresolved {
   color: var(--muted);
-  background: var(--control);
   border-bottom: 1px dashed var(--faint);
 }
 .reader a.md-tag {
@@ -130,122 +125,6 @@
 }
 .reader mark {
   padding: 0;
-}
-.reader table {
-  margin: 0 0 var(--gap-p);
-}
-.reader h1,
-.reader h2,
-.reader h3,
-.reader h4,
-.reader h5,
-.reader h6 {
-  margin: var(--gap-h) 0 var(--sp-3);
-  line-height: var(--lh-head);
-  font-weight: var(--fw-semibold);
-}
-.reader h1 {
-  font-size: var(--fs-h1);
-  letter-spacing: var(--ls-tight);
-}
-.reader h2 {
-  font-size: var(--fs-h2);
-  letter-spacing: var(--ls-tight);
-}
-.reader h3 {
-  font-size: var(--fs-h3);
-}
-.reader h4,
-.reader h5,
-.reader h6 {
-  margin-top: var(--gap-h-small);
-  font-weight: var(--fw-medium);
-}
-.reader h4 {
-  font-size: var(--fs-h4);
-}
-.reader h5 {
-  font-size: var(--fs-h5);
-}
-.reader h6 {
-  font-size: var(--fs-h6);
-}
-.reader .md-read > *:first-child {
-  margin-top: 0;
-}
-.reader .md-read > *:last-child {
-  margin-bottom: 0;
-}
-.reader em {
-  font-style: italic;
-  /* The UI face has no italic of its own, and base.css turns synthesis off. */
-  font-synthesis: style;
-}
-.reader strong {
-  font-weight: var(--fw-semibold);
-}
-.reader ul,
-.reader ol {
-  padding-left: var(--sp-6);
-}
-.reader li {
-  margin: var(--sp-1) 0;
-}
-.reader li::marker {
-  color: var(--faint);
-}
-.reader blockquote {
-  padding: var(--sp-1) 0 var(--sp-1) var(--sp-4);
-  border-left: 3px solid color-mix(in srgb, var(--accent-choice) 55%, transparent);
-  color: var(--muted);
-}
-.reader code {
-  font-family: var(--mono);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--radius-xs);
-  background: var(--code-bg);
-}
-.reader pre {
-  padding: var(--sp-4);
-  border-radius: var(--radius-s);
-  background: var(--code-bg);
-  border: 1px solid var(--line-soft);
-  overflow-x: auto;
-}
-.reader pre code {
-  padding: 0;
-  background: none;
-}
-.reader hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: var(--sp-5) 0;
-}
-.reader a {
-  color: var(--accent);
-  text-decoration: none;
-}
-.reader a:hover {
-  text-decoration: underline;
-}
-.reader a.wikilink {
-  background: var(--accent-tint);
-  border-radius: var(--radius-xs);
-  padding: 0 var(--sp-2);
-}
-.reader a.wikilink.missing {
-  color: var(--muted);
-  background: var(--control);
-  border-bottom: 1px dashed var(--faint);
-}
-.reader a.tag {
-  background: var(--accent-tint);
-  border-radius: var(--radius-pill);
-  padding: var(--sp-1) var(--sp-3);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
 }
 .reader table {
   border-collapse: collapse;

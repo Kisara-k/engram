@@ -84,6 +84,12 @@
   color: var(--text);
   cursor: pointer;
 }
+.collection-table td:has(input, select) {
+  padding-block: 0;
+}
+.collection-table td .prop-input {
+  min-height: var(--h-row);
+}
 .collection-table td.wrap {
   white-space: normal;
 }
@@ -95,6 +101,14 @@
 }
 .collection-table tbody tr:not(.group-row):hover {
   background: var(--hover);
+}
+/* The item open in the peek. */
+.collection-table tbody tr[aria-selected="true"],
+.item-card.peeked {
+  background: var(--accent-tint);
+}
+.collection-table tr[aria-selected="true"] .name-cell {
+  font-weight: var(--fw-medium);
 }
 .collection-table td:focus-visible {
   outline: 2px solid var(--accent);

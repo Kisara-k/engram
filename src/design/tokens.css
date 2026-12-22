@@ -126,13 +126,13 @@
   --warn: #f5d08a;
   --ok: var(--accent);
 
-  --kind-idea: var(--accent);
+  --kind-idea: var(--accent-choice);
   --kind-source: #f2c078;
   --kind-concept: #b9adff;
   --kind-question: #f5a3c0;
   --kind-board: #86d9d4;
   --kind-journal: #8ccaf5;
-  --kind-note: #cdd5d0;
+  --kind-note: #a3aca7;
   --kind-missing: #737d77;
 
   --callout-note: #8ccaf5;

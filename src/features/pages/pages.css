@@ -75,6 +75,11 @@
   font-size: var(--fs-ui-xs);
   line-height: var(--lh-ui-xs);
 }
+/* A section reads a step above the relations inside it. */
+.page-section-title {
+  font-size: var(--fs-ui-s);
+  line-height: var(--lh-ui-s);
+}
 .tie-group {
   margin-bottom: var(--sp-4);
 }
@@ -104,8 +109,12 @@
   background: transparent;
   text-align: left;
 }
-.page-row-name {
+.page-row.titled .page-row-name {
   font-weight: var(--fw-medium);
+}
+/* The strength stands beside the name, as in a review. */
+.tie .page-row-facts {
+  margin-left: 0;
 }
 .page-row-facts {
   display: inline-flex;
@@ -123,6 +132,11 @@
 }
 .page-action {
   margin-top: var(--sp-3);
+}
+/* A text button starts on the pane's edge like the text around it. */
+.page-action.quiet-button,
+.details-tail > .details-toggle:first-child {
+  margin-left: calc(-1 * var(--sp-3));
 }
 .page-connect-button {
   width: auto;

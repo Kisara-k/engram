@@ -39,11 +39,17 @@ export function Section(props: { title: string; children: React.ReactNode }) {
   );
 }
 
-export function ItemRow(props: { item: ItemRef; children?: React.ReactNode; controls?: React.ReactNode }) {
+export function ItemRow(props: {
+  item: ItemRef;
+  children?: React.ReactNode;
+  controls?: React.ReactNode;
+  /** The list is one of titled things the page exists for: its names are medium. */
+  titled?: boolean;
+}) {
   const { item } = props;
   const { open, openPeek } = useStore.getState();
   return (
-    <RevealGroup className="page-row" controls={props.controls}>
+    <RevealGroup className={props.titled ? "page-row titled" : "page-row"} controls={props.controls}>
       <button
         type="button"
         className="page-row-main"
@@ -60,7 +66,7 @@ export function ItemRow(props: { item: ItemRef; children?: React.ReactNode; cont
 export function IdeaRow(props: { idea: IdeaRef; source?: boolean }) {
   const { idea } = props;
   return (
-    <ItemRow item={idea}>
+    <ItemRow item={idea} titled>
       <span className="page-row-facts">
         {idea.importance === "high" && <span className="chip">High</span>}
         {idea.topics.map((t) => (
@@ -92,8 +98,8 @@ function Connections(props: { ties: Tie[] }) {
               <div key={`${t.direction}:${t.item.path}`} className="tie">
                 <ItemRow item={t.item}>
                   <span className="page-row-facts">
-                    {t.direction === "in" && <span className="page-faint">from</span>}
                     {t.strength && <StrengthBars strength={t.strength} />}
+                    {t.direction === "in" && <span className="page-faint">points here</span>}
                   </span>
                 </ItemRow>
                 {t.direction === "in" && t.context && <p className="tie-context">{plain(t.context)}</p>}

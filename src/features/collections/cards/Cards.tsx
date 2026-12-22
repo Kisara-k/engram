@@ -1,11 +1,13 @@
 // The cards layout: the name, then up to four of the shown properties that have a value.
 import type { CollectionResult } from "../../../core/api";
+import { useStore } from "../../../core/store";
 import { KindDot } from "../../../design/ui";
 import { Value } from "../cells/Value";
 import { openPage, openRow } from "../Table";
 
 export function Cards(props: { result: CollectionResult; headings: boolean }) {
   const { columns, groups } = props.result;
+  const peeked = useStore((s) => s.peek?.path);
   return (
     <div className="card-groups">
       {groups.map((group) => (
@@ -17,7 +19,10 @@ export function Cards(props: { result: CollectionResult; headings: boolean }) {
           )}
           <ul className="card-grid">
             {group.rows.map((row) => (
-              <li key={row.item.path} className="item-card">
+              <li
+                key={row.item.path}
+                className={row.item.path === peeked ? "item-card peeked" : "item-card"}
+              >
                 <button
                   type="button"
                   className="card-name"

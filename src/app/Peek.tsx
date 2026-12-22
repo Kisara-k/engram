@@ -11,7 +11,8 @@ export function Peek() {
   return (
     <SidePanel
       overlay
-      title="Side peek"
+      title=""
+      label="Peek"
       onClose={() => void closePeek()}
       actions={
         <IconButton

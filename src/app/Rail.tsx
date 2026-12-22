@@ -67,7 +67,6 @@ export function railEntry(place: Place, kindOf: (path: string) => string): strin
 
 export function Rail() {
   const current = useStore((s) => railEntry(s.place, (path) => kindAt(s.listing, path)));
-  const settingsOpen = useStore((s) => s.settingsOpen);
   const { go, set } = useStore.getState();
 
   const row = (label: string, icon: ReactNode, on: boolean, run: () => void, className = "rail-row") => (
@@ -98,7 +97,8 @@ export function Rail() {
       <div className="rail-group">{MAIN.map(entry)}</div>
       <div className="rail-group rail-apart">
         {APART.map(entry)}
-        {row("Settings", <Settings aria-hidden />, settingsOpen, () => set({ settingsOpen: true }))}
+        {/* A dialog over the current place, not a place: never "current". */}
+        {row("Settings", <Settings aria-hidden />, false, () => set({ settingsOpen: true }))}
       </div>
     </nav>
   );

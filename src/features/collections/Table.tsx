@@ -31,6 +31,7 @@ export function Table(props: Props) {
   const grid = useRef<HTMLTableElement>(null);
   const [at, setAt] = useState<[number, number]>([0, 0]);
   const [editing, setEditing] = useState<string | null>(null);
+  const peeked = useStore((s) => s.peek?.path);
   const [menu, setMenu] = useState<{ column: Column; at: MenuPlace } | null>(null);
   const dragged = useRef<string | null>(null);
   const spot: [number, number] = [Math.min(at[0], rows.length - 1), Math.min(at[1], columns.length - 1)];
@@ -177,7 +178,11 @@ export function Table(props: Props) {
       {group.rows.map((row) => {
         const rowIndex = ++r;
         return (
-          <tr key={`${row.item.path}:${rowIndex}`} onDoubleClick={() => openPage(row.item.path)}>
+          <tr
+            key={`${row.item.path}:${rowIndex}`}
+            aria-selected={row.item.path === peeked}
+            onDoubleClick={() => openPage(row.item.path)}
+          >
             {columns.map((column, c) => {
               const key = `${rowIndex}:${c}`;
               const value = row.cells[c];
