@@ -134,6 +134,7 @@ pub fn run() {
             commands::review_discard,
             commands::ask,
             commands::ask_cancel,
+            commands::answer_save,
             commands::suggest_connections,
             commands::supported_sources,
             commands::history_requests,
