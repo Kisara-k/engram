@@ -1,7 +1,18 @@
-// Placeholder root of M5: a later task fills it and mounts it.
-import { Frame } from "lucide-react";
-import { Empty } from "../../design/ui";
+// A canvas file as a board. The shell mounts it and wires `load` and `save` to the engine.
+import { ReactFlowProvider } from "@xyflow/react";
+import "@xyflow/react/dist/base.css";
+import "./canvas.css";
+import { CanvasSurface, type CanvasViewProps } from "./surface/CanvasSurface";
 
-export function CanvasView() {
-  return <Empty icon={<Frame aria-hidden />} title="No cards on this canvas yet" />;
+export type { CanvasHandle, CanvasViewProps } from "./surface/CanvasSurface";
+export type { NotePreview } from "./surface/cards";
+export type { CanvasIO } from "./surface/session";
+
+export function CanvasView(props: CanvasViewProps) {
+  // A new path is a new canvas: its own session, undo steps and viewport.
+  return (
+    <ReactFlowProvider key={props.path}>
+      <CanvasSurface {...props} />
+    </ReactFlowProvider>
+  );
 }
