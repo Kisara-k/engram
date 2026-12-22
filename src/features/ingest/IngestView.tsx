@@ -15,6 +15,7 @@ import {
   type Proposal,
 } from "../../core/api";
 import { useStore } from "../../core/store";
+import { ADD_SOURCE, openModels, useTaskProblem } from "../models/state";
 
 const KINDS = ["book", "article", "paper", "transcript", "video", "podcast", "course", "text"];
 const EXTENSIONS = ["txt", "md", "markdown", "srt", "vtt", "html", "htm", "epub", "pdf"];
@@ -72,8 +73,9 @@ async function preview(source: { path?: string; title?: string; text?: string })
 
 export function IngestView() {
   const s = useIngest();
-  const aiReady = useStore((st) => st.info?.ai_ready ?? false);
-  const { fail, toast, refresh, open, set } = useStore.getState();
+  const problem = useTaskProblem(ADD_SOURCE);
+  const aiReady = problem === null;
+  const { fail, toast, refresh, open } = useStore.getState();
   const [paste, setPaste] = useState({ title: "", text: "" });
   const [over, setOver] = useState(false);
 
@@ -192,18 +194,12 @@ export function IngestView() {
               </p>
             </div>
 
-            {!aiReady && (
+            {problem && (
               <div className="banner" style={{ margin: 0 }} role="status">
                 <TriangleAlert aria-hidden />
-                <span className="grow">
-                  Ingesting needs an AI model. You can still load a source to see its sections.
-                </span>
-                <button
-                  type="button"
-                  className="soft-button small"
-                  onClick={() => set({ settingsOpen: true })}
-                >
-                  Open Settings
+                <span className="grow">{problem} You can still load a source to see its sections.</span>
+                <button type="button" className="soft-button small" onClick={openModels}>
+                  Open Settings on Models
                 </button>
               </div>
             )}
@@ -366,8 +362,8 @@ export function IngestView() {
                 </label>
                 <div className="row">
                   <span className="hint grow">
-                    The selected text is sent to the model set in Settings. Nothing is written until you
-                    approve it.
+                    The selected text is sent to the model chosen for Add a source. Nothing is written until
+                    you approve it.
                   </span>
                   <button
                     type="button"

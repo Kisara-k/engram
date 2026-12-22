@@ -20,7 +20,6 @@ export interface Settings {
   recent_vaults: string[];
   last_vault: string | null;
   vault_parent: string;
-  provider: { base_url: string; model: string };
   appearance: Appearance;
 }
 export interface Appearance {
@@ -30,7 +29,6 @@ export interface Appearance {
 }
 export interface AppInfo {
   settings: Settings;
-  has_key: boolean;
   ai_ready: boolean;
   vault: { root: string; name: string; notes: number } | null;
 }
@@ -201,10 +199,9 @@ export const api = {
   graph: () => invoke<Graph>("graph"),
   health: () => invoke<Health>("health"),
   resolve: (target: string, from: string) => invoke<string | null>("resolve_link", { target, from }),
-  settingsSet: (patch: Partial<Pick<Settings, "provider" | "appearance" | "vault_parent">>) =>
+  settingsSet: (patch: Partial<Pick<Settings, "appearance" | "vault_parent">>) =>
     invoke<AppInfo>("settings_set", { patch }),
-  setKey: (key: string) => invoke<AppInfo>("provider_set_key", { key }),
-  providerTest: (baseUrl: string) => invoke<string[]>("provider_test", { baseUrl }),
+  modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
   ingestPreview: (source: { path?: string; title?: string; text?: string }) =>
     invoke<DocOutline>("ingest_preview", source),
   ingestStart: (request: {

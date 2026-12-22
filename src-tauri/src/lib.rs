@@ -18,9 +18,25 @@ use tauri::Manager;
 /// Starts without showing the window, for a launch made on the user's behalf.
 const BACKGROUND: &str = "--background";
 
+/// The dev profile keeps the files shared between apps (models, presets) apart from the owner's.
+/// Keys stay in the one Windows Credential Manager entry.
+fn use_dev_shared_dir(identifier: &str) {
+    let set = std::env::var_os(agent_kit::paths::SHARED_DIR_ENV).is_some_and(|v| !v.is_empty());
+    if identifier.ends_with(".dev")
+        && !set
+        && let Some(appdata) = std::env::var_os("APPDATA")
+    {
+        let dir = std::path::Path::new(&appdata).join("Agentic.dev");
+        // SAFETY: the first thing `run` does after reading the configuration, before the app or any
+        // thread exists, so nothing reads the environment meanwhile.
+        unsafe { std::env::set_var(agent_kit::paths::SHARED_DIR_ENV, dir) };
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut context = tauri::generate_context!();
+    use_dev_shared_dir(&context.config().identifier);
     if std::env::args_os().any(|arg| arg == BACKGROUND) {
         for window in &mut context.config_mut().app.windows {
             window.visible = false;
@@ -70,8 +86,7 @@ pub fn run() {
             commands::health,
             commands::resolve_link,
             commands::settings_set,
-            commands::provider_set_key,
-            commands::provider_test,
+            commands::models_ui,
             commands::ingest_preview,
             commands::ingest_start,
             commands::ingest_get,

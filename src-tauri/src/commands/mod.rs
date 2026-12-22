@@ -4,6 +4,7 @@
 mod ask;
 mod health;
 mod ingest;
+mod models;
 mod notes;
 mod search;
 mod settings;
@@ -12,6 +13,7 @@ mod vault;
 pub use ask::*;
 pub use health::*;
 pub use ingest::*;
+pub use models::*;
 pub use notes::*;
 pub use search::*;
 pub use settings::*;

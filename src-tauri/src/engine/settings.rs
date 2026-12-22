@@ -1,16 +1,15 @@
-//! Settings and the provider key. A settings change is recorded field by field, like a note.
+//! Settings and the Models page. A settings change is recorded field by field, like a note; the
+//! models library keeps its own history.
 
 use super::{AppInfo, Engine};
-use crate::ai::provider::OpenAiCompatible;
 use crate::changes::{Change, ChangeCtx};
 use crate::error::{AppError, Result};
-use crate::settings::{self, Appearance, ProviderSettings, Settings};
+use crate::settings::{Appearance, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Default, Deserialize)]
 pub struct SettingsPatch {
-    pub provider: Option<ProviderSettings>,
     pub appearance: Option<Appearance>,
     pub vault_parent: Option<String>,
 }
@@ -94,11 +93,6 @@ impl Engine {
 
     pub fn settings_set(&self, ctx: &ChangeCtx, patch: SettingsPatch) -> Result<AppInfo> {
         self.update_settings(ctx, |s| {
-            if let Some(mut provider) = patch.provider {
-                provider.base_url = provider.base_url.trim().to_string();
-                provider.model = provider.model.trim().to_string();
-                s.provider = provider;
-            }
             if let Some(appearance) = patch.appearance {
                 s.appearance = appearance;
             }
@@ -109,36 +103,8 @@ impl Engine {
         self.app_info()
     }
 
-    /// The key lives in the credential store, so it is not a recorded change.
-    pub fn provider_set_key(&self, key: &str) -> Result<AppInfo> {
-        settings::key_set(&self.inner.key_service, key)?;
-        self.app_info()
-    }
-
-    /// Lists the endpoint's models; proves the address and key work. The model need not be chosen yet.
-    pub async fn provider_test(&self, base_url: &str) -> Result<Vec<String>> {
-        if base_url.trim().is_empty() {
-            return Err(AppError::invalid(
-                "Enter the address of the model provider first.",
-            ));
-        }
-        OpenAiCompatible::new(base_url, "", settings::key_get(&self.inner.key_service))
-            .models()
-            .await
-    }
-
-    pub(super) fn provider(&self) -> Result<OpenAiCompatible> {
-        let settings = self.settings()?;
-        if !settings.ai_ready() {
-            return Err(AppError::new(
-                "ai_off",
-                "No AI model is configured. Add one in Settings.",
-            ));
-        }
-        Ok(OpenAiCompatible::new(
-            &settings.provider.base_url,
-            &settings.provider.model,
-            settings::key_get(&self.inner.key_service),
-        ))
+    /// The Models page's commands, over the folder all the owner's apps share.
+    pub async fn models_ui(&self, cmd: &str, args: Value) -> Result<Value> {
+        self.inner.model.ui(cmd, args).await
     }
 }

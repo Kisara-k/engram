@@ -6,6 +6,7 @@ import { api, errorKind, errorMessage, events, subscribe, type Answer } from "..
 import { useStore } from "../../core/store";
 import { Markdown } from "../../design/Markdown";
 import { Empty, KindDot } from "../../design/ui";
+import { ASSISTANT, openModels, useTaskProblem } from "../models/state";
 
 interface Turn {
   id: string;
@@ -28,9 +29,10 @@ const STARTERS = [
 
 export function AskView() {
   const turns = useAsk((s) => s.turns);
-  const aiReady = useStore((s) => s.info?.ai_ready ?? false);
+  const problem = useTaskProblem(ASSISTANT);
+  const aiReady = problem === null;
   const notes = useStore((s) => s.listing.notes.length);
-  const { open, fail, toast, refresh, set } = useStore.getState();
+  const { open, fail, toast, refresh } = useStore.getState();
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const busy = turns.some((t) => t.state === "streaming");
@@ -93,7 +95,7 @@ export function AskView() {
                   Answers come from the {notes.toLocaleString()} notes in this vault and name the notes they
                   used. Useful answers can be saved as a note.
                 </p>
-                {aiReady ? (
+                {!problem ? (
                   <div className="row wrap" style={{ justifyContent: "center", marginTop: 6 }}>
                     {STARTERS.map((q) => (
                       <button key={q} type="button" className="chip" onClick={() => void ask(q)}>
@@ -102,9 +104,12 @@ export function AskView() {
                     ))}
                   </div>
                 ) : (
-                  <button type="button" className="soft-button" onClick={() => set({ settingsOpen: true })}>
-                    Add an AI model in Settings
-                  </button>
+                  <>
+                    <p role="status">{problem}</p>
+                    <button type="button" className="soft-button" onClick={openModels}>
+                      Open Settings on Models
+                    </button>
+                  </>
                 )}
               </Empty>
             )}
@@ -165,11 +170,7 @@ export function AskView() {
                 rows={1}
                 value={draft}
                 aria-label="Question"
-                placeholder={
-                  aiReady
-                    ? "Ask something your notes can answer"
-                    : "Add an AI model in Settings to ask questions"
-                }
+                placeholder={problem ?? "Ask something your notes can answer"}
                 disabled={!aiReady}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
