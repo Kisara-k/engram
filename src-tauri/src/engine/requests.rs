@@ -406,7 +406,7 @@ impl Engine {
         if text.is_empty() {
             return Err(AppError::invalid("Type what you want done."));
         }
-        let vault = self.open_vault().ok_or_else(AppError::no_vault)?;
+        let vault = self.with_ws(|ws| Ok(ws.vault.root().display().to_string()))?;
         self.inner.model.available(model::ASSISTANT)?;
         let at = now();
         let request = self.request_store()?.insert(Request {
@@ -540,7 +540,7 @@ impl Engine {
 
     /// Takes up the request that has waited longest, if the open vault has one.
     fn claim(&self) -> Result<Option<(i64, CancellationToken)>> {
-        let Some(vault) = self.open_vault() else {
+        let Some(vault) = self.open_vault().filter(|_| !self.moving()) else {
             return Ok(None);
         };
         let store = self.request_store()?;

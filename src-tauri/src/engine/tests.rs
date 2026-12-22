@@ -179,8 +179,8 @@ fn vault_changed(paths: &[&str], full: bool) -> Vec<(String, Value)> {
 #[tokio::test]
 async fn engine_records_notes_and_tells_listeners() {
     let f = Fixture::new(&[("A.md", "[[B]]"), ("Ideas/B.md", "b")]).await;
-    // Opening a vault changes the settings.
-    assert_eq!(f.log.take().len(), 2);
+    // Opening records nothing.
+    assert!(f.log.take().is_empty());
     f.events.take();
     let engine = &f.engine;
 
@@ -268,25 +268,31 @@ async fn engine_records_folders_and_settings() {
     assert_eq!(f.events.take(), vault_changed(&[], true));
     assert!(!f.root().join("Crate").exists());
 
-    let patch = || SettingsPatch {
-        vault_parent: Some("D:\\K".into()),
-        ..Default::default()
+    let patch = || {
+        let mut appearance = engine.settings().unwrap().appearance;
+        appearance.solid = true;
+        SettingsPatch {
+            appearance: Some(appearance),
+            ..Default::default()
+        }
     };
+    let before = serde_json::to_value(engine.settings().unwrap().appearance).unwrap();
     engine.settings_set(&ctx(), patch()).unwrap();
+    let after = serde_json::to_value(engine.settings().unwrap().appearance).unwrap();
     assert_eq!(
         f.log.take(),
         vec![change(
             "setting",
-            "vault_parent",
-            Some("\"C:\\\\Knowledge\""),
-            Some("\"D:\\\\K\"")
+            "appearance",
+            Some(&before.to_string()),
+            Some(&after.to_string())
         )]
     );
     assert_eq!(
         f.events.take(),
         vec![(
             "settings-changed".into(),
-            json!({ "fields": ["vault_parent"], "source": "app" })
+            json!({ "fields": ["appearance"], "source": "app" })
         )]
     );
     engine.settings_set(&ctx(), patch()).unwrap();
