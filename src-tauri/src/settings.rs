@@ -27,6 +27,21 @@ impl Default for Appearance {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum GraphGroupKind {
+    Tag,
+    Type,
+}
+
+/// Notes the graph shows in one colour: those with a tag or of a type.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct GraphGroup {
+    pub kind: GraphGroupKind,
+    pub value: String,
+    pub color: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -37,6 +52,7 @@ pub struct Settings {
     pub appearance: Appearance,
     /// Whether Franziska, the owner's assistant application, can reach Engram.
     pub franziska_access: bool,
+    pub graph_groups: Vec<GraphGroup>,
 }
 
 impl Default for Settings {
@@ -47,6 +63,7 @@ impl Default for Settings {
             vault_parent: "C:\\Knowledge".into(),
             appearance: Appearance::default(),
             franziska_access: true,
+            graph_groups: Vec::new(),
         }
     }
 }

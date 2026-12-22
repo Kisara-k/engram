@@ -4,7 +4,7 @@
 use super::{AppInfo, Engine};
 use crate::changes::{Change, ChangeCtx};
 use crate::error::{AppError, Result};
-use crate::settings::{Appearance, Settings};
+use crate::settings::{Appearance, GraphGroup, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -93,12 +93,25 @@ impl Engine {
     }
 
     pub fn settings_set(&self, ctx: &ChangeCtx, patch: SettingsPatch) -> Result<AppInfo> {
+        self.settings_set_with_groups(ctx, patch, None)
+    }
+
+    /// The same, with the graph's colour groups, which only the window sets.
+    pub fn settings_set_with_groups(
+        &self,
+        ctx: &ChangeCtx,
+        patch: SettingsPatch,
+        graph_groups: Option<Vec<GraphGroup>>,
+    ) -> Result<AppInfo> {
         self.update_settings(ctx, |s| {
             if let Some(appearance) = patch.appearance {
                 s.appearance = appearance;
             }
             if let Some(parent) = patch.vault_parent {
                 s.vault_parent = parent;
+            }
+            if let Some(groups) = graph_groups {
+                s.graph_groups = groups;
             }
         })?;
         self.app_info()
