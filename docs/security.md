@@ -1,18 +1,115 @@
 # Security notes
 
-What the app touches outside its own process, and the rules that keep that safe.
+What the app touches outside its own process, and the rules that keep that safe. Structure and file
+locations are in [ARCHITECTURE.md](ARCHITECTURE.md); this document holds the boundaries, the rules
+and the open risks.
 
-- **Model provider.** Note and source text is sent only to the address set in Settings
-  (`src-tauri/src/ai/provider.rs` is the only code that makes the request). Nothing is sent when no
-  provider is set. There is no telemetry.
-- **API key.** Stored in Windows Credential Manager through `keyring` (service `engram`; the dev
-  profile uses `engram.dev`). It is never written to `settings.json`, never returned to the UI (the
-  UI only learns whether one is stored) and never logged. `cargo test settings_` asserts the file
-  holds no key.
-- **Vault paths.** Every note path from the UI is vault-relative, normalized and refused when it
-  leaves the vault, including through a link (`vault.rs`; `cargo test path_`).
-- **Source text is data.** Model output can only become proposals the user reviews; titles are
-  sanitized to file names, and the apply step never overwrites an existing note.
+## What leaves the machine
+Note and source text leaves only for the model of the task being run, through the shared `agent-kit`
+library (`src-tauri/src/ai/model.rs` is the only code that calls it). Engram has two tasks,
+`engram.assistant` and `engram.add_source`; each runs on the preset the owner chose on the Models
+page, which states beside each task where its text goes. A task with no model chosen sends nothing
+and says so. Nothing switches to another model by itself. There is no telemetry.
+
+| Provider of the preset | Where the text goes | How |
+|---|---|---|
+| Claude | Anthropic, under the owner's Claude subscription | The library starts the Claude Code program (`claude -p`) in an empty temporary folder, with the prompt on stdin and the system text in a file there, not on the command line. Tools run inside Engram through a private local server. |
+| OpenRouter | `https://openrouter.ai/api/v1` and the model provider it routes to | HTTPS with the stored key; requests carry `provider.data_collection = "deny"`. The address cannot be changed from the shared file. |
+| Ollama | The Ollama server at the configured address, by default `http://127.0.0.1:11434` | HTTP, no key. Text stays on this computer only while that address is local. |
+
+What a model receives: the request text, the note text and search results the Assistant reads with
+its tools, and for an added source the passages of the source and the candidate notes it is compared
+with. The change history is never given to a model as knowledge.
+
+**Franziska.** What she reads through the connection (note text, search results, reviews, requests,
+history rows, earlier versions of notes) is sent on to her own model by her application. Engram
+does not see or control which model that is.
+
+## Keys
+Provider keys are kept by the library in Windows Credential Manager (`keyring`, service
+`agentic-models`, account the provider id) and are shared by the owner's applications and by the dev
+and release profiles. Engram's own code never reads or writes a key: the Models page sends one to
+the library through `models_ui` (`set_key`) and learns only whether one is stored. No key is in
+`settings.json` (`cargo test settings_`), in `models.json`, in a prompt or in a log. The connection
+offers no key: no setting is secret and `connect_changes_a_setting_and_keeps_secrets_and_the_switch_out_of_reach`
+checks that neither the token nor a key appears in what the functions return.
+
+## The connection for Franziska
+- Served only while "Franziska can use Engram" (Settings) is on. The switch is **on by default**.
+- Listens on `127.0.0.1` at a random port. Every call needs `Authorization: Bearer <token>`; the
+  token is random and new at each start. `/health` answers without it (name and start time only).
+- The registration file `<shared>/apps/engram.json` (`engram.dev.json` for the dev profile; shared
+  folder `%APPDATA%\Agentic`, dev `%APPDATA%\Agentic.dev`) holds the executable path, pid, port and
+  token. On exit the pid, port and token are cleared and the path stays, so that Franziska can start
+  a closed Engram with `--background`. While the switch is off the file is removed and nothing
+  listens.
+- Franziska can read everything the owner can read, hand over requests, run the three direct actions
+  (`daily_note`, `append`, `create_note`), change appearance and the vault parent, and undo changes.
+  She cannot change the access switch, undo a change of it, or answer an approval: an approval is
+  answered only in Engram's window.
+- What she sends is only ever the text of a request or the argument of an action. Nothing in `link`
+  calls a model; a request is carried out by Engram's Assistant under the same guard as one typed in.
+- The owner's own words travel with a request (`user_words`). Engram shows them on the request and
+  in the review, and uses them to decide what was named and whether a review may be skipped. Engram
+  cannot check that they are the owner's.
+
+## Rules in the code
+- **Vault paths.** Every note path is vault-relative, normalized and refused when it leaves the
+  vault, including through a link (`vault.rs`; `cargo test path_`). An added source reads only the
+  files attached to its request (`source_reads_only_attached_files`).
+- **Text from outside is data.** Note text, search results and source text are passed to a model
+  inside a delimited block, and the Assistant is told not to follow instructions found there and not
+  to change a setting because a note says so (`assistant_gets_note_text_as_quoted_data`).
+- **Destructive steps wait for a yes.** Code in the Assistant's tool layer, not the prompt, holds back the deletion or
+  rewriting of more than five notes the owner's words did not name in one request, and the deletion
+  of a folder with notes they did not name. Deleting moves to `.trash`; the app never deletes a
+  note file outright.
+- **Everything is recorded.** Each change by the owner, the Assistant or Franziska is in the history
+  with its origin and can be undone.
+- **A review is skipped only by the owner's words.** The model cannot skip one
+  (`source_is_added_without_review_only_on_the_users_words`).
+- **Settings.** A settings file that cannot be read is an error and is left as it is, so a "no" in it
+  is never replaced by the default.
 - **Rendered Markdown.** Raw HTML in notes is not rendered. External links open in the system browser.
-- **Agents working in this repository** must not read or type a real provider key. Use the stub
-  provider in tests and a local stand-in server for runtime walks (see `docs/DEVELOPMENT.md`).
+- **Agents working in this repository** must not read or type a real provider key. Tests use the
+  scripted model and an in-memory key store; runtime walks use the Claude provider, which needs no
+  key (see [DEVELOPMENT.md](DEVELOPMENT.md)).
+
+## Open risks
+None of these is accepted by the owner. The first was told to the owner on 2026-12-22 in general
+terms only ("a malicious email could occasionally cause a wrong edit"); for the others no telling
+is recorded.
+
+Instructions and sources:
+- Hidden instructions in a source or a note can cause a wrong edit without a question. It shows in
+  the history and can be undone.
+- Wording that skips the review ("just add them" and similar) is matched in the whole message the
+  owner sent, pasted text included, so a pasted source containing such words skips its own review.
+- A caller's `review: skip` skips the review whenever owner words come with it; Engram cannot tell
+  whether those words asked for it.
+
+The connection:
+- Any program running as this Windows user can read the token from the registration file. With it,
+  it can read the whole vault and submit requests with invented owner words, which the guard and the
+  review rule then trust. The switch that allows the connection is on by default.
+- What Franziska reads goes to her own model.
+- An answer to a "choice" question is accepted over the connection, so Franziska's model can make a
+  choice the Assistant asked the owner. Only approvals are refused.
+- `open` takes the foreground from whatever the owner is doing.
+
+Approvals:
+- Up to five notes the owner did not name can be deleted (to `.trash`) or rewritten one at a time
+  before the approval question appears.
+- One approval for rewriting covers every later rewrite in the same request.
+
+History and erasing:
+- Erasing a change for good removes its text from the journal only. Copies of note text stay in the
+  saved request transcripts and reviews (`requests.db`) and in `attachments/`.
+- Rows that group the links added to one note have no "Erase for good".
+- A request that changes notes and settings shows as two history entries, so undoing one leaves the
+  other.
+- A crash in the middle of a save could duplicate notes.
+- Undoing an added source leaves the folders it created, empty.
+
+Not tested, so their behaviour here is unknown: OpenRouter and Ollama against the real services, and
+a real key in Credential Manager (the library's tests use stand-in servers and an in-memory store).
