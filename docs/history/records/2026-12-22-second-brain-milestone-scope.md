@@ -6,15 +6,15 @@ kind: decision
 summary: M5 defers light theme, split panes, live web, PDF and media cards, Bases formulas and other layouts, Mermaid, and editing canvases by instruction.
 tags: [scope, second-brain, canvas, views]
 decided-by: agent
-related: [2026-12-22-canvas-and-table-views-in-scope, 2026-12-22-canvas-and-views-as-obsidian-files, 2026-12-22-live-preview-on-codemirror]
+related: [2026-12-22-canvas-tags-and-markdown-in-scope, 2026-12-22-table-views-in-scope, 2026-12-22-canvas-and-views-as-obsidian-files, 2026-12-22-live-preview-on-codemirror]
 commits: [fbdaa60]
 ---
 
 # What the second-brain milestone leaves for later
 
 ## Context
-The owner asked for Obsidian's canvas features, Notion-style tables and Markdown "and every nice
-detail", and to implement them now. The owner did not say which parts may wait.
+The owner asked for Obsidian's canvas features and Markdown "and every nice detail", and asked for
+Notion's tables to be studied; the agent put table views in scope as well. The owner did not say which parts may wait.
 
 ## Decision
 The agent chose to leave these out of M5, each kept harmless (the file content is preserved):
@@ -29,7 +29,7 @@ The agent chose to leave these out of M5, each kept harmless (the file content i
 
 Also the agent's: tabs, the side peek, typed property editing, tag rename and merge, daily previous
 and next and a `Templates` folder are in the milestone although the owner did not name them, because
-the views the owner did ask for need them (a table row needs somewhere to open; a column needs a
+the canvas the owner asked for and the table views the agent added need them (a table row needs somewhere to open; a column needs a
 typed property).
 
 Reason for the cuts: each is either a second pass over every screen (light theme), a dependency or

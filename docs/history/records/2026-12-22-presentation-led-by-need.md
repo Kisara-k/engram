@@ -7,7 +7,7 @@ summary: Every view is laid out for its purpose with one focal element; emphasis
 tags: [design, ui, second-brain]
 decided-by: owner
 owner-words: "You should always prioritize UI UX and base and visibility based on the needs of the application, not just a dump of bold text." (2026-12-22)
-related: [2026-12-22-canvas-and-table-views-in-scope]
+related: [2026-12-22-canvas-tags-and-markdown-in-scope]
 commits: [fbdaa60]
 ---
 

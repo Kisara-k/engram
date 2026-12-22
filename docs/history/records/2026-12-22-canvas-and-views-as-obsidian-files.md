@@ -6,14 +6,14 @@ kind: decision
 summary: A canvas is a JSON Canvas 1.0 file, a table view a .base file in a subset of Obsidian Bases; rows are notes; nothing of its own is stored in the vault.
 tags: [vault, canvas, views, properties, obsidian]
 decided-by: agent
-related: [2026-12-22-canvas-and-table-views-in-scope, 2026-12-08-tauri-markdown-vault, 2026-12-08-in-memory-index, 2026-12-22-track-and-undo]
+related: [2026-12-22-canvas-tags-and-markdown-in-scope, 2026-12-22-table-views-in-scope, 2026-12-08-tauri-markdown-vault, 2026-12-08-in-memory-index, 2026-12-22-track-and-undo]
 commits: [fbdaa60]
 ---
 
 # Canvases are JSON Canvas files and table views are Bases files; properties stay flat frontmatter
 
 ## Context
-Canvas and table views came into scope. The vault must stay plain files that Obsidian reads (R2,
+The canvas came into scope by the owner's decision and table views by the agent's (two records in `related`). The vault must stay plain files that Obsidian reads (R2,
 N6), with no file of Engram's own, and every change must be in the history (R23).
 
 ## Decision

@@ -40,12 +40,13 @@ Verified in the code at `fbdaa60` unless marked.
 - M4 is still active (E6 open). It touches `ai/assistant.rs`, `ai/source.rs`, `link/functions.rs`
   and `features/{assistant,review,history}`.
 - History: [2026-12-22-presentation-led-by-need](../history/records/2026-12-22-presentation-led-by-need.md),
-  [2026-12-22-canvas-and-table-views-in-scope](../history/records/2026-12-22-canvas-and-table-views-in-scope.md),
+  [2026-12-22-canvas-tags-and-markdown-in-scope](../history/records/2026-12-22-canvas-tags-and-markdown-in-scope.md),
+  [2026-12-22-table-views-in-scope](../history/records/2026-12-22-table-views-in-scope.md) (agent),
   and the four agent records of the same day named below.
 
 ## Settled decisions
 All are the agent's (2026-12-22) unless marked OWNER; none is confirmed by the owner.
-- OWNER: canvas, table views over notes, full Markdown and tag presentation are in scope, and the
+- OWNER: canvas features and full Markdown and tag presentation are in scope, and the
   presentation is led by what each screen is for (two records above).
 - **Files stay the only truth** ([record](../history/records/2026-12-22-canvas-and-views-as-obsidian-files.md)).
   Canvases are JSON Canvas 1.0 with no field of Engram's own; views are `.base` files in a subset
@@ -89,7 +90,7 @@ All are the agent's (2026-12-22) unless marked OWNER; none is confirmed by the o
   | PDF, audio and video cards and embeds | A PDF viewer is a dependency of its own | File card with name, opens with the system |
   | Group background images | Rare; three fields | Kept in the file, not drawn |
   | Table-view cards on a canvas, canvas and view embeds in a note | Depend on two features finished late in the milestone | Link card |
-  | Bases formulas, summaries, list, map and board layouts | An expression language and three more layouts; the owner asked for tables | Kept in the file; a formula column says "not supported" |
+  | Bases formulas, summaries, list, map and board layouts | An expression language and three more layouts beyond the table views chosen | Kept in the file; a formula column says "not supported" |
   | Mermaid | Largest dependency by far (16.7 MB unpacked, 13.0.0) for one element | Shown as code |
   | Cell-by-cell table editing in a note | An editor of its own | Table renders; the cursor inside shows its source |
   | Changing canvases and views by instruction | Reading comes first; writing needs a review form for layouts | Assistant reads them |
@@ -325,6 +326,10 @@ of live preview while typing (`Check: human` in spirit; the walk measures proxie
 
 ## Open questions and risks
 None of these is accepted by the owner; none has been put to the owner yet.
+- **Table views may be unwanted**: the owner asked to study Notion's tables, not in words to build
+  table views; putting them in scope is the agent's choice
+  ([record](../history/records/2026-12-22-table-views-in-scope.md)). They can be dropped alone: V1
+  to V3, the view parts of M1, M3, I1, A1 and A2, and R31.
 - **Requirements beyond the owner's words**: typed property editing, tag rename, tabs, the peek,
   daily previous and next and the templates folder are the agent's proposals (SPEC open questions).
 - **Live preview is the hardest part.** Hidden syntax changes cursor movement, selection across

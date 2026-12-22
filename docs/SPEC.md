@@ -154,8 +154,8 @@ at 860x560.
 - Glass visual style after the owner's `image-translate` web page (see `docs/DESIGN.md`).
 
 ## Out of scope
-- Obsidian plugins and Dataview queries. (Canvas, table views, block references and embeds came into
-  scope on 2026-12-22: R28, R31, R32.)
+- Obsidian plugins and Dataview queries. (Canvas, block references and embeds came into scope on
+  2026-12-22 by the owner's decision: R28, R32; table views by the agent's choice: R31.)
 - On a canvas: live web pages inside a card (a link card shows the address and opens the browser),
   PDF, audio and video cards (shown as a file card), table-view cards, background images of groups
   (kept in the file, not drawn), and changing a canvas by instruction.
@@ -213,9 +213,11 @@ at 860x560.
 - [ ] AC15 (N5): Keyboard walk through quick switcher, note list, editor and dialogs with visible focus. Check: human, with the runtime walk as proxy.
 
 ## Open questions
-- R29, R30 (rename), R33 and the additions to R6, R7 and R17 are the agent's proposals of 2026-12-22
-  for the second-brain milestone; the owner asked for the canvas, table views, tags, Markdown and the
-  presentation (records in `history/`), not for these by name. They stand until the owner changes them.
+- R29, R30 (rename), R31 (table views, with S12 and the view parts of R2, R3, R16, R23 and R35), R33
+  and the additions to R6, R7 and R17 are the agent's proposals of 2026-12-22 for the second-brain
+  milestone; the owner asked for the canvas, tags, Markdown and the presentation (records in
+  `history/`) and to study Notion's tables, not for these by name. They stand until the owner
+  changes them.
 
 ## Changing this specification
 Requirement changes need the user's agreement. Record the reason as a history record and, if an earlier

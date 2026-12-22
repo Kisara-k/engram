@@ -6,7 +6,7 @@ kind: decision
 summary: Live preview (default), source and reading are modes of one surface; live preview is CodeMirror 6 decorations; Lezer code colouring and KaTeX.
 tags: [editor, markdown, dependencies]
 decided-by: agent
-related: [2026-12-22-canvas-and-table-views-in-scope, 2026-12-22-presentation-led-by-need]
+related: [2026-12-22-canvas-tags-and-markdown-in-scope, 2026-12-22-presentation-led-by-need]
 commits: [fbdaa60]
 ---
 
