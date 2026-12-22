@@ -162,7 +162,11 @@ function AnswerBlock(props: { request: AssistantRequest }) {
   );
 }
 
-const asked = (text: string) => <Markdown text={text} from="Questions/request.md" embedded />;
+const asked = (text: string) => (
+  <div className="reader">
+    <Markdown text={text} from="Questions/request.md" embedded />
+  </div>
+);
 
 export function RequestCard(props: { request: AssistantRequest; newest?: boolean }) {
   const { request } = props;

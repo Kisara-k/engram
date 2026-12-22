@@ -23,6 +23,16 @@ export type CollectionKind = "source" | "idea" | "note" | "board";
 /** The order of a topic's kinds: ideas first. */
 const KINDS = ["idea", "source", "concept", "question", "note", "journal", "board"];
 const rank = (key: PropValue | null) => KINDS.indexOf(String(key?.value));
+/** A group of one kind is headed by the kind's plural. */
+const PLURAL: Record<string, string> = {
+  idea: "Ideas",
+  source: "Sources",
+  concept: "Concepts",
+  question: "Questions",
+  note: "Notes",
+  journal: "Journal",
+  board: "Boards",
+};
 
 export function CollectionView(props: {
   spec: CollectionSpec;
@@ -98,10 +108,14 @@ export function CollectionView(props: {
   };
 
   const total = result?.total ?? 0;
-  const shown =
-    result && spec.kind === null && group?.property === "kind"
-      ? { ...result, groups: [...result.groups].sort((a, b) => rank(a.key) - rank(b.key)) }
-      : result;
+  // In a source collection `kind` is the source's own property, not the item's kind.
+  let shown = result;
+  if (result && group?.property === "kind" && spec.kind !== "source") {
+    const groups = result.groups.map((g) => ({ ...g, label: PLURAL[String(g.key?.value)] ?? g.label }));
+    // A topic lists ideas first.
+    if (spec.kind === null) groups.sort((a, b) => rank(a.key) - rank(b.key));
+    shown = { ...result, groups };
+  }
   // The one group a default grouping can give needs no heading of its own.
   const headings = group !== null && (result?.groups.length ?? 0) > 1;
 

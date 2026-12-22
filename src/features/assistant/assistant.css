@@ -2,7 +2,7 @@
 .ask-box {
   display: flex;
   gap: var(--sp-3);
-  align-items: flex-end;
+  align-items: center;
   padding: var(--sp-3);
   border-radius: var(--radius-s);
 }
@@ -44,7 +44,9 @@
   gap: var(--sp-3);
 }
 .assistant-asked {
-  font-weight: var(--fw-medium);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-s);
+  background: var(--accent-tint);
   overflow-wrap: anywhere;
 }
 .assistant-handed {

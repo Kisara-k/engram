@@ -47,3 +47,9 @@ button.home-title-link,
 .capture {
   flex: none;
 }
+/* Everything starts on the column's edge. */
+.home-column .state,
+.home-column .section-label {
+  padding-left: 0;
+  padding-right: 0;
+}

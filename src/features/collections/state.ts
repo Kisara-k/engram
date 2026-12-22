@@ -28,7 +28,8 @@ export function defaults(spec: CollectionSpec): Arrangement {
     widths: {},
     wrap: [],
   };
-  if (spec.kind === null) return { ...base, group: by("kind", "ASC") };
+  // The group heading already says the kind.
+  if (spec.kind === null) return { ...base, group: by("kind", "ASC"), columns: ["name", "tags", "changed"] };
   if (spec.kind === "source") return { ...base, sort: [by("created", "DESC")] };
   if (spec.kind === "idea") return { ...base, sort: [by("importance", "ASC"), by("created", "DESC")] };
   // Notes before the journal.

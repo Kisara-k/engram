@@ -2,12 +2,13 @@
 import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
 import { FileQuestion, FileText, Image as ImageIcon, Link2 } from "lucide-react";
 import { createContext, use, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Markdown } from "../../../design/Markdown";
 import { GRID, type CanvasNode } from "../model";
 import { cssColor, type CardNode } from "./flow";
 
 export interface NotePreview {
   title: string;
-  /** Plain text, no Markdown. */
+  /** The start of the note, in Markdown. */
   excerpt: string;
 }
 
@@ -64,6 +65,12 @@ function Card(props: { card: CanvasNode; selected: boolean; className: string; c
   );
 }
 
+const read = (text: string, from: string) => (
+  <div className="reader">
+    <Markdown text={text} from={from} embedded />
+  </div>
+);
+
 function TextCard({ data, selected }: NodeProps<CardNode>) {
   const env = useCardEnv();
   const card = data.card;
@@ -81,7 +88,9 @@ function TextCard({ data, selected }: NodeProps<CardNode>) {
           onBlur={() => env.finishEdit()}
         />
       ) : (
-        <div {...bodyProps(!!selected)}>{card.text || <span className="canvas-faint">Empty card</span>}</div>
+        <div {...bodyProps(!!selected)}>
+          {card.text ? read(card.text, "Card.md") : <span className="canvas-faint">Empty card</span>}
+        </div>
       )}
     </Card>
   );
@@ -115,7 +124,7 @@ function NoteBody({ card, selected }: { card: CanvasNode; selected: boolean }) {
       <div {...bodyProps(selected)}>
         {note === null && <span className="canvas-faint">This note is gone: {file}</span>}
         {note === "failed" && <span className="canvas-faint">The note could not be read.</span>}
-        {note && note !== "failed" && note.excerpt}
+        {note && note !== "failed" && read(note.excerpt, file)}
       </div>
     </>
   );

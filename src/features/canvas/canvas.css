@@ -70,9 +70,16 @@
   min-height: 0;
   overflow: auto;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
   font-size: var(--fs-text);
   line-height: var(--lh-text);
+}
+/* The reading styles, sized by the card. */
+.canvas-body .reader {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
 }
 /* Focusable only by a click, for the wheel and arrow keys; the card carries the focus mark. */
 .canvas-body:focus-visible {
@@ -446,4 +453,8 @@ input.canvas-group-label {
 }
 .canvas-link-form button {
   align-self: flex-end;
+}
+/* A note's headings stay under the card's title. */
+.canvas-file .canvas-body .reader :is(h1, h2, h3) {
+  font-size: inherit;
 }

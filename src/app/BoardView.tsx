@@ -17,12 +17,13 @@ async function readNote(file: string, subpath?: string): Promise<NotePreview | n
   if (!/\.md$/i.test(file)) return null;
   try {
     const section = await api.section(file, subpath?.replace(/^#/, "") ?? null, EXCERPT);
-    const excerpt = section.text
-      .replace(/^---\n[\s\S]*?\n---\n/, "")
-      .replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2")
-      .replace(/^#+\s*/gm, "")
-      .trim();
-    return { title: nameOf(file), excerpt };
+    const title = nameOf(file);
+    let excerpt = section.text.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+    // The card's own title already says the name, or the section asked for.
+    const heading = /^#+[ \t]+(.*)(\n|$)/.exec(excerpt);
+    if (heading && [title, subpath?.replace(/^#/, "")].includes(heading[1].trim()))
+      excerpt = excerpt.slice(heading[0].length).trim();
+    return { title, excerpt };
   } catch {
     return null;
   }
