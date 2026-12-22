@@ -11,6 +11,7 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { ANCHOR_SEPARATOR, headingClass, type HeadingLevel, md, parseWikilink } from "../../../core/markdown";
+import { external } from "./document.ts";
 import type { SyntaxNode } from "./links.ts";
 import { MathWidget } from "./mathWidget.ts";
 
@@ -195,7 +196,10 @@ export const revealSyntax = StateEffect.define<null>();
 const revealed = StateField.define<boolean>({
   create: () => false,
   update: (value, tr) =>
-    value || tr.isUserEvent("select") || tr.docChanged || tr.effects.some((e) => e.is(revealSyntax)),
+    value ||
+    tr.isUserEvent("select") ||
+    (tr.docChanged && !tr.annotation(external)) ||
+    tr.effects.some((e) => e.is(revealSyntax)),
 });
 
 const rebuild = StateEffect.define<null>();

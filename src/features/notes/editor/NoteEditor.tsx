@@ -5,6 +5,7 @@ import { EditorView } from "@codemirror/view";
 import { Compartment } from "@codemirror/state";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { useStore } from "../../../core/store";
+import { hidePreview, showPreview } from "../../../design/linkPreview";
 import { noteCompletion } from "./completion.ts";
 import { type FileShape, toEditorText, toFileText } from "./document.ts";
 import { followLinks, type LinkTarget } from "./links.ts";
@@ -27,6 +28,8 @@ export interface NoteEditorHandle {
    * so the caller settles a conflict first.
    */
   applyText(text: string, hash: string): void;
+  /** Scrolls the file line (from 1) to the top; `focus` also puts the cursor there. */
+  gotoLine(line: number, focus?: boolean): void;
 }
 
 export interface NoteEditorProps {
@@ -72,7 +75,7 @@ export function NoteEditor(props: NoteEditorProps) {
       state: createEditorState(doc, mode, [
         resolver.current.of(linkExists.of(live.current.exists)),
         noteCompletion(() => live.current.names),
-        followLinks(follow),
+        followLinks(follow, (note, at) => (note ? showPreview(note, path, at) : hidePreview())),
         EditorView.updateListener.of((update) => {
           const current = session.current;
           if (!current || !update.docChanged) return;
@@ -83,18 +86,7 @@ export function NoteEditor(props: NoteEditorProps) {
     });
     session.current = { view, shape, hash };
     shownMode.current = mode;
-    const goto = (e: Event) => {
-      const line = Math.min((e as CustomEvent<number>).detail, view.state.doc.lines);
-      const at = view.state.doc.line(Math.max(1, line)).from;
-      view.dispatch({
-        selection: { anchor: at },
-        effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 24 }),
-      });
-      view.focus();
-    };
-    window.addEventListener("engram:goto-line", goto);
     return () => {
-      window.removeEventListener("engram:goto-line", goto);
       session.current = null;
       view.destroy();
     };
@@ -134,6 +126,16 @@ export function NoteEditor(props: NoteEditorProps) {
         current.hash = hash;
         current.view.dispatch(replaceDocument(current.view.state, doc));
         live.current.props.onSaved(hash);
+      },
+      gotoLine(line, focus) {
+        const view = session.current?.view;
+        if (!view) return;
+        const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from;
+        view.dispatch({
+          selection: focus ? { anchor: at } : undefined,
+          effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 24 }),
+        });
+        if (focus) view.focus();
       },
     }),
     [],

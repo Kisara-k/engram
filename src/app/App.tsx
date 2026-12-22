@@ -2,6 +2,7 @@
 import { type CSSProperties, useEffect } from "react";
 import { api, events, subscribe } from "../core/api";
 import { useStore } from "../core/store";
+import { LinkPreviewCard } from "../design/LinkPreviewCard";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { FirstRun } from "./FirstRun";
 import { NewNote } from "./NewNote";
@@ -113,6 +114,7 @@ export function App() {
       {ready && paletteOpen && <Palette />}
       {ready && newNoteOpen && <NewNote />}
       {info && settingsOpen && <SettingsDialog />}
+      <LinkPreviewCard />
       <Toasts />
     </div>
   );

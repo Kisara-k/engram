@@ -5,20 +5,21 @@ import { markdown } from "@codemirror/lang-markdown";
 import { yamlFrontmatter } from "@codemirror/lang-yaml";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import {
-  Annotation,
   Compartment,
   EditorState,
   type Extension,
   Transaction,
   type TransactionSpec,
 } from "@codemirror/state";
-import { drawSelection, EditorView, keymap, placeholder, scrollPastEnd } from "@codemirror/view";
+import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { GFM } from "@lezer/markdown";
 import { engramMarkdown, md } from "../../../core/markdown";
-import { changesBetween } from "./document.ts";
+import { changesBetween, external } from "./document.ts";
 import { bodyStart, frontmatterHiding } from "./frontmatterHiding.ts";
 import { livePreview } from "./preview.ts";
+
+export { external };
 
 export type EditorMode = "live" | "source";
 
@@ -50,7 +51,6 @@ export function createEditorState(doc: string, mode: EditorMode, extensions: Ext
     extensions: [
       history(),
       drawSelection(),
-      scrollPastEnd(),
       EditorView.lineWrapping,
       closeBrackets(),
       noteLanguage,
@@ -66,9 +66,6 @@ export function createEditorState(doc: string, mode: EditorMode, extensions: Ext
   const start = mode === "live" ? bodyStart(state.doc) : 0;
   return start ? state.update({ selection: { anchor: start } }).state : state;
 }
-
-/** Marks a change that came from outside the editor. */
-export const external = Annotation.define<boolean>();
 
 /**
  * The transaction that turns the document into `doc`. The cursor moves with its text, and the change

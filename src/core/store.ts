@@ -247,10 +247,13 @@ export const useStore = create<Store>((set, get) => {
 
     openTarget: async (target, from) => {
       try {
-        const path = await api.resolve(target, from);
-        if (path) return await get().open(path);
+        // `Note#Heading` or `#^block`: the place inside is kept for the page to scroll to.
+        const [name, ...rest] = target.split("#");
+        const anchor = rest.join("#") || undefined;
+        const path = name ? await api.resolve(name, from) : from;
+        if (path) return await get().open(path, { anchor });
         // A link to a note that does not exist yet creates it, as in Obsidian.
-        await get().createNote(target.split("/").pop() ?? target);
+        await get().createNote(name.split("/").pop() ?? name);
       } catch (e) {
         get().fail(e);
       }

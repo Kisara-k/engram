@@ -2,7 +2,7 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { parseWikilink } from "../../../core/markdown";
+import { parseWikilink, wikilinkAnchor } from "../../../core/markdown";
 
 /** `@lezer/common` is not a direct dependency, so the node type is taken from the tree. */
 export type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
@@ -47,8 +47,11 @@ export function linkAt(state: EditorState, pos: number): LinkTarget | null {
     for (; node; node = node.parent) {
       if (node.name === "Wikilink" || node.name === "Embed") {
         const open = node.name === "Embed" ? 3 : 2;
-        const { target } = parseWikilink(state.sliceDoc(node.from + open, node.to - 2));
-        return target ? { note: target } : null;
+        const link = parseWikilink(state.sliceDoc(node.from + open, node.to - 2));
+        const anchor = wikilinkAnchor(link);
+        // `[[#Heading]]` names a place in this note: it has no target.
+        const note = anchor ? `${link.target}#${anchor}` : link.target;
+        return note ? { note } : null;
       }
       const url = node.name === "Link" ? node.getChild("URL") : node.name === "URL" ? node : null;
       if (url) {
@@ -62,8 +65,24 @@ export function linkAt(state: EditorState, pos: number): LinkTarget | null {
   return null;
 }
 
-export function followLinks(follow: (link: LinkTarget) => void): Extension {
+/** Ctrl or Cmd+click follows a link; resting on one with the key held previews the note. */
+export function followLinks(
+  follow: (link: LinkTarget) => void,
+  preview?: (note: string | null, at: DOMRect) => void,
+): Extension {
+  let shown: string | null = null;
   return EditorView.domEventHandlers({
+    mousemove(event, view) {
+      if (!preview) return false;
+      const held = event.ctrlKey || event.metaKey;
+      const pos = held ? view.posAtCoords({ x: event.clientX, y: event.clientY }, false) : null;
+      const link = pos === null ? null : linkAt(view.state, pos);
+      const note = link && "note" in link ? link.note : null;
+      if (note === shown) return false;
+      shown = note;
+      preview(note, new DOMRect(event.clientX, event.clientY - 8, 0, 16));
+      return false;
+    },
     mousedown(event, view) {
       if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) return false;
       const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });

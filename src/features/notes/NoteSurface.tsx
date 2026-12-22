@@ -1,41 +1,63 @@
-// One note: title (rename), source editor or reading view, autosave with conflict detection.
+// One note: the title, the text in the readable column in one of three modes, and the slots a page
+// fills with its details and sections. Saves by itself and never drops typed text.
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import {
-  ArrowLeft,
-  Check,
-  Eye,
-  FolderOpen,
-  History,
-  LoaderCircle,
-  PencilLine,
-  Trash2,
-  TriangleAlert,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Check, FolderOpen, History, LoaderCircle, Trash2, TriangleAlert } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorKind, errorMessage, type NoteDoc } from "../../core/api";
 import { KIND_LABEL, useStore } from "../../core/store";
-import { appendUnderHeading, parseFrontmatter, relativeTime } from "../../core/text";
+import { appendUnderHeading, parseFrontmatter } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
-import { ConfirmDialog, ErrorState, KindDot, LoadingRows } from "../../design/ui";
+import { ConfirmDialog, ErrorState, IconButton, KindDot, LoadingRows } from "../../design/ui";
 import { EarlierVersions } from "../history/EarlierVersions";
-import { Editor } from "./Editor";
+import { type EditorMode, NoteEditor, type NoteEditorHandle } from "./editor";
 import "./notes.css";
 
 type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
+export type NoteMode = EditorMode | "read";
 
-export function NoteView(props: { path: string; peek?: boolean; missing?: Set<string> }) {
+const MODES: { mode: NoteMode; label: string; title: string }[] = [
+  { mode: "live", label: "Write", title: "Live preview" },
+  { mode: "source", label: "Source", title: "Markdown as typed" },
+  { mode: "read", label: "Read", title: "Reading" },
+];
+
+/** `Journal/2026-10-14.md` reads as its date written out. */
+export function journalTitle(name: string): string | null {
+  const found = /^(\d{4})-(\d\d)-(\d\d)$/.exec(name);
+  if (!found) return null;
+  const date = new Date(Number(found[1]), Number(found[2]) - 1, Number(found[3]));
+  return date.toLocaleDateString(undefined, { dateStyle: "full" });
+}
+
+/** The file text with the task box on `line` (from 1) switched. */
+export function toggleTask(text: string, line: number): string {
+  const lines = text.split("\n");
+  const at = line - 1;
+  if (lines[at] === undefined) return text;
+  lines[at] = lines[at].replace(/\[([ xX])\]/, (_, box: string) => (box === " " ? "[x]" : "[ ]"));
+  return lines.join("\n");
+}
+
+export function NoteSurface(props: {
+  path: string;
+  peek?: boolean;
+  missing?: Set<string>;
+  /** Between the title and the text. */
+  header?: (doc: NoteDoc) => ReactNode;
+  /** After the text. */
+  below?: (doc: NoteDoc) => ReactNode;
+}) {
   const { path, peek } = props;
-  const listing = useStore((s) => s.listing);
   const external = useStore((s) => s.external);
   const trail = useStore((s) => s.trail);
+  const place = useStore((s) => s.place);
   const brainRoot = useStore((s) => s.info?.brain?.root ?? "");
-  const { openTarget, back, go, refresh, toast, fail, set } = useStore.getState();
+  const { back, go, refresh, toast, fail, set } = useStore.getState();
 
   const [doc, setDoc] = useState<NoteDoc | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [docKey, setDocKey] = useState("");
-  const [mode, setMode] = useState<"edit" | "read">("read");
+  const [mode, setMode] = useState<NoteMode>("live");
   const [state, setState] = useState<SaveState>("saved");
   const [problem, setProblem] = useState("");
   const [title, setTitle] = useState("");
@@ -50,6 +72,8 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
   const queue = useRef<Promise<void>>(Promise.resolve());
   const [id] = useState(() => Symbol("note"));
   const box = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const editor = useRef<NoteEditorHandle>(null);
 
   const write = useCallback(
     async (force: boolean) => {
@@ -95,46 +119,51 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
       throw new Error(`Your latest changes are not saved yet. ${live.current.problem}`.trim());
   }, [save]);
 
-  const load = useCallback(
-    async (keepMode = false) => {
-      const ticket = ++serial.current;
-      try {
-        const loaded = await api.read(path);
-        if (ticket !== serial.current) return;
-        live.current = { text: loaded.content, hash: loaded.hash, dirty: false, problem: "" };
-        setDoc(loaded);
-        setLoadError(null);
-        setText(loaded.content);
-        setTitle(loaded.meta.name);
-        // The ticket rebuilds the editor even when the text is the one it was first opened with.
-        setDocKey(`${path}#${ticket}`);
-        setState("saved");
-        if (!keepMode) setMode(parseFrontmatter(loaded.content).body.trim() === "" ? "edit" : "read");
-      } catch (e) {
-        if (ticket !== serial.current) return;
-        live.current = { text: "", hash: null, dirty: false, problem: "" };
-        setDoc(null);
-        setLoadError(errorMessage(e));
-      }
-    },
-    [path],
-  );
+  /** Shows a version of the file that is already on disk. */
+  const take = useCallback((loaded: NoteDoc) => {
+    live.current = { text: loaded.content, hash: loaded.hash, dirty: false, problem: "" };
+    setDoc(loaded);
+    setText(loaded.content);
+    editor.current?.applyText(loaded.content, loaded.hash);
+    setState("saved");
+  }, []);
+
+  const load = useCallback(async () => {
+    const ticket = ++serial.current;
+    try {
+      const loaded = await api.read(path);
+      if (ticket !== serial.current) return;
+      take(loaded);
+      setTitle(loaded.meta.name);
+      setLoadError(null);
+    } catch (e) {
+      if (ticket !== serial.current) return;
+      live.current = { text: "", hash: null, dirty: false, problem: "" };
+      setDoc(null);
+      setLoadError(errorMessage(e));
+    }
+  }, [path, take]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Another surface saved this note: take its version in place.
-  const apply = useCallback((content: string, hash: string) => {
-    if (live.current.dirty) {
-      setState("conflict");
-      setProblem("This note was saved somewhere else while you were editing it.");
-      return;
-    }
-    live.current = { text: content, hash, dirty: false, problem: "" };
-    setText(content);
-    setDoc((d) => d && { ...d, content, hash });
-  }, []);
+  // Another surface or a property change saved this note: take its version in place.
+  const apply = useCallback(
+    (content: string, hash: string) => {
+      if (live.current.dirty) {
+        setState("conflict");
+        setProblem("This note was saved somewhere else while you were editing it.");
+        return;
+      }
+      live.current = { text: content, hash, dirty: false, problem: "" };
+      setText(content);
+      editor.current?.applyText(content, hash);
+      // The properties and the rest of what is known about it changed with the text.
+      void load();
+    },
+    [load],
+  );
 
   useEffect(
     () =>
@@ -166,7 +195,7 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
       setState("conflict");
       setProblem("This note was changed outside Engram while you were editing it.");
     } else {
-      void load(true);
+      void load();
     }
   }, [external, load, path]);
 
@@ -184,17 +213,65 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
     [save],
   );
 
+  /** An edit made outside the editor (a ticked box, a link added from the panel). */
+  const edit = useCallback(
+    (next: string) => {
+      onChange(next);
+      editor.current?.applyText(next, live.current.hash ?? "");
+    },
+    [onChange],
+  );
+  const toggle = useCallback((line: number) => edit(toggleTask(live.current.text, line)), [edit]);
+
   // Other parts add a link line to the page's note; the peek is not the page.
   useEffect(() => {
     if (peek) return;
     set({
       insertLink: (name, reason) => {
         const line = reason ? `- [[${name}]]: ${reason}` : `- [[${name}]]`;
-        onChange(appendUnderHeading(live.current.text, "Related", line));
+        edit(appendUnderHeading(live.current.text, "Related", line));
       },
     });
     return () => set({ insertLink: null });
-  }, [peek, onChange, set]);
+  }, [peek, edit, set]);
+
+  const gotoLine = useCallback(
+    (line: number, focus = false) => {
+      if (mode !== "read") return editor.current?.gotoLine(line, focus);
+      const own = body.current?.querySelector(".md-read");
+      let found: Element | null = null;
+      for (const el of own?.querySelectorAll("[data-line]") ?? [])
+        if (el.closest(".md-read") === own && Number(el.getAttribute("data-line")) <= line) found = el;
+      found?.scrollIntoView({ block: "start" });
+    },
+    [mode],
+  );
+
+  // A link to a heading or a block opens the note at that place.
+  const anchor = !peek && place.at === "item" && place.path === path ? place.anchor : undefined;
+  const loaded = doc !== null;
+  useEffect(() => {
+    if (!anchor || !loaded) return;
+    let alive = true;
+    void api
+      .section(path, anchor, 0)
+      .then((found) => {
+        if (alive && found.line !== null) requestAnimationFrame(() => gotoLine(found.line!));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // `place` is a new object on every navigation, so the same link scrolls again.
+  }, [place, anchor, loaded, path]);
+
+  // The outline of the side panel.
+  useEffect(() => {
+    if (peek) return;
+    const goto = (e: Event) => gotoLine((e as CustomEvent<number>).detail, true);
+    window.addEventListener("engram:goto-line", goto);
+    return () => window.removeEventListener("engram:goto-line", goto);
+  }, [peek, gotoLine]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -204,7 +281,7 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
       if (peek ? !box.current?.contains(at) : at?.closest(".ui-side-panel")) return;
       if (e.key.toLowerCase() === "e") {
         e.preventDefault();
-        setMode((m) => (m === "edit" ? "read" : "edit"));
+        setMode((m) => MODES[(MODES.findIndex((o) => o.mode === m) + 1) % MODES.length].mode);
       } else if (e.key.toLowerCase() === "s") {
         e.preventDefault();
         void save();
@@ -214,15 +291,6 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
     return () => window.removeEventListener("keydown", onKey);
   }, [peek, save]);
 
-  const names = useMemo(
-    () => ({
-      notes: listing.notes
-        .filter((n) => n.kind !== "source-text")
-        .map((n) => ({ name: n.name, detail: n.folder || KIND_LABEL[n.kind] || "" })),
-      tags: listing.tags.map((tg) => tg.tag),
-    }),
-    [listing],
-  );
   const front = useMemo(() => parseFrontmatter(text), [text]);
 
   const frame = peek ? "note-peek" : "panel glass";
@@ -283,36 +351,20 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
     }
   };
 
+  const written = doc.meta.kind === "journal" ? journalTitle(doc.meta.name) : null;
+
   return (
     <section ref={box} className={frame} aria-label="Note" tabIndex={-1}>
       <div className="note-head">
         {!peek && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Back"
-            title="Back (Alt+Left)"
+          <IconButton
+            className="note-back"
+            label="Back (Alt+Left)"
+            icon={<ArrowLeft aria-hidden />}
             disabled={trail.length === 0}
             onClick={() => void back()}
-          >
-            <ArrowLeft aria-hidden />
-          </button>
+          />
         )}
-        <input
-          className="note-title"
-          aria-label="Note name"
-          value={title}
-          spellCheck={false}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={rename}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") {
-              setTitle(doc.meta.name);
-              e.currentTarget.blur();
-            }
-          }}
-        />
         <span className="save-state" role="status">
           {state === "saving" && (
             <>
@@ -327,69 +379,35 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
           {state === "dirty" && "Edited"}
         </span>
         <div className="segmented" role="group" aria-label="View">
-          <button
-            type="button"
-            aria-pressed={mode === "read"}
-            title="Reading view (Ctrl+E)"
-            onClick={() => setMode("read")}
-          >
-            <Eye aria-hidden /> Read
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "edit"}
-            title="Edit the Markdown source (Ctrl+E)"
-            onClick={() => setMode("edit")}
-          >
-            <PencilLine aria-hidden /> Edit
-          </button>
+          {MODES.map((o) => (
+            <button
+              key={o.mode}
+              type="button"
+              aria-pressed={mode === o.mode}
+              title={`${o.title} (Ctrl+E)`}
+              onClick={() => setMode(o.mode)}
+            >
+              {o.label}
+            </button>
+          ))}
         </div>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Earlier versions"
-          title="Earlier versions"
+        <IconButton
+          label="Earlier versions"
+          icon={<History aria-hidden />}
           onClick={() => void save().then(() => setVersionsOf(path))}
-        >
-          <History aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Show in folder"
-          title="Show in folder"
+        />
+        <IconButton
+          label="Show in folder"
+          icon={<FolderOpen aria-hidden />}
           onClick={() =>
             void revealItemInDir(`${brainRoot}\\${doc.meta.path.replace(/\//g, "\\")}`).catch(fail)
           }
-        >
-          <FolderOpen aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Delete note"
-          title="Delete note"
+        />
+        <IconButton
+          label="Delete note"
+          icon={<Trash2 aria-hidden />}
           onClick={() => setConfirmDelete(true)}
-        >
-          <Trash2 aria-hidden />
-        </button>
-      </div>
-      <div className="note-meta">
-        <span className="chip">
-          <KindDot kind={doc.meta.kind} /> {KIND_LABEL[doc.meta.kind] ?? doc.meta.kind}
-        </span>
-        <span>{doc.meta.words.toLocaleString()} words</span>
-        <span>Edited {relativeTime(doc.meta.mtime)}</span>
-        {doc.meta.tags.map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            className="chip pill"
-            onClick={() => void go({ at: "topic", topic: tag })}
-          >
-            #{tag}
-          </button>
-        ))}
+        />
       </div>
       {(state === "conflict" || state === "error") && (
         <div className={`banner ${state === "error" ? "error" : ""}`} role="alert">
@@ -397,7 +415,14 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
           <span className="grow">{problem}</span>
           {state === "conflict" ? (
             <>
-              <button type="button" className="soft-button small" onClick={() => void load(true)}>
+              <button
+                type="button"
+                className="soft-button small"
+                onClick={() => {
+                  live.current.dirty = false;
+                  void load();
+                }}
+              >
                 Load the version on disk
               </button>
               <button type="button" className="soft-button small" onClick={() => void save(true)}>
@@ -411,54 +436,59 @@ export function NoteView(props: { path: string; peek?: boolean; missing?: Set<st
           )}
         </div>
       )}
-      <div className="note-body">
-        {mode === "edit" ? (
-          <Editor
-            docKey={docKey}
-            value={text}
-            names={names}
+      <div ref={body} className="note-body">
+        <div className="note-column">
+          <div className="note-eyebrow">
+            <KindDot kind={doc.meta.kind} /> {KIND_LABEL[doc.meta.kind] ?? doc.meta.kind}
+          </div>
+          {written ? (
+            <h1 className="note-title">{written}</h1>
+          ) : (
+            <input
+              className="note-title"
+              aria-label="Note name"
+              value={title}
+              spellCheck={false}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={rename}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  setTitle(doc.meta.name);
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+          )}
+          {props.header?.(doc)}
+        </div>
+        <div hidden={mode === "read"}>
+          <NoteEditor
+            ref={editor}
+            path={path}
+            text={doc.content}
+            hash={doc.hash}
+            mode={mode === "source" ? "source" : "live"}
             onChange={onChange}
-            onFollow={(target) => void openTarget(target, doc.meta.path)}
+            onSaved={() => {}}
           />
-        ) : (
-          <div onDoubleClick={() => setMode("edit")}>
-            {front.fields.length > 0 && (
-              <div className="props">
-                {front.fields
-                  .filter(([key]) => key !== "tags" && key !== "type")
-                  .map(([key, value]) => {
-                    const shown = Array.isArray(value) ? value.join(", ") : value;
-                    const link = /^\[\[([^\]|#]+).*\]\]$/.exec(shown);
-                    return (
-                      <span key={key} className="prop">
-                        <b>{key}</b>
-                        {link ? (
-                          <a
-                            href="#"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              void openTarget(link[1], doc.meta.path);
-                            }}
-                          >
-                            {link[1].split("/").pop()}
-                          </a>
-                        ) : (
-                          <span className="ellipsis">{shown}</span>
-                        )}
-                      </span>
-                    );
-                  })}
-              </div>
+        </div>
+        {mode === "read" && (
+          <div className="reader">
+            {front.body.trim() === "" ? (
+              <p className="muted">This note is empty. Press Ctrl+E to write.</p>
+            ) : (
+              <Markdown
+                text={front.body}
+                from={path}
+                missing={props.missing}
+                lineOffset={front.lines}
+                onToggle={toggle}
+              />
             )}
-            <div className="reader">
-              {front.body.trim() === "" ? (
-                <p className="muted">This note is empty. Double-click or press Ctrl+E to write.</p>
-              ) : (
-                <Markdown text={front.body} from={path} missing={props.missing} />
-              )}
-            </div>
           </div>
         )}
+        {props.below && <div className="note-column note-below">{props.below(doc)}</div>}
       </div>
       {versionsOf === doc.meta.path && (
         <EarlierVersions path={versionsOf} current={text} onClose={closeVersions} />

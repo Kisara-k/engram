@@ -344,6 +344,27 @@ impl Vault {
         Ok(out)
     }
 
+    /// A file that is not a note (an image, say) named as a link names one: by path, path ending
+    /// or bare name; the one beside `from` wins, then the shortest path.
+    pub fn find_file(&self, target: &str, from: &str) -> Result<Option<String>> {
+        let wanted = target.trim().replace('\\', "/");
+        let wanted = wanted.trim_start_matches("./").trim_start_matches('/').to_lowercase();
+        if wanted.is_empty() || wanted.ends_with(".md") || !wanted.contains('.') {
+            return Ok(None);
+        }
+        let suffix = format!("/{wanted}");
+        let here = folder_of(from).to_lowercase();
+        let found = self.list_files(|_| true)?;
+        Ok(found
+            .into_iter()
+            .map(|f| f.path)
+            .filter(|p| {
+                let lower = p.to_lowercase();
+                lower == wanted || lower.ends_with(&suffix)
+            })
+            .min_by_key(|p| (folder_of(p).to_lowercase() != here, p.len(), p.clone())))
+    }
+
     pub fn list_dirs(&self) -> Result<Vec<String>> {
         let mut out = Vec::new();
         self.walk_dirs(&self.root, &mut out)?;
@@ -476,6 +497,23 @@ This is your second brain: a folder of plain Markdown notes that Engram keeps fo
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn find_file_resolves_attachments_by_name() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("A/Attachments")).unwrap();
+        fs::write(dir.path().join("A/Attachments/pic.png"), "x").unwrap();
+        fs::write(dir.path().join("pic.png"), "x").unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let find = |t: &str, from: &str| vault.find_file(t, from).unwrap();
+        assert_eq!(find("Pic.png", "Note.md").as_deref(), Some("pic.png"));
+        assert_eq!(
+            find("Attachments/pic.png", "Note.md").as_deref(),
+            Some("A/Attachments/pic.png")
+        );
+        assert_eq!(find("none.png", "Note.md"), None);
+        assert_eq!(find("Note", "Note.md"), None);
+    }
+
     use super::*;
 
     #[test]

@@ -1,3 +1,5 @@
+import { Annotation } from "@codemirror/state";
+
 // The editor's text against the file's text: line endings and a byte order mark are kept, and a new
 // version of the file is applied as the smallest set of changes.
 
@@ -101,3 +103,6 @@ export function changesBetween(before: string, after: string): Change[] {
     return { from, to: from + old.length - head - tail, insert };
   });
 }
+
+/** Marks a change that came from outside the editor. */
+export const external = Annotation.define<boolean>();

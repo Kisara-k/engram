@@ -1,42 +1,16 @@
 /* The open note (reading and source) and its connections. */
 
-/* Note view */
+/* One note: its bar, the column with title and slots, and the text. */
 .note-head {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4) var(--sp-2) var(--edge);
   flex: none;
 }
-.note-title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-h1);
-  line-height: var(--lh-head);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--ls-tight);
-  border: 0;
-  background: transparent;
-  padding: var(--sp-1) var(--sp-2);
-  margin-left: calc(-1 * var(--sp-2));
-  border-radius: var(--radius-xs);
-}
-.note-title:hover {
-  background: var(--control);
-}
-.note-title:focus-visible {
-  background: var(--well);
-}
-.note-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-  padding: 0 var(--edge) var(--sp-3);
-  color: var(--faint);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  flex: none;
+.note-head .note-back {
+  margin-right: auto;
 }
 .save-state {
   display: inline-flex;
@@ -45,176 +19,51 @@
   color: var(--faint);
   font-size: var(--fs-ui-xs);
   line-height: var(--lh-ui-xs);
-  min-width: 64px;
   justify-content: flex-end;
 }
 .note-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding-bottom: var(--tail);
 }
-.props {
-  max-width: calc(var(--measure) + 2 * var(--edge));
-  margin: 0 auto var(--sp-3);
-  padding: 0 var(--edge);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
+.note-body .reader {
+  padding-bottom: var(--sp-3);
 }
-.prop {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-height: 24px;
-  padding: 0 var(--sp-3);
-  border-radius: var(--radius-xs);
-  background: var(--control);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-  max-width: 100%;
-}
-.prop b {
-  color: var(--muted);
-}
-.prop a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-/* Source editor (CodeMirror) */
-.note-editor {
-  height: 100%;
-}
-.cm-editor {
-  height: 100%;
-  background: transparent;
-  font-size: var(--fs-meta);
-}
-/* The caret marks the focus of the text area. */
-.cm-editor.cm-focused {
-  outline: none;
-}
-.cm-editor .cm-scroller {
-  font-family: var(--mono);
-  line-height: var(--lh-text);
-  padding: var(--sp-2) 0 var(--tail-source);
-}
-.cm-content {
+.note-column {
   max-width: calc(var(--measure) + 2 * var(--edge));
   margin: 0 auto;
-  padding: var(--sp-2) var(--edge);
-  caret-color: var(--accent);
+  padding: 0 var(--edge);
 }
-.cm-editor .cm-cursor {
-  border-left-color: var(--accent);
-  border-left-width: 2px;
+.note-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
 }
-.cm-editor .cm-selectionBackground,
-.cm-editor.cm-focused .cm-selectionBackground {
-  background: var(--selection) !important;
-}
-.cm-editor .cm-placeholder {
-  color: var(--faint);
-}
-.cm-h1 {
+.note-title {
+  display: block;
+  width: 100%;
   font-size: var(--fs-h1);
   line-height: var(--lh-head);
+  font-weight: var(--fw-semibold);
   letter-spacing: var(--ls-tight);
-  font-weight: var(--fw-semibold);
-}
-.cm-h2 {
-  font-size: var(--fs-h2);
-  line-height: var(--lh-head);
-  letter-spacing: var(--ls-tight);
-  font-weight: var(--fw-semibold);
-}
-.cm-h3 {
-  font-size: var(--fs-h3);
-  line-height: var(--lh-head);
-  font-weight: var(--fw-semibold);
-}
-.cm-h4 {
-  font-size: var(--fs-h4);
-  line-height: var(--lh-head);
-  font-weight: var(--fw-medium);
-}
-.cm-h5 {
-  font-size: var(--fs-h5);
-  line-height: var(--lh-head);
-  font-weight: var(--fw-medium);
-}
-.cm-h6 {
-  font-size: var(--fs-h6);
-  line-height: var(--lh-head);
-  font-weight: var(--fw-medium);
-}
-.cm-strong {
-  font-weight: var(--fw-semibold);
-}
-.cm-emphasis {
-  font-style: italic;
-}
-.cm-struck {
-  text-decoration: line-through;
-}
-.cm-url {
-  color: var(--accent);
-}
-.cm-code {
-  color: var(--code-text);
-}
-.cm-quoted {
-  color: var(--muted);
-}
-.cm-syntax {
-  color: var(--faint);
-}
-.cm-key {
-  color: var(--code-name);
-}
-.cm-remark {
-  color: var(--code-comment);
-}
-.cm-wikilink {
-  color: var(--accent);
-  background: var(--accent-tint);
+  border: 0;
+  background: transparent;
+  padding: var(--sp-1) var(--sp-2);
+  margin: var(--sp-2) calc(-1 * var(--sp-2)) var(--sp-3);
   border-radius: var(--radius-xs);
-  cursor: pointer;
 }
-.cm-tag {
-  color: var(--accent);
-  background: var(--accent-tint);
-  border-radius: var(--radius-pill);
+input.note-title:hover {
+  background: var(--control);
 }
-.cm-tooltip {
-  border: 1px solid var(--line) !important;
-  border-radius: var(--radius-s) !important;
-  background: var(--tooltip-fill) !important;
-  backdrop-filter: blur(14px);
-  box-shadow: var(--popup-shadow);
-  overflow: hidden;
+input.note-title:focus-visible {
+  background: var(--well);
 }
-.cm-tooltip-autocomplete ul {
-  font-family: var(--ff-ui) !important;
-  max-height: 240px !important;
-  padding: var(--sp-2);
-}
-.cm-tooltip-autocomplete ul li {
-  padding: var(--sp-2) var(--sp-3) !important;
-  border-radius: var(--radius-xs);
-  color: var(--text);
-  font-size: var(--fs-ui-s);
-  line-height: var(--lh-ui-s);
-}
-.cm-tooltip-autocomplete ul li[aria-selected] {
-  background: var(--accent-tint) !important;
-  color: var(--text) !important;
-}
-.cm-completionDetail {
-  color: var(--faint);
-  font-style: normal !important;
-  margin-left: var(--sp-3) !important;
-  font-size: var(--fs-ui-xs);
+.note-below {
+  margin-top: var(--sp-7);
 }
 
 /* Connections panel */

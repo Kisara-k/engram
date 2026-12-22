@@ -175,7 +175,7 @@ describe("the tour note", () => {
 describe("the link under a position", () => {
   it("finds wikilinks, web addresses and Markdown notes", () => {
     const state = stateOf("[[N#H|a]] [b](https://x.org) [c](Folder/My%20note.md) d");
-    expect(linkAt(state, 3)).toEqual({ note: "N" });
+    expect(linkAt(state, 3)).toEqual({ note: "N#H" });
     expect(linkAt(state, 11)).toEqual({ web: "https://x.org" });
     expect(linkAt(state, 30)).toEqual({ note: "Folder/My note" });
     expect(linkAt(state, state.doc.length)).toBeNull();

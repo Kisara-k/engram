@@ -62,6 +62,9 @@ impl Engine {
     }
 
     pub fn resolve_link(&self, target: &str, from: &str) -> Result<Option<String>> {
-        self.with_ws(|ws| Ok(ws.index.resolve(target, from)))
+        self.with_ws(|ws| match ws.index.resolve(target, from) {
+            Some(path) => Ok(Some(path)),
+            None => ws.vault.find_file(target, from),
+        })
     }
 }
