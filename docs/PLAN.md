@@ -15,14 +15,18 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 |---|---|---|---|---|
 | M1 | First usable version: vault, notes, connections, graph, ingest, ask, health, settings | R1-R20, AC1-AC15 | done | none |
 | M2 | Proven on the owner's real material: live-model quality, real EPUB and PDF files, first fixes from use | R9-R13, AC13, AC15 | paused for M4 | none (tasks below) |
-| M4 | Instructions, undo and Franziska: Assistant, add a source by instruction with ranked review, change history, model presets, the connection for Franziska | R18, R21-R27, AC16-AC23 | active | [plans/m4-assistant.md](plans/m4-assistant.md) |
+| M4 | Instructions, undo and Franziska: Assistant, add a source by instruction with ranked review, change history, model presets, the connection for Franziska | R18, R21-R27, AC16-AC23 | active (built and walked; AC21 open) | [plans/m4-assistant.md](plans/m4-assistant.md) |
 | M5 | The second brain's architecture and presentation: presentation system, one note surface with live preview and the full Markdown set, typed properties, tag tree, table views (`.base`), canvas (`.canvas`), side peek (tabs last and droppable), Assistant reach | R28-R36, refined R2-R8, R16, R17, R20, R23, N3, N6, AC24-AC41 | active | [plans/m5-second-brain.md](plans/m5-second-brain.md) |
 | M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 
-## Current milestone: M4
-Tasks, ownership and waves are in [plans/m4-assistant.md](plans/m4-assistant.md).
+## Milestone M4: built, one criterion open
+All tasks (E0 to E6) are done and the live walk with Franziska passed on 2026-12-22; AC16 to AC20,
+AC22 and AC23 are ticked. What remains, in [plans/m4-assistant.md](plans/m4-assistant.md): a test
+that follows a request to `review_ready` over the connection (AC21), the start of a closed Engram
+with the release executable (AC23 was seen with the dev executable), and the open risks listed in
+[security.md](security.md), none accepted by the owner. The plan is archived when AC21 is ticked.
 
 ## Current milestone: M5
 Beside M4. Tasks, waves, owned paths and shared-file rules are in
