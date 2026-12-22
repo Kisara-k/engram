@@ -67,18 +67,6 @@ input.note-title:focus-visible {
 }
 
 /* Connections panel */
-.connections-note {
-  padding: 0 var(--edge);
-}
-.conn-note {
-  padding: 0 var(--sp-3);
-}
-.conn-action {
-  padding: var(--sp-2) var(--sp-3);
-}
-.conn-action-gap {
-  margin-top: var(--sp-3);
-}
 .conn {
   display: grid;
   gap: var(--sp-1);
@@ -122,15 +110,6 @@ input.note-title:focus-visible {
 .conn-row .icon-button {
   margin-top: var(--sp-2);
 }
-.mini-graph {
-  height: 190px;
-  margin: 0 var(--sp-1) var(--sp-2);
-  border-radius: var(--radius-s);
-  background: var(--well);
-  border: 1px solid var(--line-soft);
-  overflow: hidden;
-  position: relative;
-}
 .outline-row {
   display: block;
   width: 100%;
@@ -151,29 +130,6 @@ input.note-title:focus-visible {
   background: var(--hover);
   color: var(--text);
 }
-.tabs {
-  display: flex;
-  gap: var(--sp-1);
-  padding: 0 var(--sp-3) var(--sp-3);
-  flex: none;
-}
-.tabs button {
-  display: inline-flex;
-  gap: var(--sp-2);
-  align-items: center;
-  height: var(--h-row);
+.conn-note {
   padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--muted);
-}
-.tabs button:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.tabs button[aria-selected="true"] {
-  background: var(--accent-tint);
-  color: var(--text);
-  font-weight: var(--fw-medium);
 }
