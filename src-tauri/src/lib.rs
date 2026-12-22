@@ -20,6 +20,7 @@ mod settings;
 mod vault;
 mod watch;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{AppHandle, Listener, Manager, RunEvent};
 
@@ -31,15 +32,36 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-/// The dev profile keeps the files shared between apps (models, presets) apart from the owner's.
+/// A debug build is a dev profile whatever it was started as: with an identifier ending in `.dev`,
+/// its settings, journals, webview data, single instance, shared folder and registration are all
+/// apart from the owner's. A release build keeps the identifier it has.
+fn profile_identifier(identifier: &str, debug: bool) -> String {
+    if debug && !identifier.ends_with(".dev") {
+        format!("{identifier}.dev")
+    } else {
+        identifier.to_string()
+    }
+}
+
+/// The folder a dev profile must name for the files shared between apps (models, presets,
+/// registrations), or nothing when the one it was given will do. It never keeps the owner's.
 /// Keys stay in the one Windows Credential Manager entry.
+fn dev_shared_dir(identifier: &str, set: Option<&Path>, appdata: Option<&Path>) -> Option<PathBuf> {
+    if !identifier.ends_with(".dev") {
+        return None;
+    }
+    let appdata = appdata?;
+    let name = |p: &Path| p.components().collect::<PathBuf>().to_string_lossy().to_lowercase();
+    match set {
+        Some(set) if name(set) != name(&appdata.join("Agentic")) => None,
+        _ => Some(appdata.join("Agentic.dev")),
+    }
+}
+
 fn use_dev_shared_dir(identifier: &str) {
-    let set = std::env::var_os(agent_kit::paths::SHARED_DIR_ENV).is_some_and(|v| !v.is_empty());
-    if identifier.ends_with(".dev")
-        && !set
-        && let Some(appdata) = std::env::var_os("APPDATA")
-    {
-        let dir = std::path::Path::new(&appdata).join("Agentic.dev");
+    let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let set = var(agent_kit::paths::SHARED_DIR_ENV);
+    if let Some(dir) = dev_shared_dir(identifier, set.as_deref(), var("APPDATA").as_deref()) {
         // SAFETY: the first thing `run` does after reading the configuration, before the app or any
         // thread exists, so nothing reads the environment meanwhile.
         unsafe { std::env::set_var(agent_kit::paths::SHARED_DIR_ENV, dir) };
@@ -49,7 +71,9 @@ fn use_dev_shared_dir(identifier: &str) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut context = tauri::generate_context!();
-    use_dev_shared_dir(&context.config().identifier);
+    let identifier = profile_identifier(&context.config().identifier, cfg!(debug_assertions));
+    use_dev_shared_dir(&identifier);
+    context.config_mut().identifier = identifier;
     if !link::shows_window(std::env::args_os()) {
         for window in &mut context.config_mut().app.windows {
             window.visible = false;
@@ -167,4 +191,39 @@ pub fn run() {
                 tauri::async_runtime::block_on(app.state::<Arc<link::Link>>().close());
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A walk once ran a debug build under a name without `.dev` and rewrote the real registration.
+    #[test]
+    fn a_debug_build_never_takes_the_owners_shared_folder_or_name() {
+        let appdata = Path::new("C:/Users/x/AppData/Roaming");
+        let (real, dev) = (appdata.join("Agentic"), appdata.join("Agentic.dev"));
+        for named in [
+            "studio.engram.desktop",
+            "studio.engram.desktop.walk3",
+            "studio.engram.desktop.dev",
+        ] {
+            let identifier = profile_identifier(named, true);
+            assert!(identifier.ends_with(".dev"), "{named}");
+            for set in [None, Some(real.as_path()), Some(Path::new("c:/users/X/appdata/roaming/agentic/"))] {
+                assert_eq!(
+                    dev_shared_dir(&identifier, set, Some(appdata)),
+                    Some(dev.clone()),
+                    "{named} {set:?}"
+                );
+            }
+        }
+        // A folder of a test's own is left in place.
+        let own = Path::new("C:/tmp/shared");
+        let identifier = profile_identifier("studio.engram.desktop", true);
+        assert_eq!(dev_shared_dir(&identifier, Some(own), Some(appdata)), None);
+        // The release build keeps its name and the owner's folder.
+        let release = profile_identifier("studio.engram.desktop", false);
+        assert_eq!(release, "studio.engram.desktop");
+        assert_eq!(dev_shared_dir(&release, None, Some(appdata)), None);
+    }
 }
