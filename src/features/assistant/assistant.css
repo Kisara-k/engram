@@ -44,9 +44,7 @@
   gap: var(--sp-3);
 }
 .assistant-asked {
-  padding: var(--sp-3) var(--sp-4);
-  border-radius: var(--radius-s);
-  background: var(--accent-tint);
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .assistant-handed {

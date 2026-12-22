@@ -20,3 +20,9 @@
   width: 100%;
   accent-color: var(--accent);
 }
+/* The whole path: its end is the part that matters. */
+.location-path {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

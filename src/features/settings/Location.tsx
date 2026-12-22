@@ -40,7 +40,7 @@ export function Location() {
     <div className="settings-group">
       <h3>Location</h3>
       <div className="row wrap">
-        <span className="grow ellipsis muted" title={root}>
+        <span className="grow location-path muted">
           {root}
         </span>
         <button

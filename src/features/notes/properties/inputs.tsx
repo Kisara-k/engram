@@ -2,7 +2,9 @@
 // with it (Enter or leaving); Escape puts the old one back.
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { PropType, PropValue } from "../../../core/api";
-import { Pill } from "../../../design/ui";
+import { Pencil } from "lucide-react";
+import { useStore } from "../../../core/store";
+import { Chip, IconButton, Pill } from "../../../design/ui";
 
 export interface InputProps {
   value: PropValue | null;
@@ -16,6 +18,21 @@ export interface InputProps {
 
 const asText = (value: PropValue | null) =>
   value === null ? "" : Array.isArray(value.value) ? value.value.join(", ") : String(value.value);
+
+/** A value that is nothing but a link to a note. */
+const LINK = /^\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]$/;
+
+function LinkChip({ link }: { link: RegExpExecArray }) {
+  return <Chip onClick={() => void useStore.getState().openTarget(link[1], "")}>{link[2] ?? link[1]}</Chip>;
+}
+
+/** A date or time in words. */
+function written(text: string, time: boolean): string {
+  const [y, m, d, hour = 0, minute = 0] = text.split(/[-T:]/).map(Number);
+  const at = new Date(y, m - 1, d, hour, minute);
+  if (Number.isNaN(at.getTime())) return text;
+  return at.toLocaleString(undefined, { dateStyle: "medium", ...(time && { timeStyle: "short" }) });
+}
 
 /** A single-line field that commits once, when it is left or on Enter. */
 function Field(
@@ -64,9 +81,36 @@ function Field(
   );
 }
 
-export const TextInput = (props: InputProps) => (
-  <Field {...props} type="text" parse={(value) => ({ type: "text", value })} />
-);
+/** A link reads as its chip, with the text a press away. */
+export function TextInput(props: InputProps) {
+  const [editing, setEditing] = useState(false);
+  const link = LINK.exec(asText(props.value).trim());
+  if (link && !editing && !props.autoFocus)
+    return (
+      <span className="prop-shown">
+        <LinkChip link={link} />
+        <IconButton
+          tiny
+          className="reveal"
+          label={`Edit ${props.label}`}
+          icon={<Pencil aria-hidden />}
+          onClick={() => setEditing(true)}
+        />
+      </span>
+    );
+  return (
+    <Field
+      {...props}
+      autoFocus={props.autoFocus || editing}
+      onDone={() => {
+        setEditing(false);
+        props.onDone?.();
+      }}
+      type="text"
+      parse={(value) => ({ type: "text", value })}
+    />
+  );
+}
 
 export const NumberInput = (props: InputProps) => (
   <Field
@@ -80,13 +124,34 @@ export const NumberInput = (props: InputProps) => (
   />
 );
 
-export const DateInput = (props: InputProps) => (
-  <Field {...props} type="date" parse={(value) => ({ type: value ? "date" : "text", value })} />
-);
+/** A date reads as words until it is chosen; then it is the system's own picker. */
+function Dated(props: InputProps & { time: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const stored = asText(props.value);
+  if (stored && !editing && !props.autoFocus)
+    return (
+      <button type="button" className="prop-input prop-shown" onClick={() => setEditing(true)}>
+        <span className="sr-only">{props.label}: </span>
+        {written(stored, props.time)}
+      </button>
+    );
+  const type = props.time ? "datetime" : "date";
+  return (
+    <Field
+      {...props}
+      autoFocus={props.autoFocus || editing}
+      onDone={() => {
+        setEditing(false);
+        props.onDone?.();
+      }}
+      type={props.time ? "datetime-local" : "date"}
+      parse={(value) => ({ type: value ? type : "text", value })}
+    />
+  );
+}
 
-export const DateTimeInput = (props: InputProps) => (
-  <Field {...props} type="datetime-local" parse={(value) => ({ type: value ? "datetime" : "text", value })} />
-);
+export const DateInput = (props: InputProps) => <Dated {...props} time={false} />;
+export const DateTimeInput = (props: InputProps) => <Dated {...props} time />;
 
 export function CheckboxInput(props: InputProps) {
   return (
@@ -120,16 +185,25 @@ function Values(props: InputProps & { type: "list" | "tags" }) {
         if (!e.currentTarget.contains(e.relatedTarget)) props.onDone?.();
       }}
     >
-      {items.map((item, i) => (
-        <Pill
-          key={item}
-          size="note"
-          removeLabel={`Remove ${item} from ${label}`}
-          onRemove={() => commit(items.filter((_, j) => j !== i))}
-        >
-          {type === "tags" ? `#${item}` : item}
-        </Pill>
-      ))}
+      {items.map((item, i) => {
+        const remove = {
+          removeLabel: `Remove ${item} from ${label}`,
+          onRemove: () => commit(items.filter((_, j) => j !== i)),
+        };
+        if (type === "tags")
+          return (
+            <Pill key={item} size="note" {...remove}>
+              #{item}
+            </Pill>
+          );
+        // Only tags are pills; a list's values are quiet chips, a link among them by its name.
+        const link = LINK.exec(item.trim());
+        return (
+          <Chip key={item} {...remove}>
+            {link ? (link[2] ?? link[1]) : item}
+          </Chip>
+        );
+      })}
       <input
         className="prop-input prop-add-value"
         aria-label={`Add to ${label}`}

@@ -1,5 +1,5 @@
 // Every frontmatter property of a note, one row each, changed in place.
-import { Plus, X } from "lucide-react";
+import { Plus, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { api, type NoteDoc, type PropertyInfo, type PropType, type PropValue } from "../../../core/api";
 import { IconButton, RevealGroup } from "../../../design/ui";
@@ -109,7 +109,10 @@ export function PropertyStrip(props: { doc: NoteDoc }) {
   if (doc.frontmatter_broken)
     return (
       <p className="prop-broken" role="status">
-        The properties of this note are not valid YAML. Open Source to fix them; they are left as they are.
+        <TriangleAlert aria-hidden />
+        <span>
+          The properties of this note are not valid YAML. Open Source to fix them; they are left as they are.
+        </span>
       </p>
     );
   return (

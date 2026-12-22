@@ -86,12 +86,12 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
   const detail = (name: string, label: string, type: PropType) => (
     <Detail key={name} doc={doc} name={name} label={label} type={type} />
   );
-  if (kind === "source")
-    parts.push(
-      detail("author", "Author", "text"),
-      detail("kind", "Kind", "text"),
-      detail("created", "Added", "date"),
-    );
+  if (kind === "source") {
+    // What a source does not say is left to Details, so that the line never opens on "Empty".
+    if (written(value(doc, "author"))) parts.push(detail("author", "Author", "text"));
+    if (written(value(doc, "kind"))) parts.push(detail("kind", "Kind", "text"));
+    parts.push(detail("created", "Added", "date"));
+  }
   if (kind === "idea") {
     if (page?.source)
       parts.push(

@@ -57,13 +57,28 @@
 .prop-add {
   justify-self: start;
 }
+.prop-broken svg {
+  flex: none;
+  width: var(--sp-5);
+  height: var(--sp-5);
+  color: var(--warn);
+}
 .prop-new {
   display: grid;
   grid-template-columns: 1fr 140px auto;
   gap: var(--sp-3);
 }
+.prop-shown {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: left;
+}
 .prop-broken {
-  color: var(--warn);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  color: var(--muted);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
 }
