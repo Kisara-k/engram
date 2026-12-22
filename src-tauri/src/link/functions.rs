@@ -315,8 +315,11 @@ fn workflows() -> Vec<protocol::Entry> {
         ),
         offer(
             "add_source",
-            "Turns a chapter, article or transcript into notes. Give the text itself; attached \
-             files cannot be read yet.",
+            "Turns a chapter, article, transcript or any pasted text into notes: extracts its \
+             ideas, compares them with the notes and leaves a review for the owner. Use it, and \
+             not request, whenever the owner gives a text whose ideas are to go into the notes. \
+             Give the text itself, unchanged, and what the owner wants from it as instruction; \
+             attached files cannot be read yet.",
             object(
                 json!({ "text": s(), "title": s(), "instruction": s(),
                         "files": { "type": "array", "items": s() } }),
