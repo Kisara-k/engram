@@ -4,7 +4,7 @@ import { FilePlus2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { api, errorMessage, type Health, type NoteMeta } from "../../core/api";
 import { useStore } from "../../core/store";
-import { relativeTime } from "../../core/text";
+import { relativeTime, titleOf } from "../../core/text";
 import { EmptyState, ErrorState, KindDot, LoadingRows } from "../../design/ui";
 import "./health.css";
 
@@ -34,7 +34,7 @@ function NoteRows(props: { notes: NoteMeta[] }) {
         <div key={n.path} className="list-row">
           <KindDot kind={n.kind} />
           <button type="button" className="link grow" onClick={() => void open(n.path)}>
-            {n.name}
+            {titleOf(n.name, n.kind)}
           </button>
           <span className="count">{relativeTime(n.mtime)}</span>
         </div>

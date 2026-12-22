@@ -3,7 +3,7 @@
 import type { Listing, SearchHit } from "../core/api";
 import type { Kind } from "../core/api/knowledge";
 import { isBoard, kindAt, type Place } from "../core/store";
-import { fuzzyRank } from "../core/text";
+import { fuzzyRank, titleOf } from "../core/text";
 
 export type FindAction =
   | { do: "open"; path: string }
@@ -80,7 +80,7 @@ function items(listing: Listing) {
 
 const itemRow = (listing: Listing, path: string, name: string): FindRow => {
   const kind = kindAt(listing, path) as Kind;
-  return { key: path, group: GROUPS[kind] ?? "Notes", label: name, kind, action: { do: "open", path } };
+  return { key: path, group: GROUPS[kind] ?? "Notes", label: titleOf(name, kind), kind, action: { do: "open", path } };
 };
 
 /** An excerpt as words: the marks of the Markdown around them are left out. */

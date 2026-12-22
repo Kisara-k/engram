@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type Graph, type GraphNode, type TagNode } from "../../core/api";
 import { errorMessage } from "../../core/api/app";
 import { KIND_LABEL, kindColor, lastItem, useStore } from "../../core/store";
-import { localGraph } from "../../core/text";
+import { localGraph, titleOf } from "../../core/text";
 import { EmptyState, ErrorState, LoadingRows } from "../../design/ui";
 import { GraphCanvas } from "./GraphCanvas";
 import { Groups } from "./Groups";
@@ -213,7 +213,7 @@ export function GraphView() {
         </div>
         <div className="graph-info glass" role="status">
           {hover
-            ? `${hover.name} · ${hover.missing ? "not created yet" : (KIND_LABEL[hover.kind] ?? hover.kind)} · ${hover.degree} ${hover.degree === 1 ? "connection" : "connections"}`
+            ? `${titleOf(hover.name, hover.kind)} · ${hover.missing ? "not created yet" : (KIND_LABEL[hover.kind] ?? hover.kind)} · ${hover.degree} ${hover.degree === 1 ? "connection" : "connections"}`
             : shown.nodes.length === 0
               ? "Nothing matches these filters."
               : `${shown.nodes.length} shown, ${shown.edges.length} connections. Heavier lines are stronger.`}

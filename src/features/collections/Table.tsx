@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type MouseEvent, type PointerEvent, useRef, useState } from "react";
 import type { CollectionResult, Column, Group, PropValue, Row } from "../../core/api";
 import { useStore } from "../../core/store";
+import { titleOf } from "../../core/text";
 import { KindDot, type MenuItem, MenuList, type MenuPlace } from "../../design/ui";
 import { CellEditor } from "./cells/CellEditor";
 import { Value } from "./cells/Value";
@@ -211,7 +212,7 @@ export function Table(props: Props) {
                   ) : column.id === "name" ? (
                     <span className="name-value">
                       <KindDot kind={row.item.kind} />
-                      {row.item.name}
+                      {titleOf(row.item.name, row.item.kind)}
                     </span>
                   ) : (
                     <Value column={column.id} value={value} />

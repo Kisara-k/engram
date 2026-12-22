@@ -2,11 +2,25 @@
 // only mentioned, its outline and the boards that show it.
 import { Link2 } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
-import { api, type Connections, type ItemRef } from "../../core/api";
+import { api, type Connections, type ItemRef, type PageContext } from "../../core/api";
 import { drawnLines } from "../../core/markdown/drawn.ts";
 import { kindAt, useStore } from "../../core/store";
-import { linkMention } from "../../core/text";
+import { contextText, linkMention, titleOf } from "../../core/text";
 import { KindDot, LoadingRows } from "../../design/ui";
+
+/** The paths a page of this kind already lists, which the panel leaves to it. */
+export function listedOnPage(page: PageContext | null, kind: string): Set<string> {
+  if (!page) return new Set();
+  const items: ItemRef[] =
+    kind === "idea"
+      ? [...page.ties.map((t) => t.item), ...(page.source ? [page.source] : [])]
+      : kind === "source"
+        ? page.ideas
+        : kind === "concept"
+          ? [...page.ideas, ...page.related]
+          : [];
+  return new Set(items.map((i) => i.path));
+}
 
 export function ConnectionsPanel(props: { path: string; connections: Connections | null }) {
   const current = props.path;
@@ -29,13 +43,17 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
   const headings = (c?.headings ?? []).filter(
     (h) => !hidden.some(([from, to]) => h.line >= from && h.line <= to),
   );
-  const [boards, setBoards] = useState<ItemRef[]>([]);
+  const [page, setPage] = useState<PageContext | null>(null);
+  const boards = page?.boards ?? [];
+  const listed = listedOnPage(page, kind);
+  const backlinks = (c?.backlinks ?? []).filter((b) => !listed.has(b.path));
+  const self = current.split("/").pop()!.replace(/\.md$/, "");
 
   useEffect(() => {
     let alive = true;
     api.knowledgePage(current).then(
-      (page) => alive && setBoards(page.boards),
-      () => alive && setBoards([]),
+      (found) => alive && setPage(found),
+      () => alive && setPage(null),
     );
     return () => {
       alive = false;
@@ -68,10 +86,15 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
         ) : (
           <>
             <div className="section-label">
-              Linked from <span className="count">{c.backlinks.length}</span>
+              {listed.size > 0 ? "Also linked from" : "Linked from"}{" "}
+              <span className="count">{backlinks.length}</span>
             </div>
-            {c.backlinks.length === 0 && <p className="hint conn-note">Nothing links here yet.</p>}
-            {c.backlinks.map((b, i) => (
+            {backlinks.length === 0 && (
+              <p className="hint conn-note">
+                {c.backlinks.length === 0 ? "Nothing links here yet." : "Only what the page lists."}
+              </p>
+            )}
+            {backlinks.map((b, i) => (
               <button
                 key={`${b.path}:${b.line}:${i}`}
                 type="button"
@@ -80,11 +103,11 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
               >
                 <span className="conn-title">
                   <KindDot kind={b.kind} />
-                  <span className="ellipsis">{b.name}</span>
+                  <span className="conn-name">{titleOf(b.name, b.kind)}</span>
                 </span>
-                <span className="conn-context">
-                  {b.context.replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g, "$2").replace(/^[-*]\s+/, "")}
-                </span>
+                {contextText(b.context, self) && (
+                  <span className="conn-context">{contextText(b.context, self)}</span>
+                )}
               </button>
             ))}
             {c.mentions.length > 0 && (
@@ -97,9 +120,9 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                     <button type="button" className="conn" onClick={() => void open(m.path)}>
                       <span className="conn-title">
                         <KindDot kind={m.kind} />
-                        <span className="ellipsis">{m.name}</span>
+                        <span className="conn-name">{titleOf(m.name, m.kind)}</span>
                       </span>
-                      <span className="conn-context">{m.context}</span>
+                      <span className="conn-context">{contextText(m.context)}</span>
                     </button>
                     <button
                       type="button"
@@ -139,7 +162,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                   <button key={b.path} type="button" className="conn" onClick={() => void open(b.path)}>
                     <span className="conn-title">
                       <KindDot kind="board" />
-                      <span className="ellipsis">{b.name}</span>
+                      <span className="conn-name">{b.name}</span>
                     </span>
                   </button>
                 ))}

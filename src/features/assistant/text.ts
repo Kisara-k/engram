@@ -7,7 +7,8 @@ export function stateText(request: AssistantRequest): string {
       return "Waiting";
     case "running": {
       const latest = request.progress[request.progress.length - 1];
-      return latest ? `Working: ${latest}` : "Working";
+      // Nothing is logged before the model's first step: that step is reading what was asked.
+      return `Working: ${latest ?? "reading your request"}`;
     }
     case "needs_answer":
       return "Needs your answer";

@@ -7,7 +7,7 @@ const request = (over: Partial<AssistantRequest>) =>
 
 describe("requests in words", () => {
   it("names each state, with the latest step while working", () => {
-    expect(stateText(request({ state: "running" }))).toBe("Working");
+    expect(stateText(request({ state: "running" }))).toBe("Working: reading your request");
     expect(stateText(request({ state: "running", progress: ["Reading A", "Editing A"] }))).toBe(
       "Working: Editing A",
     );

@@ -1,6 +1,7 @@
 // The cards layout: the name, then up to four of the shown properties that have a value.
 import type { CollectionResult } from "../../../core/api";
 import { useStore } from "../../../core/store";
+import { titleOf } from "../../../core/text";
 import { KindDot } from "../../../design/ui";
 import { Value } from "../cells/Value";
 import { openPage, openRow } from "../Table";
@@ -34,7 +35,7 @@ export function Cards(props: { result: CollectionResult; headings: boolean }) {
                   }}
                 >
                   <KindDot kind={row.item.kind} />
-                  {row.item.name}
+                  {titleOf(row.item.name, row.item.kind)}
                 </button>
                 <dl>
                   {columns

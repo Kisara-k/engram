@@ -12,6 +12,7 @@ import {
   type TieRelation,
 } from "../../core/api";
 import { useStore } from "../../core/store";
+import { contextText, titleOf } from "../../core/text";
 import { Chip, KindDot, Menu, Pill, RevealGroup, StrengthBars } from "../../design/ui";
 import { connect, RELATION_WORDS } from "./connect";
 
@@ -22,13 +23,6 @@ const GROUPS: [TieRelation, string][] = [
   ["applies_to", "Applies to"],
   ["concept", "Concepts"],
 ];
-
-/** The sentence around a link, without the Markdown of links and lists. */
-export const plain = (text: string) =>
-  text
-    .replace(/\[\[([^\]|]*\|)?([^\]]+)\]\]/g, "$2")
-    .replace(/^[-*]\s+/, "")
-    .trim();
 
 export function Section(props: { title: string; children: React.ReactNode }) {
   return (
@@ -56,7 +50,7 @@ export function ItemRow(props: {
         onClick={(e) => void (e.ctrlKey || e.metaKey ? openPeek(item.path) : open(item.path))}
       >
         <KindDot kind={item.kind} />
-        <span className="page-row-name">{item.name}</span>
+        <span className="page-row-name">{titleOf(item.name, item.kind)}</span>
       </button>
       {props.children}
     </RevealGroup>
@@ -85,7 +79,7 @@ export function IdeaRow(props: { idea: IdeaRef; source?: boolean }) {
   );
 }
 
-function Connections(props: { ties: Tie[] }) {
+function Connections(props: { ties: Tie[]; page: string }) {
   return (
     <>
       {GROUPS.map(([relation, label]) => {
@@ -102,7 +96,9 @@ function Connections(props: { ties: Tie[] }) {
                     {t.direction === "in" && <span className="page-faint">points here</span>}
                   </span>
                 </ItemRow>
-                {t.direction === "in" && t.context && <p className="tie-context">{plain(t.context)}</p>}
+                {t.direction === "in" && contextText(t.context, props.page) && (
+                  <p className="tie-context">{contextText(t.context, props.page)}</p>
+                )}
               </div>
             ))}
           </div>
@@ -170,7 +166,7 @@ export function IdeaSections(props: { page: PageContext }) {
             <Suggest path={path} />
           </>
         ) : (
-          <Connections ties={ties} />
+          <Connections ties={ties} page={page.item.name} />
         )}
       </Section>
       {page.related.length > 0 && (

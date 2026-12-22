@@ -192,3 +192,50 @@ export function relativeTime(ms: number, now = Date.now()): string {
   if (days < 30) return `${days} d ago`;
   return new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
+
+/** A journal entry is named by its date, written out; every other item by its file name. */
+export function titleOf(name: string, kind: string): string {
+  const day = kind === "journal" ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(name) : null;
+  if (!day) return name;
+  const date = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+  return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+/** The label of a wikilink's inside: its alias, else the note's name, else the heading. */
+const linkWords = (inner: string) => {
+  const [target, alias] = inner.split("|", 2);
+  const [name, heading] = target.split("#", 2);
+  return alias?.trim() || name.trim() || (heading ?? "").replace(/^\^/, "").trim();
+};
+
+const TIE_LINE = /^(source|concepts|supports|contradicts|example of|applies to):\s*(.*)$/i;
+
+/**
+ * The line around a link as a reader would see it: no list, link or emphasis syntax and no block
+ * id. `self` is the page it is shown on, whose own name says nothing there: a line that is only that
+ * name is empty, and a typed line keeps its relation and strength.
+ */
+export function contextText(context: string, self = ""): string {
+  const text = context
+    .trim()
+    .replace(/^(?:>\s*)+/, "")
+    .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/(^|\s)\^[\w-]+\s*$/, "")
+    .replace(/!?\[\[([^[\]]+)\]\]/g, (_, inner: string) => linkWords(inner))
+    .replace(/!?\[([^[\]]*)\]\([^()]*\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/(\*\*|__|~~|==|%%)/g, "")
+    .replace(/(^|[\s(])([*_])(?=\S)([^*_]*?\S)\2(?=$|[\s).,;:!?])/g, "$1$3")
+    .trim();
+  const own = self.trim().toLowerCase();
+  if (!own) return text;
+  if (text.replace(/[.]$/, "").toLowerCase() === own) return "";
+  const tie = TIE_LINE.exec(text);
+  if (tie && tie[2].toLowerCase().startsWith(own)) {
+    const rest = tie[2].slice(own.length).trim();
+    if (rest === "" || /^\([^()]*\)$/.test(rest)) return rest ? `${tie[1]} ${rest}` : tie[1];
+  }
+  return text;
+}
+

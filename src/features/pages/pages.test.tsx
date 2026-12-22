@@ -3,8 +3,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PageContext } from "../../core/api";
 import { learnedParts } from "../history/text";
+import { listedOnPage } from "../notes/ConnectionsPanel";
 import { connectionLine } from "./connect";
-import { IdeaSections, plain, QuestionSections } from "./sections";
+import { IdeaSections, QuestionSections } from "./sections";
 
 afterEach(cleanup);
 
@@ -52,7 +53,6 @@ describe("pages", () => {
 
   it("writes connections and accounts in the frozen words", () => {
     expect(connectionLine("Example of", "B", "medium")).toBe("- Example of: [[B]] (medium)");
-    expect(plain("- [[x|Y]] and [[Z]]")).toBe("Y and Z");
     expect(
       learnedParts({
         request: 1,
@@ -68,3 +68,18 @@ describe("pages", () => {
     ).toBe("5 new ideas, 2 added to existing notes, 1 connection");
   });
 });
+
+describe("connections panel", () => {
+  it("leaves to the page what the page lists", () => {
+    const page = {
+      ties: [{ item: item("Tied") }],
+      source: item("Book"),
+      ideas: [item("Kept")],
+      related: [],
+    } as unknown as PageContext;
+    expect([...listedOnPage(page, "idea")]).toEqual(["Ideas/Tied.md", "Ideas/Book.md"]);
+    expect([...listedOnPage(page, "source")]).toEqual(["Ideas/Kept.md"]);
+    expect(listedOnPage(page, "note").size).toBe(0);
+  });
+});
+

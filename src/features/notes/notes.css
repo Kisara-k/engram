@@ -89,6 +89,11 @@ input.note-title:focus-visible {
   gap: var(--sp-2);
   min-width: 0;
 }
+/* A name wraps rather than being cut. */
+.conn-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .conn-context {
   color: var(--muted);
   font-size: var(--fs-ui-xs);

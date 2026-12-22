@@ -197,7 +197,7 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
         <div className="row wrap">
           {request.files.map((path) => (
             <span key={path} className="chip" title={path}>
-              {fileName(path)}
+              <KindDot kind="source" /> {fileName(path).replace(/\.(md|txt)$/i, "")}
             </span>
           ))}
         </div>

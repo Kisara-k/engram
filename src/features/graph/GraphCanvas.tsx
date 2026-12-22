@@ -13,6 +13,7 @@ import {
 } from "d3-force";
 import { useEffect, useRef } from "react";
 import type { Graph, GraphNode } from "../../core/api";
+import { titleOf } from "../../core/text";
 import "./graph.css";
 
 interface SimNode extends SimulationNodeDatum, GraphNode {
@@ -203,7 +204,8 @@ export function GraphCanvas(props: {
         // Zoomed out, only well-connected notes keep a label.
         if (!special && (faded(n) || (!roomy && n.degree < 6))) continue;
         ctx.globalAlpha = faded(n) ? 0.2 : special ? 1 : 0.82;
-        const label = n.name.length > 34 ? `${n.name.slice(0, 32)}…` : n.name;
+        const name = titleOf(n.name, n.kind);
+        const label = name.length > 34 ? `${name.slice(0, 32)}…` : name;
         ctx.lineWidth = 3 / view.k;
         ctx.strokeStyle = colors.halo;
         ctx.strokeText(label, n.x!, n.y! + n.r + 3 / view.k);

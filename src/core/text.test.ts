@@ -9,6 +9,8 @@ import {
   localGraph,
   parseFrontmatter,
   splitMarks,
+  contextText,
+  titleOf,
 } from "./text";
 
 describe("splitMarks", () => {
@@ -113,3 +115,28 @@ describe("localGraph", () => {
     ]);
   });
 });
+
+describe("context of a link", () => {
+  it("reads as text, without link, emphasis or block syntax", () => {
+    expect(contextText("- Item 1 with **bold**, a [[Spaced repetition|link]] and #learning/memory")).toBe(
+      "Item 1 with bold, a link and #learning/memory",
+    );
+    expect(contextText("Tried a longer interval, see [[Spaced repetition#^interval-rule]].")).toBe(
+      "Tried a longer interval, see Spaced repetition.",
+    );
+    expect(contextText("> A `code` and *stress* line ^my-block")).toBe("A code and stress line");
+  });
+
+  it("does not repeat the page it is shown on", () => {
+    expect(contextText("- [[Testing]]", "Testing")).toBe("");
+    expect(contextText("- Supports: [[Testing]] (medium)", "Testing")).toBe("Supports (medium)");
+    expect(contextText("Take [[Testing]] to the club.", "Testing")).toBe("Take Testing to the club.");
+  });
+
+  it("writes a journal entry's date out", () => {
+    expect(titleOf("2026-10-01", "note")).toBe("2026-10-01");
+    expect(titleOf("2026-10-01", "journal")).toContain("2026");
+    expect(titleOf("2026-10-01", "journal")).not.toContain("-10-");
+  });
+});
+
