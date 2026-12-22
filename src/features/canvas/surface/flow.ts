@@ -35,8 +35,12 @@ export function describeCard(card: CanvasNode): string {
   switch (cardKind(card)) {
     case "text":
       return `Text card: ${first(card.text ?? "")}`;
-    case "file":
-      return `File card: ${card.file}${card.subpath ?? ""}`;
+    case "file": {
+      const file = card.file ?? "";
+      const name = file.slice(file.lastIndexOf("/") + 1).replace(/\.md$/i, "");
+      const what = /\.md$/i.test(file) ? "Note" : "Attachment";
+      return `${what} card: ${name}${card.subpath ? `, ${card.subpath.replace(/^#\^?/, "")}` : ""}`;
+    }
     case "link":
       return `Link card: ${card.url}`;
     case "group":

@@ -123,7 +123,7 @@ export class CanvasSession {
   /** Resolves once every gesture is on disk; rejects when the last save failed. */
   async flush(): Promise<void> {
     await this.queue;
-    if (this.state.conflict) throw new Error("The canvas changed on disk; choose which version to keep.");
+    if (this.state.conflict) throw new Error("The board changed elsewhere; choose which version to keep.");
     if (this.state.saveError) throw new Error(this.state.saveError);
   }
 

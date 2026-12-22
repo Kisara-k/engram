@@ -13,7 +13,7 @@ import {
   type OnEdgesChange,
   type OnNodesChange,
 } from "@xyflow/react";
-import { AlertTriangle, Frame, Lock, LockOpen, Maximize, Redo2, Scan, Undo2 } from "lucide-react";
+import { AlertTriangle, Frame } from "lucide-react";
 import {
   useEffect,
   useImperativeHandle,
@@ -28,7 +28,6 @@ import { Empty } from "../../../design/ui";
 import {
   GRID,
   addEdge,
-  addNodes,
   bounds,
   changeLabel,
   createId,
@@ -43,6 +42,8 @@ import {
   type Rect,
   type SnapOptions,
 } from "../model";
+import type { CanvasApi, CanvasSources } from "../tools/types";
+import { useCanvasTools } from "../tools/useCanvasTools";
 import { CardContext, nodeTypes, type CardEnv, type NotePreview } from "./cards";
 import {
   dragGesture,
@@ -61,7 +62,7 @@ export interface CanvasHandle {
   flush(): Promise<void>;
 }
 
-export interface CanvasViewProps extends CanvasIO {
+export interface CanvasViewProps extends CanvasIO, CanvasSources {
   /** Vault-relative path of the `.canvas` file. */
   path: string;
   /** The title and a plain excerpt of a note, or null when it is gone. */
@@ -74,12 +75,12 @@ export interface CanvasViewProps extends CanvasIO {
   revision?: number;
   /** Opens with nothing movable or editable; the user's own switch is added to this. */
   readOnly?: boolean;
-  /** Snapping while moving and resizing. Both are on unless switched off. */
+  /** Snapping while moving and resizing, as first shown. Both are on unless switched off. */
   snap?: { grid?: boolean; cards?: boolean };
   ref?: Ref<CanvasHandle>;
 }
 
-type Editing = { kind: "card" | "edge"; id: string; original: string };
+type Editing = { kind: "card" | "group" | "edge"; id: string; original: string };
 type Selection = { nodes: ReadonlySet<string>; edges: ReadonlySet<string> };
 
 const NOTHING: Selection = { nodes: new Set(), edges: new Set() };
@@ -87,7 +88,6 @@ const NO_RECTS: ReadonlyMap<string, Rect> = new Map();
 /** How near, in screen pixels, a card's line must be to snap to it. */
 const REACH = 8;
 const COPY_OFFSET = { dx: GRID * 2, dy: GRID * 2 };
-const NEW_CARD = { width: 260, height: 120 };
 /** Above this, cards outside the window are not drawn (and so not reached with Tab). */
 const DRAW_ALL_UP_TO = 100;
 const ARROWS: Record<string, [number, number]> = {
@@ -98,8 +98,13 @@ const ARROWS: Record<string, [number, number]> = {
 };
 
 const MULTI_SELECT_KEYS = ["Shift", "Control", "Meta"];
-const DRAG_TO_PAN = [1, 2];
-const FIT_ON_OPEN = { padding: 0.1, maxZoom: 1 };
+// The right button opens the menu, so only the middle one drags the board (and the left one when
+// nothing can be selected).
+const DRAG_TO_PAN = [1];
+const DRAG_TO_PAN_LOCKED = [0, 1];
+// Room around what is fitted, more at the bottom so no card lands under the toolbar.
+const FIT_PADDING = { x: `${GRID * 2}px`, top: `${GRID * 2}px`, bottom: `${GRID * 4}px` } as const;
+const FIT_ON_OPEN = { padding: FIT_PADDING, maxZoom: 1 };
 const notToItself = (c: { source: string; target: string }) => c.source !== c.target;
 
 const byName = (file: string): NotePreview => ({
@@ -114,6 +119,12 @@ export function CanvasSurface(props: CanvasViewProps) {
   const doc = state.stack.present;
 
   const [userLock, setUserLock] = useState(false);
+  const [snap, setSnap] = useState(() => ({
+    grid: props.snap?.grid !== false,
+    cards: props.snap?.cards !== false,
+  }));
+  /** Alt is held on a drag, which then leaves the cards and drops copies. */
+  const copying = useRef(false);
   const locked = userLock || !!props.readOnly || state.conflict;
   const [selection, setSelection] = useState<Selection>(NOTHING);
   const [gesture, setGesture] = useState<{ rects: ReadonlyMap<string, Rect>; guides: Guide[] }>({
@@ -149,16 +160,20 @@ export function CanvasSurface(props: CanvasViewProps) {
   /** The document with the open editor's text put in, or null when there is nothing new. */
   const unfinished = () => {
     if (!editing || draft.current === editing.original) return null;
+    const name = draft.current.trim() || undefined;
     const next =
       editing.kind === "card"
         ? updateNode(current(), editing.id, { text: draft.current })
-        : updateEdge(current(), editing.id, { label: draft.current.trim() || undefined });
+        : editing.kind === "group"
+          ? updateNode(current(), editing.id, { label: name })
+          : updateEdge(current(), editing.id, { label: name });
     return next === current() ? null : next;
   };
 
   const finishEdit = () => {
     const next = unfinished();
-    if (next) session.edit(next, editing?.kind === "edge" ? "Label connection" : "Edit card");
+    const labels = { card: "Edit card", group: "Rename group", edge: "Label connection" };
+    if (next) session.edit(next, labels[editing!.kind]);
     setEditing(null);
   };
 
@@ -215,8 +230,8 @@ export function CanvasSurface(props: CanvasViewProps) {
   const edges = useMemo(() => toFlowEdges(doc, chosen.edges, gesture.rects), [doc, chosen, gesture.rects]);
 
   const snapping = (): SnapOptions => ({
-    grid: props.snap?.grid === false ? null : GRID,
-    cards: props.snap?.cards !== false,
+    grid: snap.grid ? GRID : null,
+    cards: snap.cards,
     threshold: REACH / flow.getZoom(),
   });
 
@@ -267,7 +282,25 @@ export function CanvasSurface(props: CanvasViewProps) {
     if (dragged.size === 0) return;
     const result = dragGesture(current(), dragged, snapping());
     showGesture(result.rects, result.guides);
-    if (positions.every((c) => !c.dragging)) commitRects("Move");
+    if (positions.every((c) => !c.dragging)) {
+      if (copying.current) commitCopy();
+      else commitRects("Move");
+      copying.current = false;
+    }
+  };
+
+  const commitCopy = () => {
+    const rects = rectsRef.current;
+    const before = current();
+    showGesture(NO_RECTS);
+    const lead = before.nodes.find((n) => rects.has(n.id));
+    if (!lead) return;
+    const to = rects.get(lead.id)!;
+    const offset = { dx: to.x - lead.x, dy: to.y - lead.y };
+    if (!offset.dx && !offset.dy) return;
+    const copy = duplicate(before, rects.keys(), offset);
+    session.edit(copy.doc, changeLabel("Duplicate", copy.ids.length));
+    setSelection({ nodes: new Set(copy.ids), edges: new Set() });
   };
 
   const onEdgesChange: OnEdgesChange<Edge> = (changeset) => {
@@ -307,7 +340,7 @@ export function CanvasSurface(props: CanvasViewProps) {
         ?.focus({ preventScroll: true }),
     );
 
-  const startEdit = (kind: "card" | "edge", id: string, text: string) => {
+  const startEdit = (kind: Editing["kind"], id: string, text: string) => {
     if (locked) return;
     finishEdit();
     draft.current = text;
@@ -317,6 +350,8 @@ export function CanvasSurface(props: CanvasViewProps) {
   const activate = (card: CanvasNode) => {
     if (card.type === "text") {
       if (editing?.id !== card.id) startEdit("card", card.id, card.text ?? "");
+    } else if (card.type === "group") {
+      if (editing?.id !== card.id) startEdit("group", card.id, card.label ?? "");
     } else if (card.type === "file") props.onOpenNote?.(card.file!, card.subpath);
     else if (card.type === "link" && /^https?:\/\//i.test(card.url!)) props.onOpenLink?.(card.url!);
   };
@@ -333,7 +368,7 @@ export function CanvasSurface(props: CanvasViewProps) {
     latest.current = { finishEdit, activate, readNote: props.readNote, imageUrl: props.imageUrl };
   });
   const revision = props.revision ?? 0;
-  const editingId = editing?.kind === "card" ? editing.id : null;
+  const editingId = editing && editing.kind !== "edge" ? editing.id : null;
   const env = useMemo<CardEnv>(
     () => ({
       locked,
@@ -364,27 +399,11 @@ export function CanvasSurface(props: CanvasViewProps) {
     setSelection({ nodes: new Set(copy.ids), edges: new Set() });
   };
 
-  const addCard = () => {
-    const box = wrapper.current!.getBoundingClientRect();
-    const at = flow.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    const card: CanvasNode = {
-      id: createId(),
-      type: "text",
-      text: "",
-      x: Math.round((at.x - NEW_CARD.width / 2) / GRID) * GRID,
-      y: Math.round((at.y - NEW_CARD.height / 2) / GRID) * GRID,
-      ...NEW_CARD,
-    };
-    session.edit(addNodes(current(), [card]), "Add card");
-    setSelection({ nodes: new Set([card.id]), edges: new Set() });
-    startEdit("card", card.id, "");
-  };
-
   const fit = (ids?: ReadonlySet<string>) => {
     if (ids && ids.size === 0) return;
     void flow.fitView({
       nodes: ids && [...ids].map((id) => ({ id })),
-      padding: 0.1,
+      padding: FIT_PADDING,
       maxZoom: 1,
       minZoom: 0.1,
     });
@@ -395,19 +414,82 @@ export function CanvasSurface(props: CanvasViewProps) {
     session[step]();
   };
 
+  const editText = (id: string) => {
+    const board = current();
+    const card = board.nodes.find((n) => n.id === id);
+    if (card?.type === "text") startEdit("card", id, card.text ?? "");
+    else if (card?.type === "group") startEdit("group", id, card.label ?? "");
+    else if (!card) {
+      const line = board.edges.find((e) => e.id === id);
+      if (line) startEdit("edge", id, line.label ?? "");
+    }
+  };
+
+  const api: CanvasApi = {
+    doc,
+    current: () => {
+      finishEdit();
+      return current();
+    },
+    selection: chosen,
+    locked,
+    readOnly: userLock,
+    readOnlyFixed: !!props.readOnly,
+    canUndo: state.stack.past.length > 0,
+    canRedo: state.stack.future.length > 0,
+    snap,
+    sources: {
+      pickNote: props.pickNote,
+      pickImage: props.pickImage,
+      headingsOf: props.headingsOf,
+      createNote: props.createNote,
+    },
+    edit: (next, label) => session.edit(next, label),
+    select: (cards, lines = []) => setSelection({ nodes: new Set(cards), edges: new Set(lines) }),
+    editText,
+    centre: () => {
+      const box = wrapper.current!.getBoundingClientRect();
+      return flow.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    },
+    toBoard: (x, y) => flow.screenToFlowPosition({ x, y }),
+    focus: (id) => {
+      if (id) focusCard(id);
+      else wrapper.current?.focus({ preventScroll: true });
+    },
+    fit,
+    undo: () => stepHistory("undo"),
+    redo: () => stepHistory("redo"),
+    remove: removeSelected,
+    duplicate: duplicateSelected,
+    toggleReadOnly: () => {
+      commitNudge();
+      finishEdit();
+      setUserLock((on) => !on);
+    },
+    toggleSnap: (kind) => setSnap((s) => ({ ...s, [kind]: !s[kind] })),
+    openNote: (file, subpath) => props.onOpenNote?.(file, subpath),
+    openLink: (url) => {
+      if (/^https?:\/\//i.test(url)) props.onOpenLink?.(url);
+    },
+  };
+  const tools = useCanvasTools(api);
+
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (editing && target.closest("textarea, input")) {
-      if (event.key === "Escape" || (event.key === "Enter" && editing.kind === "edge")) {
+      if (event.key === "Escape" || (event.key === "Enter" && editing.kind !== "card")) {
         event.preventDefault();
         event.stopPropagation();
         finishEdit();
-        if (editing.kind === "card") focusCard(editing.id);
+        if (editing.kind !== "edge") focusCard(editing.id);
         else wrapper.current?.focus({ preventScroll: true });
       }
       return;
     }
-    if (target.closest("textarea, input, .canvas-bar, .canvas-banner")) return;
+    if (target.closest("textarea, input, .canvas-banner, .canvas-notice, .canvas-menu, .scrim")) return;
+    // On the toolbar, keys belong to its buttons; shortcuts with Ctrl still reach the board.
+    if (target.closest(".canvas-bar") && !event.ctrlKey && !event.metaKey) return;
+    if (tools.onKeyDown(event)) return;
 
     const handled = () => {
       event.preventDefault();
@@ -447,7 +529,7 @@ export function CanvasSurface(props: CanvasViewProps) {
       handled();
       setSelection(NOTHING);
       wrapper.current?.focus({ preventScroll: true });
-    } else if (event.key === "Enter") {
+    } else if (event.key === "Enter" && !event.shiftKey) {
       // On a card not yet selected xyflow's own handler selects it; on a selected one, open it.
       const id = target.closest(".react-flow__node")?.getAttribute("data-id");
       const card = id ? doc.nodes.find((n) => n.id === id) : undefined;
@@ -457,12 +539,10 @@ export function CanvasSurface(props: CanvasViewProps) {
         activate(card);
       } else if (line && chosen.edges.has(line)) {
         handled();
-        editLabel(line);
+        editText(line);
       }
     }
   };
-
-  const editLabel = (id: string) => startEdit("edge", id, doc.edges.find((e) => e.id === id)?.label ?? "");
 
   const labelAt = () => {
     const edge = editing?.kind === "edge" ? doc.edges.find((e) => e.id === editing.id) : undefined;
@@ -477,7 +557,7 @@ export function CanvasSurface(props: CanvasViewProps) {
 
   if (state.status === "loading")
     return (
-      <div className="canvas-surface canvas-skeleton" role="status" aria-label="Loading canvas">
+      <div className="canvas-surface canvas-skeleton" role="status" aria-label="Loading board">
         <span />
         <span />
         <span />
@@ -487,7 +567,7 @@ export function CanvasSurface(props: CanvasViewProps) {
   if (state.status === "error")
     return (
       <div className="canvas-surface" role="alert">
-        <Empty icon={<AlertTriangle aria-hidden />} title="This canvas cannot be shown">
+        <Empty icon={<AlertTriangle aria-hidden />} title="This board cannot be shown">
           <p>{state.error}</p>
           <button type="button" className="soft-button" onClick={() => void session.open()}>
             Try again
@@ -507,8 +587,9 @@ export function CanvasSurface(props: CanvasViewProps) {
         ref={wrapper}
         className={`canvas-surface${locked ? " locked" : ""}`}
         tabIndex={-1}
-        aria-label={`Canvas ${byName(props.path).title.replace(/\.canvas$/i, "")}`}
+        aria-label={`Board ${byName(props.path).title.replace(/\.canvas$/i, "")}`}
         onKeyDownCapture={onKeyDown}
+        onContextMenu={tools.onContextMenu}
         onKeyUp={(e) => e.key in ARROWS && commitNudge()}
         onPointerUp={() => {
           // Dragging does not move focus by itself; the keys must work afterwards.
@@ -524,14 +605,18 @@ export function CanvasSurface(props: CanvasViewProps) {
           onEdgesChange={onEdgesChange}
           onConnect={connect}
           onReconnect={reconnect}
-          onEdgeDoubleClick={(_, edge) => editLabel(edge.id)}
+          onEdgeDoubleClick={(_, edge) => editText(edge.id)}
+          onNodeDragStart={(e) => (copying.current = e.altKey)}
+          onNodeDrag={(e) => (copying.current = e.altKey)}
+          onSelectionDragStart={(e) => (copying.current = e.altKey)}
+          onSelectionDrag={(e) => (copying.current = e.altKey)}
           isValidConnection={notToItself}
           connectionMode={ConnectionMode.Loose}
           nodesDraggable={!locked}
           nodesConnectable={!locked}
           edgesReconnectable={!locked}
           selectionOnDrag={!locked}
-          panOnDrag={locked ? true : DRAG_TO_PAN}
+          panOnDrag={locked ? DRAG_TO_PAN_LOCKED : DRAG_TO_PAN}
           panOnScroll
           zoomOnDoubleClick={false}
           multiSelectionKeyCode={MULTI_SELECT_KEYS}
@@ -578,9 +663,9 @@ export function CanvasSurface(props: CanvasViewProps) {
             <AlertTriangle aria-hidden />
             {state.conflict ? (
               <>
-                <span>This canvas changed on disk while it had unsaved changes.</span>
+                <span>This board changed elsewhere while it had unsaved changes.</span>
                 <button type="button" className="soft-button" onClick={() => session.useFile()}>
-                  Use the file
+                  Use the other version
                 </button>
                 <button type="button" className="soft-button" onClick={() => session.keepMine()}>
                   Keep my version
@@ -599,9 +684,9 @@ export function CanvasSurface(props: CanvasViewProps) {
 
         {doc.nodes.length === 0 && (
           <div className="canvas-empty">
-            <Empty icon={<Frame aria-hidden />} title="No cards on this canvas yet">
+            <Empty icon={<Frame aria-hidden />} title="No cards on this board yet">
               {!locked && (
-                <button type="button" className="soft-button" onClick={addCard}>
+                <button type="button" className="soft-button" onClick={tools.addText}>
                   Add a text card
                 </button>
               )}
@@ -609,62 +694,8 @@ export function CanvasSurface(props: CanvasViewProps) {
           </div>
         )}
 
-        <div className="canvas-bar" role="toolbar" aria-label="Canvas view">
-          <button
-            type="button"
-            className="icon-button"
-            title="Zoom to fit (Shift+1)"
-            aria-label="Zoom to fit"
-            onClick={() => fit()}
-          >
-            <Maximize aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            title="Zoom to selection (Shift+2)"
-            aria-label="Zoom to selection"
-            disabled={chosen.nodes.size === 0}
-            onClick={() => fit(chosen.nodes)}
-          >
-            <Scan aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
-            disabled={locked || state.stack.past.length === 0}
-            onClick={() => stepHistory("undo")}
-          >
-            <Undo2 aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"
-            disabled={locked || state.stack.future.length === 0}
-            onClick={() => stepHistory("redo")}
-          >
-            <Redo2 aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            title={userLock ? "Allow changes" : "Read only"}
-            aria-label="Read only"
-            aria-pressed={userLock}
-            disabled={props.readOnly}
-            onClick={() => {
-              commitNudge();
-              finishEdit();
-              setUserLock(!userLock);
-            }}
-          >
-            {userLock ? <Lock aria-hidden /> : <LockOpen aria-hidden />}
-          </button>
-        </div>
+        {tools.toolbar}
+        {tools.overlays}
       </div>
     </CardContext>
   );

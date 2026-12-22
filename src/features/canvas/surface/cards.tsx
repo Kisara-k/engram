@@ -170,6 +170,7 @@ function LinkCard({ data, selected }: NodeProps<CardNode>) {
 }
 
 function GroupCard({ data, selected }: NodeProps<CardNode>) {
+  const env = useCardEnv();
   const card = data.card;
   return (
     <Card card={card} selected={!!selected} className="canvas-group">
@@ -177,7 +178,19 @@ function GroupCard({ data, selected }: NodeProps<CardNode>) {
       {SIDES.map(([side]) => (
         <span key={side} className={`canvas-grip ${side}`} aria-hidden />
       ))}
-      <div className="canvas-group-label">{card.label || "Group"}</div>
+      {env.editingId === card.id ? (
+        <input
+          className="canvas-group-label nodrag nopan nokey"
+          aria-label="Group name"
+          defaultValue={env.draft()}
+          autoFocus
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => env.setDraft(e.target.value)}
+          onBlur={() => env.finishEdit()}
+        />
+      ) : (
+        <div className="canvas-group-label">{card.label || "Group"}</div>
+      )}
     </Card>
   );
 }
@@ -191,7 +204,7 @@ function UnknownCard({ data, selected }: NodeProps<CardNode>) {
         <span>{card.type}</span>
       </div>
       <div className="canvas-body canvas-faint">
-        This kind of card is not shown here. It is kept in the file.
+        This kind of card is not shown here. It is kept as it is.
       </div>
     </Card>
   );
