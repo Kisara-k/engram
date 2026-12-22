@@ -374,8 +374,9 @@ impl Engine {
             return Ok(());
         }
         let summary = format!(
-            "{ideas} {} from {title} to review.",
-            if ideas == 1 { "idea" } else { "ideas" }
+            "{ideas} {} from \"{title}\" {} waiting for your review. Nothing is saved yet.",
+            if ideas == 1 { "idea" } else { "ideas" },
+            if ideas == 1 { "is" } else { "are" }
         );
         self.source_settle(id, State::NeedsReview, Some(summary), None)
     }
@@ -626,12 +627,13 @@ mod tests {
         let extraction = json!({
             "summary": "How to remember what you study.",
             "ideas": [
-                idea("Naps aid recall", "A short nap helps memory keep what was studied.", &["Memory", "Napping"]),
-                idea("Testing yourself beats rereading", "Recall practice builds memory that lasts.", &["Memory", "Testing Effect"]),
+                idea("Naps aid recall", "A short nap helps memory keep what was studied.", &["Memory", "Napping", "Consolidation"]),
+                idea("Testing yourself beats rereading", "Recall practice builds memory that lasts.", &["Memory", "Testing Effect", "Consolidation"]),
                 idea("Spacing matters", "Practice spread over days is remembered better.", &["Memory"]),
                 idea("Mix problem types", "Interleaving memory practice helps choose a method.", &["Testing Effect"]),
             ],
-            "concepts": [{ "name": "Testing Effect", "definition": "Being tested improves memory." }]
+            "concepts": [{ "name": "Testing Effect", "definition": "Being tested improves memory." },
+                         { "name": "Consolidation", "definition": "Memories settle over time." }]
         });
         let judgement = json!({ "ideas": [
             { "id": 1, "importance": "high", "rank": 2, "reason": "Extends Sleep helps memory.",
@@ -883,9 +885,22 @@ mod tests {
             memory.contains("- [[Testing yourself beats rereading]]\n- [[Sleep helps memory]]"),
             "{memory}"
         );
-        assert!(f.read("Concepts/Testing Effect.md").unwrap().contains(
-            "Being tested improves memory.\n\n## Ideas\n- [[Testing yourself beats rereading]]\n"
-        ));
+        // A new concept gets a note only when two ideas share it.
+        let shared = f.read("Concepts/Consolidation.md").unwrap();
+        assert!(
+            shared.contains("Memories settle over time.\n\n## Ideas\n"),
+            "{shared}"
+        );
+        assert!(
+            shared.contains("- [[Testing yourself beats rereading]]\n"),
+            "{shared}"
+        );
+        assert_eq!(f.read("Concepts/Testing Effect.md"), None);
+        assert_eq!(f.read("Concepts/Napping.md"), None);
+        assert!(
+            new.contains("[[Consolidation]]") && !new.contains("[[Testing Effect]]"),
+            "{new}"
+        );
         assert!(f.read("log.md").unwrap().contains("ingest | Study"));
         assert_eq!(f.engine.request_get(review.id).unwrap().state, State::Done);
         assert!(f.engine.review_apply(review.id).is_err(), "saved once only");
@@ -1050,9 +1065,10 @@ mod tests {
         assert!(!memory.contains("Testing yourself"));
         assert!(memory.contains("- [[Sleep helps memory]]"), "{memory}");
         assert!(f.read(SLEEP_PATH).unwrap().contains("## Naps aid recall"));
+        let shared = f.read("Concepts/Consolidation.md").unwrap();
         assert!(
-            f.read("Concepts/Napping.md").is_some(),
-            "the other idea's stays"
+            !shared.contains("Testing yourself"),
+            "a shared concept stays: {shared}"
         );
     }
 

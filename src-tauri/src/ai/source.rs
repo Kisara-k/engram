@@ -1196,6 +1196,17 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         }
         concept_links.push(links);
     }
+    // A concept no note exists for is worth a note of its own only when it ties ideas together:
+    // one that a single idea names would repeat that idea, so it is left out, with its link.
+    new_concepts.retain(|name, ideas| {
+        let shared = ideas.len() > 1;
+        if !shared {
+            for &i in ideas.iter() {
+                concept_links[i].retain(|link| link != name);
+            }
+        }
+        shared
+    });
 
     // Each idea's ticked links that still lead somewhere.
     let mut link_lines: Vec<String> = Vec::new();
