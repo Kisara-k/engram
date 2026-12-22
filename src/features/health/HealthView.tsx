@@ -144,7 +144,7 @@ export function HealthView() {
             <Group
               title="Notes without tags"
               count={health.untagged.length}
-              hint="Tags are optional. They help when filtering the note list and the graph."
+              hint="Tags are optional. They group notes into topics."
             >
               <NoteRows notes={health.untagged} />
             </Group>

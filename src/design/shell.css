@@ -502,6 +502,7 @@
   letter-spacing: var(--ls-tight);
 }
 .first-path {
+  color: var(--muted);
   font-family: var(--mono);
   overflow-wrap: anywhere;
 }

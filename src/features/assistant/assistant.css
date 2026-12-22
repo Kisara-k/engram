@@ -97,3 +97,7 @@
 .assistant-changes li.undone {
   color: var(--faint);
 }
+/* The empty state sits on the same edge as the box above it. */
+.assistant-inner > .state {
+  padding-left: 0;
+}

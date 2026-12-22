@@ -11,7 +11,7 @@ export function Peek() {
   return (
     <SidePanel
       overlay
-      title={peek.path.replace(/^.*\//, "").replace(/\.md$/i, "")}
+      title="Side peek"
       onClose={() => void closePeek()}
       actions={
         <IconButton

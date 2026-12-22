@@ -29,6 +29,7 @@ export function NotePicker(props: { onPick: (path: string | null) => void }) {
         <input
           className="input"
           aria-label="Name of the note"
+          placeholder="Find a note by name"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           spellCheck={false}
