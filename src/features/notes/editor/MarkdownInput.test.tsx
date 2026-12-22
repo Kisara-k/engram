@@ -133,6 +133,7 @@ describe("value, focus and names", () => {
             mtime: 0,
             words: 0,
             tags: [],
+            aliases: [],
             excerpt: "",
           },
         ],

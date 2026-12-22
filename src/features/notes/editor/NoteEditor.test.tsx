@@ -141,6 +141,7 @@ describe("the note editor in live preview", () => {
               mtime: 0,
               words: 0,
               tags: [],
+              aliases: [],
               excerpt: "",
             },
           ],
