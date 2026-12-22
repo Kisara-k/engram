@@ -4,15 +4,31 @@ milestone: M5
 updated: 2026-12-22
 ---
 
-# M5: the second brain's architecture and presentation
+# M5: the second brain
 
-Covers R28-R36, the 2026-12-22 refinements of R2-R8, R16, R17, R20, R23, N3 and N6, and AC24-AC41 of
-[../SPEC.md](../SPEC.md). Look and presentation rules: [../DESIGN.md](../DESIGN.md). Facts about
-Obsidian, Notion, JSON Canvas and Bases: `C:\Dev\Agentic\Reports\second-brain-apps-research.md`
-(marked there as verified or not). Written against commit `fbdaa60`; revised the same day after an
-independent design review (the coordinator's decisions on its findings are worked in).
+Covers R28-R30, R32-R35, R37-R41, the 2026-12-22 refinements of R1-R8, R16, R17, R20, R23, N3 and
+N6, and AC24-AC27, AC29-AC33, AC35-AC39 and AC42-AC49 of [../SPEC.md](../SPEC.md). Look, information
+architecture and page designs: [../DESIGN.md](../DESIGN.md). Facts about the reference apps:
+`C:\Dev\Agentic\Reports\second-brain-apps-research.md` (marked there as verified or not).
+
+First written against `fbdaa60`. **Revised on 2026-12-22 against `db34404`** after the owner's
+correction (Engram is a second brain, not vault management; one tracked location; the reference
+apps only as a quarry) and the owner's addition of the same day (live preview also where messages
+are typed). Everything after wave 1 is replanned here; what was running is kept (table "What the
+running work becomes").
+
+## The correction in one paragraph
+The first plan copied Obsidian's shell: vault items, a file tree as navigation, a screen to create
+and open vaults, table views as `.base` files, tabs, a quick switcher over files, a templates
+folder. The owner wants a second brain: one place that holds what they know, organised and shown as
+knowledge. So: one location set once; kinds (source, idea, concept, question, note, journal entry,
+board) with a page made for each; navigation by Home, Sources, Ideas, Topics, Notes and Boards;
+built-in collections per kind instead of view files; and what "Add a source" and the Assistant
+write lands in exactly these kinds. Markdown files in a folder stay the storage and stay readable
+by Obsidian; that is how it is kept, not what it is.
 
 ## Context
+
 Verified in the code at `fbdaa60` unless marked.
 - One note surface does not exist: `features/notes/Editor.tsx` is a CodeMirror 6 source editor and
   `design/Markdown.tsx` a separate `react-markdown` reading view, switched in `NoteView.tsx`
@@ -48,16 +64,69 @@ Verified in the code at `fbdaa60` unless marked.
   [2026-12-22-table-views-in-scope](../history/records/2026-12-22-table-views-in-scope.md) (agent),
   and the four agent records of the same day named below.
 
+Found for the revision (verified at `db34404` unless marked):
+- `src/app/Welcome.tsx` is a create, open and recent vault screen; `TopBar.tsx` shows the vault's
+  name and a view switcher (Assistant, Notes, Graph, Add a source, Health, History);
+  `features/notes/Sidebar.tsx` (513 lines) is the folder tree with search, a type filter and the
+  new-note dialog; Settings has "Switch vault". The word "vault" is shown in Health, History,
+  Graph, Notes, Settings, the palette and several messages.
+- `settings.rs`: `recent_vaults`, `last_vault`, `vault_parent`. `engine/vault.rs`: `vault_open`,
+  `vault_create`, `vault_close`, and `app_start` reopening `last_vault`. `changes.rs`: one journal
+  per folder at `<config>/vaults/<FNV hash of the path>/history.db`. `requests/store.rs`: each
+  request row names its vault. `link/functions.rs`: `describe` says "a vault of linked Markdown
+  notes", the setting `vault_parent` can be set by Franziska, the error kind `no_vault`.
+- What adding a source writes (`ai/source.rs::apply`): a source note (`type: source`, `kind`,
+  `author`, `created`, `tags: [source]`), idea notes in `Ideas/` (`type: idea`, `source:
+  "[[...]]"`, `created`, `tags`; body with Examples and Action steps; `## Connections` with `-
+  Source: [[S]] (section)`, `- Concepts: [[A]], [[B]]` and one line per ticked link, `- Supports:
+  [[N]] (strong)`), concept notes (`type: concept`, `created`) for concepts two saved ideas share,
+  the extracted text as `type: source-text`. **Importance and rank are in the review only and are
+  not written.** `index.rs` keeps `kind` from `type` and knows nothing of relation or strength.
+- On this machine (verified 2026-12-22): the release profile was never started, `C:\Knowledge`
+  does not exist, the dev profile's recent list holds test folders only.
+- Reported by the coordinator: M1 is merged on main as `f589744` (typed properties as
+  `Vec<Property>` with `editable`, `tags_tree`, `properties_catalogue`, `note_section`, item
+  commands, view commands as stubs; D1 not built). M2 and M3 are running; M3 treats view files as
+  plain text only.
+- History of the revision: owner records
+  [second-brain-not-vault-management](../history/records/2026-12-22-second-brain-not-vault-management.md),
+  [one-tracked-location](../history/records/2026-12-22-one-tracked-location.md),
+  [references-are-a-quarry](../history/records/2026-12-22-references-are-a-quarry.md),
+  [live-preview-also-in-inputs](../history/records/2026-12-22-live-preview-also-in-inputs.md);
+  agent records
+  [knowledge-kinds-and-navigation](../history/records/2026-12-22-knowledge-kinds-and-navigation.md),
+  [one-location-how](../history/records/2026-12-22-one-location-how.md),
+  [collections-replace-view-files](../history/records/2026-12-22-collections-replace-view-files.md),
+  [second-brain-scope-after-correction](../history/records/2026-12-22-second-brain-scope-after-correction.md).
+
 ## Settled decisions
-All are the agent's (2026-12-22) unless marked OWNER; none is confirmed by the owner.
-- OWNER: canvas features and full Markdown and tag presentation are in scope, and the
-  presentation is led by what each screen is for (two records above).
-- **Files stay the only truth** ([record](../history/records/2026-12-22-canvas-and-views-as-obsidian-files.md)).
-  Canvases are JSON Canvas 1.0 with no field of Engram's own; views are `.base` files in a subset
-  of Obsidian Bases; frontmatter stays flat. Things that are not content (column
-  wrapping, open tabs, panel switches) are kept in the webview's `localStorage` per vault; graph
-  colour groups are a setting, recorded in History.
-  Rejected: a database of rows; an Engram folder in the vault; own keys in `.base` or `.canvas`.
+All are the agent's (2026-12-22) unless marked OWNER; none of the agent's is confirmed by the owner.
+- OWNER: canvas features and full Markdown and tag presentation are in scope; the presentation is
+  led by what each screen is for; Engram is a second brain, not vault management; it has one
+  single tracked location; the reference apps are used only for design ideas and useful features;
+  live preview Markdown, also in the boxes where messages are typed where appropriate.
+- **Kinds, pages and navigation by knowledge**
+  ([record](../history/records/2026-12-22-knowledge-kinds-and-navigation.md)); DESIGN.md
+  "Information architecture" and "Pages". The interface says "second brain" and "location".
+- **Knowledge is written in the notes.** Kind is `type`; importance is the property `importance`
+  (`high`, `low`); a question's state is `answered` (a checkbox); a connection is a list line under
+  a `Connections` heading, `- <Relation>: [[Target]] (<strength>)`, as `ai/source.rs` already
+  writes it. The index reads them; nothing is stored beside the notes. Rejected: a table of
+  connections in a database of Engram's own (the notes would not say what they mean without it);
+  relation and strength in frontmatter (needs nested values, which Obsidian does not read).
+- **One location** ([record](../history/records/2026-12-22-one-location-how.md)): set at first
+  run, moved only from Settings by copy, check and switch; `location` also reads the old key
+  `last_vault`; the journal stays keyed by path and is carried on a move; the vault commands leave
+  the command surface; `ENGRAM_LOCATION` names the folder for one run in debug builds.
+- **Collections are built in; no view file**
+  ([record](../history/records/2026-12-22-collections-replace-view-files.md)). They are evaluated
+  in Rust next to the index from a structured query, so the UI, the Assistant and Franziska get the
+  same rows. An arrangement is kept in the webview's `localStorage`.
+- **Files stay the only truth** ([record](../history/records/2026-12-22-canvas-and-views-as-obsidian-files.md),
+  its view part replaced). Boards are JSON Canvas 1.0 with no field of Engram's own; frontmatter
+  stays flat. Things that are not content (arrangements of collections, panel switches) are kept
+  in `localStorage`; graph colour groups are a setting, recorded in History.
+
 - **One note surface on CodeMirror 6**
   ([record](../history/records/2026-12-22-live-preview-on-codemirror.md)): live preview is built
   from CodeMirror decorations over the Lezer Markdown tree, in the editor that exists. Reading mode
@@ -74,9 +143,9 @@ All are the agent's (2026-12-22) unless marked OWNER; none is confirmed by the o
   Rejected: hand-built DOM and SVG (pan, zoom, box selection, resizing, edge routing, hit testing
   and keyboard access would all be written and tested here); tldraw (own licence with a watermark,
   own document format); Excalidraw (drawing tool, own format).
-- **Views are evaluated in Rust**, next to the index, so the UI, the Assistant and Franziska get the
-  same rows. The filter language is a documented subset (below); an expression outside it stops the
-  view with a message. Rejected: evaluating in the UI (two evaluators once the Assistant reads views).
+- **One editor, two forms** ([record](../history/records/2026-12-22-live-preview-also-in-inputs.md)):
+  the compact input is N2's editor with the inline decorations only. Rejected: a second, lighter
+  editor (two renderings would drift); a block editor of the Notion kind (rewrites the Markdown).
 - **Property types are inferred from YAML values**, never stored: number, boolean, `YYYY-MM-DD`,
   `YYYY-MM-DDTHH:MM[:SS]`, sequence, `tags`, else text. A name's type across the vault (for a new
   empty value and for columns) is the most frequent one. Rejected: reading or writing
@@ -90,30 +159,52 @@ All are the agent's (2026-12-22) unless marked OWNER; none is confirmed by the o
   `csp: null` in K0. Reason: a note written from a source by the AI could carry an image address that leaks
   text when fetched. Rejected: Tauri's asset protocol with a scope widened per vault (a second
   containment rule next to `Vault::abs`).
-- **What is deferred**
-  ([record](../history/records/2026-12-22-second-brain-milestone-scope.md)), each with its reason:
-  | Deferred | Reason | Until then |
-  |---|---|---|
-  | Light theme | Every view would need a second visual pass and review; the tokens are made ready | Dark only |
-  | Split panes | Needs pane groups in the store and two live editors; the side peek covers "two things at once" | The peek (and tabs, if S3 is built) |
-  | Live web page cards | Loads arbitrary pages inside the app (network on open, a security surface with `csp: null`) | Link card with the address, opens the browser |
-  | PDF, audio and video cards and embeds | A PDF viewer is a dependency of its own | File card with name, opens with the system |
-  | Group background images | Rare; three fields | Kept in the file, not drawn |
-  | Table-view cards on a canvas, canvas and view embeds in a note | Depend on two features finished late in the milestone | Link card |
-  | Bases formulas, summaries, list, map and board layouts | An expression language and three more layouts beyond the table views chosen | Kept in the file; a formula column says "not supported" |
-  | Mermaid | Largest dependency by far (16.7 MB unpacked, 13.0.0) for one element | Shown as code |
-  | Cell-by-cell table editing in a note | An editor of its own | Table renders; the cursor inside shows its source |
-  | Changing canvases and views by instruction | Reading comes first; writing needs a review form for layouts | Assistant reads them |
-  | PNG export of a canvas | Cut after the design review: not needed for the criteria | - |
-  | Renaming a property (on a note in one step, or across the vault) | Cut after the design review | Remove and add |
-  | Tab drag-reorder, stacked tabs | Not needed for the milestone's criteria | - |
-  Droppable inside the milestone, each without effect on the rest: tabs (S3), daily previous and
-  next and the `Templates` folder (D1 and its part of S2).
+- **What "tracked" adds**: nothing new is recorded; every change is already in History with undo.
+  What is added is that the record is shown where knowledge is read: "Learned lately" on Home and
+  "What this changed" on a source page, each computed from the journal by request (X3).
+- **What is kept, dropped and deferred**
+  ([record](../history/records/2026-12-22-second-brain-scope-after-correction.md)).
+
+### What each kept feature gives the second brain
+| Feature (seen in) | What it gives | Where |
+|---|---|---|
+| Live preview with a source toggle; callouts, math, code, embeds, images (Obsidian) | Reading and writing knowledge well; the owner asked | N2 to N5 |
+| The same editor where messages are typed (owner) | Instructions and jottings read as they will be kept | N2, E1 |
+| Typed objects instead of folders (Capacities, Anytype, Tana) | Each thing known has a kind and a page made for it | X1, PG1, PG2 |
+| A source that yields one-idea items (Heptabase) | A source page with its ideas ranked, each pointing back | A3, PG2 |
+| Nested tags as the organisation (Bear, Obsidian) | Topics with counts and a page per topic | M2, T2 |
+| Backlinks with context; hover preview (Obsidian, Notion) | Following knowledge from one item to the next | CP1, N4 |
+| Properties under the title, typed, edited in place (Notion, Anytype) | A source's author, an idea's importance and source, quietly | T1, PG1 |
+| Table and cards over a type, with sort, filter, group and side peek (Notion, Tana) | Comparing sources or ideas; finding by property | X2, CL1, CL2 |
+| Canvas with the JSON Canvas format (Obsidian); cards on many boards (Heptabase) | A board to think with ideas and sources; the owner asked | C1 to C3, I1 |
+| A journal as the place to drop a thought (Logseq) | Capture without a filing decision | H1 |
+| Graph with groups (Obsidian) | The shape of what is known, by topic and strength | G1 |
+
+Dropped, because their only use is managing files: the vault screen and switching, the file tree,
+tabs (old S3), the quick switcher as a file opener, the `Templates` folder and steps between daily
+notes (old D1), `.base` view files (old V1 to V3), folder operations in the interface.
+
+Deferred, each kept harmless:
+| Deferred | Reason | Until then |
+|---|---|---|
+| Light theme | Every view would need a second visual pass and review; the tokens are made ready | Dark only |
+| Split panes | Needs pane groups in the store and two live editors | The side peek |
+| Live web page cards | Loads arbitrary pages inside the app | Link card with the address, opens the browser |
+| PDF, audio and video cards and embeds | A PDF viewer is a dependency of its own | File card with name, opens with the system |
+| Group background images | Rare; three fields | Kept in the file, not drawn |
+| Board embeds in a note | Depends on features finished late | Link |
+| Named or saved collections, formulas, relations | Nobody asked to name one; an expression language | The built-in collections remember their last arrangement |
+| Kinds defined by the user | Schema work up front for one user | The seven kinds |
+| Mermaid | Largest dependency by far (16.7 MB unpacked, 13.0.0) for one element | Shown as code |
+| Cell-by-cell table editing in a note | An editor of its own | Table renders; the cursor inside shows its source |
+| Changing boards by instruction | Reading comes first | The Assistant reads them |
+| Renaming a property in one step; PNG export of a board | Cut after the first design review | Remove and add; none |
 
 ### Libraries
 Versions and licences read from the npm registry and crates.io on 2026-12-22 (verified); API
 statements are from the libraries' documentation as remembered unless marked, so each first task
 that uses one starts by checking the named calls against the current docs.
+
 
 | Purpose | Choice | Weighed and rejected |
 |---|---|---|
@@ -121,43 +212,73 @@ that uses one starts by checking the named calls against the current docs.
 | Code colouring | `@codemirror/language-data` 6.5.2 (MIT): Lezer grammars loaded on demand, used by the editor (`markdown({ codeLanguages })`) and by reading mode (`highlightTree` from `@lezer/highlight`, already here) | Shiki 4.8.2 (MIT): a second tokenizer and theme system beside the editor's, so code would look different in the two modes |
 | Math | `katex` 0.19.1 (MIT) called directly, with `remark-math` 6.0.0 (MIT) to find math in reading mode | MathJax (larger, slower to typeset); `rehype-katex` 7.0.1 (pins its own KaTeX line; one small component replaces it) |
 | Canvas surface | `@xyflow/react` 13.1.0 (MIT). Verified on reactflow.dev (v13): `snapToGrid`, `snapGrid`, `fitView`, `selectionOnDrag`, `panOnScroll`, `panOnDrag`, `minZoom`, `maxZoom`, `onlyRenderVisibleElements`, `nodesDraggable`, `connectionMode`, `multiSelectionKeyCode`, `deleteKeyCode`, `<NodeResizer />`. Not built in: snapping to other cards, align and distribute, undo | Hand-built, tldraw, Excalidraw (above) |
-| YAML in Rust (frontmatter values, `.base`) | `serde_norway` 0.9.42 (maintained fork of `serde_yaml`: ordered `Mapping`, `Value`, serialising) | `serde_yaml` 0.9.34 (deprecated), `serde_yml` (unmaintained), `serde-saphyr` 3.1.0 (pure Rust; serialising a kept tree not confirmed), the existing hand parser (no numbers, booleans or nesting) |
+| YAML in Rust (frontmatter values) | `serde_norway` 0.9.42 (maintained fork of `serde_yaml`: ordered `Mapping`, `Value`, serialising) | `serde_yaml` 0.9.34 (deprecated), `serde_yml` (unmaintained), `serde-saphyr` 3.1.0 (pure Rust; serialising a kept tree not confirmed), the existing hand parser (no numbers, booleans or nesting) |
 | DOM tests | `jsdom` 31.3.0 and `@testing-library/react` 16.3.3 (both MIT), chosen per test file with `// @vitest-environment jsdom`; node stays the default | `happy-dom` 21.0.4 (faster, less complete); a browser runner (heavier than the need) |
 | Presentation check | A vitest file that reads the style sheets and component sources | `stylelint` 18.2.0 (cannot see sizes and colours in `.tsx`; one more tool and config) |
-| Tag tree, property strip, table, tabs, hover preview, peek | Own components on the shared ones in `design/ui.tsx` | A data-grid library (the table has six behaviours; rows use `content-visibility` as the review list does) |
+| Topic tree, property strip, collections, hover preview, peek, rail | Own components on the shared ones in `design/ui.tsx` | A data-grid library (the table has six behaviours; rows use `content-visibility` as the review list does) |
+
+No dependency is added by the revision.
 
 ## Design
 ### Components
 | Component | Responsibility | Location |
 |---|---|---|
-| `markdown` (Rust) | Typed frontmatter reading (`PropValue`) beside the existing `FmValue` writer, block ids, heading and block anchors, tag scanning and rewriting. Pure | `src-tauri/src/markdown.rs` |
-| `props` (new) | Property line surgery: set and remove one top-level key. Pure | `src-tauri/src/props.rs` |
-| `vault` | `ItemKind { Note, Canvas, Base }`, `is_item_path`, listing of items | `src-tauri/src/vault.rs` |
-| `index` | Per note: properties, ctime, block ids; tag tree with inherited counts; per canvas and view: content hash, and for a canvas the notes it shows; property catalogue (name, type, count) | `src-tauri/src/index.rs` |
-| `notes::Workspace` | Reads and writes items of all three kinds through the one recorded write path (`read_item`, `save_item`, `create_item`, `put_back`, `content_of`, `move_back`); note and folder renames rewrite canvas `file` cards | `src-tauri/src/notes.rs` |
-| `views` (new) | `.base` subset: parse to `BaseDef`, filter expressions, evaluate over the index, merge a changed `BaseDef` back into the kept YAML tree | `src-tauri/src/views/{mod,expr,query,tests}.rs` |
-| `engine` | New operations: properties, tags, items, views, sections; property and tag changes and canvas gestures each as one `grouped` request; validation of a canvas or view before a write; the merge kind per target for undo | `src-tauri/src/engine/{properties,tags,items,views}.rs`, `engine/history.rs` |
-| `assets` (new) | The `vault` URI scheme: bytes of an image inside the open vault, through `Vault::abs` | `src-tauri/src/assets.rs` |
-| `commands` | Thin commands for the same | `src-tauri/src/commands/{properties,tags,items,views}.rs` |
-| `core/markdown` (UI, pure) | Engram's syntax on top of CommonMark and GFM: wikilink parts, embeds, tags, callouts, highlight, comments, footnotes, math spans, image sizes; the frozen class names | `src/core/markdown/**` |
-| Note editor | Live preview and source mode: Lezer extensions, inline and block decorations, widgets, completion, task toggling, applying new text in place | `src/features/notes/editor/**` |
-| Reading mode | `Markdown` component with the full element set, embeds, hover preview, heading scrolling | `src/design/Markdown.tsx`, `src/features/notes/reading/**`, `src/design/content.css` |
-| Properties | The strip and its typed inputs | `src/features/notes/properties/**` |
-| Tags | Tree pane, rename and merge dialog | `src/features/tags/**` |
-| Views | Table and cards layouts, view toolbar, cell editors | `src/features/views/**` |
-| Canvas | Pure model (types, load and save, operations, undo); the xyflow surface; tools | `src/features/canvas/{model,surface,tools}/**` |
-| Shell | The current item, peek, panel toggles, item routing, quick switcher; later tabs | `src/app/**`, `src/core/store.ts` |
-| Design | Tokens, base, controls, shell and content style sheets; shared components and states | `src/design/**` |
+| `markdown` (Rust) | As built by M1 (typed frontmatter, block ids, anchors, tag scanning and rewriting), plus `ties(src)`: the lines under a `Connections` heading as relation, target and strength. Pure | `src-tauri/src/markdown.rs` |
+| `props` | Property line surgery (M2) | `src-tauri/src/props.rs` |
+| `vault` | The folder on disk: safe paths, atomic writes, trash, listing of notes and boards. The name is internal | `src-tauri/src/vault.rs` |
+| `index` | As built by M1, plus per note its ties and per target the ties coming in | `src-tauri/src/index.rs` |
+| `knowledge` (new) | What the index means: `Kind`, a page's context (source, ranked ideas, sharing ideas, ties both ways, boards, related), topic items by kind, counts, ideas worth revisiting, open questions. Pure over the index | `src-tauri/src/knowledge.rs` |
+| `collections` (new) | The structured query over the index: kind, topic, source, conditions, sorts, one grouping, columns; typed cells | `src-tauri/src/collections.rs` |
+| `learned` (new) | The account of what a request added, read from the journal: new ideas, additions, concepts, connections; per source and for Home | `src-tauri/src/learned.rs` |
+| `notes::Workspace` | As built by M1 and M3: notes and boards through the one recorded write path | `src-tauri/src/notes.rs` |
+| `settings`, location | `location` (alias `last_vault`); set-up and move | `src-tauri/src/settings.rs`, `engine/vault.rs` |
+| `engine` | Operations for all of the above, one file per area | `src-tauri/src/engine/{properties,tags,items,knowledge,collections,learned,vault}.rs` |
+| `assets` | The `vault` URI scheme for images inside the location (M3) | `src-tauri/src/assets.rs` |
+| `commands` | Thin commands for the same | `src-tauri/src/commands/**` |
+| `ai::source`, `ai::ask` | Write sources, ideas, concepts and questions in the frozen conventions below | `src-tauri/src/ai/{source,ask}.rs` |
+| `core/markdown` (UI, pure) | Engram's syntax on top of CommonMark and GFM; the frozen class names (N1) | `src/core/markdown/**` |
+| Note editor | Live preview and source mode; the compact input form of the same editor | `src/features/notes/editor/**` |
+| Reading mode, note surface | `Markdown` component, `NoteSurface` with a header and a below slot | `src/design/Markdown.tsx`, `src/features/notes/**` |
+| Properties | The strip and its typed inputs (also used by the details line and by cells) | `src/features/notes/properties/**` |
+| Pages | The page frame: header with kind chip and details line, and the sections of each kind | `src/features/pages/**` |
+| Home | Waiting, learned lately, worth revisiting, open questions, capture line | `src/features/home/**` |
+| Topics | Topic tree, topic page, rename and merge | `src/features/tags/**` |
+| Collections | Table and cards layouts, toolbar, cell editors, arrangement memory | `src/features/collections/**` |
+| Board | Pure model; the xyflow surface; tools | `src/features/canvas/{model,surface,tools}/**` |
+| Shell | Rail, top bar, first run, router, current item, peek, panels, Find or ask | `src/app/**`, `src/core/store.ts` |
+| Design | Tokens, style sheets, shared components and states | `src/design/**` |
 
-Dependency direction. Rust: `commands`, `link`, `ai::assistant` -> `engine` -> `views`, `notes` ->
-`index` -> `vault`, `markdown`, `props`; `views` depends on `index` and `props` only; `assets`
-depends on `vault`. UI: `app` -> `features/*` -> `design`, `core`; `core/markdown` depends on
-nothing in the project; features do not import each other, with these named exceptions: any feature
-may render `design/Markdown` and call the store's `open` and `openPeek`; `canvas/surface` and
-`views` may mount `features/notes/NoteSurface`; nothing imports `canvas` or `views` except the
-shell's router.
+Dependency direction. Rust: `commands`, `link`, `ai::assistant` -> `engine` -> `collections`,
+`learned`, `knowledge`, `notes` -> `index` -> `vault`, `markdown`, `props`; `collections` and
+`knowledge` depend on `index` only; `learned` on the journal (`changes`) and `knowledge`; `assets`
+on `vault`. UI: `app` -> `features/*` -> `design`, `core`; `core/markdown` depends on nothing in
+the project; features do not import each other, with these named exceptions: any feature may render
+`design/Markdown`, mount the compact input (`features/notes/editor`) and call the store's `open`
+and `openPeek`; `pages`, `canvas/surface` and the peek mount `features/notes/NoteSurface`; `pages`
+and `collections` use `features/notes/properties` inputs; `tags` and `pages` mount
+`collections/CollectionView`; nothing imports `pages`, `home`, `canvas` or `collections/**`
+otherwise except the shell's router.
 
-### Parser and index changes (M1)
+### Conventions of the notes (frozen here; written by A3, read by X1)
+| Kind | Folder for new ones | Frontmatter | Body |
+|---|---|---|---|
+| source | `Sources/` | `type: source`, `kind`, `author`, `created` (date), `tags` | Summary; `## Ideas` listing its ideas as wikilinks in ranked order |
+| source text | `Sources/text/` | `type: source-text`, `source` (link) | The extracted text. Not a kind of its own: shown only from its source's page |
+| idea | `Ideas/` | `type: idea`, `source` (quoted wikilink), `importance` (`high` or `low`), `created`, `tags` | The idea; `## Examples`; `## Action steps`; `## Connections` |
+| concept | `Concepts/` | `type: concept`, `created`, `tags` | What it is; `## Ideas` |
+| question | `Questions/` | `type: question`, `answered` (checkbox), `created`, `tags` | `## Answer`; `## Notes used` as wikilinks |
+| journal entry | `Journal/YYYY-MM-DD.md` | `type: journal` | Lines of the day |
+| note | `Notes/` (earlier ones stay where they are) | none required | Free |
+| board | `Boards/` | - | JSON Canvas 1.0 |
+
+Connections lines, one per connection, directly under `## Connections`:
+`- Source: [[S]]` (optionally ` (section)`), `- Concepts: [[A]], [[B]]`, and
+`- Supports|Contradicts|Example of|Applies to: [[Target]] (strong|medium|weak)`. Matching is
+case-insensitive; a line of another shape is an ordinary link. A connection is known from both
+ends: the target's page lists it as coming in. The folder is never read to decide a kind.
+
+### Parser and index changes (M1, merged as `f589744`)
+
 - `FmValue` and `markdown::frontmatter` stay as they are for writing, so `ai/ingest.rs`,
   `ai/source.rs` and `notes::template` compile untouched. Beside them, `PropValue { Text, Number,
   Checkbox, Date, DateTime, List, Tags }` is read with `serde_norway` from the frontmatter block. A
@@ -174,7 +295,11 @@ shell's router.
   skipped) and `props::set` for the frontmatter list.
 - Tasks are not indexed: ticking a box is a text edit of that line by the UI.
 
+Added by X1: `markdown::ties`, `NoteRec.ties`, the incoming map, `GraphEdge.strength`, and the
+`knowledge` module on top. `importance`, `source` and `answered` are read from `NoteRec.props`.
+
 ### Property line surgery (M2)
+
 `props::set(src, key, Option<PropValue>) -> Result<String>`:
 1. Find the key's line at column 0 inside the frontmatter block. Its range ends at the last line of
    its own value (the key line for a scalar on that line; the last more-indented or `- ` item line
@@ -185,15 +310,13 @@ shell's router.
 3. Reparse the old and the new frontmatter and compare every other key's value; if any differs, or
    the key appears twice, or the new block does not parse, return an error and write nothing.
 
-### `.canvas` and `.base` as vault items (M1, M3)
-- `vault::is_item_path` admits `.md`, `.canvas`, `.base`; `is_note_path` stays for what the note
-  index holds. `Listing` gains `files: ItemMeta[] { path, name, folder, kind, mtime }`.
-- M1 delivers in `notes.rs`: `Workspace::{read_item, save_item, create_item}` on `new_file` and
-  `replace_file`, so the journal records them as `kind: "note"` with the path as id, as today;
-  `rename`, `delete`, `put_back`, `content_of` and `move_back` accepting all three kinds. The
-  History view labels an entry by its extension.
-- `save_item` validates first: a canvas must be JSON with `nodes` and `edges` arrays whose members
-  have the required JSON Canvas fields; a view must parse as YAML. Unknown fields pass.
+### Boards as files (M1, M3)
+A board is a `.canvas` file. M1 and M3 built the item path for `.canvas` and, at no extra cost, for
+`.base` as plain text; K1 takes `.base` out of the listed kinds again (such a file stays on disk,
+unlisted, as before M1). The points below are the first plan's, kept as written: the merge kind was
+released as `Merge::Items` in `agent-kit` 0.1.5, and where they speak of views or `.base`, only the
+canvas part still applies.
+
 - **Undo of a canvas** uses a merge kind for JSON documents that the coordinator adds to
   `agent-kit` before wave 1 (0.1.5; the copy here is 0.1.3): `Merge::JsonById { arrays: ["nodes",
   "edges"] }` (name final when released) merges those arrays by `id` and the other top-level keys
@@ -215,37 +338,66 @@ shell's router.
   event for the app's own write as it does for notes; each open canvas and view also keeps the hash
   of its last save and ignores a `vault-changed` whose file still has that hash.
 
-### Supported part of Bases (V1)
-Top level: `filters`, `properties.<id>.displayName`, `views[]`. Per view: `type` (`table`,
-`cards`), `name`, `limit`, `filters`, `order` (the columns), `sort[] { property, direction }`,
-`groupBy { property, direction }`, `columnSize`. Kept untouched: `formulas`, `summaries`, every
-other key, other view types (listed as "not supported here"). Filters: `and`, `or`, `not` objects
-over expression strings `left op right` with `==`, `!=`, `>`, `>=`, `<`, `<=`, a leading `!`,
-literals (string, number, `true`, `false`, a date string), and the calls `file.hasTag(...)`,
-`file.inFolder(...)`, `file.hasLink(...)`, `<prop>.contains(...)`, `<prop>.isEmpty()`. Property
-ids: `name` or `note.name`, `file.name`, `file.path`, `file.folder`, `file.ext`, `file.mtime`,
-`file.ctime`, `file.tags`. `sort` and `columnSize` are remembered from real files, not from the
-documentation read (unverified): V1 starts by confirming every key above against
-help.obsidian.md/bases/syntax and a file written by Obsidian 1.9 or later if one is at hand, and
-corrects this list, the types below and the fixture before coding.
+### One location (L1)
+- `Settings { location: Option<String> /* alias last_vault */, appearance, franziska_access,
+  graph_groups }`; `recent_vaults` and `vault_parent` are dropped (unknown keys in an old file are
+  ignored, as today).
+- `AppInfo { settings, ai_ready, brain: { root, notes } | null, proposed_location }`.
+- `brain_setup(path)`: refused when a location is set; creates the folder when missing; writes the
+  starter folders and welcome note only into an empty folder; records the setting; opens it.
+- `brain_move(path)`: target must be missing or empty. Steps: flush is the caller's duty (the UI
+  calls `flushAll` first); stop the watcher; copy every file (also `.trash` and attachments); compare
+  the list and the content hash of each file; on any difference remove what was copied and fail
+  with the reason; rename the journal folder to the new path's key; rewrite the location named in
+  the rows of `requests.db`; record the setting change as one History entry by the user; open the
+  new folder. Progress is emitted as events. Undoing the entry runs the same switch back without
+  copying, and is refused with a message when the old folder is gone.
+- `vault_open`, `vault_create`, `vault_close` and their API functions are removed; `Engine::open`
+  stays internal and the tests use it. `ENGRAM_LOCATION` (debug builds only) overrides the setting
+  for the run without saving. `AppError::no_vault` keeps its kind and says "Engram has not been set
+  up yet. Open its window and choose where your second brain lives."
+
+### Knowledge, collections and the learned account (X1, X2, X3)
+- `knowledge_page(path)` gives the page its sections in one call; the UI does not assemble them.
+  Ranking of a source's ideas: importance high first, then the order of the source's `## Ideas`
+  list, then name. Related: the existing `Index::related`, minus items already connected.
+- `collection_query(spec)`: conditions are structured (`property`, `op`, `value`), joined by "and";
+  ops: `is`, `is_not`, `contains`, `gt`, `lt`, `before`, `after`, `empty`, `not_empty`. Built-in
+  columns besides properties: `name`, `kind`, `folder`, `changed`, `ideas` (a source's count),
+  `connections` (an item's count). A property's column type is the most frequent type of its values
+  (M1's catalogue); a cell is read by its own type.
+- `learned(path | null, limit)`: from the journal, per request that created or appended to notes of
+  kind source, idea, concept or question: the source it created (if any), counts of new ideas,
+  additions to existing notes, new concepts and connection lines added, when and who. With a path:
+  the requests that created or changed that source and its ideas. Changes later undone are not
+  counted.
+- `knowledge_home()`: waiting reviews and questions (from `requests`), `learned(null, 8)`, up to
+  five ideas worth revisiting, the open questions, counts per kind.
 
 ### Shell and the editor contract (S1)
 ```ts
-type Item = { path: string; kind: "note" | "canvas" | "base" };
-// store: `current: string | null` becomes
-current: Item | null;                       // read only through currentPath() and currentItem()
-trail: Item[];
-peek: { path: string } | null;              // notes only
-panels: { left: boolean; right: boolean };
-open(path: string, opts?: { anchor?: string }): Promise<void>;   // flushes, then shows the item
-openPeek(path: string): void;               // a note already current is focused there instead
+type Kind = "source" | "idea" | "concept" | "question" | "journal" | "note" | "board";
+type Place =                                   // what the main area shows
+  | { at: "home" | "assistant" | "topics" | "graph" | "history" | "health" | "add_source" }
+  | { at: "collection"; kind: "source" | "idea" | "note" | "board" }
+  | { at: "topic"; topic: string }
+  | { at: "review"; id: number }
+  | { at: "item"; path: string; anchor?: string };   // a page or a board
+// store
+place: Place;  trail: Place[];                 // back() steps through the trail
+peek: { path: string } | null;                 // notes of any kind, not boards
+panels: { rail: boolean; right: boolean };
+go(place: Place): Promise<void>;               // flushes, then shows
+open(path: string, opts?: { anchor?: string }): Promise<void>;   // go({ at: "item", ... })
+openPeek(path: string): void;                  // an item already current is focused there instead
 closePeek(): void;
+currentPath(): string | null;
 
-// every editable surface (main note, peek, canvas, view) registers; replaces `flush`
+// every editable surface (page, peek, board) registers; replaces `flush`
 surfaces: Map<symbol, { path: string; flush(): Promise<void> }>;
 register(surface): () => void;
-flushAll(): Promise<void>;                  // awaited by open, rename, delete, undo and restore,
-                                            // tag rename, and before a request is submitted
+flushAll(): Promise<void>;                  // awaited by go, rename, delete, undo and restore,
+                                            // topic rename, brain_move, and before a request is submitted
 flushPath(path: string): Promise<void>;     // awaited before property_set on that note
 saved(path: string, content: string, hash: string, from: symbol): void;  // other surfaces of the
                                             // same path apply it in place
@@ -255,29 +407,48 @@ Editor props, frozen here and built in N2: `{ path, text, hash, mode, onChange, 
 handle `applyText(text: string, hash: string)` that replaces the document by a minimal change
 inside one transaction, so the cursor, the scroll place and the undo history survive a property
 edit, a save from another surface and an outside change without unsaved edits.
-Tabs are not part of S1. They are built later (S3) behind `open()` and `currentPath()` only, so no
-feature changes when they arrive. Panel switches are kept per vault in `localStorage`. Below
-1100px both panels start closed and open over the content.
+
+The compact input, exported by N2 from `src/features/notes/editor/input.tsx`:
+```ts
+MessageInput(props: {
+  value: string; onChange(text: string): void;
+  onSubmit(text: string): void;
+  submitOn?: "enter" | "mod-enter";          // default "enter": Enter sends, Shift+Enter breaks a line;
+                                             // "mod-enter": Enter breaks a line, Ctrl+Enter sends
+  placeholder?: string; maxLines?: number;   // default 8
+  ariaLabel: string; disabled?: boolean; autoFocus?: boolean;
+}): JSX.Element                              // and a handle { focus(), clear() }
+```
+It uses the inline decorations only, completes `[[` and `#` from the store's listing, and inserts
+pasted text unchanged (no smart quotes, no list continuation on paste).
+
+`NoteSurface`, built by N4: `{ path, header?: ReactNode, below?: ReactNode }`. It draws the title,
+the body in the 700px column and the modes; `header` goes between title and body (the details line
+and Details), `below` after the body (the kind's sections). The page frame (PG1) supplies both; the
+peek mounts the same frame.
+
+Panel switches are kept in `localStorage`. Below 1100px the rail shows icons only and the right
+panel starts closed and opens over the content.
 
 ### Frozen interfaces
-Fixed by K0 (fixtures, placeholder roots, the image address form), M1 (commands registered, bodies
-stubbed where a later task fills them), S1 (the contract above) and N1 (class names). A worker that
-needs a change reports it to the coordinator; it does not edit them.
+Fixed by K0 (fixtures, the image address form), M1 (note, property, tag and item commands), K1 (the
+commands of the revision, registered as stubs, and the sample folder's learned set), S1 (the
+contract above) and N1 (class names). A worker that needs a change reports it to the coordinator.
 
 | Command (UI name in `src/core/api/<area>.ts`) | Returns | Filled by |
 |---|---|---|
-| `notes_list` | `Listing { notes, folders, tags, files }`; `NoteMeta` gains `aliases` | M1 |
-| `note_read` | `NoteDoc` gains `properties: Property[]`, `frontmatter_broken: boolean` | M1 |
-| `note_section(path, anchor \| null, limit)` | `{ text, line \| null, found }` | M1 |
-| `property_set(path, key, value \| null)` (no hash: the engine edits one key of the current file under its lock; `null` removes) | `NoteDoc` | M2 |
-| `properties_catalogue()` | `{ key, type, count }[]` | M1 |
-| `tags_tree()` | `TagNode { tag, name, own, count, children }[]` | M1 |
-| `tag_rename(from, to)` | `{ notes: number, request: number }` | M2 |
-| `settings_set` accepting `graph_groups: { kind: "tag" \| "type"; value: string; color: string }[]` | `AppInfo` | M2 |
-| `item_read(path)`, `item_save(path, content, base_hash, label \| null)`, `item_create(folder, name, kind, content \| null)` | `ItemDoc { path, kind, content, hash, mtime }`; path | M1 (workspace), M3 (engine) |
-| `view_def(path)`, `view_query(path, view: number, def: ViewDef \| null)`, `view_save(path, def: BaseDef, base_hash)`, `view_create_from({ tag } \| { type } \| { folder })` | `BaseDef`; `ViewResult`; `ItemDoc`; path | V1 |
-| `daily_note(date \| null)`, `templates_list()`, `note_create(..., template)` accepting a template path (droppable, D1) | path; `{ name, path }[]` | D1 |
-| Images: `convertFileSrc(vaultRelativePath, "vault")` from `@tauri-apps/api/core` | An address the webview loads (on Windows a custom scheme is served as `http://vault.localhost/...`; reported, checked in M3) | M3 |
+| `notes_list`, `note_read`, `note_section`, `properties_catalogue`, `tags_tree` | as built | M1 |
+| `property_set(path, key, value \| null)`, `tag_rename(from, to)`, `settings_set` with `graph_groups` | `NoteDoc`; `{ notes, request }`; `AppInfo` | M2 |
+| `item_read`, `item_save(path, content, base_hash, label \| null)`, `item_create(folder, name, kind, content \| null)` with kind `canvas` only after K1 | `ItemDoc`; path | M1, M3 |
+| Images: `convertFileSrc(relativePath, "vault")` (the scheme's name is internal) | An address the webview loads | M3 |
+| `app_start()`, `brain_setup(path)`, `brain_move(path)`; event `brain-move` `{ done, total }` | `AppInfo` | L1 |
+| `knowledge_page(path)` | `PageContext` | X1 |
+| `topic_items(topic)` | `{ kind: Kind; items: ItemRef[] }[]` | X1 |
+| `collection_query(spec)` | `CollectionResult` | X2 |
+| `learned(path \| null, limit)` | `Learned[]` | X3 |
+| `knowledge_home()` | `Home` | X3 |
+| `journal_add(text)` (appends a line to today's entry, creating it) | path | X3 |
+| Removed by K1: `view_def`, `view_query`, `view_save`, `view_create_from`, `daily_note(date)`, `templates_list`; removed by L1: `vault_open`, `vault_create`, `vault_close` | - | - |
 
 ```ts
 type PropType = "text" | "number" | "checkbox" | "date" | "datetime" | "list" | "tags";
@@ -288,205 +459,264 @@ type PropValue =
   | { type: "list" | "tags"; value: string[] };
 interface Property { key: string; value: PropValue; editable: boolean }
 
-type PropId = string;                          // "status", "note.status", "file.name", "formula.x"
-type Filter = string | { and: Filter[] } | { or: Filter[] } | { not: Filter[] };
+interface ItemRef { path: string; name: string; kind: Kind }
+type Relation = "supports" | "contradicts" | "example_of" | "applies_to" | "source" | "concept";
+type Strength = "strong" | "medium" | "weak";
+interface Tie {
+  item: ItemRef; relation: Relation; strength: Strength | null;   // null for source and concept
+  direction: "out" | "in";
+  context: string;                             // the line, or for "in" the sentence in the other note
+}
+interface IdeaRef extends ItemRef { importance: "high" | "low" | null; source: ItemRef | null; topics: string[]; connections: number }
+interface PageContext {
+  item: ItemRef; folder: string;
+  ties: Tie[];
+  source: ItemRef | null; source_text: string | null;   // idea: its source; source: path of its text
+  ideas: IdeaRef[];                            // source: ranked; concept: the ideas that share it
+  related: ItemRef[];                          // idea: not yet connected; concept: related concepts
+  used: ItemRef[];                             // question: the notes used
+  boards: ItemRef[];
+}
+interface Learned {
+  request: number; title: string; when: number; who: "user" | "assistant" | "franziska";
+  source: ItemRef | null;
+  new_ideas: number; added_to: ItemRef[]; concepts: number; connections: number;
+}
+interface Home {
+  waiting: { request: number; title: string; what: "review" | "question"; review: number | null }[];
+  learned: Learned[]; revisit: IdeaRef[]; open_questions: ItemRef[];
+  counts: Record<Kind, number>;
+}
+
+type PropId = string;                          // a property name, or name, kind, folder, changed, ideas, connections
 type Direction = "ASC" | "DESC";
-interface BaseDef {
-  filters: Filter | null;                      // of the whole file
-  properties: Record<PropId, { displayName?: string }>;
-  views: ViewDef[];
-  kept: string[];                              // top-level keys kept untouched, for display only
+interface Condition {
+  property: PropId;
+  op: "is" | "is_not" | "contains" | "gt" | "lt" | "before" | "after" | "empty" | "not_empty";
+  value: PropValue | null;
 }
-interface ViewDef {
-  index: number;            // place in the file's `views` when read; -1 for a view not yet saved
-  type: string;             // "table" | "cards"; anything else has supported = false
-  supported: boolean;       // an unsupported view is passed back as read and written back unchanged
-  name: string;
-  filters: Filter | null;
-  order: PropId[];          // the columns, in order
+interface CollectionSpec {
+  kind: Kind | null; topic: string | null; source: string | null;   // at least one of kind and topic
+  where: Condition[];
   sort: { property: PropId; direction: Direction }[];
-  groupBy: { property: PropId; direction: Direction } | null;
+  group: { property: PropId; direction: Direction } | null;
+  columns: PropId[] | null;                    // null: the kind's defaults
   limit: number | null;
-  columnSize: Record<PropId, number>;
 }
-// view_save: views are matched by `index`; the order of `def.views` is the new order; a view of the
-// file whose index is missing from `def.views` is removed; keys of a view not named here are kept.
-interface ViewResult {
-  view: number;             // the ViewDef.index that was run
-  columns: Column[];
-  groups: Group[];          // one group with key null when the view has no groupBy
-  total: number;
-  unsupported: string[];    // expressions the engine cannot evaluate; when not empty, groups is empty
-}
-interface Column {
-  id: PropId;
-  label: string;            // displayName, else the property name
-  type: PropType | "file" | "unsupported";   // "file" for file.* values, "unsupported" for formula.*
-  editable: boolean;        // false for file.*, formula.*, nested values
-  width: number | null;     // from columnSize
-}
+interface CollectionResult { columns: Column[]; groups: Group[]; total: number }
+interface Column { id: PropId; label: string; type: PropType | "built_in"; editable: boolean }
 interface Group { key: PropValue | null; label: string; count: number; rows: Row[] }
-interface Row {
-  path: string; name: string; kind: string;  // the note; kind is the note type
-  cells: (PropValue | null)[];               // cells[i] belongs to columns[i]; null is empty
-}
+interface Row { item: ItemRef; cells: (PropValue | null)[] }   // cells[i] belongs to columns[i]
 ```
-Fixtures: `scripts/sample-vault/` (Markdown tour, typed properties, nested tags, `Reading.base`,
-`Map.canvas` from the JSON Canvas sample, an image), read by Rust tests with `include_str!` and
-copied to a temp folder by `scripts/sample-vault.mjs` for walks.
+Fixtures: `scripts/sample-vault/` (the folder keeps its name; Markdown tour, typed properties,
+nested tags, `Map.canvas`, an image, and after K1 the learned set: two sources with their ideas,
+importance and Connections lines, a concept two ideas share, an open and an answered question, a
+journal entry, a note without a type), read by Rust tests with `include_str!` and copied to a temp
+folder by `scripts/sample-vault.mjs` for walks, which start the dev build with `ENGRAM_LOCATION`.
+
+## What the running work becomes
+| Task | State at the revision | Becomes |
+|---|---|---|
+| K0 Groundwork | merged (`db34404`) | Unchanged. Its placeholder roots `features/views/BaseView.tsx` and the `Reading.base` fixture are removed by K1; `features/tags/TagsPane.tsx` becomes Topics (T2) |
+| P1 Tokens, CSS split, mechanical check | running | Unchanged. The files it restyles that are later removed (`Welcome.tsx`, `Sidebar.tsx`) cost nothing more |
+| N1 Markdown core, then N2 live preview inline | running | Unchanged, plus: N2 also exports the compact input (`MessageInput`) |
+| C1 Canvas model, then C2 canvas surface | running | Unchanged build. In the product it is the Board: reached from Boards, cards are items of the second brain |
+| M1 Note model | merged (`f589744`) | Kept: typed properties, tag tree, anchors, items. Its view command stubs and the `.base` item kind are removed by K1; `tags_tree` serves Topics |
+| M2 Property and tag operations, graph groups | running | Unchanged. `tag_rename` is "rename topic" in the interface |
+| M3 Canvas saving, image scheme | running | Unchanged; view files as plain text are taken out of the listing by K1 |
+| D1 Daily note by date, templates folder | dropped before start | Dropped. Today's journal entry and the capture line are X3 and H1 |
 
 ## Tasks
 `[P]` marks a task that runs beside others of its wave. Every UI task states its visual and
 interaction criteria from DESIGN.md and its AC before coding, and ends with the walk of its own
-part at 1280x800 and 860x560. `cargo test` takes one filter before `--`; several go after it.
+part at 1280x800 and 860x560. `cargo test` takes one filter before `--`; several go after it. No
+text a task adds to the interface says "vault" or holds an em dash.
 
-**Wave 0 (coordinator, alone; starts only after the fixes of the M4 walk are committed on main)**
-- [ ] K0 Prepare the base - needs: M4's walk fixes on main, `agent-kit` 0.1.5 with the JSON merge kind; owns: `package.json`, `pnpm-lock.yaml`, `src-tauri/Cargo.toml`, `Cargo.lock`, `src-tauri/crates/agent-kit/**`, `src-tauri/tauri*.conf.json`, `vite.config.ts`, `scripts/**`, `src/core/api.ts` -> `src/core/api/{index,app,notes,search,ai,history,requests,settings}.ts`, placeholder roots `src/features/{canvas/CanvasView,views/BaseView,tags/TagsPane,notes/properties/PropertyStrip}.tsx`; done when: dependencies of the Libraries table are added (`@lezer/markdown`, `@codemirror/language-data`, `katex`, `remark-math`, `@xyflow/react`; dev: `jsdom`, `@testing-library/react`; Rust: `serde_norway`); `app.security.csp` is an object of directives in Tauri 2's documented form instead of `null` (`default-src 'self'`; `script-src 'self'`; `connect-src ipc: http://ipc.localhost`; `img-src 'self' vault: http://vault.localhost data: blob: https:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data:`; adjusted to what the app needs and no wider) and the app still starts in dev and release with the editor, the Models page and the Assistant working under it; vitest includes `*.test.tsx`; the API client is split by area with `index.ts` re-exporting the same names; the sample vault and its script exist; the placeholder roots render an empty state; behaviour is otherwise unchanged; verify: `pnpm verify`, start of `pnpm app:dev` and of the release build with a walk through editor, Models and Assistant and no CSP error in the console
+**Wave 0 and wave 1 (done or running; unchanged unless said)**
+- [x] K0 Prepare the base - merged as `db34404`
+- [x] M1 Note model, items and the first frozen command surface - merged as `f589744`
+- [ ] P1 [P] Tokens, split and the mechanical check - running; needs: K0; owns: `src/**` except `src/core/api/**`, `src/core/markdown/**`, `src/features/notes/editor/**`, `src/features/canvas/**`, `src/agent-kit/**` and K0's placeholder roots; done when and verify: as first planned (AC31, `pnpm test presentation`, `pnpm verify`, before and after screenshots)
+- [ ] P2 Shared components and states - needs: P1 (same worker); owns: `src/design/ui.tsx`, `src/design/controls.css`, `src/design/*.test.tsx`; done when: `Pill`, `Chip`, `KindChip` (dot and name), `ImportanceChip`, `StrengthBars` (with the word as accessible name), `IconButton`, `RevealGroup`, `EmptyState`, `LoadingRows`, `ErrorState`, `Menu`, `SidePanel` and the focus mark exist as DESIGN.md describes, each with a DOM test of its states and keyboard behaviour; verify: `pnpm test design`, `pnpm verify`
+- [ ] M2 [P] Property and tag operations, graph groups setting - running; owns: `src-tauri/src/props.rs`, `src-tauri/src/engine/{properties,tags,settings}.rs`, `src-tauri/src/settings.rs`, `src-tauri/src/commands/{properties,tags,settings}.rs`; done when: AC24 and AC25 in full, each change one History entry; verify: `cargo test -- props_ tags_ settings_ history_`, `pnpm verify`
+- [ ] M3 [P] Board files in the engine, images - running; owns: `src-tauri/src/engine/{items,history}.rs`, `src-tauri/src/commands/items.rs`, `src-tauri/src/changes.rs`, `src-tauri/src/assets.rs`; done when: AC27 in full for `.canvas` and an image loads through the scheme; verify: `cargo test -- items_ path_ history_`, a walk loading one image, `pnpm verify`
+- [ ] N1 [P] Markdown core for the UI - running; owns: `src/core/markdown/**`; done when: the recognising half of AC29; verify: `pnpm test markdown`
+- [ ] N2 Live preview, inline, and the compact input - running, extended; needs: N1; owns: `src/features/notes/editor/**`; done when: as first planned (the editor with the frozen props and `applyText`; the YAML block hidden in live preview; inline elements formatted with syntax at the cursor; source mode; completion; decoration tests on `EditorState`), and `MessageInput` with the frozen props: inline decorations, grows to `maxLines` then scrolls, Enter and Shift+Enter per `submitOn`, `[[` and `#` completion, pasted text unchanged, placeholder, focus mark, the tested half of AC49; verify: `pnpm test editor`
+- [ ] C1 [P] Canvas model - running; owns: `src/features/canvas/model/**`; done when: AC30; verify: `pnpm test canvas`
+- [ ] C2 Canvas surface - running; needs: C1; for the walk: M3, S1; owns: `src/features/canvas/{surface/**,CanvasView.tsx,canvas.css}`; done when: as first planned (a board opens with all card kinds and connections; pan, zoom, select, move, resize, connect, delete; each gesture saved with its label; conflict choice; read-only mode; keyboard access; empty and error states); verify: `pnpm test canvas`, walk
 
-**Wave 1**
-- [ ] P1 [P] Tokens, split and the mechanical check - needs: K0; owns: `src/**` except `src/core/api/**`, `src/core/markdown/**`, `src/features/notes/editor/**`, `src/features/canvas/**`, `src/agent-kit/**` and K0's placeholder roots; done when: `src/design/{tokens,base,controls,shell,content}.css` and one `<area>.css` per feature folder replace `app.css` (imported by the feature's root component), every size, weight, distance and colour is a token of DESIGN.md (nearest value; a mapping table in the commit message), the old `Editor.tsx` holds no literals, `src/design/presentation.test.ts` passes, and the app looks the same apart from the snapped values; verify: `pnpm test presentation` (AC31), `pnpm verify`, screenshots of each view before and after at 1280x800
-- [ ] P2 Shared components and states - needs: P1; owns: `src/design/ui.tsx`, `src/design/controls.css`, `src/design/*.test.tsx`; done when: `Pill`, `Chip`, `IconButton`, `RevealGroup`, `EmptyState`, `LoadingRows`, `ErrorState`, `Menu`, `SidePanel` and the focus mark exist as DESIGN.md describes, each with a DOM test of its states and keyboard behaviour; verify: `pnpm test design`, `pnpm verify`
-- [ ] M1 [P] Note model, vault items and the frozen command surface - needs: K0; owns: `src-tauri/src/{markdown.rs,vault.rs,index.rs,notes.rs,watch.rs,lib.rs}`, `src-tauri/src/commands/**`, `src-tauri/src/engine/{mod,notes,vault,query}.rs`, `src/core/api/{notes,properties,tags,items,views}.ts`; done when: the parser and index changes above are in with `FmValue` writing untouched (`ai/ingest.rs` and `ai/source.rs` unchanged); `Listing.files` is filled; `notes.rs` delivers `read_item`, `save_item` (with validation), `create_item`, and `rename`, `delete`, `put_back`, `content_of`, `move_back` for canvases and views; a note rename rewrites canvas `file` cards and a folder rename their path prefix, in the same request; the index keeps a hash per item and the watcher drops the echo of an own write; every command of the frozen table is registered (stubs return a "not built yet" error); AC26, the reading half of AC24 and AC25, and the workspace half of AC27 pass; `bench_index` still meets N3; verify: `cargo test -- props_ tags_ anchor_ items_`, `cargo test bench_index -- --ignored --nocapture`, `pnpm verify`
-- [ ] D1 Daily note by date and the templates folder (droppable) - needs: M1 (same worker); owns: `src-tauri/src/notes.rs`, `src-tauri/src/engine/notes.rs`, `src-tauri/src/commands/notes.rs`; done when: `daily_note(date)`, `templates_list` and `{{title}}`, `{{date}}`, `{{time}}` in a template from `Templates` work; if dropped, the R17 refinement, AC41 and S2's two entry points go with it; verify: `cargo test -- daily_ template_`
-- [ ] M2 [P] Property and tag operations, graph groups setting - needs: M1; owns: `src-tauri/src/props.rs`, `src-tauri/src/engine/{properties,tags,settings}.rs`, `src-tauri/src/settings.rs`, `src-tauri/src/commands/{properties,tags,settings}.rs` (bodies); done when: property line surgery as specified above; `property_set` and `tag_rename` each run through `Engine::grouped`, so each is its own History entry and undoes alone; `graph_groups` is a setting recorded in History; AC24 and AC25 in full; verify: `cargo test -- props_ tags_ settings_ history_`, `pnpm verify`
-- [ ] M3 [P] Canvas and view files in the engine, vault images - needs: M1, K0's `agent-kit`; owns: `src-tauri/src/engine/{items,history}.rs`, `src-tauri/src/commands/items.rs` (bodies), `src-tauri/src/changes.rs`, new `src-tauri/src/assets.rs` (its one registration line in `lib.rs` goes through the coordinator); done when: `item_read`, `item_save` (grouped when it carries a label), `item_create` work; the engine's applier returns the JSON merge kind for `.canvas`; AC27 in full, including "add B, add C, undo B keeps C" and the folder rename; an image of the sample vault loads through `convertFileSrc(path, "vault")` under K0's policy and a path outside the vault is refused; verify: `cargo test -- items_ path_ history_`, a walk loading one image, `pnpm verify`
-- [ ] N1 [P] Markdown core for the UI - needs: K0; owns: `src/core/markdown/**`; done when: pure functions and Lezer extensions exist for wikilink parts, embeds, tags, callouts (types, aliases, fold), highlight, comments, footnotes, math spans, image sizes, with `classes.ts` naming every `.md-*` class both renderers use; the recognising half of AC29 passes; verify: `pnpm test markdown`
-- [ ] N2 Live preview, inline (starts in wave 1) - needs: N1; for mounting: S1's editor contract, N4; owns: `src/features/notes/editor/**` (a new folder; the old `Editor.tsx` stays until N4 mounts this one); done when: an editor with the frozen props and `applyText` handle; the YAML block hidden in live preview (folded to nothing, shown in source mode; the property strip stands for it); headings, emphasis, strike, highlight, comments, inline code, links, wikilinks (alias, heading, block; unresolved dimmed), tags as pills, footnote references and inline math formatted with their syntax hidden unless the selection touches the element; source mode is the same editor without the decorations; completion and Ctrl+click as today; decoration tests pass on `EditorState` alone; `applyText` keeps cursor and undo history (test); verify: `pnpm test editor`
-- [ ] C1 [P] Canvas model - needs: K0; owns: `src/features/canvas/model/**`; done when: AC30 (types for JSON Canvas 1.0, lossless load and save in a stable formatting with one item per line, operations, snapping maths, undo stack, a label per operation for `item_save`, the text outline the Assistant reads); verify: `pnpm test canvas`
-- [ ] C2 Canvas surface (starts in wave 1) - needs: C1; for the walk: M3, S1; owns: `src/features/canvas/{surface/**,CanvasView.tsx,canvas.css}`; done when: after checking the xyflow 13 calls it uses against its docs, a canvas file opens with text, note, link, image, group and unknown cards and its connections (sides, ends, labels, colours); pan, zoom, fit, zoom to selection; select, box-select, move, resize, connect, delete; each gesture saved through `item_save` with its label, the conflict choice, reload on an outside change and no reload after its own save (last-saved hash); registered as a surface with `flush`; text cards edit in a plain text area for now; read-only mode; keyboard access to cards; empty and error states; verify: `pnpm test canvas`, walk
-- [ ] S1 The current item, peek, panels and routing (alone: every open UI branch is merged first, N2 and C2 with their finished part, and continue from S1's merge) - needs: P2, M1; owns: all of `src/**` for this step; done when: the store and editor contract above are in and every caller of `current`, `trail`, `flush`, `insertLink` is moved; `flushAll` runs before rename, delete, undo, restore, tag rename and submitting a request; the tree lists canvases and views and `open()` shows them through the router (`NoteSurface`, `CanvasView`, `BaseView`); the peek shows a note and focuses the main surface when the note is already current; a save in one surface updates the other surface of the same path; both panels have a toggle (button and Ctrl+Alt+Left / Right) at every width; the files pane has a Files and a Tags switch; verify: `pnpm test store`, walk of the shell at both sizes (the peek and panel part of AC36), `pnpm verify`
+**Wave 2: the model of the second brain (Rust; starts when M2 and M3 are merged)**
+- [ ] K1 Re-freeze the surface for the revision (coordinator, alone, first) - needs: M1, M2, M3 merged; owns: `src-tauri/src/lib.rs`, `src-tauri/src/commands/mod.rs`, removal of `src-tauri/src/commands/views.rs` and `src/core/api/views.ts`, `src-tauri/src/vault.rs` (`is_item_path`, the item kinds), new stub files `src-tauri/src/commands/{brain,knowledge,collections,learned}.rs`, `src/core/api/{brain,knowledge,collections}.ts`, `scripts/**`, removal of `src/features/views/**`; done when: the view and D1 commands are gone from Rust and the API client; `.base` is no longer listed or creatable (a test shows a `.base` file in the folder is left alone and not listed); the commands and types of "Frozen interfaces" are registered and typed, stubs returning "not built yet"; the sample folder holds the learned set in the frozen conventions and loses `Reading.base` and `Templates/`; `scripts/sample-vault.mjs` documents `ENGRAM_LOCATION`; behaviour is otherwise unchanged; verify: `pnpm verify`
+- [ ] L1 [P] One location - needs: K1; owns: `src-tauri/src/settings.rs`, `src-tauri/src/engine/{vault,settings}.rs`, `src-tauri/src/commands/{brain,vault,settings}.rs` (`vault.rs` removed), `src-tauri/src/error.rs`, `src-tauri/src/changes.rs`, `src-tauri/src/requests/**`, `src-tauri/src/vault.rs` (`create` and the starter folders only, after K1), `src/core/api/{app,brain}.ts`; done when: the design "One location" is built; starter folders are `Sources`, `Ideas`, `Concepts`, `Questions`, `Notes`, `Journal`, `Boards` and the welcome note says "second brain"; AC42 passes and AC1's check still does; requests of the location run as before; verify: `cargo test location_`, `cargo test -- vault_create requests_ settings_ history_`, `pnpm verify` (the UI still compiles against `AppInfo.brain` through a shim in `src/core/api/app.ts` until S1)
+- [ ] X1 [P] Knowledge in the index - needs: K1; owns: `src-tauri/src/{markdown.rs,index.rs,knowledge.rs}`, `src-tauri/src/engine/{knowledge,query}.rs`, `src-tauri/src/commands/knowledge.rs`; done when: `markdown::ties`, ties both ways in the index, `Kind`, `knowledge_page`, `topic_items`, the worth-revisiting rule, open questions, counts, `GraphEdge.strength`; AC43 passes; `bench_index` still meets N3; verify: `cargo test knowledge_`, `cargo test bench_index -- --ignored --nocapture`, `pnpm verify`
+- [ ] X2 Collections - needs: X1 (same worker); owns: `src-tauri/src/collections.rs`, `src-tauri/src/engine/collections.rs`, `src-tauri/src/commands/collections.rs`; done when: AC44 and the collection bench of N3; verify: `cargo test collections_`, `cargo test bench_collection -- --ignored --nocapture`, `pnpm verify`
+- [ ] A3 [P] What "Add a source" and saved answers write - needs: K1 (the frozen conventions and the fixture); owns: `src-tauri/src/ai/{source,ask}.rs`, `src-tauri/src/engine/{source,ask}.rs`, `src-tauri/src/notes.rs` (`template` only); done when: ideas carry `importance` (from the review, also after the owner changed it there) and the other frozen properties; the source note lists its ideas in ranked order under `## Ideas`; Connections lines are exactly the frozen form; a saved answer is a question note in `Questions/` with `answered: true` and its notes used; the built-in templates for idea, source, concept and question write the same properties; everything reads back typed through M1 (the source part of AC37); verify: `cargo test -- source_ ask_`, `pnpm verify`
+- [ ] X3 The learned account, Home and the journal line - needs: X1, A3, M3 merged; owns: `src-tauri/src/learned.rs`, `src-tauri/src/engine/learned.rs`, `src-tauri/src/commands/learned.rs`; done when: `learned`, `knowledge_home` and `journal_add` as designed; AC45 passes; verify: `cargo test learned_`, `pnpm verify`
 
-**Wave 2** (after S1, M2, M3, N1, C1 are merged and `pnpm verify` is green)
-- [ ] N3 [P] Live preview, blocks - needs: N2; owns: `src/features/notes/editor/**`; done when: lists and task boxes (click and Space write the file), quotes, callouts with icon and fold, tables (rendered; source when the cursor is inside), code blocks coloured by language, rules, block math and footnote definitions are in; the live-preview half of AC29 passes for these; a 3,000-line note types without visible delay (keypress to paint under 50 ms on the owner's machine); KaTeX and the grammars load under K0's policy; verify: `pnpm test editor markdown`, walk
-- [ ] N4 [P] Reading mode, modes and the column - needs: N1, S1, N2's editor; owns: `src/design/Markdown.tsx`, `src/design/content.css`, `src/features/notes/reading/**`, `src/features/notes/{NoteView,NoteSurface}.tsx`, `src/features/notes/notes.css`, removal of `src/features/notes/Editor.tsx`; done when: reading mode shows every element of R28 from the shared parsers and classes (reading half of AC29), with vault images through the frozen address form and web images behind a click; `NoteSurface` (title, strip slot, body in the 700px column, three modes on Ctrl+E with the place kept) mounts N2's editor, registers as a surface, applies outside changes and saves from other surfaces through `applyText`, and is what the main view, the peek and other features mount; heading links scroll; the link preview works by hover and by keyboard; loading, empty and conflict states are built from the shared components; verify: `pnpm test markdown reading`, walk
-- [ ] N5 Embeds and images in live preview - needs: N3, N4, M3; owns: `src/features/notes/editor/embeds/**`; done when: images with sizes (vault at once, web behind a click) and note, heading and block embeds are widgets rendered with N4's `Markdown` component, depth limit 3, a cycle shows a notice, a missing target says so; the rest of the live-preview half of AC29 passes; verify: `pnpm test editor`, walk (AC32)
-- [ ] T1 [P] Property strip - needs: M2, S1; owns: `src/features/notes/properties/**`; done when: the strip shows typed properties with inputs per type (text, number, checkbox, date, date and time, list, tag and alias pills with completion from the catalogue), adds, changes and removes by keyboard (a rename is remove and add), calls `flushPath` before `property_set` and hands the returned text to the surfaces, shows "Empty" and the broken-frontmatter notice, and each change is one History entry; DOM tests cover every type and state; verify: `pnpm test properties`, walk
-- [ ] T2 Tags pane and rename - needs: T1 (same worker), M2; owns: `src/features/tags/**`; done when: the tree with counts, sort by name or count, keyboard movement, narrowing the note list, and rename or merge with a preview of the number of notes and an Undo toast are in; empty state; verify: `pnpm test tags`, walk
-- [ ] V1 [P] View engine - needs: M1 (may start in wave 1); owns: `src-tauri/src/views/**`, `src-tauri/src/engine/views.rs`, `src-tauri/src/commands/views.rs` (bodies); done when: AC28 and the view bench of N3; the supported-part list and the frozen types are corrected against the documentation and written in the module's header comment; verify: `cargo test views_`, `cargo test bench_view -- --ignored --nocapture`, `pnpm verify`
-- [ ] V2 [P] Table layout and view controls - needs: S1, the frozen `ViewResult` (V1 for the walk); owns: `src/features/views/**` except `cards/**` and `cells/**`; done when: the views of one file as a quiet strip; the table with sticky header, sideways scroll inside the pane, column resize, reorder, hide and wrap; filter, sort and group editors that write the file through `view_save`; counts per group; the four states; a row opens the peek; registered as a surface; no reload after its own save; verify: `pnpm test views`, walk
-- [ ] V3 Cell editing and cards - needs: V2, M2; owns: `src/features/views/{cards,cells}/**`; done when: cells edit by type with Enter, Escape and Tab through `property_set`; the cards layout shows the name and the chosen properties; verify: `pnpm test views`, walk (AC34 minus the entry points)
-- [ ] C3 [P] Canvas tools - needs: C2; owns: `src/features/canvas/tools/**`; done when: the toolbar and menus add cards (text, note by picker, link, image from the vault), make and name groups, set colours, align, distribute and arrange, duplicate (also Alt+drag), snap to grid and to cards with guide lines, convert a text card to a note, narrow a note card to a heading, undo and redo (Ctrl+Z, Ctrl+Shift+Z), each as one labelled History entry; verify: walk (AC35 minus the note editor in cards)
-- [ ] G1 [P] Graph by tag - needs: S1, M1, M2; owns: `src/features/graph/**`; done when: a tag chooser (nested tags included) filters the graph, colour groups by tag or type recolour nodes and are saved through `settings_set` (a History entry, undoable), the controls sit in a panel that opens on demand, loading and empty states exist; verify: `pnpm test graph`, walk
+**The shell (alone, between the waves)**
+- [ ] S1 Navigation by knowledge - needs: P2, K1, L1 merged; every open UI branch merged first (N2 and C2 with their finished part, continuing from S1's merge); owns: all of `src/**` for this step; done when: the store and editor contract above are in and every caller of `view`, `current`, `trail`, `flush`, `insertLink` is moved; the rail, the top bar without a folder name, and the router are in, with placeholder roots `features/home/HomeView`, `features/pages/PageFrame`, `features/collections/CollectionView` and the existing `tags/TagsPane` rendering an empty state where their task has not landed (an item opens in the old `NoteView` until N4 and PG1); the first-run screen replaces `Welcome.tsx` and calls `brain_setup`; `Sidebar.tsx` and its tree are removed (the new-note dialog moves to `src/app/NewNote.tsx` and asks for a name only); "Switch vault" is gone from Settings; `flushAll` runs before go, rename, delete, undo, restore, topic rename and submitting a request; the peek shows a note and focuses the main surface when the item is already current; a save in one surface updates the other surface of the same path; the rail and the right panel have a toggle (button and Ctrl+Alt+Left / Right) at every width; Ctrl+D opens today's journal entry; tokens `--kind-question` and `--kind-board` are added; verify: `pnpm test store`, walk of first run, rail, peek and panels at both sizes (the shell part of AC46 and AC36), `pnpm verify`
 
-**Wave 3** (after wave 2 is merged and green)
-- [ ] S2 [P] Switcher and entry points - needs: wave 2; owns: `src/app/**`, `src/core/store.ts`, `src/features/notes/Sidebar.tsx`; done when: the switcher matches aliases, lists canvases and views and shows recents; "Open as table" on a folder and on a note type calls `view_create_from` and `open` directly; new canvas and new view in the tree; with D1 (droppable): a daily note shows previous and next and the new-note dialog lists the templates of `Templates`; verify: `pnpm test store palette`, walk (AC36, AC41)
-- [ ] I1 [P] Joins between features - needs: wave 2; owns: `src/features/{tags,views,canvas}/**`, `src/features/notes/{ConnectionsPanel.tsx,reading/**}`; done when: "Open as table" on a tag calls `view_create_from` and `open`; canvas text cards edit with the note editor and note cards open the peek on double click; a canvas or view embedded in a note shows as a link card; the connections panel lists the canvases a note is on; verify: walk (rest of AC34, AC35)
-- [ ] A1 [P] Assistant tools - needs: M2, M3, V1, C1's outline format; owns: `src-tauri/src/ai/assistant.rs`; done when: tools `set_properties`, `list_tags`, `rename_tag`, `read_canvas`, `read_view` exist, `list_notes` names canvases and views, a tag rename counts as named by the user for the destructive guard, and the assistant part of AC37 passes; verify: `cargo test assistant_`
-- [ ] A2 [P] Franziska reads the new things - needs: M2, M3, V1; owns: `src-tauri/src/link/**`; done when: `describe` and `read` cover properties, the tag tree, canvases and views, and `action` covers property and tag changes (connection part of AC37); verify: `cargo test connect_`
-- [ ] A3 [P] Typed properties from "Add a source" - needs: M1, D1 merged or dropped; owns: `src-tauri/src/ai/{source,ingest}.rs`, `src-tauri/src/notes.rs` (`template` only); done when: source, idea and concept notes and the built-in templates write `type`, `created` as a date, `source` as a quoted link and `tags` as a list that read back typed (source part of AC37); verify: `cargo test -- source_ ingest_`
-- [ ] P3 [P] Presentation pass: Assistant, Add a source, Review - needs: P2; owns: `src/features/{assistant,ingest,review}/**`; done when: each view follows its row of the focal table, uses the shared states, aligns to the pane edge and passes its walk at both sizes; verify: `pnpm test presentation`, walk
-- [ ] P4 [P] Presentation pass: Health, History, Settings, Models mapping, Welcome, top bar, dialogs - needs: P2; owns: `src/features/{health,history,settings,models}/**`, `src/app/{TopBar,Welcome,Toasts}.tsx` (after S2 is merged, or by S2's worker); done when: as P3; the `--ak` variables map to the tokens; verify: as P3
-- [ ] S3 Tabs (droppable) - needs: S2, I1, P4 merged; owns: `src/app/**`, `src/core/store.ts`, `src/design/{ui.tsx,shell.css}`; done when: a tab strip (`TabStrip` in `ui.tsx`) holds several items behind the unchanged `open()` and `currentPath()`; Ctrl+click, middle click and Ctrl+Enter in the switcher open a new tab; Ctrl+W and Ctrl+Tab work; tabs are restored per vault; each tab's surface stays registered for `flushAll`; no feature file changes; if dropped, R36 and AC40 stay open and nothing else is affected; verify: `pnpm test store`, walk (AC40)
-- [ ] Q1 Walks - needs: all above; owns: nothing (fixes go to the owner of the path); done when: AC32 to AC36, AC40 and AC41 (the last two if built) observed at both sizes with text evidence, keyboard and the empty, loading and error states included; verify: runtime walks with `scripts/devtools.mjs` on the sample vault
+**Wave 3: pages, collections, editor (UI; after S1 is merged and `pnpm verify` is green)**
+- [ ] N3 [P] Live preview, blocks - needs: N2; owns: `src/features/notes/editor/**` except `input.tsx` and `embeds/**`; done when: as first planned (lists and task boxes, quotes, callouts, tables, code by language, rules, block math, footnote definitions; the live-preview half of AC29 for these; a 3,000-line note types without visible delay); verify: `pnpm test editor markdown`, walk
+- [ ] N4 [P] Reading mode, modes, the column and the surface slots - needs: N1, S1, N2's editor; owns: `src/design/Markdown.tsx`, `src/design/content.css`, `src/features/notes/reading/**`, `src/features/notes/{NoteView,NoteSurface}.tsx`, `src/features/notes/notes.css`, removal of `src/features/notes/Editor.tsx`; done when: as first planned (reading mode with every element of R28, images through the frozen address form and web images behind a click, three modes on Ctrl+E, heading links, link preview, states), and `NoteSurface` takes `header` and `below`; verify: `pnpm test markdown reading`, walk
+- [ ] N5 Embeds and images in live preview - needs: N3, N4, M3; owns: `src/features/notes/editor/embeds/**`; done when and verify: as first planned (AC32)
+- [ ] E1 [P] The compact input where messages are typed - needs: N2 (`MessageInput`), S1; owns: `src/features/assistant/{AssistantView,RequestCard,Attach}.tsx`, `src/features/ingest/AddSourceView.tsx`; done when: the Assistant's instruction box, the follow-up field and the answer field of a request card (mounted only in the card being answered) use `MessageInput` with Enter to send; the instruction field of Add a source uses it with `submitOn: "mod-enter"`; what is sent is the Markdown as typed; the Assistant's answers and request texts render through `design/Markdown`; search, name and settings fields are untouched; the walked half of AC49 except the capture line (H1); verify: `pnpm test assistant`, walk
+- [ ] T1 [P] Property strip and typed inputs - needs: M2, S1; owns: `src/features/notes/properties/**`; done when: as first planned (the strip with inputs per type, add, change and remove by keyboard, `flushPath` before `property_set`, "Empty", the broken-frontmatter notice, one History entry per change, DOM tests), and the inputs are exported one per type (`inputs.tsx`) for the details line and for cells; verify: `pnpm test properties`, walk
+- [ ] T2 Topics: tree, topic page, rename - needs: T1 (same worker), M2, X1; for the collection on the page: CL1; owns: `src/features/tags/**`; done when: the topic tree with counts, sort by name or count, keyboard movement, Enter opens the topic page; the topic page with parent path, nested topic chips and `CollectionView` over the topic grouped by kind; rename or merge with a preview of the number of notes and an Undo toast; empty state; verify: `pnpm test tags`, walk (the topic parts of AC33 and AC47)
+- [ ] CL1 [P] Collections: table and controls - needs: S1, the frozen `CollectionResult` (X2 for the walk); owns: `src/features/collections/**` except `cards/**` and `cells/**`; done when: `CollectionView({ spec, title })` with the toolbar (layout, sort, filter, group, columns; conditions as chips), the table with sticky header, sideways scroll inside the pane, column resize, reorder, hide and wrap, counts per group, the four states, a row opening the peek (double click or Ctrl+Enter the page), the kind defaults of DESIGN.md, and the arrangement kept per collection in `localStorage`; verify: `pnpm test collections`, walk
+- [ ] CL2 Collections: cells and cards - needs: CL1 (same worker), T1's inputs, M2; owns: `src/features/collections/{cards,cells}/**`; done when: cells edit by type with Enter, Escape and Tab through `property_set`; the cards layout; verify: `pnpm test collections`, walk (AC48)
+- [ ] PG1 [P] Page frame; idea, concept, question, note and journal pages - needs: S1, X1, the frozen `NoteSurface` slots (N4 for the walk), T1's inputs, P2's chips; owns: `src/features/pages/**` except `source/**`; done when: the page frame (kind chip, details line with in-place editing per kind, Details with the strip and the file's place) mounts `NoteSurface` for the main view and the peek; the sections of the idea page (connections grouped by relation with strength and context, incoming marked, related ideas with "Connect"), concept page, question page (open: "Ask Engram" hands the question to the Assistant; answered: notes used) as DESIGN.md "Pages"; each section's empty rule; loading and error states; DOM tests on fixture contexts; verify: `pnpm test pages`, walk (the idea, concept and question parts of AC47)
+- [ ] PG2 Source page - needs: PG1 (same worker), X3; owns: `src/features/pages/source/**`; done when: the ranked ideas, "What this changed" with "Undo this source" leading to the request in History, "Full text" in the peek, and the empty state with "Add ideas from it"; the Review's Save lands on this page; verify: `pnpm test pages`, walk (the source part of AC47)
+- [ ] H1 [P] Home - needs: S1, X3 (may start on fixture data), N2's `MessageInput`; owns: `src/features/home/**`; done when: the sections of DESIGN.md "Home" in order, only those with content; Undo on a learned entry; the capture line through `journal_add` with its toast; the empty, loading and error states; verify: `pnpm test home`, walk (the Home part of AC47, the capture part of AC49)
+- [ ] CP1 [P] Connections panel - needs: S1, X1; owns: `src/features/notes/ConnectionsPanel.tsx`, `src/features/notes/connections/**`; done when: the right panel shows what is common to all kinds (linked from with context, unlinked mentions, outline, on boards) with the shared states, and no longer repeats what the page shows for the kind; verify: `pnpm test connections`, walk
+- [ ] C3 [P] Board tools - needs: C2; owns: `src/features/canvas/tools/**`; done when: as first planned (toolbar and menus: add text, item by picker, link, image; groups, colours, align, distribute, arrange, duplicate, snapping with guides, text card to note, narrow to a heading, undo and redo, each one labelled History entry), with the item picker finding by name across kinds and showing the kind dot; verify: walk (AC35 minus the note editor in cards)
+- [ ] G1 [P] Graph by topic, kind and strength - needs: S1, M2, X1; owns: `src/features/graph/**`; done when: a topic chooser (nested included) and a kind filter narrow the graph; edges with a strength are drawn by it; colour groups by topic or kind are saved through `settings_set`; the controls sit in a panel that opens on demand; loading and empty states; verify: `pnpm test graph`, walk (the graph part of AC33)
+
+**Wave 4: reach, joins, passes and close (after wave 3 is merged and green)**
+- [ ] S2 [P] Find or ask - needs: wave 3; owns: `src/app/**`, `src/core/store.ts`; done when: `Palette.tsx` becomes Find or ask: recents when empty, results by name, alias and text grouped by kind with topics among them, a board opens, "New note" from a name nothing matches, and the last row hands the text to the Assistant; Ctrl+K; the top bar field opens it; verify: `pnpm test store find`, walk (AC36)
+- [ ] I1 [P] Joins between features - needs: wave 3; owns: `src/features/canvas/{surface,tools}/**`, `src/features/pages/menu/**`; done when: board text cards edit with the note editor; item cards show the kind dot and open the peek on double click; a page's menu has "Put on a board" (pick or make one) and "Show in folder"; a board link in a note opens the board; verify: walk (rest of AC35)
+- [ ] A1 [P] Assistant tools - needs: M2, M3, X1, X2, X3, C1's outline format; owns: `src-tauri/src/ai/assistant.rs`; done when: tools `set_properties`, `list_topics`, `rename_topic`, `read_board`, `read_collection`, `read_home`, `read_page` exist; `list_notes` names kinds; the system text speaks of the second brain and its kinds and tells the Assistant to write new knowledge in the frozen conventions; a topic rename counts as named by the user for the destructive guard; the assistant part of AC37; verify: `cargo test assistant_`
+- [ ] A2 [P] Franziska reaches the second brain - needs: L1, M2, M3, X1, X2, X3; owns: `src-tauri/src/link/**`; done when: `describe` says "the owner's second brain" and names the kinds; `read` covers `home`, `page`, `collection`, `topics`, `board`, `properties`; `action` covers property and topic changes and `journal_add`; `settings` lists `location` read-only and no longer `vault_parent`; the not-set-up message is the new one; the connection part of AC37; verify: `cargo test connect_`
+- [ ] P3 [P] Presentation pass: Assistant, Add a source, Review - needs: P2, E1 (same worker as E1); owns: `src/features/{assistant,ingest,review}/**`; done when: each view follows its row of the focal table, uses the shared states and chips (importance, strength), aligns to the pane edge, says "second brain" where it named the vault, and passes its walk at both sizes; verify: `pnpm test presentation`, walk
+- [ ] P4 [P] Presentation pass: Health, History, Settings with the location, Models mapping, top bar, dialogs, and the word check - needs: P2, L1, S2 merged for `src/app`; owns: `src/features/{health,history,settings,models}/**`, `src/app/{TopBar,Toasts}.tsx`, `src/design/presentation.test.ts`; done when: as P3; Settings shows the location with "Show in folder" and "Move" (folder picker, progress from `brain-move`, the result naming the old folder, errors in the user's words; `flushAll` first); History labels a board entry and the location change; the `--ak` variables map to the tokens; `presentation.test.ts` also fails on the word "vault" in text the app shows, and passes; verify: `pnpm test presentation`, walk (the Settings part of AC46)
+- [ ] Q1 Walks - needs: all above; owns: nothing (fixes go to the owner of the path); done when: AC32, AC33, AC35, AC36, AC46 to AC49 observed at both sizes with text evidence, keyboard and the empty, loading and error states included; verify: runtime walks with `scripts/devtools.mjs` on the sample folder, the source added with a scripted model and once with a live one
 - [ ] Q2 Independent visual review - needs: Q1; done when: the evidence pack of AC38 is captured by a script (out of Git), contrast and focus are measured, the `ux-critic` agent has reviewed it against DESIGN.md, and findings are fixed or rejected with reasons in at most two rounds; verify: AC38
-- [ ] Q3 Close - needs: Q2; owns: `docs/**`; done when: `docs/ARCHITECTURE.md` describes the engine and this milestone's components, `docs/HANDOFF.md` is rewritten, `docs/DEVELOPMENT.md` names the sample vault and DOM tests, criteria are ticked only as observed, AC39 is handed to the owner, `pnpm app:build` passes and `Engram.lnk` is refreshed, this plan is archived; verify: `pnpm verify`, `pnpm app:build`
+- [ ] Q3 Close - needs: Q2; owns: `docs/**`, `AGENTS.md` (its first line still says "vault manager"), `README.md`; done when: `docs/ARCHITECTURE.md` describes the engine, the one location and this milestone's components, `docs/HANDOFF.md` is rewritten, `docs/DEVELOPMENT.md` names the sample folder, `ENGRAM_LOCATION` and DOM tests, `docs/security.md` covers the move and the image scheme, criteria are ticked only as observed, AC39 is handed to the owner, `pnpm app:build` passes and `Engram.lnk` is refreshed, this plan is archived; verify: `pnpm verify`, `pnpm app:build`
+
+**Dropped** (ids not reused): D1 (daily note by date, templates folder), V1, V2, V3 (view engine and table views over `.base` files; X2, CL1 and CL2 take their place), old S2's "Open as table" and templates entry points, S3 (tabs).
 
 ## Parallelism and ownership
-Wave 0 starts only after the fixes from the M4 walk are committed on main: M5 edits files M4 still
-changes (`ai/assistant.rs`, `ai/source.rs`, `link/**`, `features/{assistant,review,history}`), and
-every branch of M5 is cut from a main that holds them.
-
 | Wave | Runs together | Join |
 |---|---|---|
-| 0 | K0 (coordinator) | `pnpm verify`, start under the new policy |
-| 1 | Worker A: P1 then P2. Worker B: M1, D1; then M2 and M3 beside each other. Worker C: N1 then N2. Worker D: C1 then C2. V1 may start once M1 is merged. Last and alone: S1 | Merge order K0, M1, P1, N1, C1, D1, P2, M2, M3, the finished parts of N2 and C2, S1; `pnpm verify` and a short shell walk after S1 |
-| 2 | Up to six: N2 (rest) then N3 then N5; N4; T1 then T2; V1 (if not done) then V2 then V3 (V2 can start on the fixture result); C2 (rest) then C3; G1 | Merge order V1, N2, T1, N4, G1, V2, C2, T2, N3, V3, C3, N5; `pnpm verify` after each |
-| 3 | S2, I1, A1, A2, A3, P3, P4 together (P4's `src/app` files after S2); then S3 alone; then Q1, Q2, Q3 in sequence | `pnpm verify`, walks, review |
+| 0, 1 | K0 and M1 merged. Running: worker A P1 then P2; worker B M2; worker E M3; worker C N1 then N2; worker D C1 then C2 | Merge order P1, N1, C1, M2, M3, P2, then the finished parts of N2 and C2; `pnpm verify` after each |
+| 2 | K1 (coordinator, alone). Then worker B: L1. Worker F: X1 then X2. Worker G: A3. Then X3 (worker G) once X1 and A3 are merged | Merge order K1, L1, X1, A3, X2, X3; `pnpm verify` after each. Wave 2 touches no file under `src/` except `src/core/api/**`, so it runs beside the end of wave 1 |
+| shell | S1 alone, after P2, K1 and L1 | `pnpm verify` and a shell walk |
+| 3 | Up to six at a time: N2 (rest) then N3 then N5; N4; E1; T1 then T2; CL1 then CL2; PG1 then PG2; C2 (rest) then C3; then H1, CP1, G1 as workers free up | Merge order N2, T1, N4, E1, CL1, PG1, CP1, G1, H1, C2, T2, N3, CL2, PG2, C3, N5; `pnpm verify` after each |
+| 4 | S2, I1, A1, A2, P3 together; P4 after S2; then Q1, Q2, Q3 in sequence | `pnpm verify`, walks, review |
 
-Shared files and who may edit them:
+Shared files and their single owner per wave (anyone else goes through the coordinator):
 
-| File | Wave 0 | Wave 1 | Wave 2 | Wave 3 |
-|---|---|---|---|---|
-| `package.json`, `pnpm-lock.yaml`, `Cargo.toml`, `Cargo.lock`, `vite.config.ts`, `tauri*.conf.json`, `capabilities/**`, `crates/agent-kit/**` | K0 | coordinator | coordinator | coordinator |
-| `src-tauri/src/lib.rs`, `commands/mod.rs` | - | M1 | coordinator | coordinator |
-| `src-tauri/src/{index.rs,markdown.rs,vault.rs}` | - | M1 | coordinator | coordinator |
-| `src-tauri/src/notes.rs` | - | M1, then D1 | coordinator | A3 (`template` only) |
-| `src/core/store.ts`, `src/app/**` | - | P1 (styles and imports only), then S1 | coordinator | S2, then S3 (P4 for three files after S2) |
-| `src/core/api/<area>.ts` | K0 | M1 | frozen | coordinator |
-| `src/design/{tokens,base,controls,shell}.css`, `ui.tsx` | - | P1, P2, S1 | coordinator | S3 (`ui.tsx`, `shell.css`) |
-| `docs/**` | this plan | coordinator | coordinator | Q3 |
+| File | Wave 1 | Wave 2 | Shell | Wave 3 | Wave 4 |
+|---|---|---|---|---|---|
+| `package.json`, lock files, `Cargo.toml`, `vite.config.ts`, `tauri*.conf.json`, `capabilities/**`, `crates/agent-kit/**` | coordinator | coordinator | coordinator | coordinator | coordinator |
+| `src-tauri/src/lib.rs`, `commands/mod.rs` | coordinator | K1, then coordinator | - | coordinator | coordinator |
+| `src-tauri/src/{index.rs,markdown.rs}` | coordinator | X1 | - | coordinator | coordinator |
+| `src-tauri/src/vault.rs` | coordinator | K1, then L1 | - | coordinator | coordinator |
+| `src-tauri/src/notes.rs` | coordinator | A3 (`template` only) | - | coordinator | coordinator |
+| `src-tauri/src/settings.rs`, `engine/settings.rs`, `changes.rs` | M2 (settings), M3 (`changes.rs`) | L1 | - | coordinator | coordinator |
+| `src/core/api/<area>.ts` | frozen | K1, then L1 (`app`, `brain`) | S1 (the shim's removal) | frozen | coordinator |
+| `src/core/store.ts`, `src/app/**` | P1 (styles and imports only) | - | S1 | coordinator | S2, then P4 (two files) |
+| `src/design/{tokens,base,controls,shell}.css`, `ui.tsx` | P1, then P2 | - | S1 | coordinator | coordinator |
+| `src/design/presentation.test.ts` | P1 | - | - | coordinator | P4 |
+| `scripts/**` | coordinator | K1 | - | coordinator | coordinator |
+| `docs/**` | coordinator | coordinator | coordinator | coordinator | Q3 |
 
-A dependency is added only by the coordinator, in K0. A worker who finds it needs another stops that
-part, reports the package, version, licence and reason, and continues with the rest. Each worker
-runs in its own worktree on a branch cut from the last green merge, edits only its owned paths and
-commits locally; dispatches (base, branch, merge) are recorded at the end of this file as in M4.
+A dependency is added only by the coordinator. A worker who finds it needs one stops that part,
+reports the package, version, licence and reason, and continues with the rest. Each worker runs in
+its own worktree on a branch cut from the last green merge, edits only its owned paths and commits
+locally; dispatches (base, branch, merge) are recorded at the end of this file as in M4.
 
 ## Verification
 | Criterion | Check | Task |
 |---|---|---|
 | AC24, AC25 | `cargo test -- props_ tags_` | M1, M2 |
 | AC26 | `cargo test anchor_` | M1 |
-| AC27 | `cargo test items_` | M1, M3 |
-| AC28, N3 (views) | `cargo test views_`, `cargo test bench_view -- --ignored --nocapture` | V1 |
+| AC27 | `cargo test items_` | M1, M3, K1 |
 | AC29 | `pnpm test markdown editor reading` | N1, N3, N4, N5 |
 | AC30 | `pnpm test canvas` | C1 |
-| AC31 | `pnpm test presentation` | P1, then every UI task |
-| AC32 to AC36 | Runtime walks on the sample vault at 1280x800 and 860x560 | Q1 |
+| AC31 | `pnpm test presentation` | P1, then every UI task; the word check in P4 |
+| AC42 | `cargo test location_` | L1 |
+| AC43 | `cargo test knowledge_` | X1 |
+| AC44, N3 (collections) | `cargo test collections_`, `cargo test bench_collection -- --ignored --nocapture` | X2 |
+| AC45 | `cargo test learned_` | X3 |
 | AC37 | `cargo test -- assistant_ connect_ source_` | A1, A2, A3 |
+| AC49 | `pnpm test editor`, runtime walk | N2, E1, H1, Q1 |
+| AC32, AC33, AC35, AC36, AC46, AC47, AC48 | Runtime walks on the sample folder at 1280x800 and 860x560 | Q1 |
 | AC38 | Evidence pack, measured contrast and focus, `ux-critic` review | Q2 |
 | AC39 | Human, in Obsidian | owner, after Q3 |
-| AC40 (droppable) | Runtime walk | S3, Q1 |
-| AC41 (droppable) | `cargo test -- daily_ template_`, runtime walk | D1, S2, Q1 |
+| AC28, AC34, AC40, AC41 | Withdrawn | - |
 
 Polish criteria that stay in this plan (not in SPEC): keypress to paint under 50 ms in a 3,000-line
-note; a canvas of 300 cards pans without visible stutter; first paint of a view of 500 rows under
-300 ms; startup time not more than 15% above the value measured before K0; no layout shift when
-hover controls appear.
+note; a board of 300 cards pans without visible stutter; first paint of a collection of 500 rows
+under 300 ms; Home painted within 200 ms of `knowledge_home` answering; startup time not more than
+15% above the value measured before K0; no layout shift when hover controls appear.
 
-Not verifiable by agents: AC39 (needs Obsidian and the owner's eye), real-DPI sharpness and the feel
-of live preview while typing (`Check: human` in spirit; the walk measures proxies).
+Not verifiable by agents: AC39 (needs Obsidian and the owner's eye), real-DPI sharpness, the feel of
+live preview while typing, and whether the pages read as "my knowledge" to the owner (the walk
+measures proxies only).
 
 ## Open questions and risks
 None of these is accepted by the owner; none has been put to the owner yet.
-- **Table views may be unwanted**: the owner asked to study Notion's tables, not in words to build
-  table views; putting them in scope is the agent's choice
-  ([record](../history/records/2026-12-22-table-views-in-scope.md)). They can be dropped alone: V1
-  to V3, the view parts of M1, M3, I1, A1 and A2, and R31.
-- **Requirements beyond the owner's words**: typed property editing, tag rename, the peek, tabs,
-  daily previous and next and the templates folder are the agent's proposals (SPEC open questions).
+- **The information architecture is the agent's reading** of "a second brain, not a vault
+  exploration": the seven kinds, the rail, Home's four sections, concepts and questions without a
+  rail entry, and the word "second brain" in the interface. The owner may want other kinds or
+  another Home.
+- **Collections may still be more than was asked.** The owner asked to study Notion's tables;
+  built-in collections are the agent's choice of what is useful in them. They can be reduced to
+  plain sorted lists without touching pages or Home (CL2 and the filter and group controls of CL1).
+- **Concepts and topics may feel like the same thing.** A concept is a note ideas share; a topic is
+  a tag. Both are kept; merging them later would be a migration of notes.
+- **"Worth revisiting" is a plain rule** (high importance, longest unchanged), not spaced
+  repetition; it may surface the same ideas until they are edited.
+- **Notes brought in from elsewhere have no kind.** They are plain notes, reachable by Notes
+  (grouped by folder), topics and search; a large Obsidian folder loses its tree in the interface.
+- **Importance was never written before A3.** Ideas saved earlier have none and rank after those
+  that have; on this machine there are none of the owner's.
+- **Connections depend on the shape of a list line.** An owner or another program that rewords a
+  line under "Connections" turns it into an ordinary link without a message. X1 keeps matching
+  loose (case, spacing) and the idea page shows such lines under "Other links".
+- **The move of the location** copies before it switches and never deletes; it is not tested across
+  drives or with a large folder yet, the old folder stays and can be mistaken for the live one, and
+  undoing a move after edits goes back to the older copy. The one alias for `last_vault` bends
+  SPEC's "no upgrade code" constraint.
+- **`ENGRAM_LOCATION` is a second way to point Engram at a folder.** It exists in debug builds only
+  and saves nothing; a release build ignores it (L1 tests that).
+- **The arrangement of a collection lives in `localStorage`**, outside History and lost with the
+  webview's data.
+- **Removing work just built**: M1's view stubs and the `.base` item kind, K0's placeholder and
+  fixture for views, and P1's restyling of `Welcome.tsx` and `Sidebar.tsx` are thrown away. Small,
+  but it is cost the first plan caused.
+- **S1 is larger than before** (rail, router, first run, removal of the tree) and still runs alone;
+  a missed caller of the old `view` or `current` shows only at runtime. If it does not fit one
+  sitting, the first-run screen is split off as S1b on the same paths, right after.
+- **K1 waits for M2 and M3**, so wave 2 starts later than wave 1's other branches end; X1 and A3
+  depend only on K1 and can be reordered before L1 if L1 is late.
 - **Live preview is the hardest part.** Hidden syntax changes cursor movement, selection across
-  widgets, IME input and undo; block widgets must come from a state field and change line heights.
-  If N3 or N5 cannot make an element solid, that element stays as styled source in live preview and
-  is complete in reading mode; this is reported, not hidden.
-- **Two renderers can drift**: live preview and reading mode may show the same element differently.
-  Shared parsers and class names reduce it; AC29 checks both against one fixture.
-- **Applying new text in place** (`applyText`) while the user types can still clash with their
-  unsaved edits; then the existing conflict choice is shown. Several surfaces of one path are new
-  here and a missed registration loses nothing but shows stale text.
-- **Bases keys not confirmed**: `sort` and `columnSize` are from memory; Obsidian may rewrite or
-  drop what it does not expect, and its own save drops comments as Engram's will. Only AC39 shows
-  whether a view made here looks the same there.
-- **Type inference differs from Obsidian** where `.obsidian/types.json` says otherwise (a year
-  stored as a number but typed as text there). Open question: read that file when present.
-- **Property line surgery on unusual YAML** (multi-line scalars, flow values over several lines,
-  tabs, a key that appears twice): the range rule and the reparse check refuse instead of guessing,
-  so some valid notes will be "edit in source mode" only.
-- **Canvas undo depends on a library change not yet released** (`agent-kit` 0.1.5, the JSON merge
-  kind). Until it is in, canvas changes can be recorded but an undo that needs a merge fails with an
-  error instead of a conflict. Undo is coarse per gesture: a long drag is one entry.
-- **Folder renames rewrite no links in notes today** (found in `notes::rename_folder`); wikilinks
-  written with a path break as before. This plan fixes canvases only.
-- **xyflow fit**: version 13 is new here; its groups are parents while JSON Canvas groups are plain
-  rectangles (cards are grouped by geometry in the model instead); many note cards with rendered
-  Markdown may be slow (`onlyRenderVisibleElements` is the planned answer).
-- **The store change touches every feature** that reads `current` or the hooks; S1 runs alone for
-  that reason, and a missed caller shows only at runtime. N2 and C2 are interrupted by it.
-- **The content security policy is new**: it can break the dev server's hot reload, CodeMirror's
-  injected styles, KaTeX's inline styles or the shared Models page. K0 walks them; a directive
-  loosened to make something work is recorded with its reason. `img-src https:` is needed for web
-  images after a click, so the click gate, not the policy, is what stops fetching.
-- **Security surface**: raw HTML is not rendered, KaTeX runs with `trust` off, web images wait for
-  a click, link cards never load a page. A Markdown or KaTeX parsing flaw would still run in a
-  webview that can call every command, now without inline scripts.
-- **Size and startup**: KaTeX fonts, language grammars and xyflow add to the bundle; grammars and
-  KaTeX are loaded on first use. Startup is measured before and after.
-- **The Models page** comes from the shared `agent-kit` library and is outside the mechanical check;
-  it can only be restyled through its variables.
-- **DOM tests are new here**: jsdom has no layout, so sizes, clipping and scrolling are still only
-  seen in walks.
-- **Tabs are last and droppable**: if S3 is dropped, several open items are not possible and R36
-  stays open; the peek is then the only way to see two things.
+  widgets, IME input and undo. If N3 or N5 cannot make an element solid, it stays as styled source
+  in live preview and is complete in reading mode; this is reported, not hidden.
+- **The compact input**: one CodeMirror instance per mounted field (kept to the fields in use);
+  Enter to send in a field that also formats lists may surprise; IME composition must not send. If
+  it proves fragile in a place, that place keeps a plain text area and the fact is reported.
+- **Two renderers can drift** (live preview and reading mode); shared parsers and class names
+  reduce it and AC29 checks both against one fixture.
+- **Applying new text in place** (`applyText`) can clash with unsaved edits; then the existing
+  conflict choice is shown. A missed surface registration shows stale text, loses nothing.
+- **Type inference differs from Obsidian** where `.obsidian/types.json` says otherwise. Open
+  question: read that file when present.
+- **Property line surgery on unusual YAML** refuses instead of guessing, so some valid notes are
+  "edit in source mode" only.
+- **Board undo is coarse per gesture**; a long drag is one entry.
+- **Folder renames rewrite no links in notes** (found in `notes::rename_folder`); with folders out
+  of the interface only the Assistant and Franziska can trigger it. Not fixed here.
+- **xyflow fit**: version 13 is new here; many item cards with rendered Markdown may be slow
+  (`onlyRenderVisibleElements` is the planned answer).
+- **The content security policy** (K0) can still break KaTeX's inline styles or grammar loading in
+  wave 3; a directive loosened to make something work is recorded with its reason.
+- **Security surface**: raw HTML is not rendered, KaTeX runs with `trust` off, web images wait for a
+  click, link cards never load a page. A Markdown or KaTeX parsing flaw would still run in a webview
+  that can call every command, `brain_move` included; `brain_move` therefore only ever writes into
+  an empty folder and deletes nothing.
+- **Franziska's side is not changed here.** Her application may show or rely on `vault_parent` or
+  on the word "vault" in `describe`; A2 changes Engram's answers only, and what Franziska Studio
+  needs is reported to its owner, not edited.
+- **Size and startup**: KaTeX fonts, language grammars and xyflow add to the bundle; measured
+  before and after.
+- **The Models page** comes from the shared library and can only be restyled through its variables.
+- **DOM tests have no layout**: sizes, clipping and scrolling are seen in walks only.
+- **AGENTS.md, README.md and ARCHITECTURE.md still describe a vault manager** until Q3; the
+  revision was limited to `docs/SPEC.md`, `docs/DESIGN.md`, the plans and the history.
 
 ## Dispatches
-None yet. `docs/ARCHITECTURE.md` and `docs/HANDOFF.md` are brought up to date once, in Q3; until
+Wave 1 was dispatched from `db34404` (P1, N1 then N2, C1 then C2, M1) and M1 is merged as
+`f589744`; M2 and M3 were dispatched after it. Branch names and merges are recorded here by the
+coordinator. `docs/ARCHITECTURE.md` and `docs/HANDOFF.md` are brought up to date once, in Q3; until
 then the Design section above is the current design for this milestone.

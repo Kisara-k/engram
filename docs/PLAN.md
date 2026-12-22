@@ -16,7 +16,7 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M1 | First usable version: vault, notes, connections, graph, ingest, ask, health, settings | R1-R20, AC1-AC15 | done | none |
 | M2 | Proven on the owner's real material: live-model quality, real EPUB and PDF files, first fixes from use | R9-R13, AC13, AC15 | paused for M4 | none (tasks below) |
 | M4 | Instructions, undo and Franziska: Assistant, add a source by instruction with ranked review, change history, model presets, the connection for Franziska | R18, R21-R27, AC16-AC23 | active (built and walked; AC21 open) | [plans/m4-assistant.md](plans/m4-assistant.md) |
-| M5 | The second brain's architecture and presentation: presentation system, one note surface with live preview and the full Markdown set, typed properties, tag tree, table views (`.base`), canvas (`.canvas`), side peek (tabs last and droppable), Assistant reach | R28-R36, refined R2-R8, R16, R17, R20, R23, N3, N6, AC24-AC41 | active | [plans/m5-second-brain.md](plans/m5-second-brain.md) |
+| M5 | The second brain: one location, kinds with a page each, navigation by knowledge (Home, Sources, Ideas, Topics, Notes, Boards), built-in collections, the board (`.canvas`), one note surface with live preview and the full Markdown set (also where messages are typed), typed properties, topics, the presentation system, Assistant and Franziska reach | R28-R30, R32-R35, R37-R41, refined R1-R8, R16, R17, R20, R23, N3, N6; AC24-AC27, AC29-AC33, AC35-AC39, AC42-AC49 (R31, R36, AC28, AC34, AC40, AC41 withdrawn) | active (replanned 2026-12-22 after the owner's correction; wave 1 running) | [plans/m5-second-brain.md](plans/m5-second-brain.md) |
 | M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
@@ -29,9 +29,21 @@ with the release executable (AC23 was seen with the dev executable), and the ope
 [security.md](security.md), none accepted by the owner. The plan is archived when AC21 is ticked.
 
 ## Current milestone: M5
-Beside M4. Tasks, waves, owned paths and shared-file rules are in
-[plans/m5-second-brain.md](plans/m5-second-brain.md). M2's T5 (narrow-window pass) is absorbed by
-M5's walks at 860x560; T4 (keyboard walk, AC15) stays with the owner.
+Beside M4. Replanned on 2026-12-22 after the owner's correction: Engram is a second brain with one
+tracked location, not a manager of vaults (history records of that day). Tasks, owned paths and
+shared-file rules are in [plans/m5-second-brain.md](plans/m5-second-brain.md); in short:
+
+| Wave | Tasks | State |
+|---|---|---|
+| 0, 1 | K0, M1 (merged); P1 then P2, M2, M3, N1 then N2 (with the compact input), C1 then C2 | running |
+| 2 (Rust) | K1 re-freeze the command surface; L1 one location; X1 knowledge in the index, then X2 collections; A3 what Add a source writes; X3 the learned account and Home | planned |
+| shell | S1 navigation by knowledge, first run, router (alone) | planned |
+| 3 (UI) | N3, N4, N5 note surface; E1 compact input mounted; T1 properties, T2 topics; CL1, CL2 collections; PG1, PG2 pages; H1 Home; CP1 connections panel; C3 board tools; G1 graph | planned |
+| 4 | S2 Find or ask; I1 joins; A1 Assistant tools; A2 Franziska; P3, P4 presentation passes; Q1 walks, Q2 visual review, Q3 close | planned |
+
+Dropped: D1 (daily note by date, templates folder), V1 to V3 (table views as `.base` files), S3
+(tabs). M2's T5 (narrow-window pass) is absorbed by M5's walks at 860x560; T4 (keyboard walk, AC15)
+stays with the owner.
 
 ## Paused milestone: M2
 `needs` lists task ids that must finish first. Mark independent tasks `[P]`; they need `owns` (paths
@@ -51,6 +63,8 @@ only that task may edit) and a frozen shared interface. Tick a task only after i
 Sequential. T2, T4 and T5 touch disjoint paths and could run in parallel, but each is small.
 
 ## Open questions
-- M5: the list in its plan (requirements beyond the owner's words, Bases keys, type inference).
+- M5: the list in its plan. Foremost: the kinds, the rail and Home are the agent's reading of the
+  owner's correction and are not confirmed; so are collections, the word "second brain" and how the
+  location is moved.
 - Which provider and model the owner will use for ingestion; chunk size (20,000 characters per call)
   may need to change for small local models.

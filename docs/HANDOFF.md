@@ -53,7 +53,12 @@ State of the code at `3e6674f`; the documents were brought up to date afterwards
 - M5 is planned ([plans/m5-second-brain.md](plans/m5-second-brain.md), SPEC R28 to R36, AC24 to AC41).
 
 ## In progress
-- Nothing of M4. M5 is at its start; its plan holds the tasks, waves and owned paths.
+- Nothing of M4. M5 was replanned on 2026-12-22 after the owner's correction (a second brain with
+  one tracked location, not a vault manager; history records of that day): SPEC R1, R37 to R41 and
+  AC42 to AC49, DESIGN.md "Information architecture" and "Pages", and the plan's waves 2 to 4 are
+  new. Wave 1 of the first plan keeps running; the plan's table "What the running work becomes"
+  says what each task is now. `AGENTS.md`, `README.md` and `ARCHITECTURE.md` still describe a vault
+  manager until the plan's task Q3.
 
 ## Working tree
 - Branch `main`. Confirm with `git status` before starting.
