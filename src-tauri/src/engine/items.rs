@@ -108,7 +108,7 @@ fn create_canvas(
     };
     if !vault::is_item_path(&rel) {
         return Err(AppError::invalid(format!(
-            "{rel} is in a folder the vault does not show."
+            "{rel} is in a folder that is not shown."
         )));
     }
     check_canvas(&rel, content)?;

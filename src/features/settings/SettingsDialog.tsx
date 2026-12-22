@@ -1,12 +1,11 @@
 // Settings: appearance, the location of the second brain and the Models page.
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { FolderOpen } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Dialog } from "../../design/ui";
 import { ModelsPanel } from "../models/ModelsPanel";
 import { useSettingsPart } from "../models/state";
+import { Location } from "./Location";
 import "./settings.css";
 
 const DEFAULT_LOOK = { base_tint: "#1e3a30", accent: "#5fd3a8", solid: false };
@@ -119,27 +118,7 @@ export function SettingsDialog() {
             )}
           </div>
 
-          {info.brain && (
-            <div className="settings-group">
-              <h3>Location</h3>
-              <div className="row">
-                <span className="grow ellipsis muted" title={info.brain.root}>
-                  {info.brain.root}
-                </span>
-                <button
-                  type="button"
-                  className="soft-button small"
-                  onClick={() => void revealItemInDir(info.brain!.root).catch(fail)}
-                >
-                  <FolderOpen aria-hidden /> Show in folder
-                </button>
-              </div>
-              <p className="hint">
-                Your second brain is a plain folder of Markdown files. It opens in Obsidian or any editor, and
-                nothing in it depends on Engram.
-              </p>
-            </div>
-          )}
+          <Location />
         </>
       )}
     </Dialog>

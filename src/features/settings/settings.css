@@ -16,3 +16,7 @@
 .settings-look {
   gap: var(--sp-5);
 }
+.move-progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

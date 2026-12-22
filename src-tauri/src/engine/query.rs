@@ -15,7 +15,7 @@ impl Engine {
         self.with_ws(|ws| {
             ws.index
                 .connections(path)
-                .ok_or_else(|| AppError::not_found(format!("{path} is not in the vault.")))
+                .ok_or_else(|| AppError::not_found(format!("{path} is not in your second brain.")))
         })
     }
 
@@ -32,7 +32,7 @@ impl Engine {
         self.with_ws(|ws| {
             ws.index
                 .section(path, anchor, limit)
-                .ok_or_else(|| AppError::not_found(format!("{path} is not in the vault.")))
+                .ok_or_else(|| AppError::not_found(format!("{path} is not in your second brain.")))
         })
     }
 

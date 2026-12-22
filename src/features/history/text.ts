@@ -23,7 +23,7 @@ export function when(at: string): string {
   });
 }
 
-const bare = (path: string) => path.replace(/\.md$/i, "");
+const bare = (path: string) => path.replace(/\.md$/i, "").replace(/^(.*)\.canvas$/i, "board $1");
 
 /** What a change touched, in words. */
 export function subject(row: ChangeRow): string {
@@ -33,7 +33,8 @@ export function subject(row: ChangeRow): string {
   return row.moved_from === null ? name : `${bare(row.moved_from)} to ${name}`;
 }
 
-const noteName = (path: string) => bare(path).split("/").pop()!;
+const noteName = (path: string) =>
+  /\.canvas$/i.test(path) ? bare(path.split("/").pop()!) : bare(path).split("/").pop()!;
 
 /** The name a change is told by: a note's without its folder. */
 export function shortName(row: ChangeRow): string {
@@ -59,7 +60,11 @@ export function describe(row: ChangeRow): string {
     did = back ? `Renamed ${name} to ${before}` : `Renamed ${before} to ${name}`;
   } else if (deleted) did = `Deleted ${name}`;
   else if (created) did = `Created ${name}`;
-  else if (row.target.kind === "setting") did = `Changed ${name}`;
+  else if (row.target.kind === "setting")
+    did = row.target.id === "location" ? "Moved the second brain" : `Changed ${name}`;
+  // A board's gesture says what it did: "Move card on board Map".
+  else if (/\.canvas$/i.test(row.target.id) && !label.startsWith("Restore"))
+    did = `${label || "Edited"} on ${name}`;
   else if (label.startsWith("Add to")) did = `Added to ${name}`;
   else if (label.startsWith("Link")) did = `Added a link in ${name}`;
   else if (label.startsWith("Restore")) did = `Restored ${name}`;

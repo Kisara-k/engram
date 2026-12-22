@@ -110,7 +110,7 @@ fn open_in(ws: &Workspace, vault: &str) -> Result<()> {
     } else {
         Err(AppError::new(
             VAULT_GONE,
-            "Another vault is open now. Open the vault this was asked in.",
+            "This was asked for another location of the second brain.",
         ))
     }
 }

@@ -4,6 +4,7 @@ import { ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
+  errorMessage,
   type ChangeRow,
   events,
   type RequestRow,
@@ -12,7 +13,7 @@ import {
   type UndoOutcome,
 } from "../../core/api";
 import { useStore } from "../../core/store";
-import { ConfirmDialog, EmptyState } from "../../design/ui";
+import { ConfirmDialog, EmptyState, ErrorState, LoadingRows } from "../../design/ui";
 import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
 import { describe, describeRow, rowsOf, shortName, subject, when, WHO } from "./text";
@@ -37,6 +38,7 @@ export function HistoryView() {
   const [conflicts, setConflicts] = useState<UndoConflict[]>([]);
   const [erasing, setErasing] = useState<ChangeRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const openIds = useRef<number[]>([]);
   openIds.current = only ?? Object.keys(open).map(Number);
 
@@ -62,9 +64,9 @@ export function HistoryView() {
       setSingles(Object.fromEntries(rows.flatMap((r) => (r.request === null ? [] : [[r.request, r]]))));
       setMore(!only && (rows.length === limit || requests.length === limit));
       setOpen(Object.fromEntries(expanded));
+      setProblem(null);
     } catch (e) {
-      useStore.getState().fail(e);
-      setItems([]);
+      setProblem(errorMessage(e));
     }
   }, [limit, only]);
 
@@ -278,13 +280,20 @@ export function HistoryView() {
                 </button>
               </div>
             )}
-            {items?.length === 0 ? (
+            {problem ? (
+              <ErrorState
+                title="The history cannot be shown."
+                reason={problem}
+                actions={[{ label: "Try again", onClick: () => void load() }]}
+              />
+            ) : !items ? (
+              <LoadingRows />
+            ) : items.length === 0 ? (
               <div className="card">
                 <EmptyState>Nothing is recorded yet. Changes appear here as you make them.</EmptyState>
               </div>
             ) : (
-              items && (
-                <div className="card">
+              <div className="card">
                   <div>
                     {items.map((item) =>
                       "request" in item ? requestRow(item.request) : changeRow([item.row]),
@@ -295,8 +304,7 @@ export function HistoryView() {
                       Show older
                     </button>
                   )}
-                </div>
-              )
+              </div>
             )}
           </div>
         </div>

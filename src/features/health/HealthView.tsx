@@ -2,10 +2,10 @@
 // not exist, notes nothing links to, empty notes, notes without tags).
 import { FilePlus2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { api, type Health, type NoteMeta } from "../../core/api";
+import { api, errorMessage, type Health, type NoteMeta } from "../../core/api";
 import { useStore } from "../../core/store";
 import { relativeTime } from "../../core/text";
-import { EmptyState, KindDot } from "../../design/ui";
+import { EmptyState, ErrorState, KindDot, LoadingRows } from "../../design/ui";
 import "./health.css";
 
 const LIMIT = 40;
@@ -45,14 +45,44 @@ function NoteRows(props: { notes: NoteMeta[] }) {
 
 export function HealthView() {
   const revision = useStore((s) => s.revision);
-  const { open, openTarget, fail } = useStore.getState();
+  const { open, openTarget } = useStore.getState();
   const [health, setHealth] = useState<Health | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    api.health().then(setHealth).catch(fail);
-  }, [revision, fail]);
+    api.health().then(
+      (found) => {
+        setHealth(found);
+        setProblem(null);
+      },
+      (e) => setProblem(errorMessage(e)),
+    );
+  }, [revision, attempt]);
 
-  if (!health) return <div className="main single" />;
+  if (!health || problem)
+    return (
+      <div className="main single">
+        <section className="panel glass" aria-label="Health">
+          <div className="page">
+            <div className="page-inner">
+              <div className="page-head">
+                <h2>Health</h2>
+              </div>
+              {problem ? (
+                <ErrorState
+                  title="The health of your second brain cannot be shown."
+                  reason={problem}
+                  actions={[{ label: "Try again", onClick: () => setAttempt((n) => n + 1) }]}
+                />
+              ) : (
+                <LoadingRows />
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
+    );
   const clean =
     health.unresolved.length + health.orphans.length + health.empty.length + health.untagged.length === 0;
 
@@ -67,19 +97,19 @@ export function HealthView() {
             </div>
             <div className="tiles">
               <div className="tile">
-                <b>{health.stats.notes.toLocaleString()}</b>
+                <strong>{health.stats.notes.toLocaleString()}</strong>
                 <span>notes</span>
               </div>
               <div className="tile">
-                <b>{health.stats.links.toLocaleString()}</b>
+                <strong>{health.stats.links.toLocaleString()}</strong>
                 <span>links</span>
               </div>
               <div className="tile">
-                <b>{health.stats.words.toLocaleString()}</b>
+                <strong>{health.stats.words.toLocaleString()}</strong>
                 <span>words</span>
               </div>
               <div className="tile">
-                <b>{health.stats.tags.toLocaleString()}</b>
+                <strong>{health.stats.tags.toLocaleString()}</strong>
                 <span>tags</span>
               </div>
             </div>
@@ -101,7 +131,7 @@ export function HealthView() {
                 <div key={u.target} className="list-row">
                   <KindDot kind="missing" />
                   <span className="grow ellipsis">
-                    <b>{u.target}</b>
+                    {u.target}
                     <span className="count"> linked from </span>
                     {u.sources.slice(0, 3).map((s, i) => (
                       <span key={`${s.path}:${i}`}>
@@ -130,7 +160,7 @@ export function HealthView() {
             <Group
               title="Notes nothing links to"
               count={health.orphans.length}
-              hint="These notes have no links in or out. Open one and use the Related tab to connect it."
+              hint="These notes have no links in or out. Open one and connect it from the panel beside it."
             >
               <NoteRows notes={health.orphans} />
             </Group>

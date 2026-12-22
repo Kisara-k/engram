@@ -1,8 +1,9 @@
 /// <reference types="node" />
 // The mechanical half of the presentation system (SPEC AC31, docs/DESIGN.md "Checks"): style sheets
 // use sizes, weights, distances and colours only through the tokens of tokens.css, component code
-// holds no size, weight or colour literal, and no shown text has an em dash. It reads the sources,
-// so a new file is checked without being listed anywhere.
+// holds no size, weight or colour literal, and no shown text has an em dash or calls the second brain
+// a "vault" (the internal name). It reads the sources, so a new file is checked without being listed
+// anywhere.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -134,11 +135,38 @@ function checkDashes(source: string, css: boolean): Finding[] {
   }));
 }
 
+/**
+ * The word in something a person could read. Left alone: the image scheme's and the change event's
+ * names, names in code (`useVaultNames`, `sample-vault/`, `requests.vault`) and database statements.
+ */
+const VAULT = /(?<![-\w./])vaults?(?![-\w/]|\.\w)/i;
+const NOT_SHOWN = /^(vault|vaults|vault-changed)$|^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER)\b/;
+/** Rust is read token by token, so that a quote in a comment or a character opens no string. */
+const RUST_TOKENS = /\/\/.*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|'(?:\\.|[^'\\\n])'|"(?:[^"\\]|\\[\s\S])*"/g;
+
+/** The string literals and, in markup, the text between tags. */
+function checkWord(source: string, rust: boolean): Finding[] {
+  // Unit tests stand at the end of a Rust file.
+  const shown = rust ? source.split(/^#\[cfg\(test\)\]\s*\n(?:pub(?:\([\w ]*\))? )?mod /m)[0] : source;
+  const code = rust ? shown : blank(shown, /\/\*[\s\S]*?\*\/|(^|[^:/\\"'`])\/\/.*$/gm);
+  const literals = rust
+    ? RUST_TOKENS
+    : /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\[\s\S])*`|(?<=>)[^<>{}=;()]+(?=<|\{)/g;
+  return [...code.matchAll(literals)].flatMap((m) => {
+    if (rust && !/^r?#*"/.test(m[0])) return [];
+    const text = m[0].replace(/^["'`]|["'`]$/g, "").replace(/\$\{[^}]*\}|\{[^}]*\}/g, "");
+    return NOT_SHOWN.test(text) || !VAULT.test(text)
+      ? []
+      : [{ rule: "word", line: lineAt(code, m.index), text: m[0] }];
+  });
+}
+
 function check(path: string, source: string): Finding[] {
   const css = path.endsWith(".css");
   const found = [
     ...(css ? checkCss(source) : checkCode(source, path.endsWith(".tsx"))),
     ...checkDashes(source, css),
+    ...(css ? [] : checkWord(source, false)),
   ];
   const off = EXCEPTIONS.filter((e) => e.path.test(path));
   return found.filter((f) => !off.some((e) => e.rules === "all" || e.rules.includes(f.rule)));
@@ -160,6 +188,20 @@ describe("presentation system", () => {
     const findings = files.flatMap((path) =>
       check(path, read(path)).map((f) => `${path}:${f.line} [${f.rule}] ${f.text}`),
     );
+    expect(findings).toEqual([]);
+  });
+
+  it("the errors and messages of the core do not call it a vault either", () => {
+    const core = fileURLToPath(new URL("../../src-tauri/src/", import.meta.url));
+    const findings = (readdirSync(core, { recursive: true }) as string[])
+      .map((f) => f.replace(/\\/g, "/"))
+      // Files of tests only; `crates/` beside `src/` holds the library copies.
+      .filter((f) => f.endsWith(".rs") && !/(^|\/)tests\.rs$/.test(f))
+      .flatMap((f) =>
+        checkWord(readFileSync(join(core, f), "utf8").replace(/\r\n/g, "\n"), true).map(
+          (found) => `${f}:${found.line} ${found.text}`,
+        ),
+      );
     expect(findings).toEqual([]);
   });
 
@@ -212,5 +254,10 @@ describe("presentation system", () => {
     expect(rules("x.tsx", '<p title="a \u2014 b" />')).toEqual(["em-dash"]);
     expect(rules("x.tsx", '// a \u2014 comment\nconst url = "https://example.org/#add";')).toEqual([]);
     expect(rules("agent-kit/x.css", "a { color: #fff; }")).toEqual([]);
+    expect(rules("x.tsx", '<p>Open the vault</p>')).toEqual(["word"]);
+    expect(rules("x.ts", 'toast("Vault closed.");')).toEqual(["word"]);
+    expect(rules("x.ts", 'convertFileSrc(p, "vault"); on("vault-changed"); import("./vaultNames");')).toEqual(
+      [],
+    );
   });
 });

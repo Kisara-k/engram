@@ -45,7 +45,7 @@ impl ItemKind {
 /// Normalizes a vault-relative path to forward slashes and rejects anything that could leave the vault.
 pub fn normalize_rel(rel: &str) -> Result<String> {
     let rel = rel.trim().replace('\\', "/");
-    let escape = || AppError::invalid(format!("\"{rel}\" is not a path inside the vault."));
+    let escape = || AppError::invalid(format!("\"{rel}\" is not a path inside your second brain."));
     if rel.is_empty() || rel.starts_with('/') || rel.contains(':') || rel.contains('\0') {
         return Err(escape());
     }
@@ -199,7 +199,7 @@ impl Vault {
             && !real.starts_with(&root)
         {
             return Err(AppError::invalid(format!(
-                "\"{rel}\" leads outside the vault."
+                "\"{rel}\" leads outside your second brain."
             )));
         }
         Ok(path)

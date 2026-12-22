@@ -914,7 +914,7 @@ fn judge_prompt(instruction: &str, batch: &[(ReviewIdea, Vec<Note>)]) -> String 
         }
     }
     if notes.is_empty() {
-        notes = "(the vault has no related notes)\n".into();
+        notes = "(the second brain has no related notes)\n".into();
     }
     let mut ideas = String::new();
     for (idea, near) in batch {

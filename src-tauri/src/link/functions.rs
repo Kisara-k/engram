@@ -504,7 +504,7 @@ impl Functions {
             ),
             "add_source" => {
                 let title = input["title"].as_str().unwrap_or("a source");
-                let mut text = format!("Add {title} to the vault as notes.");
+                let mut text = format!("Add {title} to the second brain as notes.");
                 if let Some(instruction) = input["instruction"].as_str() {
                     text = format!("{text} {instruction}");
                 }

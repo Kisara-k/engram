@@ -260,7 +260,7 @@ pub fn tools() -> Vec<ToolDef> {
         ),
         tool(
             "add_source",
-            "Adds a source to the vault: extracts ideas following the instruction, compares them \
+            "Adds a source to the second brain: extracts ideas following the instruction, compares them \
              with the notes and lets the user review them. Give an attached file or the text itself. \
              Ends the request.",
             json!({ "instruction": s(), "file": s(), "text": s(), "title": s(),
@@ -546,7 +546,7 @@ impl Host {
             if guard.touched.len() + fresh > DESTRUCTIVE_LIMIT {
                 let count = paths.len();
                 let text = format!(
-                    "Delete {count} {}? {} to the vault's .trash folder.{}",
+                    "Delete {count} {}? {} to the .trash folder.{}",
                     if count == 1 { "note" } else { "notes" },
                     if count == 1 { "It moves" } else { "They move" },
                     bullets(&paths)
@@ -638,7 +638,7 @@ impl Host {
                 return Err(Self::declined());
             }
             let text = format!(
-                "Delete the folder {path} with the {} {} in it? They move to the vault's .trash \
+                "Delete the folder {path} with the {} {} in it? They move to the .trash \
                  folder.{}",
                 notes.len(),
                 if notes.len() == 1 { "note" } else { "notes" },

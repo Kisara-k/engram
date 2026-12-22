@@ -67,7 +67,7 @@ fn note_path(rel: &str) -> Result<String> {
     let rel = vault::normalize_rel(rel)?;
     if !vault::is_note_path(&rel) {
         return Err(AppError::invalid(format!(
-            "{rel} is not a note in this vault."
+            "{rel} is not a note in your second brain."
         )));
     }
     Ok(rel)
@@ -79,7 +79,7 @@ fn item_path(rel: &str) -> Result<(String, ItemKind)> {
     match vault::item_kind(&rel) {
         Some(kind) if vault::is_item_path(&rel) => Ok((rel, kind)),
         _ => Err(AppError::invalid(format!(
-            "{rel} is not a note or canvas in this vault."
+            "{rel} is not a note or a board."
         ))),
     }
 }
@@ -331,7 +331,7 @@ impl Workspace {
         let meta = self
             .index
             .meta(&rel)
-            .ok_or_else(|| AppError::not_found(format!("{rel} is not in the vault.")))?;
+            .ok_or_else(|| AppError::not_found(format!("{rel} is not in your second brain.")))?;
         let parsed = markdown::parse(&content);
         Ok(NoteDoc {
             hash: content_hash(&content).to_string(),

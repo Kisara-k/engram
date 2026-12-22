@@ -51,7 +51,7 @@ fn same_vault(ws: &Workspace, vault: &str) -> Result<()> {
     } else {
         Err(AppError::new(
             VAULT_GONE,
-            "Another vault is open now. The request waits for its own.",
+            "The request was made for another location and waits for it.",
         ))
     }
 }
@@ -180,7 +180,7 @@ impl Scoped<'_> {
         self.read_with(|ws| {
             ws.index
                 .connections(path)
-                .ok_or_else(|| AppError::not_found(format!("{path} is not in the vault.")))
+                .ok_or_else(|| AppError::not_found(format!("{path} is not in your second brain.")))
         })
     }
 
@@ -216,7 +216,7 @@ impl Scoped<'_> {
     pub fn append(&self, ctx: &ChangeCtx, path: &str, text: &str) -> Result<()> {
         self.write(|ws| {
             if ws.index.get(path).is_none() {
-                return Err(AppError::not_found(format!("{path} is not in the vault.")));
+                return Err(AppError::not_found(format!("{path} is not in your second brain.")));
             }
             ws.append(ctx, path, text).map(|_| ())
         })
