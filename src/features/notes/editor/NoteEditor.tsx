@@ -6,6 +6,7 @@ import { Compartment } from "@codemirror/state";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { useStore } from "../../../core/store";
 import { hidePreview, showPreview } from "../../../design/linkPreview";
+import { notePath } from "./blocks.tsx";
 import { noteCompletion } from "./completion.ts";
 import { type FileShape, toEditorText, toFileText } from "./document.ts";
 import { followLinks, type LinkTarget } from "./links.ts";
@@ -74,6 +75,7 @@ export function NoteEditor(props: NoteEditorProps) {
       parent,
       state: createEditorState(doc, mode, [
         resolver.current.of(linkExists.of(live.current.exists)),
+        notePath.of(path),
         noteCompletion(() => live.current.names),
         followLinks(follow, (note, at) => (note ? showPreview(note, path, at) : hidePreview())),
         EditorView.updateListener.of((update) => {

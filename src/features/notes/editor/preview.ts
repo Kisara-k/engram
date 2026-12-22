@@ -20,6 +20,56 @@ export const linkExists = Facet.define<(target: string) => boolean, (target: str
   combine: (values) => values[0] ?? (() => true),
 });
 
+/** The list bullet, the divider line. */
+class MarkWidget extends WidgetType {
+  constructor(
+    readonly className: string,
+    readonly text: string,
+  ) {
+    super();
+  }
+  eq(other: MarkWidget) {
+    return other.className === this.className;
+  }
+  toDOM() {
+    const element = document.createElement("span");
+    element.className = this.className;
+    element.textContent = this.text;
+    return element;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+/** A task's box: a click writes `x` or a space between the brackets. */
+class TaskWidget extends WidgetType {
+  constructor(readonly done: boolean) {
+    super();
+  }
+  eq(other: TaskWidget) {
+    return other.done === this.done;
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.className = md.task;
+    box.checked = this.done;
+    box.setAttribute("aria-label", this.done ? "Done task" : "Open task");
+    box.addEventListener("mousedown", (e) => e.preventDefault());
+    box.addEventListener("click", (e) => {
+      e.preventDefault();
+      const from = view.posAtDOM(box) + 1;
+      const now = view.state.sliceDoc(from, from + 1);
+      view.dispatch({ changes: { from, to: from + 1, insert: now === " " ? "x" : " " }, userEvent: "input" });
+    });
+    return box;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
 class SeparatorWidget extends WidgetType {
   eq() {
     return true;
@@ -37,6 +87,8 @@ class SeparatorWidget extends WidgetType {
 const hidden = Decoration.replace({});
 const separator = Decoration.replace({ widget: new SeparatorWidget() });
 const syntaxMark = Decoration.mark({ class: md.syntax });
+const bullet = Decoration.replace({ widget: new MarkWidget("md-bullet", "\u2022") });
+const divider = Decoration.replace({ widget: new MarkWidget(md.rule, "") });
 
 const STYLED: Record<string, { class: string; marks: string }> = {
   Emphasis: { class: md.emphasis, marks: "EmphasisMark" },
@@ -55,6 +107,24 @@ export interface PreviewOptions {
   reveal: boolean;
   ranges: readonly { from: number; to: number }[];
 }
+
+const HANDLED = new Set([
+  "Link",
+  "Autolink",
+  "URL",
+  "Image",
+  "Wikilink",
+  "Embed",
+  "Hashtag",
+  "InlineMath",
+  "ListMark",
+  "TaskMarker",
+  "Blockquote",
+  "QuoteMark",
+  "FencedCode",
+  "HorizontalRule",
+  "FootnoteDefinition",
+]);
 
 export function previewDecorations(state: EditorState, options: PreviewOptions): DecorationSet {
   const exists = state.facet(linkExists);
@@ -139,6 +209,31 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
     out.push(Decoration.replace({ widget }).range(node.from, node.to));
   };
 
+  const lines = (from: number, to: number, cls: string) => {
+    for (let at = state.doc.lineAt(from).from; at <= to; at = state.doc.lineAt(at).to + 1) {
+      lineClass(at, cls);
+      if (state.doc.lineAt(at).to >= state.doc.length) break;
+    }
+  };
+  /** Whether the selection is on the line of `at`: a line's own mark shows then. */
+  const onLine = (at: number) => {
+    const line = state.doc.lineAt(at);
+    return touches(line.from, line.to);
+  };
+
+  /** A bullet becomes a dot, or nothing before a task box. */
+  const listMark = (node: SyntaxNode) => {
+    const item = node.parent;
+    const task = item?.getChild("Task");
+    if (touches(node.from, node.to)) return;
+    if (task) {
+      let to = node.to;
+      while (to < state.doc.length && text(to, to + 1) === " ") to++;
+      syntax(node.from, to, false);
+    } else if (item?.parent?.name === "BulletList") out.push(bullet.range(node.from, node.to));
+    else mark(node.from, node.to, md.list);
+  };
+
   for (const range of options.ranges) {
     syntaxTree(state).iterate({
       from: range.from,
@@ -147,12 +242,7 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
         const name = ref.name;
         const found = /^(ATX|Setext)Heading([1-6])$/.exec(name);
         const styled = STYLED[name];
-        if (
-          !found &&
-          !styled &&
-          !["Link", "Autolink", "URL", "Image", "Wikilink", "Embed", "Hashtag", "InlineMath"].includes(name)
-        )
-          return;
+        if (!found && !styled && !HANDLED.has(name)) return;
         // A node may reach into two visible ranges.
         const key = `${name}:${ref.from}:${ref.to}`;
         if (seen.has(key)) return;
@@ -173,15 +263,40 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
           const parent = node.parent?.name;
           if (parent !== "Link" && parent !== "Image") mark(node.from, node.to, md.link);
         } else if (name === "Image") {
-          return false; // Images are widgets of a later task; their source stays.
+          return false; // A picture alone on its line is a block; within text it stays as written.
         } else if (name === "Wikilink") {
           wikilink(node);
         } else if (name === "Embed") {
-          mark(node.from, node.to, md.embed); // Likewise embeds.
+          mark(node.from, node.to, md.embed);
         } else if (name === "Hashtag") {
           mark(node.from, node.to, md.tag);
-        } else {
+        } else if (name === "InlineMath") {
           inlineMath(node);
+        } else if (name === "ListMark") {
+          listMark(node);
+        } else if (name === "TaskMarker") {
+          if (!touches(node.from, node.to))
+            out.push(
+              Decoration.replace({
+                widget: new TaskWidget(text(node.from + 1, node.from + 2) !== " "),
+              }).range(node.from, node.to),
+            );
+        } else if (name === "Blockquote") {
+          lines(node.from, node.to, md.quote);
+        } else if (name === "QuoteMark") {
+          const space = text(node.to, node.to + 1) === " " ? 1 : 0;
+          if (!onLine(node.from)) syntax(node.from, node.to + space, false);
+          else syntax(node.from, node.to, true);
+        } else if (name === "FencedCode") {
+          const shown = touches(node.from, node.to);
+          lines(node.from, node.to, "md-code-line");
+          const info = node.getChild("CodeInfo");
+          for (const child of node.getChildren("CodeMark")) syntax(child.from, child.to, shown);
+          if (info) mark(info.from, info.to, md.syntax);
+        } else if (name === "HorizontalRule") {
+          if (!touches(node.from, node.to)) out.push(divider.range(node.from, node.to));
+        } else if (name === "FootnoteDefinition") {
+          lines(node.from, node.to, md.footnoteDef);
         }
         return undefined;
       },
@@ -193,7 +308,7 @@ export function previewDecorations(state: EditorState, options: PreviewOptions):
 /** Set once the editor has been used; syntax is not revealed at the cursor before that. */
 export const revealSyntax = StateEffect.define<null>();
 
-const revealed = StateField.define<boolean>({
+export const revealed = StateField.define<boolean>({
   create: () => false,
   update: (value, tr) =>
     value ||

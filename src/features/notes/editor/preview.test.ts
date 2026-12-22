@@ -2,9 +2,10 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import fixture from "../../../../scripts/sample-vault/Markdown tour.md?raw";
+import { blockDecorations } from "./blocks.tsx";
 import { linkAt, targetResolver } from "./links.ts";
 import { linkExists, previewDecorations } from "./preview.ts";
-import { noteLanguage } from "./setup.ts";
+import { createEditorState, noteLanguage } from "./setup.ts";
 
 const resolve = targetResolver([
   { path: "Concepts/Spaced repetition.md", name: "Spaced repetition", aliases: ["Spacing"] },
@@ -38,14 +39,20 @@ function preview(doc: string, cursor: number | null = null) {
   let shown = "";
   let at = 0;
   for (const it = set.iter(); it.value; it.next()) {
-    const spec = it.value.spec as { class?: string; widget?: { tex?: string } };
+    const spec = it.value.spec as {
+      class?: string;
+      widget?: { tex?: string; text?: string; done?: boolean };
+    };
     if (it.from === it.to) {
       lines.push({ class: spec.class ?? "", text: state.doc.lineAt(it.from).text });
     } else if (spec.class !== undefined) {
       marks.push({ class: spec.class, text: state.sliceDoc(it.from, it.to) });
     } else {
       shown += state.sliceDoc(at, it.from);
-      if (spec.widget) shown += spec.widget.tex === undefined ? " › " : `⟨${spec.widget.tex}⟩`;
+      const widget = spec.widget;
+      if (widget?.tex !== undefined) shown += `⟨${widget.tex}⟩`;
+      else if (widget?.done !== undefined) shown += widget.done ? "[done]" : "[open]";
+      else if (widget) shown += widget.text ?? " › ";
       at = it.to;
     }
   }
@@ -101,7 +108,12 @@ describe("live preview, cursor elsewhere", () => {
 
   it("leaves plain brackets, images, embeds, code blocks and block math as typed", () => {
     const source = "[sic] ![a](b.png) ![[c.png|10]]\n\n```\n**x** [[y]]\n```\n\n$$\nx\n$$\n";
-    expect(preview(source).shown).toBe(source);
+    // Only the fences of the code block go; what is in it stays.
+    expect(preview(source).shown).toBe(source.replace(/```/g, ""));
+  });
+
+  it("formats bullets, task boxes, quotes and rules", () => {
+    expect(preview("- a\n- [x] b\n\n> q\n\n---\n").shown).toBe("\u2022 a\n[done] b\n\nq\n\n\n");
   });
 
   it("never decorates a hidden range across a line", () => {
@@ -165,7 +177,7 @@ describe("the tour note", () => {
       "A paragraph with bold, italic, both, struck through, highlighted and inline code.",
     );
     expect(result.shown).toContain(
-      "- To a heading below a heading: Spaced repetition › Why it works › Effort",
+      "• To a heading below a heading: Spaced repetition › Why it works › Effort",
     );
     expect(result.shown).toContain("Inline: ⟨R = e^{-t/S}⟩ in a sentence. A price such as $5 is not math.");
     expect(textsOf(result.marks, "md-unresolved")).toContain("[[Interleaving]]");
@@ -179,5 +191,21 @@ describe("the link under a position", () => {
     expect(linkAt(state, 11)).toEqual({ web: "https://x.org" });
     expect(linkAt(state, 30)).toEqual({ note: "Folder/My note" });
     expect(linkAt(state, state.doc.length)).toBeNull();
+  });
+});
+
+describe("blocks in live preview", () => {
+  const source = "| a |\n|---|\n| 1 |\n\n> [!tip] T\n> body\n\n> plain\n\n![[pic.png]]\n\ntext";
+
+  it("replaces tables, callouts and pictures until the selection is in one", () => {
+    const state = createEditorState(source, "live");
+    const at = (reveal: boolean, cursor: number) => {
+      const found: [number, number][] = [];
+      const moved = state.update({ selection: { anchor: cursor } }).state;
+      blockDecorations(moved, reveal).between(0, source.length, (from, to) => void found.push([from, to]));
+      return found.map(([from, to]) => source.slice(from, to).split("\n")[0]);
+    };
+    expect(at(false, 0)).toEqual(["| a |", "> [!tip] T", "![[pic.png]]"]);
+    expect(at(true, 2)).toEqual(["> [!tip] T", "![[pic.png]]"]);
   });
 });

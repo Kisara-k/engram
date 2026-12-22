@@ -210,3 +210,44 @@
   margin-left: var(--sp-3) !important;
   font-size: var(--fs-ui-xs);
 }
+
+/* Blocks of live preview. */
+.md-editor .md-block {
+  cursor: text;
+  white-space: normal;
+  padding: var(--sp-2) 0;
+}
+.md-editor .md-block .md-read > * {
+  margin-bottom: 0;
+}
+:is(.md-editor, .md-input) .md-bullet {
+  color: var(--faint);
+}
+:is(.md-editor, .md-input) .md-list {
+  color: var(--faint);
+}
+:is(.md-editor, .md-input) input.md-task {
+  margin: 0 var(--sp-3) 0 0;
+  vertical-align: middle;
+}
+:is(.md-editor, .md-input) .cm-line.md-quote {
+  padding-left: var(--sp-4);
+  border-left: 3px solid color-mix(in srgb, var(--accent-choice) 55%, transparent);
+  color: var(--muted);
+}
+.md-editor .cm-line.md-code-line {
+  padding: 0 var(--sp-4);
+  background: var(--code-bg);
+  font-family: var(--mono);
+  font-size: var(--fs-meta);
+}
+:is(.md-editor, .md-input) .md-rule {
+  display: inline-block;
+  width: 100%;
+  vertical-align: middle;
+  border-top: 1px solid var(--line);
+}
+.md-editor .cm-line.md-footnote-def {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}

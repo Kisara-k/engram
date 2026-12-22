@@ -2,6 +2,7 @@
 import { closeBrackets } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
+import { languages } from "@codemirror/language-data";
 import { yamlFrontmatter } from "@codemirror/lang-yaml";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import {
@@ -11,6 +12,7 @@ import {
   Transaction,
   type TransactionSpec,
 } from "@codemirror/state";
+import { classHighlighter } from "@lezer/highlight";
 import { drawSelection, EditorView, keymap, placeholder } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { GFM } from "@lezer/markdown";
@@ -18,12 +20,15 @@ import { engramMarkdown, md } from "../../../core/markdown";
 import { changesBetween, external } from "./document.ts";
 import { bodyStart, frontmatterHiding } from "./frontmatterHiding.ts";
 import { livePreview } from "./preview.ts";
+import { blockPreview } from "./blocks.tsx";
 
 export { external };
 
 export type EditorMode = "live" | "source";
 
-export const noteLanguage = yamlFrontmatter({ content: markdown({ extensions: [GFM, engramMarkdown] }) });
+export const noteLanguage = yamlFrontmatter({
+  content: markdown({ extensions: [GFM, engramMarkdown], codeLanguages: languages }),
+});
 
 /** Colouring of the source itself, seen in source mode and wherever live preview shows syntax. */
 export const highlight = HighlightStyle.define([
@@ -42,7 +47,7 @@ export const modeCompartment = new Compartment();
 
 export function modeExtension(mode: EditorMode): Extension {
   const cls = EditorView.editorAttributes.of({ class: `md-${mode}` });
-  return mode === "live" ? [frontmatterHiding, livePreview, cls] : cls;
+  return mode === "live" ? [frontmatterHiding, livePreview, blockPreview, cls] : cls;
 }
 
 export function createEditorState(doc: string, mode: EditorMode, extensions: Extension = []): EditorState {
@@ -55,6 +60,8 @@ export function createEditorState(doc: string, mode: EditorMode, extensions: Ext
       closeBrackets(),
       noteLanguage,
       syntaxHighlighting(highlight),
+      // Token classes, which the style sheet colours inside code only.
+      syntaxHighlighting(classHighlighter),
       modeCompartment.of(modeExtension(mode)),
       placeholder("Write here. Type [[ to link another note."),
       keymap.of([...defaultKeymap, ...historyKeymap]),
