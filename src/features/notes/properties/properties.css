@@ -1,0 +1,69 @@
+/* The property strip and its inputs: no visible box until the pointer or focus is on one. */
+.prop-strip {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+.prop-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) var(--h-row);
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--h-row);
+}
+.prop-name {
+  color: var(--muted);
+}
+.prop-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.prop-input {
+  min-width: 0;
+  width: 100%;
+  min-height: var(--h-row);
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+}
+.prop-input:hover {
+  border-color: var(--line);
+}
+.prop-input:focus {
+  background: var(--well);
+  border-color: var(--line);
+}
+.prop-input::placeholder {
+  color: var(--faint);
+}
+.prop-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+}
+.prop-add-value {
+  width: 120px;
+  flex: 1;
+}
+.prop-fixed {
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.prop-add {
+  justify-self: start;
+}
+.prop-new {
+  display: grid;
+  grid-template-columns: 1fr 140px auto;
+  gap: var(--sp-3);
+}
+.prop-broken {
+  color: var(--warn);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
