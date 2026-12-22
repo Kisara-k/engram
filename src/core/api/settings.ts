@@ -9,6 +9,13 @@ export interface Settings {
   vault_parent: string;
   appearance: Appearance;
   franziska_access: boolean;
+  graph_groups: GraphGroup[];
+}
+/** Notes the graph shows in one colour: those with a tag or of a type. */
+export interface GraphGroup {
+  kind: "tag" | "type";
+  value: string;
+  color: string;
 }
 export interface Appearance {
   base_tint: string;
@@ -22,7 +29,7 @@ export interface SettingsChange {
 }
 
 export const settingsApi = {
-  settingsSet: (patch: Partial<Pick<Settings, "appearance" | "vault_parent">>) =>
+  settingsSet: (patch: Partial<Pick<Settings, "appearance" | "vault_parent" | "graph_groups">>) =>
     invoke<AppInfo>("settings_set", { patch }),
   /** Why Franziska cannot reach Engram although she is allowed to (`link`). */
   franziskaStatus: () => invoke<string | null>("franziska_status"),

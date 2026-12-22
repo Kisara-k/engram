@@ -1,13 +1,16 @@
-//! Tag changes across the vault. The body is M2's.
+//! Tag changes across every note.
 
-use super::{Engine, not_built};
+use super::Engine;
 use crate::changes::ChangeCtx;
-use crate::error::Result;
+use crate::error::{AppError, Result};
+use crate::markdown::{self, PropValue};
+use crate::notes::Workspace;
+use crate::props;
 use serde::Serialize;
+use std::collections::HashSet;
 
 /// What a tag rename did.
 #[derive(Debug, Serialize)]
-#[allow(dead_code)] // `tag_rename` (M2) returns it.
 pub struct TagRename {
     /// Notes changed.
     pub notes: usize,
@@ -15,8 +18,191 @@ pub struct TagRename {
     pub request: i64,
 }
 
+/// The new name as it will be written, without `#`.
+fn new_name(to: &str) -> Result<&str> {
+    let to = to.trim().trim_start_matches('#');
+    let level = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+    };
+    let fits = to.split('/').all(level)
+        && !to.starts_with('-')
+        && !to.ends_with('-')
+        && to.chars().any(|c| c.is_alphabetic() || c == '_');
+    if !fits {
+        return Err(AppError::invalid(
+            "A tag holds letters, digits, \"-\", \"_\" and \"/\" between its levels, and is not \
+             only digits.",
+        ));
+    }
+    Ok(to)
+}
+
+/// The note with the tag and those below it renamed, in the frontmatter and in the text. A tag the
+/// list already has is not listed twice.
+fn renamed(content: &str, from: &str, to: &str) -> Result<String> {
+    let parsed = markdown::parse(content);
+    let hit = |tag: &String| markdown::renamed_tag(tag, from, to).is_some();
+    let mut out = content.to_string();
+    for prop in &parsed.props {
+        let PropValue::Tags(items) = &prop.value else {
+            continue;
+        };
+        if !items.iter().any(hit) {
+            continue;
+        }
+        if parsed.broken {
+            return Err(AppError::invalid(
+                "Its frontmatter is not valid YAML and carries this tag. Correct it in source \
+                 mode first.",
+            ));
+        }
+        let mut seen: HashSet<String> = items
+            .iter()
+            .filter(|t| !hit(t))
+            .map(|t| markdown::clean_tag(t))
+            .collect();
+        let mut new = Vec::new();
+        for item in items {
+            match markdown::renamed_tag(item, from, to) {
+                Some(tag) if seen.insert(markdown::clean_tag(&tag)) => new.push(tag),
+                Some(_) => {}
+                None => new.push(item.clone()),
+            }
+        }
+        out = props::set(&out, &prop.key, Some(PropValue::Tags(new)))?;
+    }
+    Ok(markdown::rewrite_body_tags(&out, from, to).unwrap_or(out))
+}
+
+/// Renames in every note that has the tag. Every new text is made before the first write, so that a
+/// note that cannot be changed stops the rename with nothing written.
+fn rename_all(ws: &mut Workspace, ctx: &ChangeCtx, from: &str, to: &str) -> Result<usize> {
+    let mut planned = Vec::new();
+    for path in ws.index.notes_with_tag(from) {
+        let content = ws.vault.read(&path)?;
+        let new = renamed(&content, from, to).map_err(|e| {
+            AppError::invalid(format!("No note was changed. {path}: {}", e.message))
+        })?;
+        if new != content {
+            planned.push((path, new));
+        }
+    }
+    let mut written = Vec::new();
+    for (path, content) in &planned {
+        let outcome = ws.replace_file(ctx, path, content).and_then(|write| {
+            written.push(write);
+            ws.index.update_file(&ws.vault, path).map(|_| ())
+        });
+        if let Err(e) = outcome {
+            ws.revert(written);
+            return Err(e);
+        }
+    }
+    Ok(planned.len())
+}
+
 impl Engine {
-    pub fn tag_rename(&self, _ctx: &ChangeCtx, _from: &str, _to: &str) -> Result<TagRename> {
-        Err(not_built())
+    /// Renames a tag, and those nested under it, as one request. Renaming to a tag that exists
+    /// merges the two.
+    pub fn tag_rename(&self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<TagRename> {
+        let from = markdown::clean_tag(from);
+        if from.is_empty() {
+            return Err(AppError::invalid("Choose a tag to rename."));
+        }
+        let to = new_name(to)?;
+        let text = format!("Renamed tag #{from} to #{to}");
+        self.grouped(ctx, &text, |ctx| {
+            Ok(TagRename {
+                notes: self.write(|ws| rename_all(ws, ctx, &from, to))?,
+                request: ctx.request.unwrap_or_default(),
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::properties::testing::{Fixture, ctx};
+
+    const NOTES: [(&str, &str); 5] = [
+        ("Inline.md", "#a and #a/b, not #ab or `#a`\n```\n#a\n```\n"),
+        (
+            "Front.md",
+            "---\n# keep\ntags:\n  - a\n  - A/b\n  - ab\n---\ntext\n",
+        ),
+        ("Merge.md", "---\r\ntags: [a, c, x]\r\n---\r\n#c #a\r\n"),
+        ("Scalar.md", "---\ntag: a\n---\n"),
+        ("Other.md", "---\ntags: [ab]\n---\n`#a`\n"),
+    ];
+
+    #[tokio::test]
+    async fn tags_rename_changes_every_note_as_one_request_that_undoes_whole() {
+        let f = Fixture::new(&NOTES).await;
+        let e = &f.engine;
+        let done = e.tag_rename(&ctx(), "#a", "#c").unwrap();
+        assert_eq!(done.notes, 4);
+        assert_eq!(
+            f.read("Inline.md"),
+            "#c and #c/b, not #ab or `#a`\n```\n#a\n```\n"
+        );
+        assert_eq!(
+            f.read("Front.md"),
+            "---\n# keep\ntags:\n  - c\n  - c/b\n  - ab\n---\ntext\n"
+        );
+        assert_eq!(
+            f.read("Merge.md"),
+            "---\r\ntags: [c, x]\r\n---\r\n#c #c\r\n"
+        );
+        assert_eq!(f.read("Scalar.md"), "---\ntag: c\n---\n");
+        assert_eq!(f.read("Other.md"), NOTES[4].1);
+        assert_eq!(
+            f.requests(),
+            [(done.request, "Renamed tag #a to #c".to_string(), 4)]
+        );
+        let tags: Vec<String> = e.tags_tree().unwrap().into_iter().map(|t| t.tag).collect();
+        assert_eq!(tags, ["ab", "c", "x"]);
+
+        let outcome = e.history_undo_request(&ctx(), done.request).unwrap();
+        assert!(outcome.conflicts.is_empty());
+        for (path, content) in NOTES {
+            assert_eq!(f.read(path), content, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn tags_rename_writes_nothing_when_one_note_cannot_change() {
+        let broken = "---\ntags: [a]\nt: \"\n---\n";
+        let body_only = "---\nt: \"\n---\n#a\n";
+        let commented = "---\ntags:\n  - a\n  # why\n  - b\n---\n";
+        for stop in [broken, commented] {
+            let f = Fixture::new(&[("1.md", "#a\n"), ("2.md", stop)]).await;
+            let err = f.engine.tag_rename(&ctx(), "a", "c").unwrap_err();
+            assert!(err.message.contains("2.md"), "{}", err.message);
+            assert_eq!(f.read("1.md"), "#a\n");
+            assert_eq!(f.changes(), 0);
+        }
+        // Broken frontmatter without the tag is left as it is while the text changes.
+        let f = Fixture::new(&[("B.md", body_only)]).await;
+        assert_eq!(f.engine.tag_rename(&ctx(), "a", "c").unwrap().notes, 1);
+        assert_eq!(f.read("B.md"), "---\nt: \"\n---\n#c\n");
+    }
+
+    #[tokio::test]
+    async fn tags_rename_refuses_what_is_not_a_tag() {
+        let f = Fixture::new(&[("1.md", "#a\n")]).await;
+        for to in ["", "#", "two words", "a//b", "/a", "a/", "12", "-a", "c++"] {
+            let err = f.engine.tag_rename(&ctx(), "a", to).unwrap_err();
+            assert_eq!(err.kind, "invalid", "{to}");
+        }
+        assert!(f.engine.tag_rename(&ctx(), "#", "c").is_err());
+        assert_eq!(f.engine.tag_rename(&ctx(), "a", "a").unwrap().notes, 0);
+        assert_eq!(f.engine.tag_rename(&ctx(), "none", "c").unwrap().notes, 0);
+        assert_eq!(f.changes(), 0);
+        // A new casing is a change of the text.
+        assert_eq!(f.engine.tag_rename(&ctx(), "a", "A").unwrap().notes, 1);
+        assert_eq!(f.read("1.md"), "#A\n");
     }
 }
