@@ -3,7 +3,8 @@
 import { Link2 } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { api, type Connections, type ItemRef } from "../../core/api";
-import { useStore } from "../../core/store";
+import { drawnLines } from "../../core/markdown/drawn.ts";
+import { kindAt, useStore } from "../../core/store";
 import { linkMention } from "../../core/text";
 import { KindDot, LoadingRows } from "../../design/ui";
 
@@ -12,6 +13,22 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
   const revision = useStore((s) => s.revision);
   const { open, refresh, toast, fail, flushPath } = useStore.getState();
   const c = props.connections;
+  // The sections the page draws itself are not in its text, so the outline leaves them out.
+  const kind = useStore((s) => kindAt(s.listing, current));
+  const [hidden, setHidden] = useState<[number, number][]>([]);
+  useEffect(() => {
+    let alive = true;
+    api.read(current).then(
+      (doc) => alive && setHidden(drawnLines(doc.content, kind)),
+      () => alive && setHidden([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [current, kind, c]);
+  const headings = (c?.headings ?? []).filter(
+    (h) => !hidden.some(([from, to]) => h.line >= from && h.line <= to),
+  );
   const [boards, setBoards] = useState<ItemRef[]>([]);
 
   useEffect(() => {
@@ -97,10 +114,10 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                 ))}
               </>
             )}
-            {c.headings.length > 0 && (
+            {headings.length > 0 && (
               <>
                 <div className="section-label">Outline</div>
-                {c.headings.map((h, i) => (
+                {headings.map((h, i) => (
                   <button
                     key={`${h.line}:${i}`}
                     type="button"

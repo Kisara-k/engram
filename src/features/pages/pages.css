@@ -39,8 +39,19 @@
   display: inline-flex;
   min-width: 120px;
 }
+.details-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+.details-tail .detail {
+  flex-wrap: wrap;
+  min-width: 0;
+}
 .details-toggle {
   color: var(--faint);
+  flex: none;
 }
 .details-more {
   margin-top: var(--sp-3);

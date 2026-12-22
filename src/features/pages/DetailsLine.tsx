@@ -108,28 +108,34 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
     parts.push(detail("answered", "Answered", "checkbox"), detail("created", "Asked", "date"));
   if (kind === "concept") parts.push(detail("created", "Date", "date"));
   const topics = doc.meta.tags.filter((t) => t !== "source");
+  if (topics.length > 0)
+    parts.push(
+      <span key="topics" className="detail">
+        {topics.map((tag) => (
+          <Pill key={tag} size="note" onClick={() => void go({ at: "topic", topic: tag })}>
+            #{tag}
+          </Pill>
+        ))}
+      </span>,
+    );
+  // "Details" keeps to the last value, so that it never stands on a line of its own.
+  const last = parts.pop();
 
   return (
     <div className="details">
       <div className="details-line">
         {parts}
-        {topics.length > 0 && (
-          <span className="detail">
-            {topics.map((tag) => (
-              <Pill key={tag} size="note" onClick={() => void go({ at: "topic", topic: tag })}>
-                #{tag}
-              </Pill>
-            ))}
-          </span>
-        )}
-        <button
-          type="button"
-          className="quiet-button small details-toggle"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          Details
-        </button>
+        <span className="details-tail">
+          {last}
+          <button
+            type="button"
+            className="quiet-button small details-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            Details
+          </button>
+        </span>
       </div>
       {open && (
         <div className="details-more">
