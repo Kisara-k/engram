@@ -3,7 +3,7 @@ id: 2026-12-22-live-preview-also-in-inputs
 title: Live preview Markdown in notes and in the boxes where messages are typed
 date: 2026-12-22
 kind: decision
-summary: The owner asked for live preview Markdown like Notion or Obsidian, also in chat input boxes where appropriate; the Obsidian kind on CodeMirror is the agent's pick.
+summary: The owner asked for live preview Markdown like Notion or Obsidian, also in chat input boxes where appropriate; the Obsidian kind is the agent's pick.
 tags: [editor, markdown, assistant, second-brain]
 decided-by: owner
 owner-words: "Ngram should have a live preview markdown like Notion or Obsidian, whichever is most appropriate to implement here, and the same should be present in any chat input boxes as well if appropriate." (2026-12-22)
