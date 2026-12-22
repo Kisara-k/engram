@@ -217,7 +217,7 @@ pub struct RequestView {
     pub answer: Option<String>,
     pub notes_used: Vec<String>,
     pub summary: Option<String>,
-    /// The history requests to undo, newest first.
+    /// The history requests to undo: the settings' and the vault's.
     pub history_ids: Vec<i64>,
     pub changes: usize,
     pub undone: usize,

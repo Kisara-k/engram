@@ -191,7 +191,7 @@ export interface AssistantRequest {
   answer: string | null;
   notes_used: string[];
   summary: string | null;
-  /** The history requests that hold its changes. */
+  /** The history requests that hold its changes: the settings' and the vault's. */
   history_ids: number[];
   changes: number;
   undone: number;

@@ -354,10 +354,13 @@ impl Engine {
 
     fn views(&self, requests: Vec<Request>) -> Vec<RequestView> {
         let history = self.history_requests(usize::MAX).unwrap_or_default();
+        let open = self.open_vault().unwrap_or_default();
         requests
             .into_iter()
             .map(|r| {
-                let history_ids: Vec<i64> = [r.settings_history_id, r.history_id]
+                // A vault history id means something only while its vault is open.
+                let here = r.vault.eq_ignore_ascii_case(&open);
+                let history_ids: Vec<i64> = [r.settings_history_id, r.history_id.filter(|_| here)]
                     .into_iter()
                     .flatten()
                     .collect();

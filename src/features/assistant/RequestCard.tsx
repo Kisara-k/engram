@@ -1,5 +1,14 @@
 // One request: what was asked, where it stands, and what came of it.
-import { Check, CircleAlert, CircleHelp, Clock, Eye, FilePlus2, LoaderCircle, Square } from "lucide-react";
+import {
+  Check,
+  CircleAlert,
+  CircleHelp,
+  CircleStop,
+  Clock,
+  Eye,
+  FilePlus2,
+  LoaderCircle,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { api, type AssistantRequest, type Question, type RequestState } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -17,7 +26,7 @@ const ICONS: Record<RequestState, ReactNode> = {
   needs_review: <Eye aria-hidden />,
   done: <Check aria-hidden />,
   failed: <CircleAlert aria-hidden />,
-  cancelled: <Square aria-hidden />,
+  cancelled: <CircleStop aria-hidden />,
 };
 
 /** Runs a command on a request and shows the list as it is afterwards. */
@@ -172,7 +181,7 @@ export function RequestCard(props: { request: AssistantRequest }) {
             className="quiet-button small"
             onClick={() => void act(() => api.requestCancel(id))}
           >
-            <Square aria-hidden /> Stop
+            <CircleStop aria-hidden /> Stop
           </button>
         )}
         {retry && (
