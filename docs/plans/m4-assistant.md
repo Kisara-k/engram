@@ -80,3 +80,7 @@ installed.
   connection token from the registration file.
 
 ## Dispatches
+- Dispatch 1 (2026-12-22): E0, base `a98a6db`, branch `worktree-agent-a8fc45348d6566612`, merged
+  fast-forward as `0080cc2`; `pnpm verify` passed on main. `agent-kit` 0.1.0 copied in afterwards.
+- [ARCHITECTURE.md](../ARCHITECTURE.md) is brought up to date in one pass at E6; until then the
+  Design section above is the current design.
