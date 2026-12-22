@@ -1,6 +1,7 @@
 //! Engram: a second-brain desktop app over a plain Markdown vault. See docs/ARCHITECTURE.md.
 
 mod ai;
+mod assets;
 mod changes;
 mod commands;
 mod engine;
@@ -59,6 +60,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol(assets::SCHEME, assets::protocol)
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
             let identifier = app.config().identifier.clone();

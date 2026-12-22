@@ -2,11 +2,13 @@
 //! decides what an undo writes; the appliers here write it, without recording, under the engine's
 //! write lock. Ids of settings changes and their requests are negative (see `changes`).
 
+use super::items::merged_canvas;
 use super::{Engine, SettingsChanged};
 use crate::changes::{ChangeCtx, FOUND, JournalLog, Origin, is_app};
 use crate::error::{AppError, Result};
 use crate::notes::Workspace;
 use crate::settings::Settings;
+use crate::vault::{self, ItemKind};
 use agent_kit::history::{
     self, Applier, ChangeId, ChangeRow, Conflict, Filter, Journal, Keep, Merge, RequestId,
     RequestRow, Target, UndoOutcome,
@@ -82,9 +84,12 @@ impl Applier for VaultApplier<'_> {
     }
 
     fn apply(&self, target: &Target, content: Option<&str>) -> std::result::Result<(), String> {
+        let merged = content
+            .filter(|_| is_canvas(target))
+            .and_then(merged_canvas);
         self.0
             .borrow_mut()
-            .put_back(&target.kind, &target.id, content)
+            .put_back(&target.kind, &target.id, merged.as_deref().or(content))
             .map_err(|e| e.message)
     }
 
@@ -94,6 +99,19 @@ impl Applier for VaultApplier<'_> {
             .move_back(&from.kind, &from.id, &to.id)
             .map_err(|e| e.message)
     }
+
+    /// A canvas merges card by card; a note or view file line by line.
+    fn merge(&self, target: &Target) -> Merge {
+        if is_canvas(target) {
+            Merge::Items
+        } else {
+            Merge::Lines
+        }
+    }
+}
+
+fn is_canvas(target: &Target) -> bool {
+    target.kind == "note" && vault::item_kind(&target.id) == Some(ItemKind::Canvas)
 }
 
 /// Writes settings fields for an undo. A field's content is its JSON text.

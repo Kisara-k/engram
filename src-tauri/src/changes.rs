@@ -7,6 +7,7 @@
 //! the engine.
 
 use crate::error::{AppError, Result};
+use crate::vault::{self, ItemKind};
 use agent_kit::history::{self, ChangeId, Journal, NewChange, RequestId, RequestState, Target};
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -146,6 +147,13 @@ fn fingerprint(text: &str) -> u64 {
     hasher.finish()
 }
 
+/// Two texts of a canvas that say the same: an undo writes a merged canvas in the canvas's own
+/// formatting, not in the formatting the journal holds.
+fn same_canvas(id: &str, a: &str, b: &str) -> bool {
+    let parse = |text: &str| serde_json::from_str::<serde_json::Value>(text).ok();
+    vault::item_kind(id) == Some(ItemKind::Canvas) && parse(a).is_some_and(|a| Some(a) == parse(b))
+}
+
 /// The `ChangeLog` of the running app.
 pub struct JournalLog {
     config_dir: PathBuf,
@@ -223,7 +231,11 @@ impl JournalLog {
         let target = Target::new("note", id);
         let held = journal.versions(&target)?.into_iter().next();
         // An erased text is not brought back.
-        if held.is_none_or(|v| !v.erased && v.content.as_deref() != Some(text)) {
+        if held.is_none_or(|v| {
+            !v.erased
+                && v.content
+                    .is_none_or(|held| held != text && !same_canvas(id, &held, text))
+        }) {
             journal.record(NewChange {
                 request: None,
                 // Never the user, so that no autosave extends this row.
