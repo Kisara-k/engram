@@ -353,12 +353,16 @@ mod tests {
         let after = f.engine.learned(None, 10).unwrap();
         assert_eq!(numbers(&after[0]), (1, 0, 1, 3), "{}", f.read(SLEEP));
 
-        f.engine
+        let outcome = f
+            .engine
             .history_undo_request(&ChangeCtx::user("Undo"), request)
             .unwrap();
-        // The new idea was edited since, so it stays and is still counted.
+        // The new idea was edited since: it is a conflict, so it stays and is still counted.
+        assert!(!outcome.conflicts.is_empty());
         let left = f.engine.learned(None, 10).unwrap();
-        assert!(left.iter().all(|l| l.source.is_none()), "{left:?}");
+        assert_eq!(left.len(), 1);
+        assert!(left[0].source.is_none(), "{left:?}");
+        assert_eq!(left[0].new_ideas, 1);
     }
 
     #[tokio::test]
