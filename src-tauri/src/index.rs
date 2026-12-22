@@ -1195,7 +1195,7 @@ impl Index {
                 let Some(other) = self.notes.get(&path) else {
                     continue;
                 };
-                if other.kind == "source-text" {
+                if !other.is_item() {
                     continue;
                 }
                 let needle = name.to_lowercase();
@@ -1295,7 +1295,9 @@ impl Index {
 
     pub fn connections(&self, rel: &str) -> Option<Connections> {
         let rec = self.notes.get(rel)?;
-        let backlinks = self.backlinks(rel);
+        let mut backlinks = self.backlinks(rel);
+        // The ingest log names everything it took in: that is History's to tell, not a connection.
+        backlinks.retain(|b| b.path != "log.md");
         let outgoing = self.outgoing(rec);
         Some(Connections {
             mentions: self.mentions(rec, &backlinks.iter().map(|b| b.path.clone()).collect()),
@@ -1316,9 +1318,11 @@ impl Index {
         let mut edges: Vec<GraphEdge> = Vec::new();
         let mut seen: HashSet<(String, String)> = HashSet::new();
         let mut missing: BTreeMap<String, String> = BTreeMap::new();
-        for rec in self.notes.values() {
+        // A source's text and the ingest log are not items, here as in counts and collections.
+        for rec in self.notes.values().filter(|r| r.is_item()) {
             for link in rec.links.iter().filter(|l| !is_attachment(&l.target)) {
                 let target = match self.resolve(&link.target, &rec.path) {
+                    Some(path) if !self.notes.get(&path).is_none_or(NoteRec::is_item) => continue,
                     Some(path) => path,
                     None => {
                         let id = format!("missing:{}", link.target.to_lowercase());
@@ -1351,6 +1355,7 @@ impl Index {
         let mut nodes: Vec<GraphNode> = self
             .notes
             .values()
+            .filter(|rec| rec.is_item())
             .map(|rec| GraphNode {
                 id: rec.path.clone(),
                 name: rec.stem.clone(),
@@ -1639,6 +1644,21 @@ mod tests {
             out.iter()
                 .any(|o| o.path.is_none() && o.target == "Unwritten")
         );
+    }
+
+    #[test]
+    fn the_ingest_log_and_source_texts_are_not_in_the_graph() {
+        let (_d, _v, index) = fixture(&[
+            ("Idea.md", "See [[log]] and [[Full text]]."),
+            ("log.md", "Added [[Idea]] and [[Nowhere]]."),
+            ("Full text.md", "---\ntype: source-text\n---\nOn [[Idea]]."),
+        ]);
+        let graph = index.graph();
+        let ids: Vec<&str> = graph.nodes.iter().map(|n| n.id.as_str()).collect();
+        assert_eq!(ids, ["Idea.md"]);
+        assert!(graph.edges.is_empty());
+        let found = index.connections("Idea.md").unwrap();
+        assert!(found.backlinks.iter().all(|b| b.path != "log.md"));
     }
 
     #[test]
