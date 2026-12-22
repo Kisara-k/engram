@@ -1,12 +1,12 @@
-//! What was learned lately, Home, and the capture line. The types are the frozen interface; the
-//! bodies are X3's.
-#![allow(dead_code)] // X3 builds these types.
+//! What was learned lately, Home, and the capture line.
 
 use super::{IdeaRef, ItemRef, Kind};
-use crate::engine::not_built;
+use crate::changes::ChangeCtx;
+use crate::engine::Engine;
 use crate::error::Result;
 use serde::Serialize;
 use std::collections::BTreeMap;
+use tauri::State;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -20,12 +20,16 @@ pub enum Who {
 pub struct Learned {
     pub request: i64,
     pub title: String,
+    /// Milliseconds since 1970, of the latest change counted.
     pub when: i64,
     pub who: Who,
+    /// The source this request created.
     pub source: Option<ItemRef>,
     pub new_ideas: usize,
+    /// Notes that were there before and got text.
     pub added_to: Vec<ItemRef>,
     pub concepts: usize,
+    /// Connection lines written.
     pub connections: usize,
 }
 
@@ -56,19 +60,21 @@ pub struct Home {
 
 /// With a `path`: the requests that created or changed that source and its ideas.
 #[tauri::command]
-pub fn learned(path: Option<String>, limit: usize) -> Result<Vec<Learned>> {
-    let _ = (path, limit);
-    Err(not_built())
+pub fn learned(
+    engine: State<'_, Engine>,
+    path: Option<String>,
+    limit: usize,
+) -> Result<Vec<Learned>> {
+    engine.learned(path.as_deref(), limit)
 }
 
 #[tauri::command]
-pub fn knowledge_home() -> Result<Home> {
-    Err(not_built())
+pub fn knowledge_home(engine: State<'_, Engine>) -> Result<Home> {
+    engine.knowledge_home()
 }
 
 /// Appends a line to today's journal entry, creating it. Returns the entry's path.
 #[tauri::command]
-pub fn journal_add(text: String) -> Result<String> {
-    let _ = text;
-    Err(not_built())
+pub fn journal_add(engine: State<'_, Engine>, text: String) -> Result<String> {
+    engine.journal_add(&ChangeCtx::user("Added to the journal"), &text)
 }

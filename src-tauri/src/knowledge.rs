@@ -316,7 +316,6 @@ pub fn topic_items(index: &Index, topic: &str) -> Vec<TopicItems> {
 }
 
 /// Ideas worth coming back to: of high importance, the longest unchanged first.
-#[allow(dead_code)] // X3's Home lists them.
 pub fn revisit(index: &Index, limit: usize) -> Vec<IdeaRef> {
     let mut recs: Vec<&NoteRec> = index
         .records()
@@ -338,7 +337,6 @@ fn answered(rec: &NoteRec) -> bool {
 }
 
 /// The questions not marked answered, the last changed first.
-#[allow(dead_code)] // X3's Home lists them.
 pub fn open_questions(index: &Index) -> Vec<ItemRef> {
     let mut recs: Vec<&NoteRec> = index
         .records()
@@ -349,7 +347,6 @@ pub fn open_questions(index: &Index) -> Vec<ItemRef> {
 }
 
 /// How many items there are of every kind, also of those with none.
-#[allow(dead_code)] // X3's Home shows them.
 pub fn counts(index: &Index) -> BTreeMap<Kind, usize> {
     let mut out: BTreeMap<Kind, usize> = Kind::ALL.into_iter().map(|k| (k, 0)).collect();
     for rec in index.records().filter(|r| r.is_item()) {

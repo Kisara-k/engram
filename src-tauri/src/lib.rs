@@ -9,6 +9,7 @@ mod engine;
 mod error;
 mod index;
 mod knowledge;
+mod learned;
 mod link;
 mod markdown;
 mod notes;
