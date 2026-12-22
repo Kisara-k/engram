@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Note editor harness</title>
+    <!--
+      Development only: opened through `pnpm dev`, never built. The tokens of docs/DESIGN.md that
+      app.css does not define yet; when src/design/tokens.css exists, main.tsx imports it instead.
+    -->
+    <style>
+      .workspace {
+        --fs-ui-s: 13px;
+        --fs-ui-m: 15px;
+        --fs-meta: 14px;
+        --fs-text: 16px;
+        --fs-h6: 16px;
+        --fs-h5: 17px;
+        --fs-h4: 19px;
+        --fs-h3: 21px;
+        --fs-h2: 23px;
+        --fs-h1: 26px;
+        --fw-regular: 400;
+        --fw-medium: 500;
+        --fw-semibold: 600;
+        --sp-1: 2px;
+        --sp-2: 4px;
+        --sp-3: 8px;
+        --sp-4: 12px;
+        --sp-5: 16px;
+        --edge: 16px;
+        --measure: 700px;
+        --radius-xs: 6px;
+        --radius-pill: 999px;
+        --accent-tint: color-mix(in srgb, var(--accent-choice) 12%, transparent);
+        --highlight: #f5d08a47;
+        --code-bg: var(--well);
+      }
+      .harness {
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-3);
+        height: 100vh;
+        padding: var(--sp-4);
+        box-sizing: border-box;
+      }
+      .harness-bar {
+        display: flex;
+        align-items: center;
+        gap: var(--sp-3);
+        font-size: var(--fs-ui-s);
+      }
+      .harness-columns {
+        display: flex;
+        gap: var(--sp-4);
+        flex: 1;
+        min-height: 0;
+      }
+      .harness-body {
+        flex: 1;
+        min-height: 0;
+      }
+      .harness-inputs {
+        display: flex;
+        flex-direction: column;
+        gap: var(--sp-4);
+        width: 360px;
+        font-size: var(--fs-ui-m);
+        overflow-wrap: anywhere;
+      }
+      .harness-box {
+        padding: var(--sp-3) var(--sp-4);
+        background: var(--well);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
