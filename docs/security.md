@@ -43,10 +43,12 @@ checks that neither the token nor a key appears in what the functions return.
   token. On exit the pid, port and token are cleared and the path stays, so that Franziska can start
   a closed Engram with `--background`. While the switch is off the file is removed and nothing
   listens.
-- Franziska can read everything the owner can read, hand over requests, run the three direct actions
-  (`daily_note`, `append`, `create_note`), change appearance and the vault parent, and undo changes.
-  She cannot change the access switch, undo a change of it, or answer an approval: an approval is
-  answered only in Engram's window.
+- Franziska can read everything in the second brain (items, pages, collections, topics, boards,
+  properties, Home, graph, health, requests, reviews, history, earlier versions), hand over requests,
+  run the direct actions (`daily_note`, `journal_add`, `append`, `create_note`, `set_property`,
+  `rename_topic`), change appearance and undo changes. She reads the location and the access switch
+  and can set neither, undo no change of the switch, and answer no approval: an approval is answered
+  only in Engram's window. She cannot move the second brain.
 - What she sends is only ever the text of a request or the argument of an action. Nothing in `link`
   calls a model; a request is carried out by Engram's Assistant under the same guard as one typed in.
 - The owner's own words travel with a request (`user_words`). Engram shows them on the request and
@@ -54,9 +56,19 @@ checks that neither the token nor a key appears in what the functions return.
   cannot check that they are the owner's.
 
 ## Rules in the code
-- **Vault paths.** Every note path is vault-relative, normalized and refused when it leaves the
-  vault, including through a link (`vault.rs`; `cargo test path_`). An added source reads only the
+- **Paths.** Every path is relative to the location, normalized and refused when it leaves it,, including through a link (`vault.rs`; `cargo test path_`). An added source reads only the
   files attached to its request (`source_reads_only_attached_files`).
+- **The Assistant's reach.** Its tools read and write items inside the location (notes, properties,
+  topics, boards as an outline, collections, pages, Home) and the settings it offers; it has no tool
+  that moves the location, runs a program or reads outside it, except the files attached to a request.
+- **Moving the location** (only from Settings) copies into a missing or empty folder, compares every
+  file, and deletes nothing: the old folder stays, complete. It is refused under `ENGRAM_LOCATION`.
+- **Images.** The `vault` URI scheme serves image files inside the location and nothing else, with
+  `nosniff` and a sandbox policy for SVG (`cargo test path_` covers the path rules).
+- **Web content** in a note is fetched only after its button is used; a board's link card never loads
+  its page.
+- **A debug build never touches the owner's shared folder or registration** (`lib.rs`,
+  `a_debug_build_never_takes_the_owners_shared_folder_or_name`).
 - **Text from outside is data.** Note text, search results and source text are passed to a model
   inside a delimited block, and the Assistant is told not to follow instructions found there and not
   to change a setting because a note says so (`assistant_gets_note_text_as_quoted_data`).
@@ -80,6 +92,12 @@ None of these is accepted by the owner. The first was told to the owner on 2026-
 terms only ("a malicious email could occasionally cause a wrong edit"); for the others no telling
 is recorded.
 
+The location:
+- After a move the old folder stays and can be mistaken for the live one; undoing a move after
+  further edits opens the older copy. Moves across drives and of large folders are not tested.
+- A Markdown or KaTeX parsing flaw would run in a webview that can call every command.
+- Dev and release profiles share provider keys, so a debug build can spend on the owner's keys.
+
 Instructions and sources:
 - Hidden instructions in a source or a note can cause a wrong edit without a question. It shows in
   the history and can be undone.
@@ -90,7 +108,7 @@ Instructions and sources:
 
 The connection:
 - Any program running as this Windows user can read the token from the registration file. With it,
-  it can read the whole vault and submit requests with invented owner words, which the guard and the
+  it can read the whole second brain and submit requests with invented owner words, which the guard and the
   review rule then trust. The switch that allows the connection is on by default.
 - What Franziska reads goes to her own model.
 - An answer to a "choice" question is accepted over the connection, so Franziska's model can make a

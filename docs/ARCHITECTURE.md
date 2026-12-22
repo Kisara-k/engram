@@ -7,85 +7,111 @@ work in [PLAN.md](PLAN.md).
 Status: implemented <!-- proposed | implemented | partly implemented; PLAN.md says which parts -->
 
 ## Context and scope
-Inside: one Windows desktop application (Tauri 2) that owns a view of one open vault at a time.
-Outside: the vault folder on disk (shared with Obsidian and other editors, which may change it at any
-time); the models the owner chose, reached through the shared `agent-kit` library (the Claude Code
-program, OpenRouter, Ollama); the Windows Credential Manager (provider keys, kept by the library);
-the folder shared between the owner's applications (`%APPDATA%\Agentic`: model presets and the
-registrations of running applications); Franziska, the owner's assistant application, which calls
-Engram over a connection on this computer; and source files the user picks.
+Inside: one Windows desktop application (Tauri 2) that holds the owner's one second brain.
+Outside: its location, a folder of plain Markdown and JSON Canvas files (Obsidian and other editors
+may change it at any time); the models the owner chose, reached through the shared `agent-kit`
+library (the Claude Code program, OpenRouter, Ollama); the Windows Credential Manager (provider keys,
+kept by the library); the folder shared between the owner's applications (`%APPDATA%\Agentic`: model
+presets and the registrations of running applications); Franziska, the owner's assistant
+application, which calls Engram over a connection on this computer; and source files the user picks.
 
 ## Overview
-The Markdown files are the only source of truth. The Rust back end reads them into an in-memory
-index (notes, links, tags and aliases as Rust maps, plus an in-memory SQLite FTS5 table used only for
-full-text search) that is rebuilt when a vault opens and updated per file on every write and on
-file-watcher events; the index is never persisted and the vault holds no Engram-specific file.
+The files are the only source of truth. The Rust back end reads them into an in-memory index (items,
+links, typed properties, connections, tags and aliases as Rust maps, plus an in-memory SQLite FTS5
+table for full-text search) that is rebuilt when the location opens and updated per file on every
+write and on file-watcher events. The index is never persisted and the location holds no
+Engram-specific file.
 
-Below every caller sits one `engine`: it holds the open vault, the settings, the model seam, the
+Below every caller sits one `engine`: it holds the open location, the settings, the model seam, the
 change log and the queue of requests, and offers every operation as a plain method. Three callers
 use it and nothing else: the Tauri commands (the UI), the Assistant's tools, and the connection for
-Franziska. Every write to the vault or to settings carries a `ChangeCtx` (who asked, for which
-request) and is recorded in a journal outside the vault before it is written, so it can be undone.
+Franziska. Every write to a file or to settings carries a `ChangeCtx` (who asked, for which request)
+and is recorded in a journal outside the location before it is written, so it can be undone.
 
 An instruction typed into the instruction box, added from "Add a source" or handed over by Franziska
 becomes a saved request. Requests run one at a time. The Assistant carries one out with tools over
 the engine; adding a source is one of those tools and ends in a saved review that the owner changes
 and saves. The React front end is a thin client: it calls typed Tauri commands and listens to events
-(`vault-changed`, `settings-changed`, `requests-changed`, `history-changed`, `open-in-app`,
-`ask-delta`).
+(`vault-changed`, `settings-changed`, `requests-changed`, `history-changed`, `brain-move`,
+`open-in-app`, `ask-delta`). "Vault" is the internal name of the location in code; the interface and
+messages never use it (`presentation.test.ts` checks).
 
-Vault conventions (created for new vaults, not required of opened ones):
+### Location
+One folder, set once. `brain_setup` creates it when missing and writes the starter folders and the
+welcome note only into an empty folder. `brain_move` copies every file into a missing or empty
+folder, compares the list and each file's content, then carries the journal folder and the request
+rows to the new path, records one History entry and opens the new folder; nothing is deleted, and on
+any difference what was copied is removed and the move fails. Undoing that entry switches back
+without copying. `ENGRAM_LOCATION` names a folder for one run of a debug build, saves nothing, and
+refuses a move.
+
+### Conventions of the notes
+New knowledge is written in these folders and frontmatter. A file's kind comes from its `type`, never
+from its folder.
 
 | Folder / file | Holds | `type` frontmatter |
 |---|---|---|
-| `Ideas/` | atomic idea notes, one idea each | `idea` |
-| `Sources/` | one note per added source: metadata, summary, links to its ideas | `source` |
-| `Sources/text/` | extracted source text as Markdown (`<title> (text).md`), read-only by convention | `source-text` |
-| `Concepts/` | hub notes for recurring concepts, people and works | `concept` |
-| `Journal/` | daily notes `YYYY-MM-DD.md` | `journal` |
-| `Inbox/` | quick captures and saved answers | none |
-| `log.md` | append-only record: `## [YYYY-MM-DD] ingest \| Title` | none |
-| `.trash/` | deleted notes (same convention as Obsidian's vault trash) | - |
+| `Sources/` | one note per added source: `kind`, `author`, `created`, summary, `## Ideas` in ranked order | `source` |
+| `Sources/text/` | extracted source text, shown only from its source's page | `source-text` |
+| `Ideas/` | one idea each: `source`, `importance` (`high`, `low`), examples, action steps, `## Connections` | `idea` |
+| `Concepts/` | what several ideas share | `concept` |
+| `Questions/` | a question, `answered`, `## Answer`, `## Notes used` | `question` |
+| `Notes/` | the owner's writing and quick captures | none |
+| `Journal/YYYY-MM-DD.md` | a day's lines | `journal` |
+| `Boards/*.canvas` | JSON Canvas 1.0 boards | - |
+| `log.md` | append-only record of what was added; not shown as an item, in counts or in the graph | none |
+| `.trash/` | deleted files | - |
 
-Types are navigation aids read from frontmatter; a note without one is `note`. Nothing is enforced.
+A line under `## Connections` of the form `- Supports|Contradicts|Example of|Applies to: [[X]]
+(strong|medium|weak)`, `- Source: [[S]]` or `- Concepts: [[A]], [[B]]` is a connection known from
+both ends; a line of another shape is an ordinary link.
+
+Nothing is enforced: a file without a `type` is a note.
 
 ## Components
 | Component | Responsibility (what it owns, and what it does not) | Location |
 |---|---|---|
-| `vault` | Vault root, safe relative paths, atomic file read/write/rename/trash, folder listing, vault creation. Knows nothing of Markdown. | `src-tauri/src/vault.rs` |
-| `markdown` | Pure parsing: frontmatter, title, wikilinks, tags, headings, plain text; link rewriting for renames; frontmatter writing. No I/O. | `src-tauri/src/markdown.rs` |
-| `index` | In-memory model plus FTS5: scan, per-file update, link resolution, search, backlinks, mentions, related notes, graph, tags, health. Reads files through `vault`. | `src-tauri/src/index.rs` |
-| `notes` | `Workspace`: note and folder operations over vault and index (create, save, append, rename with link rewrite, delete, daily note, templates). Each write takes a `ChangeCtx` and is recorded before it is written. | `src-tauri/src/notes.rs` |
-| `watch` | File watcher on the vault; debounced paths go to the engine. | `src-tauri/src/watch.rs` |
-| `changes` | `ChangeCtx` and `Origin` (user, Engram's AI, Franziska); the `ChangeLog` contract (`record`, `record_move`, `retract`); `JournalLog`, which keeps the records in `agent-kit` journals. | `src-tauri/src/changes.rs` |
-| `settings` | The settings file (recent vaults, vault parent, appearance, the switch for Franziska). Saved atomically; a file that cannot be read is an error, never replaced by defaults. Holds no key and no model choice. | `src-tauri/src/settings.rs` |
-| `requests` | The saved queue: request states, questions, the transcript of tool calls, reviews. One SQLite file. Does not run anything. | `src-tauri/src/requests/` |
-| `ai::model` | The only seam to models: the `Model` trait over `agent-kit` models (`answer`, `run`, `available`, `ui`), the two registered tasks (`engram.assistant`, `engram.add_source`), and a scripted model for tests. | `src-tauri/src/ai/model.rs` |
-| `ai::assistant` | The Assistant: system text, its tools over the engine, the run of one request, and the guard that holds a destructive call back until the owner says yes. | `src-tauri/src/ai/assistant.rs` |
-| `ai::source` | Add a source: chunking, extraction by the user's instruction, comparison with existing notes, the review (importance, place, links, starting ticks), and the writer that applies what was picked. The model only proposes. | `src-tauri/src/ai/source.rs` |
-| `ai::readers` | Source files to text and sections (txt, md, srt, vtt, html, epub, pdf). No model. | `src-tauri/src/ai/readers.rs` |
-| `ai::ask` | Retrieval from `index`, answer prompt, connection suggestions. Its commands remain; no view calls them since the Assistant replaced the Ask view. | `src-tauri/src/ai/ask.rs` |
-| `engine` | The application below its callers: state and every operation, one file per area (vault, notes, query, settings, history, requests, source, ask, link). Emits the events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
-| `link` | The connection for Franziska: serves the nine functions over the engine while the owner allows it, keeps or removes the registration, and decides whether a launch shows the window (`--background`). | `src-tauri/src/link/` |
-| `commands` | Thin Tauri commands, one file per area, and the event sink to the webview. With `lib.rs` and the two commands in `link`, the only code that knows Tauri. | `src-tauri/src/commands/`, `lib.rs` |
-| `agent-kit` (copy) | The shared library, version 0.1.3: `models` (providers, presets, tasks), `history` (journal and undo), `connect` (registration, server, client), `tools`, `paths`. Changed only in `C:\Dev\Agentic\Libraries\agent-kit` and copied in. | `src-tauri/crates/agent-kit`, `src/agent-kit/models` |
-| UI shell | Window chrome, navigation, quick find, theme tokens ([DESIGN.md](DESIGN.md)), shared dialog and Markdown rendering. | `src/app/`, `src/design/` |
-| UI features | Assistant (instruction box, request cards, questions), Review, History (with earlier versions and conflicts), Models (the library's page), Add a source (`ingest`), Settings, Notes, Graph, Health. | `src/features/*` |
-| UI core | Typed command client, event subscriptions, stores. | `src/core/` |
+| `vault` | The location on disk: safe relative paths, atomic read, write, rename and trash, listing of notes and boards, set-up. Knows nothing of Markdown. | `src-tauri/src/vault.rs` |
+| `markdown`, `props`, `board` | Pure: frontmatter and typed properties, links, tags, headings, block ids, connection lines, link and tag rewriting; surgery on one property line; a board read as an outline. | `src-tauri/src/{markdown,props,board}.rs` |
+| `index` | In-memory model plus FTS5: scan, per-file update, link resolution, search, backlinks, mentions, related, connections both ways, graph (items only), tag tree, health. | `src-tauri/src/index.rs` |
+| `knowledge` | What the index means: kinds, a page's context, ranked ideas, topic items, counts, ideas worth revisiting, open questions. | `src-tauri/src/knowledge.rs` |
+| `collections` | The structured query: kind, topic, source, conditions, sorts, one grouping, typed cells. | `src-tauri/src/collections.rs` |
+| `learned` | The account of what a request added, read from the journal. | `src-tauri/src/learned.rs` |
+| `notes` | `Workspace`: note, board and folder operations through the one recorded write path. | `src-tauri/src/notes.rs` |
+| `assets` | The `vault` URI scheme: serves images inside the location to the webview, nothing else. | `src-tauri/src/assets.rs` |
+| `watch` | File watcher on the location; debounced paths go to the engine. | `src-tauri/src/watch.rs` |
+| `changes` | `ChangeCtx`, `Origin`, the `ChangeLog` contract and `JournalLog` over `agent-kit` journals. | `src-tauri/src/changes.rs` |
+| `settings` | The settings file: location (also read from the earlier `last_vault`), appearance, the switch for Franziska, graph colour groups. A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
+| `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
+| `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
+| `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
+| `ai::source`, `ai::readers`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; retrieval for answers. | `src-tauri/src/ai/` |
+| `engine` | State and every operation, one file per area. Emits events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
+| `link` | The connection for Franziska, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
+| `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
+| `agent-kit` (copy) | The shared library 0.1.3: `models`, `history`, `connect`, `tools`, `paths`. Changed only in its own repository and copied in. | `src-tauri/crates/agent-kit`, `src/agent-kit/models` |
+| Shell | Rail, top bar, first run, router, current item, side peek, Find or ask (rows built by the pure `find.ts`), dialogs. | `src/app/`, `src/core/store.ts` |
+| Note surface | One editor (live preview, source), reading mode, the compact input form of the editor, typed property inputs, connections panel. | `src/features/notes/`, `src/design/Markdown.tsx` |
+| Pages and Home | A page per kind (header, details line, sections, "Put on a board"); what waits, what was learned, what to revisit, open questions, capture line. | `src/features/{pages,home}/` |
+| Collections and topics | Table and cards with sort, filter, group and columns (arrangement kept in `localStorage`); topic tree, topic page, rename. | `src/features/{collections,tags}/` |
+| Board | Pure model; the React Flow surface; tools. | `src/features/canvas/{model,surface,tools}/` |
+| Other views | Assistant, Review, Add a source, History, Health, Graph, Models (the library's page), Settings with the location. | `src/features/*` |
+| Design and UI core | Tokens, style sheets, shared components and states; typed command client, events, stores; pure Markdown extensions. | `src/design/`, `src/core/` |
 
 ## Dependencies
-- Rust: `commands`, `link`, `ai::assistant` -> `engine` -> `requests`, `changes`, `ai::model`,
-  `ai::source`, `ai::ask`, `ai::readers`, `settings`, `watch`, `notes` -> `index` -> `vault`,
-  `markdown`. `markdown` depends on nothing internal. The engine starts the Assistant for a request
-  and hands it a handle to itself; the Assistant never reaches below the engine.
-- Tauri is known only to `commands`, `lib.rs` and the two commands in `link/mod.rs`. Events leave the
-  engine through the `EventSink` trait; the window is shown through a closure that `lib.rs` gives
-  `link`.
-- Models are reached only through `ai::model` (and from there `agent-kit`); the journals only
-  through `changes`; the file system of the vault only through `vault` (and `ai::readers` for the
-  picked source file); keys only inside `agent-kit`.
-- UI: `features -> core -> @tauri-apps/api`. Features meet through the shell's navigation store and
-  a few shared state modules (`assistant/state`, `models/state`).
+- Rust: `commands`, `link`, `ai::assistant` -> `engine` -> `collections`, `learned`, `knowledge`,
+  `requests`, `changes`, `ai::*`, `settings`, `watch`, `notes` -> `index` -> `vault`, `markdown`,
+  `props`. `collections` and `knowledge` read the index only; `markdown` depends on nothing internal.
+  The engine starts the Assistant for a request and hands it a handle to itself; the Assistant never
+  reaches below the engine.
+- Tauri is known only to `commands`, `lib.rs`, `assets` and the two commands in `link/mod.rs`.
+- Models are reached only through `ai::model`; the journals only through `changes`; files of the
+  location only through `vault` (and `ai::readers` for a picked source); keys only inside `agent-kit`.
+- UI: `app` -> `features/*` -> `design`, `core`. Features do not import each other, with these
+  exceptions: any feature may render `design/Markdown`, mount the compact input and call the store's
+  `open` and `openPeek`; `pages`, the board and the peek mount `NoteSurface`; `pages` and
+  `collections` use the property inputs; `tags` and `pages` mount `CollectionView`; `pages/menu` uses
+  `canvas/model` to put a card on a board; features meet through `assistant/state` and `models/state`.
 
 ## Interfaces
 | Interface | Provider | Consumers | Contract (where defined) | Stability |
@@ -95,7 +121,7 @@ Types are navigation aids read from frontmatter; a note without one is `note`. N
 | `ChangeLog` | `changes` | `notes`, `engine` | trait in `changes.rs`; journal behaviour in INTERFACES.md section 3 | draft |
 | The nine functions | `link` | Franziska | INTERFACES.md section 4.4 (names and arguments frozen); what Engram offers under them is listed by `describe` | frozen by the library |
 | Models page | `agent-kit` web copy | `features/models` | one command `models_ui(cmd, args)`; INTERFACES.md sections 2.4 and 2.5 | frozen by the library |
-| Vault file conventions | `ai::source`, `notes` | user, Obsidian | table above; frontmatter keys `type`, `tags`, `aliases`, `source`, `author`, `created` | draft |
+| File conventions | `ai::source`, `ai::ask`, `notes` | user, Obsidian | table above; frontmatter keys `type`, `tags`, `aliases`, `source`, `importance`, `answered`, `author`, `kind`, `created` | draft |
 | Review form | `ai::source` prompts | `ai::source` parser, `features/review` | types in `source.rs` (`Importance`, `Place`, `Relation`, `Strength`, `Review`) | draft |
 
 ### The connection for Franziska
@@ -106,37 +132,35 @@ start; the registration file `<shared>/apps/<name>.json` tells her where (`name`
 
 | Function | In Engram |
 |---|---|
-| `describe` | What can be read, the workflows, actions and settings below, and the statement that everything not listed goes to the Assistant through `request`. |
-| `read` | `notes`, `note`, `search`, `graph`, `health`, `requests`, `request`, `review`, `history`, `versions`, `settings`. Lists are paged; a long note is paged by characters. |
-| `workflow` | `ask` (a question answered from the notes) and `add_source` (a text or files and an instruction). Each becomes a request. |
-| `request` | Hands an instruction to the Assistant with the owner's own words; with a `request_id` it is a follow-up, with `resume` it continues a stopped request. Files are copied into the config folder. |
-| `progress` | State, summary, last progress lines, answer, review id; long poll up to 25 seconds; answers a question; cancels. An approval is never answered here. |
-| `open` | Brings the window forward and shows a note, a request, a review, Settings or History. |
-| `settings` | Lists five settings; sets appearance and the vault parent, each as one history request by Franziska. The access switch is read only. |
-| `history` | Lists requests and the single changes made outside a request; `undo_change`, `undo_some`, `undo_request`. An undo that would change the access switch is refused. |
-| `action` | `daily_note`, `append`, `create_note`, written with origin Franziska. |
+| `describe` | "The owner's second brain": its kinds, what can be read, the workflows, actions and settings, and that everything else goes to the Assistant through `request`. |
+| `read` | `notes`, `note`, `search`, `home`, `page`, `collection`, `topics`, `board`, `properties`, `graph`, `health`, `requests`, `request`, `review`, `history`, `versions`, `settings`. Lists are paged; a long note is paged by characters. |
+| `workflow` | `ask` and `add_source` (a text or files and an instruction). Each becomes a request. |
+| `request` | Hands an instruction to the Assistant with the owner's own words; with a `request_id` a follow-up, with `resume` continues a stopped one. Files are copied into the config folder. |
+| `progress` | State, summary, last lines, answer, review id; long poll up to 25 seconds; answers a question; cancels. An approval is never answered here. |
+| `open` | Brings the window forward and shows an item, a request, a review, Settings or History. |
+| `settings` | Lists settings (the location and the access switch read only); sets appearance, each as one History request by Franziska. |
+| `history` | Lists requests and single changes; `undo_change`, `undo_some`, `undo_request`. An undo that would change the access switch is refused. |
+| `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `rename_topic`, written with origin Franziska. |
 
 Nothing in `link` calls a model. Review `skip` from a caller counts only when the owner's words came
 with it.
 
 ## Data and state
-- **Vault files**: owned by the user. Engram writes only through `vault` (temp file plus rename).
-- **Index**: a map from note path to its parsed record (links, tags, aliases, headings, hash) and
-  name lookup maps, plus one FTS5 table over title and body. Rebuilt on open. Link targets are stored
-  as written and resolved at query time by one `resolve(target, from)` function, so creating a note
-  resolves waiting links without a rewrite.
-- **App config folder** (per profile, from Tauri's identifier; `<config>` below):
-  - `settings.json`: recent vaults, vault parent, appearance, `franziska_access` (default on).
+- **The location's files**: owned by the user. Engram writes only through `vault` (temp file plus
+  rename).
+- **Index**: each item's parsed record (links, tags, aliases, typed properties, connections,
+  headings, hash), name lookup maps and one FTS5 table. Rebuilt on open. Link targets are stored as
+  written and resolved at query time.
+- **App config folder** (per profile, from Tauri's identifier):
+  - `settings.json`: location, appearance, `franziska_access` (default on), graph colour groups.
   - `history.db`: the journal of settings changes.
-  - `vaults/<id>/history.db`: the journal of one vault's notes and folders; `<id>` is derived from
-    the vault's path. Full text before and after each change.
-  - `requests.db`: the queue for all vaults (table `requests`, each row naming its vault, and table
-    `reviews`). A request holds its text, the owner's words, its questions, the transcript of tool
-    calls and their results. A request that was running when the app closed goes back in line and
-    does not repeat the calls already carried out.
-  - `request-files/`: copies of the files handed over with a request by Franziska.
-  - `attachments/`: text pasted into the instruction box or "Add a source", saved as a file.
-- **Shared folder** (`%APPDATA%\Agentic`, or `AGENTIC_SHARED_DIR`; the dev profile sets it to
+  - `vaults/<id>/history.db`: the journal of the location's files; `<id>` is derived from its path
+    and moved with it. Full text before and after each change.
+  - `requests.db`: requests and reviews, each row naming the location. A request running when the
+    app closed goes back in line and does not repeat calls already carried out.
+  - `request-files/`, `attachments/`: files handed over by Franziska and pasted text.
+- **Webview storage**: collection arrangements and the recently opened items of Find or ask.
+- **Shared folder** (`%APPDATA%\Agentic`, or `AGENTIC_SHARED_DIR`; a dev profile uses
   `%APPDATA%\Agentic.dev`), owned by `agent-kit` and shared with the owner's other applications:
   - `models/models.json` (providers, presets, the tasks of every application and their presets),
     `models/history.jsonl` and `models/models.lock`.
@@ -151,7 +175,7 @@ with it.
 - **Errors**: Rust functions return `Result<T, AppError>`; `AppError` serializes to `{kind, message}`
   with messages written for the user. The UI shows them inline or as a toast; nothing fails silently.
   The library's error kinds reach the UI unchanged.
-- **Concurrency**: the workspace (vault and index) sits behind one mutex and no lock is held across
+- **Concurrency**: the workspace (files and index) sits behind one mutex and no lock is held across
   an await or a model call. The queue runs one request at a time; a request that waits for an answer,
   an approval or a review does not hold the next one.
 - **One write path**: a writer records the change, writes, and retracts the record if the write
@@ -169,14 +193,16 @@ with it.
   a destructive step (more than five notes deleted or rewritten in one request that the owner's words
   did not name, or a folder with notes in it that they did not name); the review for an added source. Approvals are answered only
   in Engram's window.
-- **Security**: all note paths are vault-relative, normalized and rejected when they escape (N2).
+- **Security**: all paths are relative to the location, normalized and rejected when they escape (N2).
   Rendered Markdown never executes HTML scripts (sanitized renderer). The one program started is
   Claude Code, by the library, without a shell. Boundaries and open risks: [security.md](security.md).
 - **Text from outside is data**: note text, search results and source text reach a model inside a
   delimited block (`quote_untrusted`), and the system text tells the Assistant not to follow
   instructions found there. This lowers the risk and does not remove it.
-- **Configuration**: profiles by Tauri config (`tauri.dev.conf.json`, identifier suffix `.dev`): the
-  dev profile has its own config folder, shared folder and registration name.
+- **Profiles**: an identifier ending in `.dev` is the dev profile, with its own config folder, webview
+  data, single instance, shared folder and registration (`engram.dev`). A debug build is always a dev
+  profile: `lib.rs` appends `.dev` when the identifier lacks it and never uses the real
+  `%APPDATA%\Agentic`, even when the environment names it. Keys are shared through Credential Manager.
 
 ## Quality strategy
 - N1, N2, N6: unit tests in `vault` and `notes` on temp directories.
@@ -184,8 +210,9 @@ with it.
 - N4: `settings_round_trip_without_key` asserts the settings file holds no key, token, provider or
   model; `connect_needs_the_token_and_the_switch` asserts a call without the token is refused.
 - Test levels: Rust unit and integration tests carry the behavior (all `cargo test`); TypeScript tests
-  (vitest) cover pure UI logic (text helpers of the Assistant, Review and History views, wikilink and
-  fuzzy matching, and the library's Models page logic). In tests the model is always the scripted
+  (vitest) cover pure logic (Markdown, the board model, Find or ask, view texts) and, with jsdom per
+  file, component behavior (shell, store, editor, design system, collections, pages, Home, tags, graph).
+  `presentation.test.ts` holds styles to the tokens and keeps "vault" and em dashes out of shown text. In tests the model is always the scripted
   one (`ai::model::Scripted`), the models library runs on a temp folder with an in-memory key store,
   and the connection is exercised by the library's client against a server on a temp shared folder.
   Live checks are runtime walks reported separately.
@@ -220,12 +247,16 @@ the application.
 | D10 | A destructive step is held back by code in the Assistant's tool layer, not by the prompt, and approved only in Engram's window | accepted (agent) | [2026-12-22-approvals-only-in-engram](history/records/2026-12-22-approvals-only-in-engram.md) |
 | D11 | No registration file while the access switch is off | accepted (agent) | [2026-12-22-no-registration-while-access-off](history/records/2026-12-22-no-registration-while-access-off.md) |
 | D12 | A new concept gets a note only when two or more saved ideas share it | accepted (agent) | [2026-12-22-concept-note-needs-two-ideas](history/records/2026-12-22-concept-note-needs-two-ideas.md) |
+| D13 | Engram is a second brain with one tracked location, organised by knowledge | accepted | [2026-12-22-second-brain-not-vault-management](history/records/2026-12-22-second-brain-not-vault-management.md), [2026-12-22-one-tracked-location](history/records/2026-12-22-one-tracked-location.md) |
+| D14 | Built-in collections per kind, no saved view files | accepted (agent) | [2026-12-22-collections-replace-view-files](history/records/2026-12-22-collections-replace-view-files.md) |
+| D15 | Live preview, source and reading are one note surface on CodeMirror; the board is React Flow under an own model | accepted (agent) | [2026-12-22-live-preview-on-codemirror](history/records/2026-12-22-live-preview-on-codemirror.md), [2026-12-22-canvas-on-xyflow](history/records/2026-12-22-canvas-on-xyflow.md) |
+| D16 | A debug build is always a dev profile | accepted (agent) | [2026-12-22-debug-builds-are-dev-profiles](history/records/2026-12-22-debug-builds-are-dev-profiles.md) |
 
 ## Risks and open questions
 - Lexical relatedness misses paraphrases. Trigger to add embeddings: related notes or the Assistant's
   retrieval visibly miss notes the owner knows are relevant.
 - PDF text extraction quality varies by file; scanned PDFs yield nothing (reported to the user).
-- Very large vaults (tens of thousands of notes) would make a rebuild on open slow; then persist the
+- A very large second brain (tens of thousands of notes) would make a rebuild on open slow; then persist the
   index keyed by mtime.
 - The journals keep the full text before and after every change and are never trimmed; their size
   grows with use.

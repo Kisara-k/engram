@@ -1,10 +1,11 @@
 # Engram
 
-A local-first second brain for Windows. Engram creates and manages a vault of plain Markdown notes
-(by default under `C:\Knowledge`), shows how they connect, and has an assistant of its own that
+A local-first second brain for Windows. Engram holds what you know as sources, ideas, concepts,
+questions, notes, a journal and boards, shows how they connect, and has an assistant of its own that
 carries out what you ask: it can read a book chapter, article or transcript and turn it into linked
-idea notes for you to review. The vault follows Obsidian's conventions, so Obsidian or any editor
-can open it, but nothing depends on Obsidian.
+idea notes for you to review. Everything is plain Markdown (boards are JSON Canvas) in one folder,
+by default `C:\Knowledge\Second Brain`, which Obsidian or any editor can open; nothing depends on
+them or on Engram.
 
 ## What it does
 - **Assistant**: type an instruction or a question. Engram's AI works out the steps, reads what it
@@ -15,18 +16,20 @@ can open it, but nothing depends on Obsidian.
   what you want from it. Each idea is compared with your notes and shown in a review, ranked, with
   its place (new note, addition to an existing note, already covered) and its links; you change the
   ticks and save. "Just add them" skips the review.
-- **History**: every change to notes and settings, by you, the Assistant or Franziska, is recorded
-  outside the vault. Undo one change, several, or everything a request did; restore an earlier
-  version of a note; erase a recorded change for good.
-- **Notes**: folders, quick find (Ctrl+K), a Markdown editor with `[[link]]` and `#tag` completion,
-  a reading view, autosave, safe rename (links are rewritten) and delete to `.trash`.
-- **Connections**: backlinks, outgoing links, unlinked mentions, similar notes, and a local graph
-  beside every note; a graph of the whole vault.
-- **Health**: broken links, unconnected notes, empty notes, untagged notes.
+- **Home and pages**: what waits for you and what was learned lately; a page for each source, idea,
+  concept and question with its connections; Sources, Ideas, Notes and Boards as tables or cards;
+  topics from your tags; a graph; boards.
+- **Writing**: live preview Markdown, source and reading modes, typed properties, `[[link]]` and
+  `#tag` completion, also in the boxes where you type messages. Ctrl+K finds anything by name, alias
+  or text, or asks Engram.
+- **History**: every change to files and settings, by you, the Assistant or Franziska, is recorded
+  outside the folder. Undo one change, several, or everything a request did; restore an earlier
+  version; erase a recorded change for good.
+- **Health**: broken links, unconnected notes, empty notes, notes without topics.
 - **Models**: no model is built in. On Settings, Models you define presets (Claude through the
   Claude Code program, OpenRouter or Ollama) and choose which one each AI task runs on; the presets
   are shared with the owner's other applications. Everything that needs no model works without one.
-- **Franziska**: the owner's assistant application can read the vault, hand requests to Engram's
+- **Franziska**: the owner's assistant application can read the second brain, hand requests to Engram's
   Assistant, change some settings and undo changes, on this computer only, while the switch in
   Settings allows it. What this exposes is in [docs/security.md](docs/security.md).
 

@@ -1,6 +1,6 @@
 # engram
 
-Local-first second brain: an Obsidian-compatible Markdown vault manager with link graph, search and AI ingestion of sources into linked notes (Tauri, React, Rust).
+Local-first second brain in one folder of Obsidian-compatible Markdown: linked knowledge by kind, graph, boards, and AI ingestion of sources (Tauri, React, Rust).
 
 <!-- Maintainer notes (block comments are not loaded into Claude's context):
      - Always-loaded core budget: 500 estimated tokens (this file, its imports, unconditional

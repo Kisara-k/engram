@@ -131,7 +131,8 @@ the editor. All three meet 4.5:1 on glass (N5); `--faint` is never used for text
 - **Rail**: the one navigation, on the left of the window, 200px (48px with icons only below
   1100px, the name as a tooltip and accessible name). Rows of 28px at `--fs-ui-s`, regular, `--muted`;
   the current one tinted, `--text`, medium. Two groups 24px apart: Home, Assistant, Sources, Ideas,
-  Topics, Notes, Boards, Graph; then History, Health, Settings at the bottom. "Add a source" is a
+  Topics, Notes, Boards, Graph; then History, Health, Settings at the bottom. In the narrow rail
+  the name shows beside the icon on hover and keyboard focus. "Add a source" is a
   soft button above the first group (the primary button of Home and of Add a source itself). Counts
   are not shown in the rail.
 - **Page header**: in the readable column. A quiet line above the title with the kind chip (the
@@ -168,7 +169,11 @@ the editor. All three meet 4.5:1 on glass (N5); `--faint` is never used for text
   resize handles and connection points appear on hover and selection; the grid is `--line-soft` dots.
 - **Dialogs and "Find or ask"**: on `--scrim`, close with Escape, return focus to the opener. Find or
   ask (Ctrl+K) lists results under kind headings (`--fs-ui-xs`, muted) with the kind dot before each
-  name; its last row is always "Ask Engram: <what was typed>".
+  name, at most six a group, topics among them, an excerpt for a match in the text (not the idea's
+  source), places under "Go to" once something is typed, "New note" when nothing has that name, and
+  always last "Ask Engram: <what was typed>". Empty, it shows what was opened recently.
+- **Put on a board**: a page's header button, beside "Show in folder", opens a dialog that picks a
+  board or makes one.
 - **Menus and the link preview**: glass, `--radius-s`, 13px rows of 28px; the preview shows the
   note's first 1,200 characters rendered, 360px wide.
 

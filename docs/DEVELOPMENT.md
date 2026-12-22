@@ -74,16 +74,20 @@ Do not invent benchmark or load-test requirements the specification does not hav
 
 **This project.** The dev build is driven over WebView2's DevTools protocol by `scripts/devtools.mjs`:
 
-1. Start it with remote debugging: `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9224"; pnpm app:dev`.
-   The dev profile (`src-tauri/tauri.dev.conf.json`, identifier `studio.engram.desktop.dev`) has its
-   own config folder (settings, journals, `requests.db`) and its own shared folder,
-   `%APPDATA%\Agentic.dev` (model presets in `models/models.json`, the registration
-   `apps/engram.dev.json`), so it never touches the owner's vault list, presets or history. Provider
-   keys are the exception: Windows Credential Manager holds one set for both profiles.
+1. Start it on the sample folder with remote debugging:
+   `$env:ENGRAM_LOCATION = (node scripts/sample-vault.mjs); $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9224"; pnpm app:dev`.
+   `ENGRAM_LOCATION` (debug builds only) opens that folder for the run and saves nothing; moving the
+   location is refused under it, so walk the move by setting up a temporary folder instead. Every
+   debug build is a dev profile, whatever `--config` names: `.dev` is appended to the identifier and
+   its shared folder is `%APPDATA%\Agentic.dev` (presets in `models/models.json`, registration
+   `apps/engram.dev.json`), so it never touches the owner's location, presets or history. Provider
+   keys are the exception: Windows Credential Manager holds one set for both profiles. A walk that
+   needs an empty profile passes `--config` with an identifier of its own and removes that profile's
+   folders under `%APPDATA%` and `%LOCALAPPDATA%` afterwards.
 2. `node scripts/devtools.mjs list`, then `shot main <file.png>`, `click main "<name or css:selector>"`,
    `type main "<text>"`, `key main Enter`, `text main [selector]`, `eval main "<js>"`, or
    `run main <file.js> [arg]` (the file is an async function body with `invoke` for commands).
-3. Use a test vault in a temporary folder, never one under `C:\Knowledge`.
+3. Keep test folders temporary, never under `C:\Knowledge`.
 4. AI screens: on Settings, Models, give the presets the Claude provider and a model name (typed;
    Claude returns no list). It runs through the Claude Code program on the owner's subscription and
    needs no key. Never enter a real key for OpenRouter. Tests never need a model: they use the
@@ -95,6 +99,9 @@ Do not invent benchmark or load-test requirements the specification does not hav
    way loads its window from Vite: run `pnpm dev` (port 1430) first, or the window is empty;
    everything except the window works without it. Approvals are answered in Engram's window only.
 6. Stop every process you started.
+
+Component behavior is tested in jsdom: the test file starts with `// @vitest-environment jsdom`
+(others run in node). jsdom has no layout, so sizes, clipping and scrolling are seen in walks only.
 
 Scoped Rust checks: `cargo test --manifest-path src-tauri/Cargo.toml <prefix>` with `models_`,
 `assistant_`, `requests_`, `source_`, `history_`, `connect_` (the prefixes the acceptance criteria

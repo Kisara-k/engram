@@ -16,7 +16,7 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M1 | First usable version: vault, notes, connections, graph, ingest, ask, health, settings | R1-R20, AC1-AC15 | done | none |
 | M2 | Proven on the owner's real material: live-model quality, real EPUB and PDF files, first fixes from use | R9-R13, AC13, AC15 | paused for M4 | none (tasks below) |
 | M4 | Instructions, undo and Franziska: Assistant, add a source by instruction with ranked review, change history, model presets, the connection for Franziska | R18, R21-R27, AC16-AC23 | active (built and walked; AC21 open) | [plans/m4-assistant.md](plans/m4-assistant.md) |
-| M5 | The second brain: one location, kinds with a page each, navigation by knowledge (Home, Sources, Ideas, Topics, Notes, Boards), built-in collections, the board (`.canvas`), one note surface with live preview and the full Markdown set (also where messages are typed), typed properties, topics, the presentation system, Assistant and Franziska reach | R28-R30, R32-R35, R37-R41, refined R1-R8, R16, R17, R20, R23, N3, N6; AC24-AC27, AC29-AC33, AC35-AC39, AC42-AC49 (R31, R36, AC28, AC34, AC40, AC41 withdrawn) | active (replanned 2026-12-22 after the owner's correction; wave 1 running) | [plans/m5-second-brain.md](plans/m5-second-brain.md) |
+| M5 | The second brain: one location, kinds with a page each, navigation by knowledge (Home, Sources, Ideas, Topics, Notes, Boards), built-in collections, the board (`.canvas`), one note surface with live preview and the full Markdown set (also where messages are typed), typed properties, topics, the presentation system, Assistant and Franziska reach | R28-R30, R32-R35, R37-R41, refined R1-R8, R16, R17, R20, R23, N3, N6; AC24-AC27, AC29-AC33, AC35-AC39, AC42-AC49 (R31, R36, AC28, AC34, AC40, AC41 withdrawn) | active (built; review and release build open) | [plans/m5-second-brain.md](plans/m5-second-brain.md) |
 | M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
@@ -35,11 +35,9 @@ shared-file rules are in [plans/m5-second-brain.md](plans/m5-second-brain.md); i
 
 | Wave | Tasks | State |
 |---|---|---|
-| 0, 1 | K0, M1 (merged); P1 then P2, M2, M3, N1 then N2 (with the compact input), C1 then C2 | running |
-| 2 (Rust) | K1 re-freeze the command surface; L1 one location; X1 knowledge in the index, then X2 collections; A3 what Add a source writes; X3 the learned account and Home | planned |
-| shell | S1 navigation by knowledge, first run, router (alone) | planned |
-| 3 (UI) | N3, N4, N5 note surface; E1 compact input mounted; T1 properties, T2 topics; CL1, CL2 collections; PG1, PG2 pages; H1 Home; CP1 connections panel; C3 board tools; G1 graph | planned |
-| 4 | S2 Find or ask; I1 joins; A1 Assistant tools; A2 Franziska; P3, P4 presentation passes; Q1 walks, Q2 visual review, Q3 close | planned |
+| 0 to 3, shell, 4 build tasks | K0 to C3, G1, S2, I1, A1, A2, P1 to P4 | merged |
+| Walk and review | Q1, Q2 | walked in part, evidence pack captured; independent review not run |
+| Close | Q3 | documents updated; release build, shortcut and plan archive open |
 
 Dropped: D1 (daily note by date, templates folder), V1 to V3 (table views as `.base` files), S3
 (tabs). M2's T5 (narrow-window pass) is absorbed by M5's walks at 860x560; T4 (keyboard walk, AC15)
