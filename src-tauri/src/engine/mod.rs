@@ -19,7 +19,6 @@ mod tags;
 #[cfg(test)]
 mod tests;
 mod vault;
-mod views;
 
 pub use history::{HistoryQuery, NoteVersion};
 pub use notes::Listing;
@@ -29,7 +28,6 @@ pub use settings::SettingsPatch;
 pub use source::{ReviewPatch, ReviewView};
 pub use tags::TagRename;
 pub use vault::AppInfo;
-pub use views::{BaseDef, ViewDef, ViewResult, ViewSource};
 
 use crate::ai::model::{self, Model};
 use crate::changes::ChangeLog;
@@ -47,7 +45,7 @@ use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
 
 /// What a command whose body is not written yet answers.
-fn not_built() -> AppError {
+pub fn not_built() -> AppError {
     AppError::new("not_built", "This is not built yet.")
 }
 

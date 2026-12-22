@@ -19,7 +19,7 @@ export interface Listing {
   notes: NoteMeta[];
   folders: string[];
   tags: { tag: string; count: number }[];
-  /** Canvases and views. Always sent by the core. */
+  /** Canvases. Always sent by the core. */
   files?: ItemMeta[];
 }
 export interface NoteDoc {

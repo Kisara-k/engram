@@ -1,4 +1,4 @@
-//! Reading and writing notes, canvases and views as files, over the workspace's one recorded write
+//! Reading and writing notes and canvases as files, over the workspace's one recorded write
 //! path. A canvas is checked here: JSON Canvas 1.0 makes both of its lists optional.
 
 use super::Engine;
@@ -416,20 +416,5 @@ mod tests {
         assert_eq!(err.kind, "conflict");
         assert_eq!(f.read("M.canvas"), next);
         assert_eq!(e.history_requests(10).unwrap().len(), 0);
-    }
-
-    #[tokio::test]
-    async fn items_view_file_is_saved_and_undone_by_lines() {
-        let f = Fixture::new(&[]).await;
-        let e = &f.engine;
-        let path = e
-            .item_create(&ctx(), "", "All", ItemKind::Base, Some("a: 1\n"))
-            .unwrap();
-        f.save(&path, "a: 1\nb: 2\n", Some("Added b"));
-        let added = f.rows(&path)[0].id.0;
-        f.save(&path, "a: 1\nb: 2\nc: 3\n", Some("Added c"));
-        e.history_undo_change(&ctx(), added).unwrap();
-        assert_eq!(f.read(&path), "a: 1\nc: 3\n");
-        assert!(e.item_save(&ctx(), &path, "a: [", None, None).is_err());
     }
 }

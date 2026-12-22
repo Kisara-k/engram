@@ -9,7 +9,9 @@ import { settingsApi, settingsEvents } from "./settings";
 import { propertiesApi } from "./properties";
 import { tagsApi } from "./tags";
 import { itemsApi } from "./items";
-import { viewsApi } from "./views";
+import { brainApi, brainEvents } from "./brain";
+import { knowledgeApi } from "./knowledge";
+import { collectionsApi } from "./collections";
 
 export * from "./app";
 export * from "./notes";
@@ -21,7 +23,9 @@ export * from "./settings";
 export * from "./properties";
 export * from "./tags";
 export * from "./items";
-export * from "./views";
+export * from "./brain";
+export * from "./knowledge";
+export * from "./collections";
 
 export const api = {
   ...appApi,
@@ -34,11 +38,14 @@ export const api = {
   ...propertiesApi,
   ...tagsApi,
   ...itemsApi,
-  ...viewsApi,
+  ...brainApi,
+  ...knowledgeApi,
+  ...collectionsApi,
 };
 
 export const events = {
   ...appEvents,
+  ...brainEvents,
   ...notesEvents,
   ...aiEvents,
   ...historyEvents,

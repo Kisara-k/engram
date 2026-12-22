@@ -30,7 +30,6 @@ pub struct FileEntry {
 pub enum ItemKind {
     Note,
     Canvas,
-    Base,
 }
 
 impl ItemKind {
@@ -39,7 +38,6 @@ impl ItemKind {
         match self {
             ItemKind::Note => "md",
             ItemKind::Canvas => "canvas",
-            ItemKind::Base => "base",
         }
     }
 }
@@ -119,7 +117,7 @@ fn hidden(name: &str) -> bool {
 /// What a path is by its extension, whatever folder it is in.
 pub fn item_kind(rel: &str) -> Option<ItemKind> {
     let (_, ext) = rel.rsplit_once('.')?;
-    [ItemKind::Note, ItemKind::Canvas, ItemKind::Base]
+    [ItemKind::Note, ItemKind::Canvas]
         .into_iter()
         .find(|k| ext.eq_ignore_ascii_case(k.ext()))
 }
@@ -133,7 +131,7 @@ pub fn name_of(rel: &str) -> &str {
     }
 }
 
-/// True for a note, canvas or view file outside hidden folders.
+/// True for a note or canvas file outside hidden folders.
 pub fn is_item_path(rel: &str) -> bool {
     item_kind(rel).is_some() && !rel.split('/').any(hidden)
 }
@@ -325,7 +323,7 @@ impl Vault {
         self.list_files(is_note_path)
     }
 
-    /// Notes, canvases and views.
+    /// Notes and canvases.
     pub fn list_items(&self) -> Result<Vec<FileEntry>> {
         self.list_files(is_item_path)
     }

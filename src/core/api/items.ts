@@ -1,7 +1,7 @@
-// Notes, canvases and views as files. Part of the typed client in ./index.ts.
+// Notes and canvases as files. Part of the typed client in ./index.ts.
 import { invoke } from "@tauri-apps/api/core";
 
-export type ItemKind = "note" | "canvas" | "base";
+export type ItemKind = "note" | "canvas";
 export interface ItemMeta {
   path: string;
   name: string;
@@ -22,6 +22,6 @@ export const itemsApi = {
   /** A `label` makes the write its own history entry. A null `baseHash` overwrites. */
   itemSave: (path: string, content: string, baseHash: string | null, label: string | null = null) =>
     invoke<ItemDoc>("item_save", { path, content, baseHash, label }),
-  itemCreate: (folder: string, name: string, kind: ItemKind, content: string | null = null) =>
+  itemCreate: (folder: string, name: string, kind: "canvas", content: string | null = null) =>
     invoke<string>("item_create", { folder, name, kind, content }),
 };

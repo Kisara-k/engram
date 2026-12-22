@@ -45,7 +45,7 @@ pub struct NoteDoc {
     pub frontmatter_broken: bool,
 }
 
-/// A note, canvas or view file as text.
+/// A note or canvas file as text.
 #[derive(Debug, Serialize)]
 #[allow(dead_code)] // `item_read` and `item_save` (M3) return it.
 pub struct ItemDoc {
@@ -73,13 +73,13 @@ fn note_path(rel: &str) -> Result<String> {
     Ok(rel)
 }
 
-/// A note, canvas or view inside the vault.
+/// A note or canvas inside the vault.
 fn item_path(rel: &str) -> Result<(String, ItemKind)> {
     let rel = vault::normalize_rel(rel)?;
     match vault::item_kind(&rel) {
         Some(kind) if vault::is_item_path(&rel) => Ok((rel, kind)),
         _ => Err(AppError::invalid(format!(
-            "{rel} is not a note, canvas or view in this vault."
+            "{rel} is not a note or canvas in this vault."
         ))),
     }
 }
@@ -125,9 +125,6 @@ fn validate(rel: &str, kind: ItemKind, content: &str) -> Result<()> {
     let problem = match kind {
         ItemKind::Note => None,
         ItemKind::Canvas => canvas_problem(content),
-        ItemKind::Base => serde_norway::from_str::<serde_norway::Value>(content)
-            .err()
-            .map(|e| format!("it is not valid YAML ({e})")),
     };
     match problem {
         Some(problem) => Err(AppError::invalid(format!(
@@ -354,7 +351,7 @@ impl Workspace {
         })
     }
 
-    /// Reads a note, canvas or view as text.
+    /// Reads a note or canvas as text.
     #[allow(dead_code)] // `item_read` (M3) calls it.
     pub fn read_item(&self, rel: &str) -> Result<ItemDoc> {
         let (rel, kind) = item_path(rel)?;
@@ -371,7 +368,7 @@ impl Workspace {
         })
     }
 
-    /// Replaces a note, canvas or view. Refused when the text is not one, or when the file changed
+    /// Replaces a note or canvas. Refused when the text is not one, or when the file changed
     /// on disk since `base_hash` was read; without a hash it overwrites.
     #[allow(dead_code)] // `item_save` (M3) calls it.
     pub fn save_item(
@@ -391,7 +388,7 @@ impl Workspace {
         self.read_item(&rel)
     }
 
-    /// Creates a note, canvas or view that must not exist; without `content`, an empty one.
+    /// Creates a note or canvas that must not exist; without `content`, an empty one.
     #[allow(dead_code)] // `item_create` (M3) calls it.
     pub fn create_item(
         &mut self,
@@ -404,7 +401,6 @@ impl Workspace {
         let content = content.unwrap_or(match kind {
             ItemKind::Note => "",
             ItemKind::Canvas => "{\n\t\"nodes\":[],\n\t\"edges\":[]\n}\n",
-            ItemKind::Base => "views:\n  - type: table\n    name: Table\n",
         });
         let stem = vault::sanitize_name(name);
         let file = format!("{stem}.{}", kind.ext());
@@ -507,7 +503,7 @@ impl Workspace {
         Ok(written)
     }
 
-    /// Renames or moves a note, canvas or view; its extension stays. Every canvas card showing it
+    /// Renames or moves a note or canvas; its extension stays. Every canvas card showing it
     /// follows, and for a note every link that pointed to it, keeping headings and aliases. Links
     /// are decided before the move, while they still resolve.
     pub fn rename(&mut self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<RenameReport> {
@@ -816,7 +812,6 @@ mod tests {
     }
 
     const MAP: &str = include_str!("../../scripts/sample-vault/Map.canvas");
-    const VIEW: &str = include_str!("../../scripts/sample-vault/Reading.base");
 
     /// A canvas with one card for `file`, and fields this app does not know.
     fn card(file: &str) -> String {
@@ -827,20 +822,14 @@ mod tests {
 
     #[test]
     fn items_are_listed_saved_and_guarded() {
-        let (_d, mut ws) = workspace(&[("Map.canvas", MAP), ("Sub/Reading.base", VIEW)]);
+        let (_d, mut ws) = workspace(&[("Map.canvas", MAP)]);
         let listed: Vec<(String, ItemKind)> = ws
             .index
             .items()
             .into_iter()
             .map(|i| (i.name, i.kind))
             .collect();
-        assert_eq!(
-            listed,
-            [
-                ("Map".to_string(), ItemKind::Canvas),
-                ("Reading".to_string(), ItemKind::Base)
-            ]
-        );
+        assert_eq!(listed, [("Map".to_string(), ItemKind::Canvas)]);
         assert_eq!(ws.index.len(), 0);
 
         let doc = ws.read_item("Map.canvas").unwrap();
@@ -854,10 +843,6 @@ mod tests {
             let err = ws.save_item(&ctx(), "Map.canvas", bad, None).unwrap_err();
             assert_eq!(err.kind, "invalid", "{bad}");
         }
-        assert!(
-            ws.save_item(&ctx(), "Sub/Reading.base", "a: [", None)
-                .is_err()
-        );
         assert_eq!(ws.vault.read("Map.canvas").unwrap(), MAP);
 
         // Unknown fields and card types survive; the app's own write is not news.
@@ -882,18 +867,26 @@ mod tests {
     }
 
     #[test]
+    fn items_a_base_file_is_left_alone_and_not_listed() {
+        let base = "views:\n  - type: table\n";
+        let (_d, mut ws) = workspace(&[("All.base", base), ("N.md", "n")]);
+        assert!(ws.index.items().is_empty());
+        assert_eq!(ws.index.len(), 1);
+        assert_eq!(ws.read_item("All.base").unwrap_err().kind, "invalid");
+        let save = ws.save_item(&ctx(), "All.base", "x", None);
+        assert_eq!(save.unwrap_err().kind, "invalid");
+        ws.index.update_file(&ws.vault, "All.base").unwrap();
+        assert!(ws.index.items().is_empty());
+        assert_eq!(ws.vault.read("All.base").unwrap(), base);
+    }
+
+    #[test]
     fn items_are_created_moved_and_trashed() {
         let (_d, mut ws) = workspace(&[]);
         let canvas = ws
             .create_item(&ctx(), "Boards", "Plan", ItemKind::Canvas, None)
             .unwrap();
-        let view = ws
-            .create_item(&ctx(), "", "All", ItemKind::Base, None)
-            .unwrap();
-        assert_eq!(
-            (canvas.as_str(), view.as_str()),
-            ("Boards/Plan.canvas", "All.base")
-        );
+        assert_eq!(canvas, "Boards/Plan.canvas");
         assert_eq!(
             ws.create_item(&ctx(), "boards", "plan", ItemKind::Canvas, None)
                 .unwrap_err()
@@ -902,7 +895,6 @@ mod tests {
         );
         let moved = ws.rename(&ctx(), &canvas, "Boards/Next.canvas").unwrap();
         assert_eq!(moved.path, "Boards/Next.canvas");
-        assert_eq!(ws.delete(&ctx(), "All.base").unwrap(), ".trash/All.base");
         let paths: Vec<String> = ws.index.items().into_iter().map(|i| i.path).collect();
         assert_eq!(paths, ["Boards/Next.canvas"]);
 

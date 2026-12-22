@@ -52,7 +52,7 @@ interface Store {
   set: (patch: Partial<Store>) => void;
 }
 
-const EMPTY: Listing = { notes: [], folders: [], tags: [] };
+const EMPTY: Listing = { notes: [], folders: [], tags: [], files: [] };
 let toastId = 1;
 
 export const useStore = create<Store>((set, get) => ({

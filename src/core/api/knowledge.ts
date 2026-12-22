@@ -1,0 +1,75 @@
+// What pages, topics and Home show of the knowledge. Part of the typed client in ./index.ts.
+import { invoke } from "@tauri-apps/api/core";
+import type { Strength } from "./ai";
+
+export type Kind = "source" | "idea" | "concept" | "question" | "journal" | "note" | "board";
+export interface ItemRef {
+  path: string;
+  name: string;
+  kind: Kind;
+}
+/** Every way two items are tied; a review offers only the first four (`Relation`). */
+export type TieRelation = "supports" | "contradicts" | "example_of" | "applies_to" | "source" | "concept";
+export interface Tie {
+  item: ItemRef;
+  relation: TieRelation;
+  /** Null for source and concept. */
+  strength: Strength | null;
+  direction: "out" | "in";
+  /** The line, or for "in" the sentence in the other note. */
+  context: string;
+}
+export interface IdeaRef extends ItemRef {
+  importance: "high" | "low" | null;
+  source: ItemRef | null;
+  topics: string[];
+  connections: number;
+}
+export interface PageContext {
+  item: ItemRef;
+  folder: string;
+  ties: Tie[];
+  /** Of an idea. */
+  source: ItemRef | null;
+  /** Of a source: the path of its text. */
+  source_text: string | null;
+  /** Of a source, ranked; of a concept, the ideas that share it. */
+  ideas: IdeaRef[];
+  /** Of an idea, those not yet connected; of a concept, related concepts. */
+  related: ItemRef[];
+  /** Of a question: the notes used. */
+  used: ItemRef[];
+  boards: ItemRef[];
+}
+export interface TopicItems {
+  kind: Kind;
+  items: ItemRef[];
+}
+export interface Learned {
+  request: number;
+  title: string;
+  when: number;
+  who: "user" | "assistant" | "franziska";
+  source: ItemRef | null;
+  new_ideas: number;
+  added_to: ItemRef[];
+  concepts: number;
+  connections: number;
+}
+export interface Home {
+  waiting: { request: number; title: string; what: "review" | "question"; review: number | null }[];
+  learned: Learned[];
+  revisit: IdeaRef[];
+  open_questions: ItemRef[];
+  counts: Record<Kind, number>;
+}
+
+export const knowledgeApi = {
+  knowledgePage: (path: string) => invoke<PageContext>("knowledge_page", { path }),
+  topicItems: (topic: string) => invoke<TopicItems[]>("topic_items", { topic }),
+  /** With a `path`: the requests that created or changed that source and its ideas. */
+  learned: (path: string | null, limit: number) => invoke<Learned[]>("learned", { path, limit }),
+  knowledgeHome: () => invoke<Home>("knowledge_home"),
+  /** Appends a line to today's journal entry, creating it. Answers with the entry's path. */
+  journalAdd: (text: string) => invoke<string>("journal_add", { text }),
+};

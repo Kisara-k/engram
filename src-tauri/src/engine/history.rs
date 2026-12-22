@@ -100,7 +100,7 @@ impl Applier for VaultApplier<'_> {
             .map_err(|e| e.message)
     }
 
-    /// A canvas merges card by card; a note or view file line by line.
+    /// A canvas merges card by card; a note line by line.
     fn merge(&self, target: &Target) -> Merge {
         if is_canvas(target) {
             Merge::Items

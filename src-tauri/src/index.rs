@@ -39,7 +39,7 @@ pub struct NoteRec {
     pub body_line: usize,
 }
 
-/// What is kept of a canvas or view file.
+/// What is kept of a canvas file.
 #[derive(Debug, Clone)]
 pub struct ItemRec {
     pub kind: ItemKind,
@@ -49,7 +49,7 @@ pub struct ItemRec {
     pub files: Vec<String>,
 }
 
-/// A canvas or view in the listing.
+/// A canvas in the listing.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ItemMeta {
     pub path: String,
@@ -520,7 +520,7 @@ impl Index {
         }
     }
 
-    /// The canvases and views of the vault.
+    /// The canvases of the vault.
     pub fn items(&self) -> Vec<ItemMeta> {
         self.items
             .iter()
@@ -543,8 +543,8 @@ impl Index {
             .collect()
     }
 
-    /// Every note, for the view engine.
-    #[allow(dead_code)] // The view engine (V1) reads them.
+    /// Every note, for the collections.
+    #[allow(dead_code)] // Collections (X2) read them.
     pub fn records(&self) -> impl Iterator<Item = &NoteRec> {
         self.notes.values()
     }

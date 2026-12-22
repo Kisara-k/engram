@@ -13,7 +13,7 @@ pub struct Listing {
     notes: Vec<NoteMeta>,
     folders: Vec<String>,
     tags: Vec<TagCount>,
-    /// Canvases and views; notes are in `notes`.
+    /// Canvases; notes are in `notes`.
     files: Vec<ItemMeta>,
 }
 
