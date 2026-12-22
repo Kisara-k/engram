@@ -31,20 +31,28 @@ const LABELS: Record<string, string> = { created: "Added", tags: "Topics" };
 /** Kept by the app for itself, not something to show or filter by. */
 const HIDDEN = new Set(["type", "aliases", "cssclasses"]);
 
-/** What can be shown, sorted, filtered and grouped by: the shown columns, built-ins and properties. */
+/**
+ * What can be shown, sorted, filtered and grouped by: the shown columns, the properties this kind
+ * carries, then the built-ins and everything else.
+ */
 export function fieldsOf(columns: Column[], catalogue: PropertyInfo[], kind: string | null): Field[] {
   const out = new Map<string, Field>();
   for (const c of columns) out.set(c.id, { id: c.id, label: c.label, type: typeOf(c) });
+  const add = (own: boolean) => {
+    if (kind === "board") return;
+    for (const p of catalogue) {
+      if (out.has(p.key) || HIDDEN.has(p.key)) continue;
+      if (own && !p.used_by?.includes(kind ?? "")) continue;
+      const label = LABELS[p.key] ?? p.key.charAt(0).toUpperCase() + p.key.slice(1);
+      out.set(p.key, { id: p.key, label, type: p.type });
+    }
+  };
+  add(true);
   for (const [id, [label, type]] of Object.entries(BUILT_IN)) {
     if (id === "ideas" && kind !== "source") continue;
     if (!out.has(id)) out.set(id, { id, label, type });
   }
-  if (kind !== "board")
-    for (const p of catalogue) {
-      if (out.has(p.key) || HIDDEN.has(p.key)) continue;
-      const label = LABELS[p.key] ?? p.key.charAt(0).toUpperCase() + p.key.slice(1);
-      out.set(p.key, { id: p.key, label, type: p.type });
-    }
+  add(false);
   return [...out.values()];
 }
 

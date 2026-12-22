@@ -18,6 +18,8 @@ export interface PropertyInfo {
   key: string;
   type: PropType;
   count: number;
+  /** The kinds of the items that carry it. */
+  used_by?: string[];
 }
 
 export const propertiesApi = {

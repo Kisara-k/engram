@@ -207,6 +207,8 @@ pub struct PropInfo {
     #[serde(rename = "type")]
     pub kind: PropType,
     pub count: usize,
+    /// The kinds of the items that carry it.
+    pub used_by: BTreeSet<Kind>,
 }
 
 /// A heading's section or a block, for embeds and previews.
@@ -928,14 +930,15 @@ impl Index {
 
     /// Every property name in the vault, the most used first. Names differing only in case are one.
     pub fn props_catalogue(&self) -> Vec<PropInfo> {
-        let mut found: BTreeMap<String, (String, usize, BTreeMap<PropType, usize>)> =
-            BTreeMap::new();
+        type Found = (String, usize, BTreeMap<PropType, usize>, BTreeSet<Kind>);
+        let mut found: BTreeMap<String, Found> = BTreeMap::new();
         for rec in self.notes.values() {
             for prop in &rec.props {
                 let entry = found
                     .entry(prop.key.to_lowercase())
-                    .or_insert_with(|| (prop.key.clone(), 0, BTreeMap::new()));
+                    .or_insert_with(|| (prop.key.clone(), 0, BTreeMap::new(), BTreeSet::new()));
                 entry.1 += 1;
+                entry.3.insert(rec.kind_of());
                 if prop.editable && !prop.value.is_empty() {
                     *entry.2.entry(prop.value.kind()).or_default() += 1;
                 }
@@ -943,7 +946,8 @@ impl Index {
         }
         let mut out: Vec<PropInfo> = found
             .into_values()
-            .map(|(key, count, types)| PropInfo {
+            .map(|(key, count, types, used_by)| PropInfo {
+                used_by,
                 kind: types
                     .into_iter()
                     .rev()
