@@ -185,13 +185,26 @@ fn origin_of(request: &Request) -> Origin {
 }
 
 fn summary_of(title: &str, report: &Report) -> String {
-    let count = |n: usize| format!("{n} {}", if n == 1 { "note" } else { "notes" });
-    let mut text = format!("Added {title}: {} new", count(report.new_notes.len()));
-    if !report.added_to.is_empty() {
-        text.push_str(&format!(", {} added to", count(report.added_to.len())));
+    let count = |n: usize| format!("{n} new {}", if n == 1 { "note" } else { "notes" });
+    let mut text = format!("Added {title}: {}", count(report.new_notes.len()));
+    match report.added_to.len() {
+        0 => {}
+        1 => text.push_str(", added to 1 note"),
+        n => text.push_str(&format!(", added to {n} notes")),
     }
     text.push('.');
     text
+}
+
+/// The first line of the instruction as the history's name for the request, cut between words.
+fn history_label(text: &str) -> String {
+    let line = text.lines().next().unwrap_or_default().trim();
+    if line.chars().count() <= 100 {
+        return line.to_string();
+    }
+    let cut: String = line.chars().take(97).collect();
+    let words = cut.rsplit_once(' ').map_or(cut.as_str(), |(head, _)| head);
+    format!("{words}...")
 }
 
 impl Engine {
@@ -459,8 +472,7 @@ impl Engine {
         let history = match request.history_id {
             Some(history) => Some(history),
             None => {
-                let first = request.text.lines().next().unwrap_or_default();
-                let text: String = first.chars().take(100).collect();
+                let text = history_label(&request.text);
                 let history = self
                     .scoped(&request.vault)
                     .begin_history(origin, &text, false)?;

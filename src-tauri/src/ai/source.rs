@@ -415,11 +415,17 @@ fn strings(value: &Value) -> Vec<String> {
 // ---------------------------------------------------------------------------------------------
 // Step 1: extract
 
+/// The most ideas asked from one passage: about one per 150 words, so that a source of many short
+/// sections does not turn into dozens of thin notes.
+fn idea_limit(passage: &str) -> usize {
+    (passage.split_whitespace().count() / 150).clamp(2, 8)
+}
+
 const EXTRACT: &str = r#"You turn a passage of a source into notes for the reader's personal knowledge base of atomic notes.
 
 Follow the reader's instruction: it says what to extract and what to concentrate on.
 - "summary": 3 to 6 sentences saying what the passage argues or explains.
-- "ideas": the distinct ideas worth remembering for that instruction, usually 3 to 8. Skip filler and repetition. Each idea has:
+- "ideas": only the distinct ideas worth remembering for that instruction, never more than the limit given with the passage; fewer is better. One idea takes in its own examples and steps: do not list a habit, its schedule and its illustration as separate ideas. Skip filler and repetition. Each idea has:
   - "title": the idea as a short statement that makes a claim, not a topic label. At most 12 words, no trailing period.
   - "explanation": 2 to 5 sentences in plain words that make sense without the source. Do not write "the author says".
   - "examples": concrete examples of the idea from the passage, when the instruction asks for examples; otherwise empty.
@@ -546,7 +552,8 @@ impl Run<'_> {
         for passage in chunk(text, CHUNK_CHARS) {
             let prompt = format!(
                 "The reader's instruction: {instruction}\n\nSource: {doc_title}\nSection: {title}\n\
-                 Existing concepts: {concepts}\n\n{}",
+                 Existing concepts: {concepts}\nAt most {} ideas from this passage.\n\n{}",
+                idea_limit(&passage),
                 quote_untrusted(doc_title, &passage)
             );
             let answer = ask_form(
@@ -852,7 +859,7 @@ For every idea, given by its "id", answer:
 - "importance": "high" when it is worth keeping for the reader's instruction and adds something to what the notes hold; otherwise "low".
 - "rank": its order of importance among these ideas, 1 is the most important.
 - "reason": one sentence saying why, referring to what the reader's notes already have (name the note when one is close).
-- "place": "new" for a note of its own, "add_to" when it belongs inside one existing note, "covered" when an existing note already says it.
+- "place": "new" for a claim that stands on its own, "add_to" only when it is a detail, example or step of one existing note's own claim, "covered" when an existing note already says it.
 - "note": the exact name of that existing note for "add_to" and "covered"; null for "new".
 - "links": connections to existing notes, each with "note" (exact name), "relation" ("supports", "contradicts", "example_of" or "applies_to", read as: the new idea ... the note) and "strength" ("strong", "medium" or "weak"). Only real connections; empty when none.
 

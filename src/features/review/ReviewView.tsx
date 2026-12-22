@@ -169,7 +169,7 @@ export function ReviewView() {
                 <div className="page-head">
                   <h2>Review: {review.title}</h2>
                   <p>
-                    {countsText(review)}. You asked: {review.instruction}
+                    {countsText(review)}. Instruction: {review.instruction}
                   </p>
                 </div>
                 {review.status === "applied" && review.report && (
