@@ -16,12 +16,18 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M1 | First usable version: vault, notes, connections, graph, ingest, ask, health, settings | R1-R20, AC1-AC15 | done | none |
 | M2 | Proven on the owner's real material: live-model quality, real EPUB and PDF files, first fixes from use | R9-R13, AC13, AC15 | paused for M4 | none (tasks below) |
 | M4 | Instructions, undo and Franziska: Assistant, add a source by instruction with ranked review, change history, model presets, the connection for Franziska | R18, R21-R27, AC16-AC23 | active | [plans/m4-assistant.md](plans/m4-assistant.md) |
+| M5 | The second brain's architecture and presentation: presentation system, one note surface with live preview and the full Markdown set, typed properties, tag tree, table views (`.base`), canvas (`.canvas`), side peek (tabs last and droppable), Assistant reach | R28-R36, refined R2-R8, R16, R17, R20, R23, N3, N6, AC24-AC41 | active | [plans/m5-second-brain.md](plans/m5-second-brain.md) |
 | M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 
 ## Current milestone: M4
 Tasks, ownership and waves are in [plans/m4-assistant.md](plans/m4-assistant.md).
+
+## Current milestone: M5
+Beside M4. Tasks, waves, owned paths and shared-file rules are in
+[plans/m5-second-brain.md](plans/m5-second-brain.md). M2's T5 (narrow-window pass) is absorbed by
+M5's walks at 860x560; T4 (keyboard walk, AC15) stays with the owner.
 
 ## Paused milestone: M2
 `needs` lists task ids that must finish first. Mark independent tasks `[P]`; they need `owns` (paths
@@ -41,5 +47,6 @@ only that task may edit) and a frozen shared interface. Tick a task only after i
 Sequential. T2, T4 and T5 touch disjoint paths and could run in parallel, but each is small.
 
 ## Open questions
+- M5: the list in its plan (requirements beyond the owner's words, Bases keys, type inference).
 - Which provider and model the owner will use for ingestion; chunk size (20,000 characters per call)
   may need to change for small local models.
