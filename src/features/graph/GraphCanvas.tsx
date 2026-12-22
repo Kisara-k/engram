@@ -47,6 +47,15 @@ function palette(el: Element): Record<string, string> {
   };
 }
 
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const overlaps = (a: Box, others: Box[]) =>
+  others.some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
+
 export function GraphCanvas(props: {
   graph: Graph;
   /** Node drawn as the centre of attention. */
@@ -58,6 +67,8 @@ export function GraphCanvas(props: {
   colour?: (node: GraphNode) => string | undefined;
   onOpen: (node: GraphNode) => void;
   onHover?: (node: GraphNode | null) => void;
+  /** Width at the left that a panel covers; the graph is fitted beside it. */
+  inset?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef(props);
@@ -65,6 +76,7 @@ export function GraphCanvas(props: {
   // Positions survive data updates so the picture does not jump when a note is saved.
   const positions = useRef(new Map<string, { x: number; y: number }>());
   const redraw = useRef<() => void>(() => {});
+  const refit = useRef<() => void>(() => {});
 
   useEffect(() => {
     const el = canvas.current;
@@ -133,13 +145,15 @@ export function GraphCanvas(props: {
       const ys = nodes.map((n) => n.y ?? 0);
       const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       const pad = compact ? 34 : 90;
+      const inset = live.current.inset ?? 0;
+      const room = width - inset;
       const k = Math.min(
         compact ? 1.4 : 1.6,
-        (width - pad) / Math.max(40, maxX - minX),
+        (room - pad) / Math.max(40, maxX - minX),
         (height - pad) / Math.max(40, maxY - minY),
       );
       view.k = Math.max(0.08, k);
-      view.x = width / 2 - ((minX + maxX) / 2) * view.k;
+      view.x = inset + room / 2 - ((minX + maxX) / 2) * view.k;
       view.y = height / 2 - ((minY + maxY) / 2) * view.k;
     };
 
@@ -199,18 +213,27 @@ export function GraphCanvas(props: {
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       const roomy = view.k > (compact ? 0.75 : 1.15) || nodes.length <= (compact ? 16 : 40);
-      for (const n of nodes) {
+      // A label that would lie over one already drawn waits for the pointer or a closer view. The
+      // hovered node and the focus come first, then neighbours, then the best connected.
+      const rank = (n: SimNode) =>
+        (n.id === active ? 3e9 : n.id === focus ? 2e9 : around?.has(n.id) ? 1e9 : 0) + n.degree;
+      const taken: Box[] = [];
+      for (const n of [...nodes].sort((a, b) => rank(b) - rank(a))) {
         const special = n.id === focus || n.id === active || around?.has(n.id);
         // Zoomed out, only well-connected notes keep a label.
         if (!special && (faded(n) || (!roomy && n.degree < 6))) continue;
-        ctx.globalAlpha = faded(n) ? 0.2 : special ? 1 : 0.82;
         const name = titleOf(n.name, n.kind);
         const label = name.length > 34 ? `${name.slice(0, 32)}…` : name;
+        const wide = ctx.measureText(label).width;
+        const box = { x: n.x! - wide / 2, y: n.y! + n.r + 3 / view.k, w: wide, h: size * 1.25 };
+        if (n.id !== active && n.id !== focus && overlaps(box, taken)) continue;
+        taken.push(box);
+        ctx.globalAlpha = faded(n) ? 0.2 : special ? 1 : 0.82;
         ctx.lineWidth = 3 / view.k;
         ctx.strokeStyle = colors.halo;
-        ctx.strokeText(label, n.x!, n.y! + n.r + 3 / view.k);
+        ctx.strokeText(label, n.x!, box.y);
         ctx.fillStyle = special ? colors.text : colors.muted;
-        ctx.fillText(label, n.x!, n.y! + n.r + 3 / view.k);
+        ctx.fillText(label, n.x!, box.y);
       }
       ctx.globalAlpha = 1;
     };
@@ -218,6 +241,10 @@ export function GraphCanvas(props: {
       if (!frame) frame = requestAnimationFrame(draw);
     };
     redraw.current = schedule;
+    refit.current = () => {
+      fit();
+      schedule();
+    };
 
     const resize = () => {
       const rect = el.getBoundingClientRect();
@@ -352,6 +379,7 @@ export function GraphCanvas(props: {
   }, [props.graph, props.compact]);
 
   useEffect(() => redraw.current(), [props.dim, props.focus, props.colour]);
+  useEffect(() => refit.current(), [props.inset]);
 
   const count = props.graph.nodes.length;
   return (

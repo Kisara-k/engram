@@ -63,6 +63,30 @@
   line-height: var(--lh-ui-xs);
   color: var(--muted);
 }
+.graph-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  max-width: 45%;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  list-style: none;
+  border-radius: var(--radius-s);
+  font-size: var(--fs-ui-xs);
+  line-height: var(--lh-ui-xs);
+  color: var(--muted);
+}
+.graph-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.graph-info {
+  max-width: 45%;
+}
 .legend {
   display: grid;
   gap: var(--sp-1);

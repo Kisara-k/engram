@@ -12,6 +12,8 @@ import { Groups } from "./Groups";
 import "./graph.css";
 
 const LEGEND = ["idea", "source", "concept", "question", "journal", "note"];
+/** The open panel and its margins (graph.css). */
+const PANEL_WIDTH = 294;
 
 const flatten = (nodes: TagNode[]): string[] => nodes.flatMap((n) => [n.tag, ...flatten(n.children)]);
 const under = (node: GraphNode, topic: string) => {
@@ -132,6 +134,7 @@ export function GraphView() {
           focus={current}
           dim={query.trim().toLowerCase()}
           onHover={setHover}
+          inset={panel ? PANEL_WIDTH : 0}
           onOpen={(n) => void (n.missing ? openTarget(n.name, current ?? "") : open(n.id))}
         />
         <button
@@ -211,6 +214,16 @@ export function GraphView() {
           </label>
           <Groups topics={topics} />
         </div>
+        {!panel && (
+          <ul className="graph-legend glass" aria-label="Legend">
+            {LEGEND.filter((kind) => !off.has(kind) && (counts[kind] ?? 0) > 0).map((kind) => (
+              <li key={kind}>
+                <span className="dot" style={{ background: kindColor(kind) }} aria-hidden />
+                {KIND_LABEL[kind]}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="graph-info glass" role="status">
           {hover
             ? `${titleOf(hover.name, hover.kind)} · ${hover.missing ? "not created yet" : (KIND_LABEL[hover.kind] ?? hover.kind)} · ${hover.degree} ${hover.degree === 1 ? "connection" : "connections"}`
