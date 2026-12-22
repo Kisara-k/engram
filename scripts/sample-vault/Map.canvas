@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    {"id":"group-basics","type":"group","x":-40,"y":-80,"width":680,"height":420,"label":"Basics","color":"5"},
+    {"id":"text-question","type":"text","x":0,"y":0,"width":260,"height":140,"text":"# Question\n\nWhy does **spacing** help? See [[Spaced repetition]]."},
+    {"id":"file-note","type":"file","x":340,"y":0,"width":260,"height":280,"file":"Concepts/Spaced repetition.md","color":"4"},
+    {"id":"file-section","type":"file","x":0,"y":180,"width":260,"height":120,"file":"Concepts/Spaced repetition.md","subpath":"#Why it works"},
+    {"id":"file-image","type":"file","x":720,"y":-40,"width":240,"height":160,"file":"Attachments/landscape.png"},
+    {"id":"link-spec","type":"link","x":720,"y":180,"width":240,"height":120,"url":"https://jsoncanvas.org/spec/1.0/","color":"#8a7dff"}
+  ],
+  "edges": [
+    {"id":"edge-question-note","fromNode":"text-question","fromSide":"right","toNode":"file-note","toSide":"left","label":"answered by"},
+    {"id":"edge-section-note","fromNode":"file-section","fromSide":"right","toNode":"file-note","toSide":"left","toEnd":"none","color":"2"},
+    {"id":"edge-note-image","fromNode":"file-note","fromSide":"right","fromEnd":"arrow","toNode":"file-image","toSide":"left","toEnd":"arrow","color":"6","label":"both ends"},
+    {"id":"edge-note-link","fromNode":"file-note","toNode":"link-spec"}
+  ]
+}
