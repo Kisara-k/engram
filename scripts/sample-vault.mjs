@@ -4,6 +4,12 @@
 //
 // The default folder is tmp/sample-vault in the repository (ignored by Git). A folder written by
 // this script is replaced on the next run; any other folder with content is left alone.
+//
+// A walk starts the dev build on the folder this prints, named in ENGRAM_LOCATION:
+//
+//   $env:ENGRAM_LOCATION = (node scripts/sample-vault.mjs); pnpm app:dev
+//
+// Debug builds only; the saved location is left as it is.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
