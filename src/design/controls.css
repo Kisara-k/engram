@@ -658,11 +658,11 @@ button.mark-label[aria-pressed="true"] {
 .page {
   height: 100%;
   overflow-y: auto;
-  padding: var(--sp-5) var(--sp-6) var(--sp-6);
+  padding: var(--sp-5) var(--edge) var(--sp-6);
 }
+/* On the pane's left edge, as every view is. */
 .page-inner {
   max-width: 880px;
-  margin: 0 auto;
   display: grid;
   gap: var(--sp-4);
 }

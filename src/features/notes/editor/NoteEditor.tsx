@@ -97,6 +97,8 @@ export function NoteEditor(props: NoteEditorProps) {
     shownMode.current = mode;
     return () => {
       session.current = null;
+      // A link followed from here takes the pointer's preview of it along.
+      hidePreview();
       view.destroy();
     };
     // Only another note rebuilds the editor; its text, mode and names change in place below.
@@ -144,11 +146,15 @@ export function NoteEditor(props: NoteEditorProps) {
         const view = session.current?.view;
         if (!view) return;
         const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from;
-        view.dispatch({
-          selection: focus ? { anchor: at } : undefined,
-          effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 24 }),
-        });
-        if (focus) view.focus();
+        const scroll = () =>
+          view.dispatch({ effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 24 }) });
+        if (focus) {
+          view.dispatch({ selection: { anchor: at } });
+          view.focus();
+        }
+        scroll();
+        // Tables, callouts and pictures above the line get their height after they are drawn.
+        for (const later of [120, 400]) window.setTimeout(() => view.dom.isConnected && scroll(), later);
       },
       focusEnd() {
         const view = session.current?.view;

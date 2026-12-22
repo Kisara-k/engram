@@ -377,9 +377,10 @@
   outline: none;
 }
 .palette-list {
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: var(--sp-3);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-1);
 }
 .palette-group {

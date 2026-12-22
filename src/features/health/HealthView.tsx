@@ -127,35 +127,39 @@ export function HealthView() {
               count={health.unresolved.length}
               hint="Create the note, or open a note that links to it and fix the link."
             >
-              {health.unresolved.slice(0, LIMIT).map((u) => (
-                <div key={u.target} className="list-row">
-                  <KindDot kind="missing" />
-                  <span className="grow ellipsis">
-                    {u.target}
-                    <span className="count"> linked from </span>
-                    {u.sources.slice(0, 3).map((s, i) => (
-                      <span key={`${s.path}:${i}`}>
-                        {i > 0 && <span className="count">, </span>}
-                        <button
-                          type="button"
-                          className="link health-inline"
-                          onClick={() => void open(s.path)}
-                        >
-                          {s.name}
-                        </button>
-                      </span>
-                    ))}
-                    {u.sources.length > 3 && <span className="count"> and {u.sources.length - 3} more</span>}
-                  </span>
-                  <button
-                    type="button"
-                    className="quiet-button small"
-                    onClick={() => void openTarget(u.target, u.sources[0]?.path ?? "")}
-                  >
-                    <FilePlus2 aria-hidden /> Create
-                  </button>
-                </div>
-              ))}
+              {health.unresolved.slice(0, LIMIT).map((u) => {
+                // A note that links twice is named once.
+                const sources = [...new Map(u.sources.map((s) => [s.path, s])).values()];
+                return (
+                  <div key={u.target} className="list-row">
+                    <KindDot kind="missing" />
+                    <span className="grow ellipsis">
+                      {u.target}
+                      <span className="count"> linked from </span>
+                      {sources.slice(0, 3).map((s, i) => (
+                        <span key={`${s.path}:${i}`}>
+                          {i > 0 && <span className="count">, </span>}
+                          <button
+                            type="button"
+                            className="link health-inline"
+                            onClick={() => void open(s.path)}
+                          >
+                            {s.name}
+                          </button>
+                        </span>
+                      ))}
+                      {sources.length > 3 && <span className="count"> and {sources.length - 3} more</span>}
+                    </span>
+                    <button
+                      type="button"
+                      className="quiet-button small"
+                      onClick={() => void openTarget(u.target, sources[0]?.path ?? "")}
+                    >
+                      <FilePlus2 aria-hidden /> Create
+                    </button>
+                  </div>
+                );
+              })}
             </Group>
             <Group
               title="Notes nothing links to"

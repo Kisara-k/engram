@@ -87,8 +87,12 @@ function CardText() {
       aria-label="Card text"
       role="group"
       onBlur={(e) => {
-        // Moving within the editor, its completion list included, is not leaving it.
-        if (!e.currentTarget.contains(e.relatedTarget)) env.finishEdit();
+        const box = e.currentTarget;
+        // Decided a frame later: moving within the editor (its completion list included) is not
+        // leaving it, and neither is the editor being rebuilt in place.
+        requestAnimationFrame(() => {
+          if (box.isConnected && !box.contains(document.activeElement)) env.finishEdit();
+        });
       }}
     >
       <NoteEditor

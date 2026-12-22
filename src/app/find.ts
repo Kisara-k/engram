@@ -83,6 +83,15 @@ const itemRow = (listing: Listing, path: string, name: string): FindRow => {
   return { key: path, group: GROUPS[kind] ?? "Notes", label: name, kind, action: { do: "open", path } };
 };
 
+/** An excerpt as words: the marks of the Markdown around them are left out. */
+export const plain = (snippet: string) =>
+  snippet
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/(^|\s)(?:#{1,6}|>|-)(?=\s)/g, "$1")
+    .replace(/\*\*|__|==|%%|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 const askRow = (q: string): FindRow => ({
   key: "ask",
   group: "",
@@ -145,7 +154,7 @@ export function findRows(
   const openable = new Set(all.map((i) => i.path));
   hits.forEach((hit, i) => {
     if (named.has(hit.path) || !openable.has(hit.path)) return;
-    const row = { ...itemRow(listing, hit.path, hit.name), snippet: hit.snippet };
+    const row = { ...itemRow(listing, hit.path, hit.name), snippet: plain(hit.snippet) };
     found.push({ row, rank: IN_TEXT + i / 100, changed: 0 });
   });
 

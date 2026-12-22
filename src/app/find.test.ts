@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Listing, NoteMeta } from "../core/api";
-import { findRows } from "./find";
+import { findRows, plain } from "./find";
 
 const note = (path: string, kind: string, more: Partial<NoteMeta> = {}): NoteMeta => ({
   path,
@@ -56,6 +56,12 @@ describe("find or ask", () => {
     );
     expect(rows.map((r) => r.key)).toEqual(["Notes/Gardening.md", "create", "ask"]);
     expect(rows[0].snippet).toBe("about soil");
+  });
+
+  it("shows an excerpt as words, without the marks of the Markdown", () => {
+    expect(plain("…much. ## Connections - Source: [[Talk|the talk]] (**Timing**) #learning")).toBe(
+      "…much. Connections Source: the talk (Timing) #learning",
+    );
   });
 
   it("offers a new note only for a name nothing has, and the question last", () => {

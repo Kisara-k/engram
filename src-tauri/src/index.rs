@@ -1296,8 +1296,12 @@ impl Index {
     pub fn connections(&self, rel: &str) -> Option<Connections> {
         let rec = self.notes.get(rel)?;
         let mut backlinks = self.backlinks(rel);
-        // The ingest log names everything it took in: that is History's to tell, not a connection.
-        backlinks.retain(|b| b.path != "log.md");
+        // A note that links twice is told once. The ingest log and a source's text link what they
+        // came with: neither is a connection of the item.
+        let mut told = HashSet::new();
+        backlinks.retain(|b| {
+            b.kind != "source-text" && b.path != "log.md" && told.insert(b.path.clone())
+        });
         let outgoing = self.outgoing(rec);
         Some(Connections {
             mentions: self.mentions(rec, &backlinks.iter().map(|b| b.path.clone()).collect()),
@@ -1658,7 +1662,7 @@ mod tests {
         assert_eq!(ids, ["Idea.md"]);
         assert!(graph.edges.is_empty());
         let found = index.connections("Idea.md").unwrap();
-        assert!(found.backlinks.iter().all(|b| b.path != "log.md"));
+        assert!(found.backlinks.is_empty(), "{:?}", found.backlinks);
     }
 
     #[test]
