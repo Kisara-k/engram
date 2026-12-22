@@ -15,45 +15,57 @@ import { useStore } from "../../core/store";
 import { ConfirmDialog, Empty } from "../../design/ui";
 import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
-import { subject, when, WHO } from "./text";
+import { describe, shortName, subject, when, WHO } from "./text";
 
 const PAGE = 100;
+/** Enough to hold the requests a view is narrowed to, however old. */
+const ALL = 100_000;
 
 type Item = { at: string } & ({ request: RequestRow } | { row: ChangeRow });
 
 export function HistoryView() {
+  const go = useStore((s) => s.go);
   const vaultRoot = useStore((s) => s.info?.vault?.root);
   const notes = useStore((s) => s.listing.notes);
+  const only = useStore((s) => s.historyOnly);
   const [limit, setLimit] = useState(PAGE);
   const [items, setItems] = useState<Item[] | null>(null);
   const [more, setMore] = useState(false);
+  const [singles, setSingles] = useState<Record<number, ChangeRow>>({});
   const [open, setOpen] = useState<Record<number, ChangeRow[]>>({});
   const [conflicts, setConflicts] = useState<UndoConflict[]>([]);
   const [erasing, setErasing] = useState<ChangeRow | null>(null);
   const [busy, setBusy] = useState(false);
   const openIds = useRef<number[]>([]);
-  openIds.current = Object.keys(open).map(Number);
+  openIds.current = only ?? Object.keys(open).map(Number);
 
   const load = useCallback(async () => {
     try {
-      const [requests, rows] = await Promise.all([api.historyRequests(limit), api.historyChanges({ limit })]);
+      const [requests, rows] = await Promise.all([
+        api.historyRequests(only ? ALL : limit),
+        api.historyChanges({ limit }),
+      ]);
       const expanded = await Promise.all(
         openIds.current.map(async (id) => [id, await api.historyChanges({ request: id })] as const),
       );
       // Beyond the oldest loose row read, rows are missing; older requests wait for the next page.
       const floor = rows.length === limit ? rows[rows.length - 1].at : "";
-      const all: Item[] = [
-        ...requests.filter((r) => r.at >= floor).map((request) => ({ at: request.at, request })),
-        ...rows.filter((r) => r.request === null).map((row) => ({ at: row.at, row })),
-      ];
+      const all: Item[] = only
+        ? requests.filter((r) => only.includes(r.id)).map((request) => ({ at: request.at, request }))
+        : [
+            ...requests.filter((r) => r.at >= floor).map((request) => ({ at: request.at, request })),
+            ...rows.filter((r) => r.request === null).map((row) => ({ at: row.at, row })),
+          ];
       setItems(all.sort((a, b) => b.at.localeCompare(a.at)));
-      setMore(rows.length === limit || requests.length === limit);
+      // The row of a one-change request is told by its change.
+      setSingles(Object.fromEntries(rows.flatMap((r) => (r.request === null ? [] : [[r.request, r]]))));
+      setMore(!only && (rows.length === limit || requests.length === limit));
       setOpen(Object.fromEntries(expanded));
     } catch (e) {
       useStore.getState().fail(e);
       setItems([]);
     }
-  }, [limit]);
+  }, [limit, only]);
 
   useEffect(() => {
     void load();
@@ -131,17 +143,22 @@ export function HistoryView() {
     const undone = row.undone_by !== null;
     const path = row.target.id;
     const openable = row.target.kind === "note" && notes.some((n) => n.path === path);
+    const words = describe(row);
+    const name = shortName(row);
+    const named = openable && words.endsWith(name);
     return (
       <div key={row.id} className={`list-row history-row ${undone ? "undone" : ""}`}>
         <span className="grow history-what">
-          <span className="history-title">
-            {row.label}:{" "}
-            {openable ? (
-              <button type="button" className="link" onClick={() => useStore.getState().open(path)}>
-                {subject(row)}
-              </button>
+          <span className="history-title" title={subject(row)}>
+            {named ? (
+              <>
+                {words.slice(0, -name.length)}
+                <button type="button" className="link" onClick={() => useStore.getState().open(path)}>
+                  {name}
+                </button>
+              </>
             ) : (
-              <b>{subject(row)}</b>
+              words
             )}
           </span>
           <span className="count">
@@ -179,6 +196,11 @@ export function HistoryView() {
   const requestRow = (request: RequestRow) => {
     const rows = open[request.id];
     const undone = request.undone === request.changes;
+    const single = request.changes === 1 ? singles[request.id] : undefined;
+    const title =
+      single && (request.origin === "user" || request.text.startsWith("Undo"))
+        ? describe(single)
+        : request.text.replace(/^Undo: /, "Undid: ");
     return (
       <div key={`r${request.id}`}>
         <div className={`list-row history-row ${undone ? "undone" : ""}`}>
@@ -190,7 +212,7 @@ export function HistoryView() {
           >
             <ChevronRight className="chevron" aria-hidden />
             <span className="history-what">
-              <span className="history-title">{request.text}</span>
+              <span className="history-title">{title}</span>
               <span className="count">
                 {WHO[request.origin]}, {when(request.at)}, {request.changes}{" "}
                 {request.changes === 1 ? "change" : "changes"}
@@ -220,9 +242,20 @@ export function HistoryView() {
         <div className="page">
           <div className="page-inner">
             <div className="page-head">
-              <h2>History</h2>
-              <p>What changed in this vault and in the settings. Undo keeps what you wrote afterwards.</p>
+              <h2>{only ? "Changes of one request" : "History"}</h2>
+              <p>
+                {only
+                  ? "Undo one change, or all of them. Undo keeps what you wrote afterwards."
+                  : "What changed in this vault and in the settings. Undo keeps what you wrote afterwards."}
+              </p>
             </div>
+            {only && (
+              <div className="row">
+                <button type="button" className="soft-button small" onClick={() => go("history")}>
+                  Show all history
+                </button>
+              </div>
+            )}
             {items?.length === 0 ? (
               <div className="card">
                 <Empty icon={<History aria-hidden />} title="Nothing recorded yet">

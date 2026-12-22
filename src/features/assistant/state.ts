@@ -7,6 +7,8 @@ const PAGE = 50;
 
 interface AssistantStore {
   draft: string;
+  /** Files to send with the next instruction. */
+  files: string[];
   requests: AssistantRequest[] | null;
   limit: number;
   /** Request id to the note its answer was saved as. */
@@ -15,6 +17,7 @@ interface AssistantStore {
 
 export const useAssistant = create<AssistantStore>(() => ({
   draft: "",
+  files: [],
   requests: null,
   limit: PAGE,
   saved: {},

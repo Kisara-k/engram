@@ -6,9 +6,10 @@ import { AssistantView } from "../features/assistant/AssistantView";
 import { GraphView } from "../features/graph/GraphView";
 import { HealthView } from "../features/health/HealthView";
 import { HistoryView } from "../features/history/HistoryView";
-import { IngestView } from "../features/ingest/IngestView";
+import { AddSourceView } from "../features/ingest/AddSourceView";
 import { NotesView } from "../features/notes/NotesView";
 import { NewNoteDialog } from "../features/notes/Sidebar";
+import { ReviewView } from "../features/review/ReviewView";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { Palette } from "./Palette";
 import { Toasts } from "./Toasts";
@@ -94,7 +95,8 @@ export function App() {
         <>
           <NotesView hidden={view !== "notes"} />
           {view === "graph" && <GraphView />}
-          {view === "ingest" && <IngestView />}
+          {view === "ingest" && <AddSourceView />}
+          {view === "review" && <ReviewView />}
           {view === "assistant" && <AssistantView />}
           {view === "health" && <HealthView />}
           {view === "history" && <HistoryView />}

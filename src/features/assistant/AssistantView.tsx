@@ -6,6 +6,7 @@ import { api, events, subscribe } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Empty } from "../../design/ui";
 import { ASSISTANT, openModels, useTaskProblem } from "../models/state";
+import { AttachButtons, AttachedFiles } from "./Attach";
 import { RequestCard } from "./RequestCard";
 import { loadRequests, showOlder, useAssistant } from "./state";
 
@@ -39,8 +40,9 @@ export function AssistantView() {
     try {
       // The Assistant reads the files, so typed text has to be in them.
       await flush?.();
-      await api.requestSubmit(text);
-      useAssistant.setState((s) => (s.draft === text ? { draft: "" } : {}));
+      const { files } = useAssistant.getState();
+      await api.requestSubmit(text, files);
+      useAssistant.setState((s) => (s.draft === text ? { draft: "", files: [] } : {}));
     } catch (e) {
       fail(e);
     }
@@ -54,6 +56,7 @@ export function AssistantView() {
         <div className="assistant-head">
           <div className="assistant-inner">
             <div className="ask-box glass">
+              <AttachButtons />
               <textarea
                 rows={2}
                 autoFocus
@@ -80,6 +83,7 @@ export function AssistantView() {
                 <ArrowUp aria-hidden />
               </button>
             </div>
+            <AttachedFiles />
             {problem ? (
               <div className="row wrap">
                 <span role="status">{problem}</span>

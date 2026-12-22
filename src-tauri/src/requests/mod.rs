@@ -33,8 +33,7 @@ pub enum State {
     Waiting,
     Running,
     NeedsAnswer,
-    /// Set by the workflow that adds a source, which comes next.
-    #[allow(dead_code)]
+    /// A source was added as far as a review the user has to decide.
     NeedsReview,
     Done,
     Failed,

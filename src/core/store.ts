@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { api, errorMessage, type AppInfo, type Listing } from "./api";
 
-export type View = "assistant" | "notes" | "graph" | "ingest" | "health" | "history";
+export type View = "assistant" | "notes" | "graph" | "ingest" | "review" | "health" | "history";
 export interface Toast {
   id: number;
   text: string;
@@ -19,6 +19,10 @@ interface Store {
   /** Paths reported changed on disk by another program, with the revision that reported them. */
   external: { paths: string[]; full: boolean; revision: number };
   view: View;
+  /** The request whose review the review view shows. */
+  reviewId: number | null;
+  /** History requests the history view is narrowed to; null shows everything. */
+  historyOnly: number[] | null;
   current: string | null;
   trail: string[];
   paletteOpen: boolean;
@@ -36,6 +40,8 @@ interface Store {
   refresh: () => Promise<void>;
   externalChange: (paths: string[], full: boolean) => Promise<void>;
   go: (view: View) => void;
+  openReview: (id: number) => void;
+  showChanges: (historyIds: number[]) => void;
   open: (path: string) => void;
   openTarget: (target: string, from: string) => Promise<void>;
   back: () => void;
@@ -56,6 +62,8 @@ export const useStore = create<Store>((set, get) => ({
   revision: 0,
   external: { paths: [], full: false, revision: 0 },
   view: "assistant",
+  reviewId: null,
+  historyOnly: null,
   current: null,
   trail: [],
   paletteOpen: false,
@@ -78,7 +86,14 @@ export const useStore = create<Store>((set, get) => ({
     const before = get().info?.vault?.root;
     set({ info });
     if (info.vault?.root !== before) {
-      set({ current: null, trail: [], view: "assistant", listing: EMPTY });
+      set({
+        current: null,
+        trail: [],
+        view: "assistant",
+        reviewId: null,
+        historyOnly: null,
+        listing: EMPTY,
+      });
       if (info.vault) void get().refresh();
     }
   },
@@ -104,7 +119,9 @@ export const useStore = create<Store>((set, get) => ({
     set((s) => ({ external: { paths, full, revision: s.revision } }));
   },
 
-  go: (view) => set({ view }),
+  go: (view) => set({ view, historyOnly: null }),
+  openReview: (id) => set({ view: "review", reviewId: id }),
+  showChanges: (historyIds) => set({ view: "history", historyOnly: historyIds }),
 
   open: (path) => {
     const { current, trail } = get();
