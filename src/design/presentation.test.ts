@@ -171,6 +171,7 @@ describe("presentation system", () => {
     );
     // Set from code, per row.
     defined.add("--depth");
+    defined.add("--card-color"); // set per card from the board's own colour
     const missing = files
       .filter((f) => f.endsWith(".css") && !f.startsWith("agent-kit/"))
       .flatMap((f) => [...read(f).matchAll(/var\((--[\w-]+)/g)].map((m) => `${f}: ${m[1]}`))

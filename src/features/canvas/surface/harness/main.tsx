@@ -5,10 +5,11 @@ import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import image from "../../../../../scripts/sample-vault/Attachments/landscape.png";
 import sample from "../../../../../scripts/sample-vault/Map.canvas?raw";
-import "../../../../design/app.css";
+import "../../../../design/tokens.css";
+import "../../../../design/base.css";
+import "../../../../design/controls.css";
 import { CanvasView, type CanvasHandle } from "../../CanvasView";
 import { serializeCanvas, type CanvasNode } from "../../model";
-import "./tokens.css";
 
 const notes = import.meta.glob<string>("../../../../../scripts/sample-vault/**/*.md", {
   query: "?raw",
