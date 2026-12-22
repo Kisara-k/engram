@@ -139,4 +139,3 @@ describe("context of a link", () => {
     expect(titleOf("2026-10-01", "journal")).not.toContain("-10-");
   });
 });
-

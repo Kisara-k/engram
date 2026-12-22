@@ -188,7 +188,11 @@ function FileCard({ data, selected }: NodeProps<CardNode>) {
       </div>
     );
   return (
-    <Card card={card} selected={!!selected} className={image && gone !== image ? "canvas-image" : "canvas-file"}>
+    <Card
+      card={card}
+      selected={!!selected}
+      className={image && gone !== image ? "canvas-image" : "canvas-file"}
+    >
       {body}
     </Card>
   );

@@ -20,10 +20,7 @@ export function Cards(props: { result: CollectionResult; headings: boolean }) {
           )}
           <ul className="card-grid">
             {group.rows.map((row) => (
-              <li
-                key={row.item.path}
-                className={row.item.path === peeked ? "item-card peeked" : "item-card"}
-              >
+              <li key={row.item.path} className={row.item.path === peeked ? "item-card peeked" : "item-card"}>
                 <button
                   type="button"
                   className="card-name"

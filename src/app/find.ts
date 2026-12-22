@@ -80,7 +80,13 @@ function items(listing: Listing) {
 
 const itemRow = (listing: Listing, path: string, name: string): FindRow => {
   const kind = kindAt(listing, path) as Kind;
-  return { key: path, group: GROUPS[kind] ?? "Notes", label: titleOf(name, kind), kind, action: { do: "open", path } };
+  return {
+    key: path,
+    group: GROUPS[kind] ?? "Notes",
+    label: titleOf(name, kind),
+    kind,
+    action: { do: "open", path },
+  };
 };
 
 /** An excerpt as words: the marks of the Markdown around them are left out. */

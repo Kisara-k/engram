@@ -238,4 +238,3 @@ export function contextText(context: string, self = ""): string {
   }
   return text;
 }
-

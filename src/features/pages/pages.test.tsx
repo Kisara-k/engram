@@ -82,4 +82,3 @@ describe("connections panel", () => {
     expect(listedOnPage(page, "note").size).toBe(0);
   });
 });
-
