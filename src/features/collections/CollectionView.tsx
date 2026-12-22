@@ -1,17 +1,65 @@
-// The items of one kind. The table and cards arrive with a later task; until then each shows what
-// belongs there and the action that makes the first item.
-import { useCallback, useState } from "react";
-import { api, type CollectionSpec } from "../../core/api";
+// The items of one kind, or of one topic: a table or cards over `collection_query`, arranged by the
+// user and remembered per collection. No view files, formulas or rollups.
+import { useCallback, useEffect, useState } from "react";
+import {
+  api,
+  type CollectionResult,
+  type CollectionSpec,
+  type PropertyInfo,
+  type PropValue,
+} from "../../core/api";
+import { errorMessage } from "../../core/api/app";
 import { useStore } from "../../core/store";
-import { Pending, PromptDialog } from "../../design/ui";
+import { EmptyState, ErrorState, LoadingRows, PromptDialog } from "../../design/ui";
+import { trySetProperty } from "../notes/properties/set";
+import { Cards } from "./cards/Cards";
+import { type Arrangement, keep, load } from "./state";
+import { Table } from "./Table";
+import { fieldsOf, Toolbar } from "./Toolbar";
+import "./collections.css";
 
 export type CollectionKind = "source" | "idea" | "note" | "board";
 
-export function CollectionView(props: { spec: CollectionSpec; title: string }) {
-  const { spec, title } = props;
+export function CollectionView(props: {
+  spec: CollectionSpec;
+  title: string;
+  /** Inside another page, which gives the title and the panel. */
+  embedded?: boolean;
+}) {
+  const { spec, title, embedded } = props;
+  const [arrangement, setArrangement] = useState(() => load(spec));
+  const [result, setResult] = useState<CollectionResult | null>(null);
+  const [catalogue, setCatalogue] = useState<PropertyInfo[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [naming, setNaming] = useState(false);
-  const kind = spec.kind as CollectionKind;
-  const load = useCallback(() => api.collectionQuery(spec), [spec]);
+  const revision = useStore((s) => s.revision);
+  const { where, sort, group, columns } = arrangement;
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([api.collectionQuery({ ...spec, where, sort, group, columns }), api.propertiesCatalogue()])
+      .then(([found, properties]) => {
+        if (!live) return;
+        setResult(found);
+        setCatalogue(properties);
+        setError(null);
+      })
+      .catch((e) => live && setError(errorMessage(e)));
+    return () => {
+      live = false;
+    };
+  }, [spec, where, sort, group, columns, revision, attempt]);
+
+  const arrange = (next: Partial<Arrangement>) => {
+    const to = { ...arrangement, ...next };
+    keep(spec, to);
+    setArrangement(to);
+  };
+  const edit = useCallback(async (path: string, column: string, value: PropValue | null) => {
+    await trySetProperty(path, column, value);
+  }, []);
+
   const addSource = {
     label: "Add a source",
     primary: true,
@@ -32,7 +80,7 @@ export function CollectionView(props: { spec: CollectionSpec; title: string }) {
       text: "Boards for thinking with cards belong here.",
       action: { label: "New board", primary: true, onClick: () => setNaming(true) },
     },
-  }[kind];
+  }[(spec.kind ?? "note") as CollectionKind];
 
   const createBoard = async (name: string) => {
     const { refresh, open, fail } = useStore.getState();
@@ -45,15 +93,77 @@ export function CollectionView(props: { spec: CollectionSpec; title: string }) {
     }
   };
 
+  const total = result?.total ?? 0;
+  // The one group a default grouping can give needs no heading of its own.
+  const headings = group !== null && (result?.groups.length ?? 0) > 1;
+
+  let body;
+  if (error)
+    body = (
+      <ErrorState
+        title={`${title} could not be loaded.`}
+        reason={error}
+        actions={[{ label: "Try again", onClick: () => setAttempt((n) => n + 1) }]}
+      />
+    );
+  else if (!result) body = <LoadingRows />;
+  else if (total === 0 && where.length > 0)
+    body = (
+      <EmptyState action={{ label: "Clear filters", onClick: () => arrange({ where: [] }) }}>
+        Nothing matches these filters.
+      </EmptyState>
+    );
+  else if (total === 0)
+    body = embedded ? (
+      <EmptyState>Nothing carries this topic yet.</EmptyState>
+    ) : (
+      <EmptyState action={content.action}>{content.text}</EmptyState>
+    );
+  else if (arrangement.layout === "cards") body = <Cards result={result} headings={headings} />;
+  else
+    body = (
+      <Table
+        result={result}
+        arrangement={arrangement}
+        label={title}
+        headings={headings}
+        onArrange={arrange}
+        onEdit={edit}
+      />
+    );
+
+  const toolbar = result && (total > 0 || where.length > 0) && (
+    <Toolbar
+      fields={fieldsOf(result.columns, catalogue, spec.kind)}
+      shown={result.columns.map((c) => c.id)}
+      arrangement={arrangement}
+      onArrange={arrange}
+    />
+  );
+
+  if (embedded)
+    return (
+      <div className="collection embedded">
+        {toolbar}
+        {body}
+      </div>
+    );
   return (
     <div className="main single">
-      <section className="panel glass" aria-label={title}>
+      <section className="panel glass collection" aria-label={title}>
         <header className="view-head">
-          <h2 className="view-title">{title}</h2>
+          <h2 className="view-title">
+            {title} {result && <span className="faint">{total}</span>}
+          </h2>
+          <span className="grow" />
+          {total > 0 && (
+            <button type="button" className="quiet-button" onClick={content.action.onClick}>
+              {content.action.label}
+            </button>
+          )}
         </header>
-        <Pending load={load} errorTitle={`${title} could not be loaded.`} action={content.action}>
-          {content.text} The list is still to come; until then, find one by name with Ctrl+K.
-        </Pending>
+        {toolbar}
+        {body}
       </section>
       {naming && (
         <PromptDialog
