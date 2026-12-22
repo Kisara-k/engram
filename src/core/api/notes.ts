@@ -1,0 +1,53 @@
+// Notes, folders and vault changes. Part of the typed client in ./index.ts.
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export interface NoteMeta {
+  path: string;
+  name: string;
+  folder: string;
+  kind: string;
+  mtime: number;
+  words: number;
+  tags: string[];
+  excerpt: string;
+}
+export interface Listing {
+  notes: NoteMeta[];
+  folders: string[];
+  tags: { tag: string; count: number }[];
+}
+export interface NoteDoc {
+  meta: NoteMeta;
+  content: string;
+  hash: string;
+}
+
+/** `source` is "app" for Engram's own writes and "disk" for changes seen by the file watcher. */
+export interface VaultChange {
+  paths: string[];
+  full: boolean;
+  source: "app" | "disk";
+}
+
+export const notesApi = {
+  list: () => invoke<Listing>("notes_list"),
+  read: (path: string) => invoke<NoteDoc>("note_read", { path }),
+  save: (path: string, content: string, baseHash: string | null) =>
+    invoke<NoteDoc>("note_save", { path, content, baseHash }),
+  create: (folder: string, name: string, opts: { template?: string; content?: string } = {}) =>
+    invoke<string>("note_create", { folder, name, template: opts.template, content: opts.content }),
+  rename: (from: string, to: string) =>
+    invoke<{ path: string; updated: string[] }>("note_rename", { from, to }),
+  remove: (path: string) => invoke<string>("note_delete", { path }),
+  append: (path: string, text: string) => invoke<void>("note_append", { path, text }),
+  folderCreate: (path: string) => invoke<void>("folder_create", { path }),
+  folderRename: (from: string, to: string) => invoke<void>("folder_rename", { from, to }),
+  folderDelete: (path: string) => invoke<void>("folder_delete", { path }),
+  daily: () => invoke<string>("daily_note"),
+};
+
+export const notesEvents = {
+  vaultChanged: (fn: (e: VaultChange) => void): Promise<UnlistenFn> =>
+    listen<VaultChange>("vault-changed", (e) => fn(e.payload)),
+};
