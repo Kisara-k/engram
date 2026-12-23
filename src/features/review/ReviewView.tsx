@@ -135,7 +135,7 @@ export function ReviewView() {
 
   const tickAll = () => {
     setReview((old) =>
-      old ? { ...old, ideas: old.ideas.map((i) => ({ ...i, ticked: i.place.kind !== "covered" })) } : old,
+      old ? { ...old, ideas: old.ideas.map((i) => ({ ...i, ticked: true })) } : old,
     );
     send({ tick_all: true });
   };

@@ -25,12 +25,23 @@ export interface IdeaRef extends ItemRef {
   topics: string[];
   connections: number;
 }
+export interface Passage {
+  /** The reading copy; null when it is gone. */
+  path: string | null;
+  /** The anchor to open it at, as `^p12`. */
+  anchor: string;
+  /** What the link says, as "Chapter 3, p. 41". */
+  label: string;
+}
+export interface IdeaSource extends ItemRef {
+  passages: Passage[];
+}
 export interface PageContext {
   item: ItemRef;
   folder: string;
   ties: Tie[];
-  /** Of an idea. */
-  source: ItemRef | null;
+  /** Of an idea: where it comes from, each source once. */
+  sources: IdeaSource[];
   /** Of a source: the path of its text. */
   source_text: string | null;
   /** Of a source, ranked; of a concept, the ideas that share it. */

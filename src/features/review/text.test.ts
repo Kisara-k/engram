@@ -29,7 +29,7 @@ describe("review text", () => {
       idea(2, {}),
       idea(3, { place: { kind: "covered", note: "A.md" } }),
     ];
-    expect(pickedCount(ideas)).toBe(1);
+    expect(pickedCount(ideas)).toBe(2);
     expect(ordered(ideas).map((i) => i.id)).toEqual([2, 3, 1]);
   });
 

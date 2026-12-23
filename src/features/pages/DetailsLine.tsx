@@ -93,13 +93,31 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
     parts.push(detail("created", "Added", "date"));
   }
   if (kind === "idea") {
-    if (page?.source)
+    if (page && page.sources.length > 0)
       parts.push(
-        <span key="source" className="detail">
-          <span className="detail-name">Source</span>
-          <Chip kind="source" onClick={() => void openItem(page.source!.path)}>
-            {page.source.name}
-          </Chip>
+        <span key="source" className="detail detail-sources">
+          <span className="detail-name">{page.sources.length > 1 ? "Sources" : "Source"}</span>
+          {page.sources.map((source) => (
+            <span key={source.path} className="detail">
+              <Chip kind="source" onClick={() => void openItem(source.path)}>
+                {source.name}
+              </Chip>
+              {source.passages.map(
+                (p) =>
+                  p.path && (
+                    <button
+                      key={`${p.path}${p.anchor}`}
+                      type="button"
+                      className="quiet-button small passage"
+                      title={`Read the passage in ${source.name}`}
+                      onClick={() => void openItem(p.path!, { anchor: p.anchor })}
+                    >
+                      {p.label || "passage"}
+                    </button>
+                  ),
+              )}
+            </span>
+          ))}
         </span>,
       );
     parts.push(<Importance key="importance" doc={doc} />, detail("created", "Date", "date"));

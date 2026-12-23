@@ -20,9 +20,9 @@ export function placeFrom(value: string): Place {
   return { kind: value.slice(0, at) as "add_to" | "covered", note: value.slice(at + 1) };
 }
 
-/** What saving would write: the ticked ideas that no note covers already. */
+/** What saving would write: the ticked ideas. */
 export function pickedCount(ideas: ReviewIdea[]): number {
-  return ideas.filter((i) => i.ticked && i.place.kind !== "covered").length;
+  return ideas.filter((i) => i.ticked).length;
 }
 
 /** High importance first, each group by rank. */

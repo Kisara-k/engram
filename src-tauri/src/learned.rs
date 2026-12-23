@@ -6,7 +6,7 @@ use crate::commands::{Learned, Who};
 use crate::error::Result;
 use crate::index::{Index, ItemRef, Kind, NoteRec};
 use crate::knowledge::item_ref;
-use crate::markdown;
+use crate::markdown::{self, Relation};
 use agent_kit::history::{ChangeRow, Filter, Journal, Origin, RequestRow};
 use std::collections::{HashMap, HashSet};
 
@@ -14,6 +14,14 @@ use std::collections::{HashMap, HashSet};
 fn connection_lines(text: &str) -> usize {
     let lines: HashSet<usize> = markdown::ties(text).iter().map(|t| t.line).collect();
     lines.len()
+}
+
+/// How many `Source` lines a text holds.
+fn source_lines(text: &str) -> usize {
+    markdown::ties(text)
+        .iter()
+        .filter(|t| t.relation == Relation::Source)
+        .count()
 }
 
 /// The lines `after` has beyond `before`, when it only added lines; `None` when it changed or
@@ -92,7 +100,9 @@ impl Tally {
                 return Ok(());
             }
             self.connections += connections;
-            if new.into_iter().any(says_something)
+            // A further source of an idea that was there adds to it, though only a line says so.
+            let gained = kind == Kind::Idea && source_lines(&after) > source_lines(&before);
+            if (gained || new.into_iter().any(says_something))
                 && !self.created.contains(&rec.path)
                 && !self.added_to.iter().any(|a| a.path == rec.path)
             {

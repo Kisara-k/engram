@@ -6,8 +6,9 @@ use crate::ai::model::{self, Model};
 use crate::ai::readers::Section;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
-use crate::markdown::{self, FmValue};
+use crate::markdown::{self, FmValue, PropValue};
 use crate::notes::{Workspace, Written};
+use crate::props;
 use crate::vault;
 use agent_kit::models::{AnswerRequest, Message, Role, quote_untrusted};
 use futures_util::StreamExt;
@@ -183,11 +184,10 @@ pub struct Review {
 }
 
 impl Review {
-    /// Ideas saving would write: the ticked ones that are not already covered.
+    /// Ideas saving would write: the ticked ones. One that a note already says adds the source to
+    /// that note.
     pub fn picked(&self) -> impl Iterator<Item = &ReviewIdea> {
-        self.ideas
-            .iter()
-            .filter(|i| i.ticked && !matches!(i.place, Place::Covered { .. }))
+        self.ideas.iter().filter(|i| i.ticked)
     }
 }
 
@@ -794,9 +794,10 @@ impl Run<'_> {
                         u64::MAX
                     }
                 };
-                // The ticks are set by rule, never by the model.
+                // The ticks are set by rule, never by the model. A known idea gaining a source only
+                // adds, whatever the model thought of its importance.
                 idea.ticked = idea.importance == Importance::High
-                    && !matches!(idea.place, Place::Covered { .. });
+                    || matches!(idea.place, Place::Covered { .. });
                 ranked.push(((idea.importance == Importance::Low, rank, idea.id), idea));
             }
         }
@@ -1165,17 +1166,58 @@ impl Writer<'_> {
         line: &str,
         label: &str,
         on: Option<i64>,
-    ) -> Result<()> {
+    ) -> Result<Option<i64>> {
         let content = self.ws.vault.read(path)?;
         if content.lines().any(|l| l.trim() == line) {
-            return Ok(());
+            return Ok(None);
         }
         let text = append_under_heading(&content, heading, &[line.to_string()]);
         let ctx = self.ctx_for(label, on);
         let written = self.ws.replace_file(&ctx, path, &text)?;
         self.written.push(written);
+        let id = (self.last)();
         self.ws.index.update_file(&self.ws.vault, path)?;
-        Ok(())
+        Ok(id)
+    }
+
+    /// What a further source says about an idea that is already there: its topics, and its
+    /// importance when it is higher than before. Returns the change, when something changed.
+    fn enrich(&mut self, path: &str, idea: &ReviewIdea, on: Option<i64>) -> Result<Option<i64>> {
+        let content = self.ws.vault.read(path)?;
+        let Some(rec) = self.ws.index.get(path).filter(|r| r.kind == "idea") else {
+            return Ok(None);
+        };
+        let mut text = content.clone();
+        let mut tags = rec.tags.clone();
+        for tag in clean_tags(&idea.tags) {
+            if !tags.iter().any(|t| t.eq_ignore_ascii_case(&tag)) {
+                tags.push(tag);
+            }
+        }
+        if tags.len() > rec.tags.len() {
+            // Tags written in the text stay there; the property gains the new ones.
+            let mut listed = match rec.prop("tags") {
+                Some(PropValue::Tags(t) | PropValue::List(t)) => t.clone(),
+                _ => Vec::new(),
+            };
+            listed.extend(tags.split_off(rec.tags.len()));
+            text = props::set(&text, "tags", Some(PropValue::Tags(listed)))?;
+        }
+        let low = !rec
+            .prop("importance")
+            .is_some_and(|v| matches!(v, PropValue::Text(s) if s.eq_ignore_ascii_case("high")));
+        if idea.importance == Importance::High && low {
+            text = props::set(&text, "importance", Some(PropValue::Text("high".into())))?;
+        }
+        if text == content {
+            return Ok(None);
+        }
+        let ctx = self.ctx_for("Update idea", on);
+        let written = self.ws.replace_file(&ctx, path, &text)?;
+        self.written.push(written);
+        let id = (self.last)();
+        self.ws.index.update_file(&self.ws.vault, path)?;
+        Ok(id)
     }
 }
 
@@ -1231,14 +1273,16 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
         _ => source_stem.clone(),
     };
 
-    // The name each picked idea is linked by: a new note's name, or the note it is added to.
+    // The name each picked idea is linked by: a new note's name, or the note it goes into.
     let mut taken: HashSet<String> = HashSet::new();
     let mut names: Vec<String> = Vec::new();
-    // The note an idea is added to; `None` for a new note, also when the note has gone since.
+    // The note an idea goes into; `None` for a new note, also when the note has gone since.
     let targets: Vec<Option<String>> = picked
         .iter()
         .map(|i| match &i.place {
-            Place::AddTo { note } if w.ws.index.get(note).is_some() => Some(note.clone()),
+            Place::AddTo { note } | Place::Covered { note } if w.ws.index.get(note).is_some() => {
+                Some(note.clone())
+            }
             _ => None,
         })
         .collect();
@@ -1269,7 +1313,9 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
     let mut known: HashMap<String, String> = HashMap::new();
     for (i, idea) in picked.iter().enumerate() {
         let mut links = Vec::new();
-        for raw in &idea.concepts {
+        // A note that already says the idea keeps its own concepts.
+        let known_idea = targets[i].is_some() && matches!(idea.place, Place::Covered { .. });
+        for raw in idea.concepts.iter().filter(|_| !known_idea) {
             let name = vault::sanitize_name(raw);
             let key = name.to_lowercase();
             if key == names[i].to_lowercase() || name == "Untitled" {
@@ -1386,13 +1432,19 @@ fn write(w: &mut Writer, review: &Review, doc: &Doc, date: &str) -> Result<Repor
                 root
             }
             Some(path) => {
-                let title = without_connections_heading(&format!("## {}", idea.title.trim()));
-                let text = format!("\n{title}\n\n{}", idea_text(idea, "###"));
-                let root = w.append(path, &text, "Add to note", None)?;
+                let mut root = None;
+                if !matches!(idea.place, Place::Covered { .. }) {
+                    let title = without_connections_heading(&format!("## {}", idea.title.trim()));
+                    let text = format!("\n{title}\n\n{}", idea_text(idea, "###"));
+                    root = w.append(path, &text, "Add to note", None)?;
+                }
                 // Under the note's own heading, where a connection is read as one.
                 for line in connections(i) {
-                    w.line(path, "Connections", &line, "Link idea", root)?;
+                    let change = w.line(path, "Connections", &line, "Link idea", root)?;
+                    root = root.or(change);
                 }
+                let change = w.enrich(path, idea, root)?;
+                root = root.or(change);
                 report.added_to.push(path.clone());
                 root
             }

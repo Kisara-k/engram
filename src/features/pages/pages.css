@@ -39,6 +39,13 @@
   display: inline-flex;
   min-width: 120px;
 }
+.detail-sources {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.passage {
+  color: var(--accent);
+}
 .details-tail {
   display: inline-flex;
   align-items: center;

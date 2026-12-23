@@ -29,7 +29,7 @@ const page: PageContext = {
       context: "Unlike [[A|this]].",
     },
   ],
-  source: null,
+  sources: [],
   source_text: null,
   ideas: [],
   related: [],
@@ -73,7 +73,7 @@ describe("connections panel", () => {
   it("leaves to the page what the page lists", () => {
     const page = {
       ties: [{ item: item("Tied") }],
-      source: item("Book"),
+      sources: [item("Book")],
       ideas: [item("Kept")],
       related: [],
     } as unknown as PageContext;

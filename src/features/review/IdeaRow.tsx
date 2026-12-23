@@ -42,18 +42,17 @@ export const IdeaRow = memo(function IdeaRow(props: {
 }) {
   const { idea, onChange } = props;
   const { id } = idea;
-  const covered = idea.place.kind === "covered";
-  const off = !idea.ticked || covered;
+  const known = idea.place.kind === "covered" ? noteName(idea.place.note) : null;
+  const off = !idea.ticked;
   const [opened, setOpened] = useState(false);
 
   return (
     <article className={`idea review-idea ${off ? "off" : ""}`} aria-label={idea.title}>
       <input
         type="checkbox"
-        checked={idea.ticked && !covered}
-        disabled={covered}
+        checked={idea.ticked}
         aria-label={`Keep: ${idea.title}`}
-        title={covered ? "A note already says this. Change the place to save it." : "Keep this idea"}
+        title={known ? `Add this source to ${known}` : "Keep this idea"}
         onChange={(e) => onChange({ id, ticked: e.target.checked })}
       />
       <div className="review-idea-body">
@@ -111,6 +110,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
             ))}
           </select>
         </div>
+        {known && <p className="review-reason">{known} already says this. It gains this source.</p>}
         {!opened && (
           <>
             <Markdown text={idea.body} from="Ideas/review.md" embedded />

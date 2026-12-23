@@ -56,7 +56,7 @@ pub struct ReviewView {
 #[serde(default)]
 pub struct ReviewPatch {
     pub ideas: Vec<IdeaPatch>,
-    /// Ticks (or unticks) every idea that is not already covered.
+    /// Ticks (or unticks) every idea.
     pub tick_all: Option<bool>,
 }
 
@@ -413,7 +413,7 @@ impl Engine {
             };
             if let Some(ticked) = patch.tick_all {
                 for idea in &mut review.ideas {
-                    idea.ticked = ticked && !matches!(idea.place, Place::Covered { .. });
+                    idea.ticked = ticked;
                 }
             }
             for change in patch.ideas {
@@ -777,6 +777,7 @@ mod tests {
 
     const NEW_NOTE: &str = "Ideas/Testing yourself beats rereading.md";
     const SLEEP_PATH: &str = "Ideas/Sleep helps memory.md";
+    const SPACING_PATH: &str = "Ideas/Spacing beats cramming.md";
 
     #[tokio::test]
     async fn source_review_is_ranked_ticked_and_written_as_picked() {
@@ -803,7 +804,7 @@ mod tests {
             [
                 (2, 1, Importance::High, true),
                 (1, 2, Importance::High, true),
-                (3, 3, Importance::High, false),
+                (3, 3, Importance::High, true),
                 (4, 4, Importance::Low, false),
             ]
         );
@@ -853,7 +854,7 @@ mod tests {
                 review.counts.high,
                 review.counts.ticked
             ),
-            (4, 3, 2)
+            (4, 3, 3)
         );
 
         // It survives closing the app.
@@ -866,7 +867,15 @@ mod tests {
         let saved = f.engine.review_apply(review.id).unwrap();
         let report = saved.review.report.unwrap();
         assert_eq!(report.new_notes, [NEW_NOTE]);
-        assert_eq!(report.added_to, [SLEEP_PATH]);
+        assert_eq!(report.added_to, [SLEEP_PATH, SPACING_PATH]);
+        // The note that already said the third idea gains the source and nothing of its text.
+        let spacing = f.read(SPACING_PATH).unwrap();
+        assert!(
+            spacing.contains("## Connections\n\n- Source: [[Study]]\n"),
+            "{spacing}"
+        );
+        assert!(!spacing.contains("Spacing matters"), "{spacing}");
+        assert!(spacing.contains("importance: high") && spacing.contains("learning"));
         let new = f.read(NEW_NOTE).unwrap();
         assert!(new.contains("source: \"[[Study]]\""), "{new}");
         assert!(new.contains("## Examples\n\n- Flash cards.\n"));
@@ -874,7 +883,9 @@ mod tests {
         assert!(new.contains("- Supports: [[Retrieval practice]] (strong)\n"));
         assert!(!new.contains("Spacing beats cramming"), "unticked: {new}");
         let sleep = f.read(SLEEP_PATH).unwrap();
-        assert!(sleep.starts_with(SLEEP), "the old text is kept: {sleep}");
+        let body = crate::markdown::body(SLEEP);
+        assert!(sleep.contains(body), "the old text is kept: {sleep}");
+        assert!(sleep.contains("importance: high") && sleep.contains("- learning"));
         assert!(sleep.contains("\n## Naps aid recall\n"));
         assert!(sleep.contains("- Applies to: [[Spacing beats cramming]] (medium)\n"));
         let source = f.read("Sources/Study.md").unwrap();
@@ -939,7 +950,7 @@ mod tests {
                 ] })),
             )
             .unwrap();
-        assert_eq!(changed.counts.ticked, 2);
+        assert_eq!(changed.counts.ticked, 2, "the third is kept as a new note");
         f.engine.review_apply(review.id).unwrap();
         let new = f.read("Ideas/Self-testing wins.md").unwrap();
         assert!(new.contains("- Contradicts: [[Spacing beats cramming]] (weak)"));
@@ -975,12 +986,13 @@ mod tests {
         assert_eq!(
             f.read(SLEEP_PATH).unwrap(),
             format!(
-                "{SLEEP}\n## Naps aid recall\n\n\
+                "---\ntype: idea\ntags:\n  - learning\nimportance: high\n---\n{}\n## Naps aid recall\n\n\
                  A short nap helps memory keep what was studied.\n\n> Space your practice.\n\n\
                  ### Examples\n\n- Flash cards.\n\n\
                  ### Action steps\n\n- Close the book and recall.\n\n## Connections\n\n\
                  - Source: [[Study]]\n- Concepts: [[Memory]], [[Consolidation]]\n\
-                 - Applies to: [[Spacing beats cramming]] (medium)\n"
+                 - Applies to: [[Spacing beats cramming]] (medium)\n",
+                crate::markdown::body(SLEEP)
             )
         );
         // Listed with what is now high first.
@@ -989,7 +1001,8 @@ mod tests {
             format!(
                 "---\ntype: source\nkind: text\ncreated: {today}\ntags: [source]\n---\n\
                  Full text: [[Study (text)]]\n\n## Study\n\nHow to remember what you study.\n\n\
-                 ## Ideas\n\n- [[Sleep helps memory]]\n- [[Testing yourself beats rereading]]\n"
+                 ## Ideas\n\n- [[Sleep helps memory]]\n- [[Spacing beats cramming]]\n\
+                 - [[Testing yourself beats rereading]]\n"
             )
         );
         assert_eq!(
@@ -1042,7 +1055,7 @@ mod tests {
         assert!(
             source.ends_with(
                 "## Ideas\n\n- [[Testing yourself beats rereading]]\n- [[Sleep helps memory]]\n\
-                 - [[Testing yourself beats rereading 2]]\n"
+                 - [[Spacing beats cramming]]\n- [[Testing yourself beats rereading 2]]\n"
             ),
             "{source}"
         );
@@ -1179,6 +1192,51 @@ mod tests {
             !shared.contains("Testing yourself"),
             "a shared concept stays: {shared}"
         );
+    }
+
+    #[tokio::test]
+    async fn source_a_known_idea_gains_the_second_source_and_undo_takes_it_back() {
+        let replies = vec![
+            Ok(Reply::Tools(
+                vec![(
+                    "add_source".into(),
+                    json!({ "instruction": "x", "file": "Study.md" }),
+                )],
+                String::new(),
+            )),
+            Ok(Reply::Structured(json!({
+                "summary": "Spacing.",
+                "ideas": [idea("Spacing matters", "Practice spread over days lasts.", &[])],
+                "concepts": []
+            }))),
+            Ok(Reply::Structured(json!({ "ideas": [
+                { "id": 1, "importance": "low", "rank": 1, "reason": "Already there.",
+                  "place": "covered", "note": "Spacing beats cramming", "links": [] }
+            ] }))),
+        ];
+        let f = Fixture::new(replies).await;
+        let id = f.submit("Extract key insights and just add them");
+        assert_eq!(f.settled(id).await.state, State::Done);
+        let spacing = f.read(SPACING_PATH).unwrap();
+        assert!(spacing.starts_with("---\ntype: idea\n"), "{spacing}");
+        assert!(spacing.contains("- Source: [[Study]]"), "{spacing}");
+        assert!(
+            f.read("Sources/Study.md")
+                .unwrap()
+                .contains("- [[Spacing beats cramming]]")
+        );
+        let page = f.engine.knowledge_page("Sources/Study.md").unwrap();
+        assert_eq!(page.ideas.len(), 1);
+        let page = f.engine.knowledge_page(SPACING_PATH).unwrap();
+        assert_eq!(page.sources.len(), 1);
+        let learned = f.engine.learned(None, 5).unwrap();
+        assert_eq!(learned[0].added_to.len(), 1, "{learned:?}");
+
+        let history = f.engine.request_get(id).unwrap().history_ids[0];
+        f.engine
+            .history_undo_request(&ChangeCtx::user("Undo"), history)
+            .unwrap();
+        assert_eq!(f.read(SPACING_PATH).as_deref(), Some(SPACING));
     }
 
     #[tokio::test]

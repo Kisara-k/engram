@@ -13,7 +13,7 @@ export function listedOnPage(page: PageContext | null, kind: string): Set<string
   if (!page) return new Set();
   const items: ItemRef[] =
     kind === "idea"
-      ? [...page.ties.map((t) => t.item), ...(page.source ? [page.source] : [])]
+      ? [...page.ties.map((t) => t.item), ...page.sources]
       : kind === "source"
         ? page.ideas
         : kind === "concept"

@@ -688,6 +688,43 @@ impl Index {
         self.notes.get(&self.resolve(&target, &rec.path)?)
     }
 
+    /// The sources of a note, each once with the passages its `Source` lines name: the one of its
+    /// `source` property first, then those of the further lines.
+    pub fn sources_of<'a>(&'a self, rec: &'a NoteRec) -> Vec<(&'a NoteRec, Vec<&'a str>)> {
+        let mut out: Vec<(&NoteRec, Vec<&str>)> = Vec::new();
+        if let Some(first) = self.linked_by(rec, "source")
+            && first.kind_of() == Kind::Source
+        {
+            out.push((first, Vec::new()));
+        }
+        for (i, target) in self.ties_out.get(&rec.path).into_iter().flatten() {
+            let tie = &rec.ties[*i];
+            if tie.relation != Relation::Source {
+                continue;
+            }
+            let Some(source) = self
+                .notes
+                .get(target)
+                .filter(|r| r.kind_of() == Kind::Source)
+            else {
+                continue;
+            };
+            let at = match out.iter().position(|(s, _)| s.path == source.path) {
+                Some(at) => at,
+                None => {
+                    out.push((source, Vec::new()));
+                    out.len() - 1
+                }
+            };
+            if let Some(passage) = tie.passage.as_deref()
+                && !out[at].1.contains(&passage)
+            {
+                out[at].1.push(passage);
+            }
+        }
+        out
+    }
+
     /// The ideas a note lists under its `## Ideas` heading, with their place in the list.
     pub fn listed_ideas(&self, rec: &NoteRec) -> HashMap<String, usize> {
         let mut out = HashMap::new();
@@ -713,9 +750,7 @@ impl Index {
         for rec in self.notes.values() {
             match rec.kind_of() {
                 Kind::Idea => {
-                    if let Some(source) = self.linked_by(rec, "source")
-                        && source.kind_of() == Kind::Source
-                    {
+                    for (source, _) in self.sources_of(rec) {
                         out.entry(source.path.clone())
                             .or_default()
                             .insert(rec.path.clone());

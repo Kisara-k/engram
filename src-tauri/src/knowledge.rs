@@ -47,8 +47,8 @@ pub struct PageContext {
     pub item: ItemRef,
     pub folder: String,
     pub ties: Vec<Tie>,
-    /// Of an idea.
-    pub source: Option<ItemRef>,
+    /// Of an idea: where it comes from, each source once.
+    pub sources: Vec<IdeaSource>,
     /// Of a source: the path of its text.
     pub source_text: Option<String>,
     /// Of a source, ranked; of a concept, the ideas that share it.
@@ -58,6 +58,38 @@ pub struct PageContext {
     /// Of a question: the notes used.
     pub used: Vec<ItemRef>,
     pub boards: Vec<ItemRef>,
+}
+
+/// A source of an idea and the passages of it the idea names.
+#[derive(Debug, Clone, Serialize)]
+pub struct IdeaSource {
+    #[serde(flatten)]
+    pub item: ItemRef,
+    pub passages: Vec<Passage>,
+}
+
+/// A paragraph of a reading copy a `Source`, step or evidence line links.
+#[derive(Debug, Clone, Serialize)]
+pub struct Passage {
+    /// The reading copy; `None` when it is gone.
+    pub path: Option<String>,
+    /// The anchor to open it at, as `^p12`.
+    pub anchor: String,
+    /// What the link says, as "Chapter 3, p. 41".
+    pub label: String,
+}
+
+/// Reads the inside of a passage link, `Study (text)#^p12|Chapter 3`.
+pub fn passage(index: &Index, link: &str, from: &str) -> Passage {
+    let (to, label) = link.split_once('|').unwrap_or((link, ""));
+    // In a table the pipe is written `\|`.
+    let to = to.trim_end_matches('\\');
+    let (target, anchor) = to.split_once('#').unwrap_or((to, ""));
+    Passage {
+        path: index.resolve(target.trim(), from),
+        anchor: anchor.trim().to_string(),
+        label: label.trim().to_string(),
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -224,7 +256,7 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
         item,
         folder: vault::folder_of(path).to_string(),
         ties: ties(index, path),
-        source: None,
+        sources: Vec::new(),
         source_text: None,
         ideas: Vec::new(),
         related: Vec::new(),
@@ -254,7 +286,17 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
                 .map(|r| r.path.clone());
         }
         Kind::Idea => {
-            page.source = index.linked_by(rec, "source").map(item_ref);
+            page.sources = index
+                .sources_of(rec)
+                .into_iter()
+                .map(|(source, passages)| IdeaSource {
+                    item: item_ref(source),
+                    passages: passages
+                        .into_iter()
+                        .map(|link| passage(index, link, &rec.path))
+                        .collect(),
+                })
+                .collect();
             page.related = related_ideas(index, path);
         }
         Kind::Concept => {
@@ -426,7 +468,7 @@ mod tests {
     fn knowledge_an_idea_gives_its_source_importance_and_connections_from_both_ends() {
         let (_d, _v, index) = fixture(SAMPLE);
         let gaps = page(&index, GAPS).unwrap();
-        assert_eq!(gaps.source.as_ref().unwrap().name, "Talk on Forgetting");
+        assert_eq!(gaps.sources[0].item.name, "Talk on Forgetting");
         assert_eq!(
             tied(&gaps, TieDirection::Out),
             vec![
