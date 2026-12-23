@@ -2115,9 +2115,10 @@ mod tests {
         You said:\nSelling to a problem makes sense, I will interview five owners. No ads yet.";
 
     fn said(title: &str, stance: &str, quote: &str, paragraph: u32) -> Value {
+        let state = (stance == "stated").then_some("planned");
         json!({ "title": title, "explanation": "Why it holds.", "examples": [],
                 "actions": [{ "text": "Interview five owners.", "stated": true,
-                              "quote": quote, "paragraph": paragraph }],
+                              "quote": quote, "paragraph": paragraph, "state": state }],
                 "stance": stance, "quote": quote, "paragraph": paragraph, "topic": "business",
                 "topic_reason": "Nothing about business yet.", "tags": [], "concepts": [] })
     }
@@ -2189,7 +2190,7 @@ mod tests {
         );
         let own = f.read("Ideas/Interview owners first.md").unwrap();
         assert!(
-            own.contains("- Interview five owners. (mine) [[Chat (text)#^p3|passage]]"),
+            own.contains("- Interview five owners. (planned, mine) [[Chat (text)#^p3|passage]]"),
             "{own}"
         );
         let taken = f.read("Ideas/Sell to a problem you see.md").unwrap();

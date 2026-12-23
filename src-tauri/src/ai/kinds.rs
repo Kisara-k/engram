@@ -232,7 +232,7 @@ pub fn guidance(kind: SourceKind) -> &'static str {
              Do not make ideas of praise, restatements or questions. What the reader said they \
              will do, or will not do, is their own action step, with \"state\": \"planned\" (\"done\" \
              when they say they did it) and \"stated\": true, its quote taken from their turn; \
-             what only the AI proposed has no state."
+             what only the AI proposed has no state. What the AI says is never evidence."
         }
         SourceKind::Journal => {
             "This is the reader's own journal entry. The ideas are what the reader concluded or \

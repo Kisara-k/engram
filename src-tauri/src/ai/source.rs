@@ -1802,9 +1802,7 @@ fn item_lines(
     let link = |passage: Option<u32>| passage.map(link_of);
     // What the reader said they would do, or did, is theirs.
     let origin = |step: &Step| match step.origin {
-        Some(StepOrigin::Source) if own || idea.stance == Some(Stance::Stated) => {
-            Some(StepOrigin::Mine)
-        }
+        Some(StepOrigin::Source) if own => Some(StepOrigin::Mine),
         other => other,
     };
     let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");

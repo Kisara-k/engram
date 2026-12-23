@@ -631,6 +631,8 @@ button.mark-label[aria-pressed="true"] {
 .page-inner {
   max-width: 880px;
   display: grid;
+  /* One column that shrinks: a long option or title must not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-4);
 }
 .page-head h2 {

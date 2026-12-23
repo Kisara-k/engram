@@ -170,6 +170,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
               <input
                 key={idea.topic}
                 className="review-select"
+                size={Math.max(20, idea.topic.length + 2)}
                 list="review-topics"
                 defaultValue={idea.topic}
                 placeholder="None"
