@@ -7,9 +7,6 @@
 //! Every trailing part is optional: a line written by hand without them is a step or a piece of
 //! evidence too.
 
-// Writing and the action-step lists use these from the next stages on.
-#![allow(dead_code)]
-
 use serde::{Deserialize, Serialize};
 
 /// Where a step stands. A line that says nothing is suggested.

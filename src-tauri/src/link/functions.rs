@@ -7,6 +7,7 @@ use crate::board;
 use crate::changes::{ChangeCtx, Origin};
 use crate::collections;
 use crate::engine::{Engine, HistoryQuery, SettingsPatch, plain_value};
+use crate::engine::{EntryQuery, What};
 use crate::error::{AppError, Result};
 use crate::index::{MARK_CLOSE, MARK_OPEN};
 use crate::requests::{NewRequest, Options, QuestionKind, RequestView, Requester, Review, State};
@@ -274,6 +275,24 @@ fn read_kinds() -> Vec<protocol::Entry> {
             paged(json!({ "query": s() })),
         ),
         offer(
+            "action_steps",
+            "Action steps from the ideas, the most worth attention first, with reasons. query, \
+             when given, is JSON: {topic, source, idea, states: [suggested|planned|done|dropped], \
+             origins: [source|engram|mine]}.",
+            paged(json!({ "query": s() })),
+        ),
+        offer(
+            "evidence",
+            "Studies, figures, quotations, references and examples under the ideas. query, when \
+             given, is JSON: {topic, source, idea, kinds: [study|figure|example|quote|reference]}.",
+            paged(json!({ "query": s() })),
+        ),
+        offer(
+            "library",
+            "Passages in the full texts of the added sources that match the words in query.",
+            paged(json!({ "query": s() })),
+        ),
+        offer(
             "home",
             "What waits for the owner, what was learned lately, ideas worth revisiting and open \
              questions.",
@@ -389,6 +408,16 @@ fn actions() -> Vec<protocol::Entry> {
             object(
                 json!({ "note": s(), "key": s(), "value": {} }),
                 &["note", "key", "value"],
+            ),
+        ),
+        offer(
+            "set_action_step",
+            "Changes the state or the words of one action step, named by note, line and the line \
+             as written, all as action_steps gives them.",
+            object(
+                json!({ "note": s(), "line": { "type": "integer" }, "written": s(),
+                        "state": s(), "text": s() }),
+                &["note", "line", "written"],
             ),
         ),
         offer(
@@ -606,6 +635,34 @@ impl Functions {
                 let hits = self
                     .engine
                     .search(needed(query, "query")?, Some(MAX_PAGE * 5))?;
+                let plain = |s: &str| s.replace(MARK_OPEN, "").replace(MARK_CLOSE, "");
+                let items = hits
+                    .into_iter()
+                    .map(|mut h| {
+                        h.snippet = plain(&h.snippet);
+                        value(h)
+                    })
+                    .collect::<Result<_>>()?;
+                page(items, args.limit, cursor)
+            }
+            what @ ("action_steps" | "evidence") => {
+                let given = query.map(str::trim).filter(|q| !q.is_empty());
+                let mut asked: EntryQuery = match given {
+                    Some(json) => serde_json::from_str(json).map_err(|e| {
+                        AppError::invalid(format!("query is not a filter of the list: {e}"))
+                    })?,
+                    None => EntryQuery::default(),
+                };
+                asked.what = match what {
+                    "evidence" => What::Evidence,
+                    _ => What::Steps,
+                };
+                page(values(self.engine.entries(&asked)?)?, args.limit, cursor)
+            }
+            "library" => {
+                let hits = self
+                    .engine
+                    .library_search(needed(query, "query")?, Some(MAX_PAGE * 5))?;
                 let plain = |s: &str| s.replace(MARK_OPEN, "").replace(MARK_CLOSE, "");
                 let items = hits
                     .into_iter()
@@ -999,6 +1056,29 @@ impl Functions {
                     .engine
                     .journal_add(&ctx("Added to the journal"), text)?;
                 Ok(json!({ "path": path }))
+            }
+            "set_action_step" => {
+                let path = self.note(text_of(&given, "note")?)?;
+                let line = given["line"]
+                    .as_u64()
+                    .and_then(|n| usize::try_from(n).ok())
+                    .ok_or_else(|| AppError::invalid("Give \"line\"."))?;
+                let state = match given.get("state").filter(|s| !s.is_null()) {
+                    Some(state) => Some(
+                        serde_json::from_value(state.clone())
+                            .map_err(|_| AppError::invalid("That is not a state of a step."))?,
+                    ),
+                    None => None,
+                };
+                let written = self.engine.step_set(
+                    &ctx("Change action step"),
+                    &path,
+                    line,
+                    text_of(&given, "written")?,
+                    state,
+                    given["text"].as_str(),
+                )?;
+                Ok(json!({ "path": path, "written": written }))
             }
             "set_property" => {
                 let path = self.note(text_of(&given, "note")?)?;

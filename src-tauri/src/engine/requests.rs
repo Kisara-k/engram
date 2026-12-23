@@ -3,6 +3,7 @@
 //! the vault the request was asked in is still the open one. No lock is held across a model call.
 
 use super::{Engine, Inner};
+use super::{Entry, EntryQuery};
 use crate::ai::{assistant, model};
 use crate::board;
 use crate::changes::{ChangeCtx, Origin};
@@ -13,6 +14,7 @@ use crate::error::{AppError, Result};
 use crate::index::TagNode;
 use crate::index::{Connections, NoteMeta, SearchHit, content_hash, key_terms};
 use crate::knowledge::PageContext;
+use crate::lines::StepState;
 use crate::markdown;
 use crate::markdown::PropValue;
 use crate::notes::{NoteDoc, RenameReport, Workspace};
@@ -315,6 +317,29 @@ impl Scoped<'_> {
 
     pub fn collection(&self, spec: &CollectionSpec) -> Result<CollectionResult> {
         self.read_with(|ws| collections::query(&ws.index, spec))
+    }
+
+    pub fn entries(&self, query: &EntryQuery) -> Result<Vec<Entry>> {
+        self.read_with(|_| Ok(()))?;
+        self.engine.entries(query)
+    }
+
+    pub fn step_set(
+        &self,
+        ctx: &ChangeCtx,
+        path: &str,
+        line: usize,
+        expected: &str,
+        state: Option<StepState>,
+        text: Option<&str>,
+    ) -> Result<String> {
+        self.read_with(|_| Ok(()))?;
+        self.engine.step_set(ctx, path, line, expected, state, text)
+    }
+
+    pub fn library_search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
+        self.read_with(|_| Ok(()))?;
+        self.engine.library_search(query, Some(limit))
     }
 
     pub fn home(&self) -> Result<Home> {

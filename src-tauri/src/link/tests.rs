@@ -167,6 +167,9 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
             "notes",
             "note",
             "search",
+            "action_steps",
+            "evidence",
+            "library",
             "home",
             "page",
             "collection",
@@ -190,6 +193,7 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
             "daily_note",
             "journal_add",
             "set_property",
+            "set_action_step",
             "rename_topic",
             "append",
             "create_note"

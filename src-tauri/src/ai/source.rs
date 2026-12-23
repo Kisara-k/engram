@@ -7,6 +7,7 @@ use crate::ai::readers::Section;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
 use crate::library::{self, Layout};
+use crate::lines::{self, ActionStep, Evidence, EvidenceKind, StepOrigin};
 use crate::markdown::{self, FmValue, PropValue};
 use crate::notes::{Workspace, Written};
 use crate::props;
@@ -102,6 +103,78 @@ pub struct Link {
     pub ticked: bool,
 }
 
+/// An action step found in a source.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "StepWire")]
+pub struct Step {
+    pub text: String,
+    /// The source states it, or Engram draws it from what the source says.
+    pub origin: Option<StepOrigin>,
+    /// Words copied from the source that the step rests on.
+    pub quote: Option<String>,
+    pub paragraph: Option<u32>,
+    /// The paragraph those words were found in.
+    pub passage: Option<u32>,
+}
+
+/// A saved review of an earlier version holds a step as its words alone.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StepWire {
+    Text(String),
+    Full {
+        text: String,
+        #[serde(default)]
+        origin: Option<StepOrigin>,
+        #[serde(default)]
+        quote: Option<String>,
+        #[serde(default)]
+        paragraph: Option<u32>,
+        #[serde(default)]
+        passage: Option<u32>,
+    },
+}
+
+impl From<StepWire> for Step {
+    fn from(wire: StepWire) -> Step {
+        match wire {
+            StepWire::Text(text) => Step {
+                text,
+                origin: None,
+                quote: None,
+                paragraph: None,
+                passage: None,
+            },
+            StepWire::Full {
+                text,
+                origin,
+                quote,
+                paragraph,
+                passage,
+            } => Step {
+                text,
+                origin,
+                quote,
+                paragraph,
+                passage,
+            },
+        }
+    }
+}
+
+/// A study, figure, quotation or reference the source gives for an idea.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cite {
+    pub kind: EvidenceKind,
+    pub text: String,
+    #[serde(default)]
+    pub quote: Option<String>,
+    #[serde(default)]
+    pub paragraph: Option<u32>,
+    #[serde(default)]
+    pub passage: Option<u32>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewIdea {
     pub id: u32,
@@ -111,7 +184,9 @@ pub struct ReviewIdea {
     #[serde(default)]
     pub examples: Vec<String>,
     #[serde(default)]
-    pub actions: Vec<String>,
+    pub actions: Vec<Step>,
+    #[serde(default)]
+    pub evidence: Vec<Cite>,
     #[serde(default)]
     pub quote: Option<String>,
     /// The number of the paragraph the model said the quote is copied from.
@@ -232,6 +307,26 @@ impl Doc {
     pub fn passage_of(&self, layout: &Layout, idea: &ReviewIdea) -> Option<u32> {
         let section = self.section_at(&idea.section)?;
         layout.find_quote(section, idea.paragraph, idea.quote.as_deref()?)
+    }
+
+    /// Looks every quote of an idea up: its own, its steps' and its evidence's.
+    pub fn find_passages(&self, layout: &Layout, idea: &mut ReviewIdea) {
+        idea.passage = self.passage_of(layout, idea);
+        let Some(section) = self.section_at(&idea.section) else {
+            return;
+        };
+        let find = |paragraph, quote: Option<&str>| layout.find_quote(section, paragraph, quote?);
+        for step in &mut idea.actions {
+            step.passage = find(step.paragraph, step.quote.as_deref());
+        }
+        for cite in &mut idea.evidence {
+            // A quotation is its own words.
+            let words = match cite.kind {
+                EvidenceKind::Quote => Some(cite.text.as_str()),
+                _ => cite.quote.as_deref(),
+            };
+            cite.passage = find(cite.paragraph, words);
+        }
     }
 
     /// Section titles are headings in the source note; they are kept distinct and non-empty.
@@ -370,7 +465,24 @@ fn join_same(ideas: &mut Vec<(ReviewIdea, Vec<Note>)>, groups: &Value) {
             let (other, near) = ideas.remove(i);
             let (kept, kept_near) = &mut ideas[first];
             add_new(&mut kept.examples, other.examples);
-            add_new(&mut kept.actions, other.actions);
+            for step in other.actions {
+                if !kept
+                    .actions
+                    .iter()
+                    .any(|s| s.text.eq_ignore_ascii_case(&step.text))
+                {
+                    kept.actions.push(step);
+                }
+            }
+            for cite in other.evidence {
+                if !kept
+                    .evidence
+                    .iter()
+                    .any(|c| c.text.eq_ignore_ascii_case(&cite.text))
+                {
+                    kept.evidence.push(cite);
+                }
+            }
             add_new(&mut kept.tags, other.tags);
             add_new(&mut kept.concepts, other.concepts);
             if kept.quote.is_none() {
@@ -568,6 +680,55 @@ fn strings(value: &Value) -> Vec<String> {
 // ---------------------------------------------------------------------------------------------
 // Step 1: extract
 
+fn number_of(value: &Value) -> Option<u32> {
+    value.as_u64().and_then(|n| u32::try_from(n).ok())
+}
+
+fn quote_of(value: &Value) -> Option<String> {
+    Some(text_of(value)).filter(|q| !q.is_empty())
+}
+
+/// The steps of an idea; a model that answers with plain words gives steps of no stated origin.
+fn read_steps(value: &Value) -> Vec<Step> {
+    let items = value.as_array().into_iter().flatten();
+    items
+        .filter_map(|item| {
+            if let Some(words) = item.as_str() {
+                return Some(Step::from(StepWire::Text(words.trim().into())))
+                    .filter(|s| !s.text.is_empty());
+            }
+            let text = text_of(&item["text"]);
+            (!text.is_empty()).then(|| Step {
+                text,
+                origin: Some(match item["stated"].as_bool() {
+                    Some(true) => StepOrigin::Source,
+                    _ => StepOrigin::Engram,
+                }),
+                quote: quote_of(&item["quote"]),
+                paragraph: number_of(&item["paragraph"]),
+                passage: None,
+            })
+        })
+        .collect()
+}
+
+fn read_cites(value: &Value) -> Vec<Cite> {
+    let items = value.as_array().into_iter().flatten();
+    items
+        .filter_map(|item| {
+            let kind = serde_json::from_value(item["kind"].clone()).ok()?;
+            let text = text_of(&item["text"]);
+            (!text.is_empty()).then(|| Cite {
+                kind,
+                text,
+                quote: quote_of(&item["quote"]),
+                paragraph: number_of(&item["paragraph"]),
+                passage: None,
+            })
+        })
+        .collect()
+}
+
 /// The most ideas asked from one passage: about one per 150 words, so that a source of many short
 /// sections does not turn into dozens of thin notes.
 fn idea_limit(passage: &str) -> usize {
@@ -582,7 +743,8 @@ Follow the reader's instruction: it says what to extract and what to concentrate
   - "title": the idea as a short statement that makes a claim, not a topic label. At most 12 words, no trailing period.
   - "explanation": 2 to 5 sentences in plain words that make sense without the source. Do not write "the author says".
   - "examples": concrete examples of the idea from the passage, when the instruction asks for examples; otherwise empty.
-  - "actions": concrete steps the reader can take, when the instruction asks for action steps; otherwise empty.
+  - "actions": specific action steps or recommendations, when the instruction asks for action steps; otherwise empty. Each has "text"; "stated": true when the passage itself says to do it, false when you draw it from what it says; "quote" and "paragraph": the words of the passage it rests on, copied word for word, and their paragraph number, or null.
+  - "evidence": what the passage gives in support of the idea: each has "kind" ("study" for research or an experiment, "figure" for a number or statistic, "quote" for words quoted from a named person, "reference" for a book, paper or person the passage points to), "text" (for a quote, the quoted words exactly), and "quote" and "paragraph" as above. Empty when the passage gives none. Never add evidence the passage does not contain.
   - "quote": one short sentence copied word for word from a paragraph of the passage that supports the idea, or null.
   - "paragraph": the number in [brackets] before the paragraph the quote is copied from, or null.
   - "topic": the one topic the idea belongs under. Take one of the existing topics whenever one fits, spelled as listed. Only when none fits, a new short one: lowercase, words joined with hyphens, written "topic/subtopic" when it is a part of an existing topic.
@@ -601,7 +763,18 @@ fn extraction_schema() -> Value {
         "title": text,
         "explanation": text,
         "examples": list,
-        "actions": list,
+        "actions": array(object(json!({
+            "text": text,
+            "stated": { "type": "boolean" },
+            "quote": { "type": ["string", "null"] },
+            "paragraph": { "type": ["integer", "null"] },
+        }))),
+        "evidence": array(object(json!({
+            "kind": { "type": "string", "enum": ["study", "figure", "quote", "reference"] },
+            "text": text,
+            "quote": { "type": ["string", "null"] },
+            "paragraph": { "type": ["integer", "null"] },
+        }))),
         "quote": { "type": ["string", "null"] },
         "paragraph": { "type": ["integer", "null"] },
         "topic": text,
@@ -617,7 +790,8 @@ struct Found {
     title: String,
     body: String,
     examples: Vec<String>,
-    actions: Vec<String>,
+    actions: Vec<Step>,
+    evidence: Vec<Cite>,
     quote: Option<String>,
     paragraph: Option<u32>,
     topic: String,
@@ -648,7 +822,8 @@ fn read_extraction(value: &Value) -> Result<Extracted> {
             title,
             body,
             examples: strings(&item["examples"]),
-            actions: strings(&item["actions"]),
+            actions: read_steps(&item["actions"]),
+            evidence: read_cites(&item["evidence"]),
             quote: Some(text_of(&item["quote"])).filter(|q| !q.is_empty()),
             paragraph: item["paragraph"]
                 .as_u64()
@@ -860,6 +1035,7 @@ impl Run<'_> {
                     body: f.body,
                     examples: f.examples,
                     actions: f.actions,
+                    evidence: f.evidence,
                     quote: f.quote,
                     paragraph: f.paragraph,
                     passage: None,
@@ -890,7 +1066,7 @@ impl Run<'_> {
         let notice = self.shortlist(&mut ideas).await?;
         let mut ideas = self.judge(ideas, instruction).await?;
         for idea in &mut ideas {
-            idea.passage = doc.passage_of(&layout, idea);
+            doc.find_passages(&layout, idea);
         }
         Ok(Review {
             title: doc.title.clone(),
@@ -1278,15 +1454,24 @@ pub fn append_under_heading(content: &str, heading: &str, new_lines: &[String]) 
             }
             lines.splice(at..at, new_lines.iter().cloned());
         }
-        None => {
-            while lines.last().is_some_and(|l| l.trim().is_empty()) {
-                lines.pop();
+        // A new section goes before the connections, which end a note.
+        None => match heading_at(&lines, "Connections") {
+            Some(at) if !heading.eq_ignore_ascii_case("Connections") => {
+                let mut block = vec![format!("## {heading}"), String::new()];
+                block.extend(new_lines.iter().cloned());
+                block.push(String::new());
+                lines.splice(at..at, block);
             }
-            lines.push(String::new());
-            lines.push(format!("## {heading}"));
-            lines.push(String::new());
-            lines.extend(new_lines.iter().cloned());
-        }
+            _ => {
+                while lines.last().is_some_and(|l| l.trim().is_empty()) {
+                    lines.pop();
+                }
+                lines.push(String::new());
+                lines.push(format!("## {heading}"));
+                lines.push(String::new());
+                lines.extend(new_lines.iter().cloned());
+            }
+        },
     }
     let end = newline_of(content);
     let mut out = lines.join(end);
@@ -1346,17 +1531,50 @@ fn wikilinks(names: &[String]) -> String {
         .join(", ")
 }
 
-fn bullets(items: &[String]) -> String {
-    items
+/// The explanation, quote, examples and action steps of an idea, headings at `level`.
+/// The lines of an idea's steps and evidence, each under the heading it belongs to.
+fn item_lines(idea: &ReviewIdea, copy_link: &str) -> [(&'static str, Vec<String>); 3] {
+    let link = |passage: Option<u32>| passage.map(|n| format!("{copy_link}#^p{n}"));
+    let one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let examples = idea
+        .examples
         .iter()
-        .map(|i| i.trim())
-        .filter(|i| !i.is_empty())
-        .map(|i| format!("- {}\n", i.replace('\n', " ")))
-        .collect()
+        .map(|e| format!("- {}", one_line(e)))
+        .collect();
+    let steps = idea
+        .actions
+        .iter()
+        .filter(|s| !s.text.trim().is_empty())
+        .map(|s| {
+            lines::write_step(&ActionStep {
+                text: one_line(&s.text),
+                state: Default::default(),
+                origin: s.origin,
+                passage: link(s.passage),
+            })
+        })
+        .collect();
+    let evidence = idea
+        .evidence
+        .iter()
+        .filter(|c| !c.text.trim().is_empty())
+        .map(|c| {
+            lines::write_evidence(&Evidence {
+                kind: Some(c.kind),
+                text: one_line(&c.text),
+                passage: link(c.passage),
+            })
+        })
+        .collect();
+    [
+        ("Examples", examples),
+        ("Action steps", steps),
+        ("Evidence", evidence),
+    ]
 }
 
-/// The explanation, quote, examples and action steps of an idea, headings at `level`.
-fn idea_text(idea: &ReviewIdea, level: &str) -> String {
+/// The claim of an idea as it is written: its text and the words it rests on.
+fn idea_text(idea: &ReviewIdea) -> String {
     let mut text = format!("{}\n", without_connections_heading(idea.body.trim()));
     if let Some(quote) = idea
         .quote
@@ -1365,15 +1583,6 @@ fn idea_text(idea: &ReviewIdea, level: &str) -> String {
         .filter(|q| !q.is_empty())
     {
         text.push_str(&format!("\n> {}\n", quote.replace('\n', " ")));
-    }
-    for (heading, items) in [
-        ("Examples", &idea.examples),
-        ("Action steps", &idea.actions),
-    ] {
-        let list = bullets(items);
-        if !list.is_empty() {
-            text.push_str(&format!("\n{level} {heading}\n\n{list}"));
-        }
     }
     text
 }
@@ -1454,6 +1663,33 @@ impl Writer<'_> {
         let id = (self.last)();
         self.ws.index.update_file(&self.ws.vault, path)?;
         Ok(id)
+    }
+
+    /// Adds a step, example or piece of evidence, unless the note already says it.
+    fn item(
+        &mut self,
+        path: &str,
+        heading: &str,
+        line: &str,
+        on: Option<i64>,
+    ) -> Result<Option<i64>> {
+        let content = self.ws.vault.read(path)?;
+        let words = |line: &str| {
+            match heading {
+                "Action steps" => lines::read_step(line).map(|s| s.text),
+                "Evidence" => lines::read_evidence(line).map(|e| e.text),
+                _ => Some(line.trim_start_matches(['-', '*', ' ']).to_string()),
+            }
+            .map(|text| text.to_lowercase())
+        };
+        let new = words(line);
+        if markdown::list_lines_under(&content, heading)
+            .iter()
+            .any(|(_, held)| words(held) == new)
+        {
+            return Ok(None);
+        }
+        self.line(path, heading, line, "Add to note", on)
     }
 
     /// What a further source says about an idea that is already there: its topics, and its
@@ -1870,7 +2106,12 @@ fn write(
                     ],
                     clean_tags(topics_of(idea)),
                 );
-                text.push_str(&idea_text(idea, "##"));
+                text.push_str(&idea_text(idea));
+                for (heading, list) in item_lines(idea, &copy_link) {
+                    if !list.is_empty() {
+                        text.push_str(&format!("\n## {heading}\n\n{}\n", list.join("\n")));
+                    }
+                }
                 text.push_str(&format!(
                     "\n## Connections\n\n{}\n",
                     connections(i).join("\n")
@@ -1883,8 +2124,15 @@ fn write(
                 let mut root = None;
                 if !matches!(idea.place, Place::Covered { .. }) {
                     let title = without_connections_heading(&format!("## {}", idea.title.trim()));
-                    let text = format!("\n{title}\n\n{}", idea_text(idea, "###"));
+                    let text = format!("\n{title}\n\n{}", idea_text(idea));
                     root = w.append(path, &text, "Add to note", None)?;
+                }
+                // Under the note's own headings: never a second heading of the same name.
+                for (heading, list) in item_lines(idea, &copy_link) {
+                    for line in list {
+                        let change = w.item(path, heading, &line, root)?;
+                        root = root.or(change);
+                    }
                 }
                 // Under the note's own heading, where a connection is read as one.
                 for line in connections(i) {

@@ -6,6 +6,7 @@
 //! Every method that writes takes a `ChangeCtx` saying who asked.
 
 mod ask;
+mod entries;
 mod history;
 mod items;
 mod learned;
@@ -22,6 +23,7 @@ mod tags;
 mod tests;
 mod vault;
 
+pub use entries::{Entry, EntryQuery, What};
 pub use history::{HistoryQuery, NoteVersion};
 pub use notes::Listing;
 pub use requests::VAULT_GONE;

@@ -4,7 +4,7 @@
 
 use super::{Engine, VAULT_GONE};
 use crate::ai::source::{
-    self, Doc, Entry, Importance, Link, Note, Notes, Place, Report, Review, Run, Status,
+    self, Cite, Doc, Entry, Importance, Link, Note, Notes, Place, Report, Review, Run, Status, Step,
 };
 use crate::changes::{ChangeCtx, Origin};
 use crate::error::{AppError, Result};
@@ -79,7 +79,8 @@ pub struct IdeaPatch {
     /// Empty takes the quote away.
     pub quote: Option<String>,
     pub examples: Option<Vec<String>>,
-    pub actions: Option<Vec<String>>,
+    pub actions: Option<Vec<Step>>,
+    pub evidence: Option<Vec<Cite>>,
     pub place: Option<Place>,
     /// Replaces the idea's links.
     pub links: Option<Vec<Link>>,
@@ -112,7 +113,7 @@ fn view(id: i64, request_state: State, review: Review) -> ReviewView {
 fn find_passages(doc: &Doc, review: &mut Review) {
     let layout = doc.layout();
     for idea in &mut review.ideas {
-        idea.passage = doc.passage_of(&layout, idea);
+        doc.find_passages(&layout, idea);
     }
 }
 
@@ -546,6 +547,9 @@ impl Engine {
                 }
                 if let Some(actions) = change.actions {
                     idea.actions = actions;
+                }
+                if let Some(evidence) = change.evidence {
+                    idea.evidence = evidence;
                 }
                 if let Some(topic) = change.topic {
                     let topic = markdown::clean_tag(&topic);
@@ -1157,7 +1161,12 @@ mod tests {
         .await;
         let review = f.reviewed().await.review;
         assert_eq!(review.ideas.len(), 1);
-        assert_eq!(review.ideas[0].actions, ["Sleep.", "Nap."]);
+        let steps: Vec<&str> = review.ideas[0]
+            .actions
+            .iter()
+            .map(|s| s.text.as_str())
+            .collect();
+        assert_eq!(steps, ["Sleep.", "Nap."]);
         assert!(review.ideas[0].candidates.contains(&SLEEP_PATH.to_string()));
         assert_eq!(review.notice, None);
 
@@ -1165,6 +1174,103 @@ mod tests {
         let review = f.reviewed().await.review;
         assert_eq!(review.ideas.len(), 2);
         assert!(review.notice.unwrap().contains("shared words only"));
+    }
+
+    const STUDY: &str = "In one study, 40 students recalled 61 percent after spaced practice. \
+                         \"Spacing is the friend of memory,\" Ada Writer said. See also The Long Interval.";
+
+    /// AC54 and AC58: steps and evidence are listed with their passages, and a step is changed
+    /// in its note, recorded and undone.
+    #[tokio::test]
+    async fn source_steps_and_evidence_are_listed_by_kind_and_a_step_is_changed() {
+        let found = |kind: &str, text: &str, quote: &str| json!({ "kind": kind, "text": text, "quote": quote, "paragraph": 1 });
+        let idea = json!({
+            "title": "Spaced practice lasts", "explanation": "Spread it out.", "examples": [],
+            "actions": [{ "text": "Spread practice over days.", "stated": false,
+                          "quote": "after spaced practice", "paragraph": 1 }],
+            "evidence": [
+                found("study", "A study of 40 students.", "In one study, 40 students"),
+                found("figure", "61 percent recalled.", "recalled 61 percent"),
+                found("quote", "Spacing is the friend of memory,", ""),
+                found("reference", "The Long Interval", "words that are not in the text"),
+            ],
+            "quote": null, "paragraph": null, "topic": "learning/memory", "topic_reason": null,
+            "tags": [], "concepts": []
+        });
+        let f = Fixture::new(add("Talk.txt", idea, judged("new", Value::Null))).await;
+        let file = f.config.path().join("Talk.txt");
+        fs::write(&file, STUDY).unwrap();
+        f.added(&file).await;
+        let path = "Ideas/Spaced practice lasts.md";
+        let note = f.read(path).unwrap();
+        for line in [
+            "## Action steps\n\n- Spread practice over days. (from Engram) \
+             [[Talk (text)#^p1|passage]]\n",
+            "- Study: A study of 40 students. [[Talk (text)#^p1|passage]]\n",
+            "- Figure: 61 percent recalled. [[Talk (text)#^p1|passage]]\n",
+            "- Quote: Spacing is the friend of memory, [[Talk (text)#^p1|passage]]\n",
+            // Words the source does not have link nowhere.
+            "- Reference: The Long Interval\n",
+        ] {
+            assert!(note.contains(line), "{line} in {note}");
+        }
+
+        let ask = |value: Value| {
+            f.engine
+                .entries(&serde_json::from_value(value).unwrap())
+                .unwrap()
+        };
+        let evidence = ask(json!({ "what": "evidence", "topic": "learning" }));
+        let kinds: Vec<&str> = evidence
+            .iter()
+            .filter(|e| e.path == path)
+            .map(|e| e.kind.unwrap().label())
+            .collect();
+        assert_eq!(kinds, ["Study", "Figure", "Quote", "Reference"]);
+        let cited = ask(json!({ "what": "evidence", "source": "Talk", "kinds": ["reference"] }));
+        assert_eq!(cited.len(), 1);
+        assert_eq!(cited[0].text, "The Long Interval");
+
+        let steps = ask(json!({ "topic": "learning/memory", "origins": ["engram"] }));
+        assert_eq!(steps.len(), 1);
+        let step = &steps[0];
+        assert_eq!(step.text, "Spread practice over days.");
+        assert_eq!(step.state, Some(crate::lines::StepState::Suggested));
+        assert_eq!(step.idea.name, "Spaced practice lasts");
+        assert_eq!(step.passage.as_ref().unwrap().anchor, "^p1");
+
+        let ctx = ChangeCtx::user("Change action step");
+        let planned = Some(crate::lines::StepState::Planned);
+        let refused = f
+            .engine
+            .step_set(&ctx, path, step.line, "- Another line", planned, None)
+            .unwrap_err();
+        assert_eq!(refused.kind, "conflict");
+        f.engine
+            .step_set(&ctx, path, step.line, &step.written, planned, None)
+            .unwrap();
+        let changed = f.read(path).unwrap();
+        assert_eq!(
+            changed,
+            note.replace("(from Engram)", "(planned, from Engram)")
+        );
+        assert_eq!(ask(json!({ "states": ["planned"] })).len(), 1);
+        let newest = f
+            .engine
+            .history_changes(&crate::engine::HistoryQuery::default())
+            .unwrap()
+            .remove(0);
+        assert_eq!(newest.label, "Change action step");
+        f.engine
+            .history_undo_change(&ChangeCtx::user("Undo"), newest.id.0)
+            .unwrap();
+        assert_eq!(f.read(path).unwrap(), note);
+
+        f.engine
+            .step_add(&ctx, path, "Put the next review in the calendar.")
+            .unwrap();
+        let own = ask(json!({ "origins": ["mine"] }));
+        assert_eq!(own[0].text, "Put the next review in the calendar.");
     }
 
     #[tokio::test]
@@ -1230,8 +1336,8 @@ mod tests {
             format!(
                 "---\ntype: idea\ntags:\n  - learning\nimportance: high\n---\n{}\n## Naps aid recall\n\n\
                  A short nap helps memory keep what was studied.\n\n> Space your practice.\n\n\
-                 ### Examples\n\n- Flash cards.\n\n\
-                 ### Action steps\n\n- Close the book and recall.\n\n## Connections\n\n\
+                 ## Examples\n\n- Flash cards.\n\n\
+                 ## Action steps\n\n- Close the book and recall.\n\n## Connections\n\n\
                  - Source: [[Study]] ([[Study (text)#^p1|passage]])\n\
                  - Concepts: [[Memory]], [[Consolidation]]\n\
                  - Applies to: [[Spacing beats cramming]] (medium)\n",

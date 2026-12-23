@@ -938,7 +938,6 @@ pub fn ties(src: &str) -> Vec<TieLine> {
 
 /// The list lines under every heading of one name, of any level, each up to the next heading, with
 /// their 1-based line in the whole file. Lines nested under another are not their own.
-#[allow(dead_code)] // The action-step and evidence lists read it.
 pub fn list_lines_under<'a>(src: &'a str, heading: &str) -> Vec<(usize, &'a str)> {
     let (_, body_start) = split_frontmatter(src);
     let first = src[..body_start].matches('\n').count();

@@ -4,6 +4,7 @@
 mod ask;
 mod brain;
 mod collections;
+mod entries;
 mod health;
 mod history;
 mod items;
@@ -21,6 +22,7 @@ mod tags;
 pub use ask::*;
 pub use brain::*;
 pub use collections::*;
+pub use entries::*;
 pub use health::*;
 pub use history::*;
 pub use items::*;
