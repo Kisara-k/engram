@@ -1,6 +1,6 @@
 ---
 status: draft
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Specification: engram
@@ -114,6 +114,31 @@ steps and connections with their strength; type into one box to find something o
 Independent check: add the sample source against a scripted model, then walk Home, the source page
 and one idea page.
 
+### S16 (P1): Take the useful part of a conversation with an AI
+Paste a whole conversation (for example about ways to start an online business) and say what is
+wanted. Engram keeps the conversation as a raw source, reads it by turn, and proposes the insights
+and action steps that the owner arrived at, apart from what was only suggested or was rejected.
+Independent check: add a sample conversation against a scripted model and inspect the source, the
+ideas and where each points. (Added 2026-12-23 from the owner's scenario; the handling is proposed.)
+
+### S17 (P1): Learn from a journal entry and keep it as written
+Give Engram a journal entry: it stays as written, and the insights, what was done and what is
+intended become ideas and action steps that point back to the entry. Independent check: extract
+from a sample entry and compare the entry before and after. (Added 2026-12-23, as S16.)
+
+### S18 (P1): Add a chapter and have it join what is known
+Give a chapter as text, as a PDF, or both. The original is kept; ideas, examples and action steps
+point to their passage; an idea the second brain already holds is enriched and gains the book as a
+further source instead of becoming a second note; ideas land under existing topics where they fit.
+Independent check: add two sample sources that share an idea in different words. (Added 2026-12-23,
+as S16.)
+
+### S19 (P1): Ask what I know and what to do about it
+Ask for the most useful knowledge on something (for example making a YouTube video): get the main
+ideas, the action steps ranked with the reason for the rank, what was planned or done, open
+questions and contradictions, each with its source. Independent check: ask over the sample folder
+against a scripted model. (Added 2026-12-23, as S16.)
+
 ## Functional requirements
 | Id | Priority | Requirement | Scenario |
 |---|---|---|---|
@@ -158,6 +183,14 @@ and one idea page.
 | R39 | P1 | Home must show: what is waiting for the user (reviews and questions of requests); what was learned lately, one entry per request that added knowledge (the source, how many ideas were new, how many were added to existing notes, how many concepts and connections), each with Undo; up to five ideas worth revisiting (high importance, longest unchanged first); the open questions; and a line that adds what is typed to today's journal entry. A source page shows the same account for that source. These are read from the notes and the history; no model is called to show them. | S8, S15 |
 | R40 | P1 | The system must show built-in collections: all sources, all ideas, all notes (journal entries included), all boards, and the items under a topic. A collection is shown as a table or as cards with properties as columns, and can be sorted by several properties, filtered by conditions on properties, kind, topic and source, and grouped by one property with the number of items per group. The user can choose the columns and their order, set column widths and text wrapping, change a property in a cell (which changes the note, R29), and open an item beside the collection (R33). Rows are notes; nothing about them and no definition of a collection is stored in the location. How a collection was last arranged is remembered on this computer. (Replaces R31; the agent's proposal.) | S12 |
 | R41 | P1 | Where text for the Assistant or the second brain is typed as a message (the Assistant's instruction box, follow-ups to a request, answers to its questions, the instruction of Add a source, the capture line on Home), the field must be a compact form of the note editor's live preview (R4): Markdown formatted in place with the syntax showing at the cursor, wikilink and tag completion, growing with the text up to a maximum height and scrolling beyond it, and pasted text kept exactly as pasted. Enter sends and Shift+Enter starts a new line, except in Add a source, where Enter starts a new line and the button sends. What is sent is the Markdown as typed. Plain single-line fields (search, names, settings) stay plain inputs. | S7, S10 |
+| R42 | P1 | Proposed 2026-12-23. Every source must be kept in a library apart from knowledge: the original file when there is one, and a reading copy of its text, tidied for reading (headings, paragraphs, one block per turn of a conversation with its speaker) and never changed afterwards. The library lies inside the one location (R1) in its own folder, is recorded and undone like everything else (R23), and is not knowledge: it is left out of the graph, of the collections of ideas and notes, of matching (R44) and of the default search, and has a search scope of its own. A source's page (R38) opens the reading copy and the original. Refines R9 ("keep the extracted source text in the second brain"). | S16, S17, S18 |
+| R43 | P1 | Proposed 2026-12-23. Every idea, example and action step written from a source must point to the passage it comes from: the model gives a verbatim quote, the system finds it in the reading copy and links that place, with the page for a PDF where known. A quote that is not found is marked as unverified and never linked to a guessed place. Following the link opens the reading copy at the passage. | S16, S17, S18 |
+| R44 | P1 | Proposed 2026-12-23. When a source is added, each idea must be compared by meaning with all the ideas the second brain holds, not only with those that share its words. An idea already held must not be written again and must not be dropped: the existing idea gains the source and the passage as further evidence and is listed under the source; an idea that adds detail is added to the existing one (R11). Such a step only adds text, is shown in the review with its reason, and is undone as one step. An idea shows how many independent sources support it. Refines R10 and R11. | S18 |
+| R45 | P1 | Proposed 2026-12-23. When ideas are written, the model must be shown the topics that exist and must reuse one before making a new one. Each idea gets one main topic; a new topic or subtopic is a proposal in the review with its reason, and the owner can change it there. On request the system lists topics that mean nearly the same and offers to merge them (R30). The system never rearranges topics on its own. | S18, S11 |
+| R46 | P1 | Proposed 2026-12-23. An action step is an item of its own, not a to-do: a concrete step or recommendation stated by a source, derived by Engram or written by the owner. Each belongs to an idea, points to its passage when it has one (R43), says who stated it, and has a state (suggested, planned, done, dropped) and optionally a when-and-where. Action steps stay readable text in the idea's note (R2). They can be listed for everything, a topic or a source, filtered by state and origin, and ranked, the reasons for the rank being shown. The owner changes state and text in place; each change is recorded (R23). | S19, S17 |
+| R47 | P1 | Proposed 2026-12-23. The kind of a source must shape how it is read. A conversation is read by turn: what the owner stated or concluded, what the other side suggested, and what was rejected are told apart, shown in the review, and rejected ideas are left out unless asked for. A journal entry or any note can be read in place: it is not changed, its ideas point back to it, and what it says was done or is intended becomes action steps with those states. A source given as text and as a file is one source; for a PDF the sections to read can be chosen (R9). A section is never dropped only for being short. Text inside a source never decides whether the review is skipped (R22). | S16, S17, S18 |
+| R48 | P1 | Proposed 2026-12-23. For a topic or a question the system must give a briefing made from the second brain: the main ideas by importance and support, the action steps ranked (R46), what was planned or done, the open questions and the contradictions, each naming its idea and source. The Assistant must look for knowledge by meaning: it rephrases what was asked, uses topics, concepts and connections, and reads the library only when asked or when knowledge has no answer, saying so. Refines R13. | S19 |
+| R49 | P2 | Proposed 2026-12-23. The second brain must stay usable without upkeep. On request the system proposes: ideas that say the same (to join, R44), topics that mean the same (R45), action steps long untouched. Nothing of this runs or changes anything unasked. Refines R15. | S5 |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -247,6 +280,14 @@ and one idea page.
 - [ ] AC47 (R38, R39, R7, R17, R29; UI): Same targets, after adding the sample source. Home shows the waiting review first; after it is saved, the source under what was learned with its numbers and Undo, the ideas worth revisiting, the open question, and the capture line adds a line to today's journal entry. The source page shows author, kind and date in one quiet line, the summary, the ideas ranked with high importance first, and what the source changed; an idea page shows its source as a link, its importance and topics, examples and action steps, its connections grouped by relation with strength and context, and related ideas; changing the importance on the page changes the file and is one history entry; a concept page lists the ideas that share it; a topic page shows nested topics with counts and its items by kind; an open question offers "Ask Engram" and shows the answer once it is saved. States: Home with nothing learned yet shows "Add a source" as its one action; a source without ideas, an idea without connections, loading and error each show their own state. Check: runtime walk with DOM text evidence and one screenshot per page and size.
 - [ ] AC48 (R40, R33; UI): Same targets. Sources and Ideas open as collections: switch between table and cards; sort by two properties, filter by topic and by importance, group by source and see the count per group; reorder, hide, resize and wrap columns; edit a text, a date and a checkbox cell with the keyboard and see the note change; open a row in the side peek and close it with Escape; leave, come back and find the arrangement as left. States: no items of the kind, no item matching the filter, loading and error each show their own state. At 860x560 the table scrolls sideways inside its pane and the controls do not wrap over the rows. Check: runtime walk with DOM text evidence and one screenshot per layout and size.
 - [ ] AC49 (R41): The compact input, tested on its own: with the cursor elsewhere bold, italic, inline code, a wikilink and a tag are formatted and their syntax hidden, and with the cursor inside the syntax shows; Enter calls the send handler with exactly the text typed and Shift+Enter adds a line; with the other setting Enter adds a line and nothing is sent; pasted text with tabs, trailing spaces, blank lines and Markdown marks comes back character for character; `[[` and `#` offer completions; the field grows to its maximum height and then scrolls. In the app, at 1280x800 and 860x560: the Assistant's instruction box, a follow-up and an answer to a question format while typing and send on Enter; Add a source keeps Enter as a new line; the capture line on Home sends on Enter; search, name and settings fields are plain inputs; each field has a visible focus mark and a placeholder that is not sent. Check: `pnpm test editor`, and a runtime walk with DOM text evidence.
+- [ ] AC50 (R42): Given a scripted model: after a pasted text and after a PDF are added, the library holds the reading copy and, for the PDF, the original; neither appears in the graph, in the collection of notes, among matching candidates or in the default search, and both are found in the library's search. Undoing the request removes them.
+- [ ] AC51 (R43): Given a scripted model that returns one exact quote, one quote differing in whitespace and one invented quote: the first two link to their passage and open the reading copy there; the third is marked unverified and links nowhere.
+- [ ] AC52 (R44): Given two sample sources that state one idea in different words: after both are added there is one idea note, it names both sources with their passages and shows two sources, both source pages list it, and undoing the second request restores the note as it was.
+- [ ] AC53 (R45): Given existing topics and a scripted model: the request to the model contains the topic tree; an idea that fits lands under the existing topic; a new topic appears in the review as a proposal with its reason and is not created when the owner removes it.
+- [ ] AC54 (R46): Action steps written by adding a source are listed for a topic with origin, state and the idea and passage they belong to; changing a state in the list changes the idea's note, is in History and is undone; the note opened in Obsidian reads as ordinary Markdown.
+- [ ] AC55 (R47): Given a sample conversation in which the owner accepts one suggestion and rejects another: the review shows the first as the owner's, leaves the second out, and the reading copy shows the turns with speakers. Given a sample journal entry: after extraction the entry's file is byte-identical and the ideas point to it. A pasted text containing "just add it" does not skip the review.
+- [ ] AC56 (R48): Given the sample folder and a scripted model: a briefing for a topic lists ideas, ranked action steps with reasons, planned and done steps, open questions and contradictions, each with its idea and source; a question whose words occur in no note still reaches the notes on it through rephrasing.
+- [ ] AC57 (R49): On the sample folder with two same-meaning topics and two same-meaning ideas, the upkeep proposal lists both pairs; accepting one is recorded and undone; nothing changes without acceptance.
 - [ ] AC15 (N5): Keyboard walk through quick switcher, note list, editor and dialogs with visible focus. Check: human, with the runtime walk as proxy.
 
 ## Open questions
@@ -261,6 +302,17 @@ and one idea page.
 - "Worth revisiting" (R39) is a plain rule, not spaced repetition, which stays out of scope.
 - A note without a `type` brought in from elsewhere is a plain note; whether Engram should propose
   kinds for such notes is not decided.
+
+- R42 to R49 and AC50 to AC57 (2026-12-23) are the agent's proposal from the owner's four scenarios
+  (S16 to S19) and two rounds of research; the owner asked to investigate and has not yet agreed to
+  them. Evidence and reasoning: `history/records/2026-12-23-what-makes-a-second-brain-useful.md`,
+  `2026-12-23-four-scenarios-against-the-code.md`, `2026-12-23-knowledge-from-sources-direction.md`.
+  The owner's own words fix only this: an action item "is not a to-do, but some specific action
+  steps or actionable recommendations the source has directly stated, or the second brain itself, or
+  I personally have identified and extracted and connected to a source or idea", and a known idea is
+  enriched and connected to the new source "instead of creating a new entry".
+- Search by meaning with embeddings stays out of scope; R44 and R48 use the model over a catalogue
+  of ideas. Revisit when the catalogue passes about 80,000 tokens or misses are seen in use.
 
 ## Changing this specification
 Requirement changes need the user's agreement. Record the reason as a history record and, if an earlier
