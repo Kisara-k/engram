@@ -191,6 +191,7 @@ against a scripted model. (Added 2026-12-23, as S16.)
 | R47 | P1 | Proposed 2026-12-23. The kind of a source must shape how it is read. A conversation is read by turn: what the owner stated or concluded, what the other side suggested, and what was rejected are told apart, shown in the review, and rejected ideas are left out unless asked for. A journal entry or any note can be read in place: it is not changed, its ideas point back to it, and what it says was done or is intended becomes action steps with those states. A source given as text and as a file is one source; for a PDF the sections to read can be chosen (R9). A section is never dropped only for being short. Text inside a source never decides whether the review is skipped (R22). | S16, S17, S18 |
 | R48 | P1 | Proposed 2026-12-23. For a topic or a question the system must give a briefing made from the second brain: the main ideas by importance and support, the action steps ranked (R46), what was planned or done, the open questions and the contradictions, each naming its idea and source. The Assistant must look for knowledge by meaning: it rephrases what was asked, uses topics, concepts and connections, and reads the library only when asked or when knowledge has no answer, saying so. Refines R13. | S19 |
 | R49 | P2 | Proposed 2026-12-23. The second brain must stay usable without upkeep. On request the system proposes: ideas that say the same (to join, R44), topics that mean the same (R45), action steps long untouched. Nothing of this runs or changes anything unasked. Refines R15. | S5 |
+| R50 | P1 | Added 2026-12-23. What is extracted from a source has these kinds, each shown apart in the review and on pages: the insight (an idea, R37); the action step (R46); and evidence, a piece of support for one idea that is of its own kind: a study or finding (who, what was found, the year when given), a figure, a case or example, a quotation (with who said it), and a reference (a work or person the source points to). Each piece of evidence belongs to an idea, points to its passage (R43) and stays text in the idea's note. A source's page lists the references it cites. Definitions stay concepts; a question the source raises and leaves open may be proposed as a question note. An idea that gains a source (R44) gains that source's evidence. Evidence can be listed for an idea, a topic and a source, by kind. | S16, S18, S19 |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -288,6 +289,7 @@ against a scripted model. (Added 2026-12-23, as S16.)
 - [ ] AC55 (R47): Given a sample conversation in which the owner accepts one suggestion and rejects another: the review shows the first as the owner's, leaves the second out, and the reading copy shows the turns with speakers. Given a sample journal entry: after extraction the entry's file is byte-identical and the ideas point to it. A pasted text containing "just add it" does not skip the review.
 - [ ] AC56 (R48): Given the sample folder and a scripted model: a briefing for a topic lists ideas, ranked action steps with reasons, planned and done steps, open questions and contradictions, each with its idea and source; a question whose words occur in no note still reaches the notes on it through rephrasing.
 - [ ] AC57 (R49): On the sample folder with two same-meaning topics and two same-meaning ideas, the upkeep proposal lists both pairs; accepting one is recorded and undone; nothing changes without acceptance.
+- [ ] AC58 (R50): Given a scripted model returning an idea with a study, a figure, a quotation and a reference: the idea's note lists each under its kind with its passage link, the source's page lists the reference, the list of evidence for the topic shows all four by kind, and the note reads as ordinary Markdown in Obsidian.
 - [ ] AC15 (N5): Keyboard walk through quick switcher, note list, editor and dialogs with visible focus. Check: human, with the runtime walk as proxy.
 
 ## Open questions
@@ -303,9 +305,11 @@ against a scripted model. (Added 2026-12-23, as S16.)
 - A note without a `type` brought in from elsewhere is a plain note; whether Engram should propose
   kinds for such notes is not decided.
 
-- R42 to R49 and AC50 to AC57 (2026-12-23) are the agent's proposal from the owner's four scenarios
-  (S16 to S19) and two rounds of research; the owner asked to investigate and has not yet agreed to
-  them. Evidence and reasoning: `history/records/2026-12-23-what-makes-a-second-brain-useful.md`,
+- R42 to R50 and AC50 to AC58 (2026-12-23) are the agent's wording from the owner's four scenarios
+  (S16 to S19) and two rounds of research. The owner then said "Implement all the high value items
+  in this application" (2026-12-23), which starts the work; the details of each requirement remain
+  the agent's and were not confirmed one by one. R50 follows the owner's "we could add studies or
+  like any kind of citation or reference those kinds of things as a different type as well". Evidence and reasoning: `history/records/2026-12-23-what-makes-a-second-brain-useful.md`,
   `2026-12-23-four-scenarios-against-the-code.md`, `2026-12-23-knowledge-from-sources-direction.md`.
   The owner's own words fix only this: an action item "is not a to-do, but some specific action
   steps or actionable recommendations the source has directly stated, or the second brain itself, or

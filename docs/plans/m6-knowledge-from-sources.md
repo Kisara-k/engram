@@ -1,13 +1,14 @@
 ---
-status: proposed
+status: active
 milestone: M6
 updated: 2026-12-23
 ---
 
 # M6: knowledge from sources
 
-Covers S16 to S19, R42 to R49 and AC50 to AC57 of [../SPEC.md](../SPEC.md), all proposed and not yet
-agreed by the owner. Why: [the research](../history/records/2026-12-23-what-makes-a-second-brain-useful.md),
+Covers S16 to S19, R42 to R50 and AC50 to AC58 of [../SPEC.md](../SPEC.md). The owner started the
+work on 2026-12-23 ("Implement all the high value items in this application"); the wording of each
+requirement is the agent's. Why: [the research](../history/records/2026-12-23-what-makes-a-second-brain-useful.md),
 [the four scenarios against the code](../history/records/2026-12-23-four-scenarios-against-the-code.md),
 [the direction](../history/records/2026-12-23-knowledge-from-sources-direction.md). Written against
 `1541581`. This is the list of what is missing and the order to build it in; tasks get their
@@ -53,6 +54,90 @@ source can skip the review; the reading order of ideas on a source page is not s
 5. Gap 7, then gap 8, then gap 9.
 Checkpoints after 2, 4 and 5: full check, one walk on the sample folder with a sample conversation,
 journal entry and two chapters that share an idea.
+
+## Design
+Settled by the agent on 2026-12-23; the independent design check may change it.
+
+### What is extracted
+| Kind | Is | Lives |
+|---|---|---|
+| Insight | a claim worth keeping, in plain words | an idea note (`Ideas/`) |
+| Action step | a concrete step or recommendation, optionally with when and where | a line under `## Action steps` of its idea |
+| Evidence | support for one idea: study, figure, example, quote, reference | a line under `## Evidence` of its idea |
+| Concept | a named notion or definition several ideas share | a concept note, as today |
+| Open question | a question the source raises and leaves open | proposed as a question note, off unless the instruction asks |
+Not extracted as kinds of their own: stories (they are examples), summaries of chapters (the source
+page has one), the author's opinions about other people.
+
+### The library
+- `Library/<source name>.md`: the reading copy, `type: source-text`, with `source`, `original`
+  (file name when kept), `kind`, `sha256` of the text. Body: headings as in the source, one
+  paragraph per block, every block ending in a block id (`^p1`, `^p2`, ...) given once; for a
+  conversation each turn is a block that starts with the speaker in bold. For a PDF with known
+  pages a quiet page mark precedes the first block of a page.
+- `Library/files/<source name>.<ext>`: the original file, copied unchanged.
+- The reading copy is written once and never edited by Engram; a hand edit is noticed by the hash
+  and shown on the source page, links are kept.
+- Today's `Sources/text/*` moves to `Library/` with block ids added, as one recorded, undoable step
+  offered on Health; old links keep resolving by name.
+- The index keeps library texts out of `linkable`, the graph, collections and the default search
+  (as `source-text` is today) and offers them as a search scope "Library".
+
+### Passages
+A passage link is a wikilink to a block of the reading copy: `[[<reading copy>#^p12|passage]]`.
+The model returns a verbatim quote for each idea, action step and piece of evidence; code finds
+the block: exact match, then with whitespace, quotes and dashes normalised, then the longest
+common run above a threshold inside one block. Not found: the item is kept, marked unverified in
+the review, and written without a link.
+
+### Lines in an idea note
+All are plain list lines; trailing parts are optional and a hand-written line without them is valid.
+```
+## Sources
+- [[Source A]] [[Source A (text)#^p12|passage]]
+- [[Source B]] [[Source B (text)#^p40|passage]]
+
+## Evidence
+- Study: Roediger and Karpicke (2006) found that ... [[Source A (text)#^p14|passage]]
+- Figure: 80% of ... [[...|passage]]
+- Example: ... [[...|passage]]
+- Quote: "..." (Name) [[...|passage]]
+- Reference: *Title*, Author [[...|passage]]
+
+## Action steps
+- Block one hour a week for X, when Y. (planned; from the source) [[...|passage]] ^a1
+```
+State is one of suggested (default, may be left out), planned, done, dropped; origin is one of
+"from the source", "from Engram", "mine" (default for a line typed by hand). The block id `^aN`
+identifies the step and is given when the step is first written or first changed through Engram.
+`## Sources` replaces the single `- Source:` line under `## Connections`; the old line is still
+read. The number of sources is the number of distinct notes under `## Sources`.
+
+### Matching
+The comparison step gets a catalogue: every idea as `name | one line` (the first sentence of its
+text), cut to a budget of 60,000 tokens by keeping all titles and dropping the one-liners of the
+least related first (by the keyword score used today). Its answer per idea: `new`, `add_to`
+(detail for an existing idea), `same` (the existing idea says it: add source, passage and evidence;
+replaces `covered`), or `related` (link only, when unsure). The reason is shown in the review.
+
+### Topics
+The extraction prompt carries the topic tree with counts. Each idea returns `topic` (one, existing
+where it fits) and `tags` (0 to 2 more); a new topic comes with a reason and is shown in the review.
+
+### Reading by kind
+The kind (book, article, transcript, conversation, journal, note) is detected from the file and the
+text, can be changed in Add a source, and selects a part of the prompt. A conversation is split
+into turns by the labels of common exports ("You said:", "ChatGPT said:", "User:", "Assistant:",
+"Human:", role headings); each idea returns `stance`: stated by the owner, suggested and accepted,
+suggested only, rejected. Extraction in place takes an existing note as the source without copying
+it: the note itself is the reading copy, block ids are not added to it, and passages link to the
+note (to its heading when one encloses the quote).
+
+### Engine and interfaces
+New engine operations, each usable by the UI, the Assistant and the connection: `actions_list`
+(scope: all, topic, source; filters; ranked with reasons), `action_set` (state, text, when),
+`evidence_list`, `library_search`, `briefing` (topic or question), `upkeep_propose` and
+`upkeep_apply`, `extract_from_note`. The Assistant gets matching tools.
 
 ## Design questions to settle before building
 - The library's folder name and shape inside the location; how Obsidian shows it.
