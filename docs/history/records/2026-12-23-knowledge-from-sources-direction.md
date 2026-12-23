@@ -3,7 +3,7 @@ id: 2026-12-23-knowledge-from-sources-direction
 title: Direction for the next milestone: a library of raw sources, ideas that point into it, action steps as items
 date: 2026-12-23
 kind: decision
-summary: The agent's weighed proposal after research: sources in a library apart from knowledge, passage links, source added to known ideas, topics reused, actions as items, no embeddings yet.
+summary: Agent's proposal after research: a library of raw sources, passage links, known ideas gain sources, topics reused, actions as items, no embeddings.
 tags: [source, library, actions, topics, retrieval, scope]
 decided-by: agent
 related: [2026-12-23-what-makes-a-second-brain-useful, 2026-12-23-four-scenarios-against-the-code, 2026-12-22-knowledge-kinds-and-navigation, 2026-12-22-second-brain-milestone-scope]
