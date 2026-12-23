@@ -2,6 +2,7 @@
 import { type CollectionSpec } from "../core/api";
 import { useStore } from "../core/store";
 import { ActionsView } from "../features/actions/ActionsView";
+import { BriefingView } from "../features/briefing/BriefingView";
 import { AssistantView } from "../features/assistant/AssistantView";
 import { CollectionView, type CollectionKind } from "../features/collections/CollectionView";
 import { GraphView } from "../features/graph/GraphView";
@@ -43,6 +44,8 @@ function Shown() {
       return <CollectionView key={place.kind} {...COLLECTIONS[place.kind]} />;
     case "actions":
       return <ActionsView key={place.topic ?? ""} topic={place.topic} />;
+    case "briefing":
+      return <BriefingView key={place.topic ?? place.question} {...place} />;
     case "topics":
       return <TagsPane />;
     case "topic":

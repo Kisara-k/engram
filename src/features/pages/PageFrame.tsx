@@ -9,6 +9,7 @@ import { DetailsLine } from "./DetailsLine";
 import { PutOnBoard } from "./menu/PutOnBoard";
 import { ConceptSections, IdeaSections, QuestionSections } from "./sections";
 import { SourceSections } from "./source/SourceSections";
+import { OwnSections } from "./source/OwnSections";
 import "./pages.css";
 
 interface Loaded {
@@ -40,6 +41,8 @@ function usePage(path: string): Loaded {
 export function Sections(props: { doc: NoteDoc; loaded: Loaded }) {
   const { doc, loaded } = props;
   const kind = doc.meta.kind;
+  if (kind === "board") return null;
+  if (kind === "note" || kind === "journal") return <OwnSections path={doc.meta.path} page={loaded.page} />;
   if (kind !== "source" && kind !== "idea" && kind !== "concept" && kind !== "question") return null;
   const { page, error, retry } = loaded;
   if (error)

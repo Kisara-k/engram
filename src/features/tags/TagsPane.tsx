@@ -103,6 +103,15 @@ export function TagsPane(props: { topic?: string }) {
             </button>
           )}
           {node && (
+            <button
+              type="button"
+              className="quiet-button"
+              onClick={() => void useStore.getState().go({ at: "briefing", topic: node.tag })}
+            >
+              Briefing
+            </button>
+          )}
+          {node && (
             <button type="button" className="quiet-button" onClick={() => setRenaming(node)}>
               Rename
             </button>

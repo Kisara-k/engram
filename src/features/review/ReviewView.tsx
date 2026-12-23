@@ -141,6 +141,14 @@ export function ReviewView() {
     send({ tick_all: true });
   };
 
+  const keepQuestion = (question: number, ticked: boolean) => {
+    setReview((old) =>
+      old ? { ...old, questions: old.questions.map((q) => (q.id === question ? { ...q, ticked } : q)) } : old,
+    );
+    send({ questions: [{ id: question, ticked }] });
+  };
+
+  const asked = review?.questions.filter((q) => q.ticked).length ?? 0;
   const waiting = review?.status === "open" && review.request_state === "needs_review";
   const picked = review ? pickedCount(review.ideas) : 0;
   const ideas = review ? ordered(review.ideas) : [];
@@ -229,6 +237,21 @@ export function ReviewView() {
                         />
                       </Fragment>
                     ))}
+                    {review.questions.length > 0 && (
+                      <>
+                        <h3 className="section-label">Open questions ({review.questions.length})</h3>
+                        {review.questions.map((question) => (
+                          <label key={question.id} className="review-question">
+                            <input
+                              type="checkbox"
+                              checked={question.ticked}
+                              onChange={(e) => keepQuestion(question.id, e.target.checked)}
+                            />
+                            <span>{question.text}</span>
+                          </label>
+                        ))}
+                      </>
+                    )}
                     <div className="sticky-foot glass">
                       <span className="grow muted" role="status">
                         {picked} of {review.ideas.length} ideas ticked
@@ -247,11 +270,11 @@ export function ReviewView() {
                       <button
                         type="button"
                         className="primary-button"
-                        disabled={busy || picked === 0}
+                        disabled={busy || picked + asked === 0}
                         onClick={() => void finish(() => api.reviewApply(review.id))}
                       >
                         {busy ? <LoaderCircle className="spin" aria-hidden /> : <Check aria-hidden />}
-                        Save selected ({picked})
+                        Save selected ({picked + asked})
                       </button>
                     </div>
                   </>

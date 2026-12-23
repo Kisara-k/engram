@@ -8,6 +8,12 @@ export type RequestState =
 export interface RequestOptions {
   review?: "auto" | "ask" | "skip";
   preset?: string;
+  /** What kind of source this is; told apart when left out. */
+  kind?: string;
+  /** The sections of a long source to read; all when left out. */
+  sections?: string[];
+  /** A note or journal entry to read where it is. */
+  note?: string;
 }
 export interface Question {
   id: string;

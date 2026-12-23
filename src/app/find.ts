@@ -206,6 +206,14 @@ export function findRows(
     (i) => i.name.toLowerCase() === lower || i.aliases.some((a) => a.toLowerCase() === lower),
   );
   out.push(scopeRow(true));
+  // A briefing answers a question, not a single name.
+  if (/\s/.test(q))
+    out.push({
+      key: "briefing",
+      group: "",
+      label: `Brief me on: ${q}`,
+      action: { do: "go", place: { at: "briefing", question: q } },
+    });
   if (!taken)
     out.push({ key: "create", group: "", label: `New note "${q}"`, action: { do: "create", name: q } });
   out.push(askRow(q));

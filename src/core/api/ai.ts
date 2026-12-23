@@ -1,5 +1,5 @@
 // Models, questions, sources and their review. Part of the typed client in ./index.ts.
-import type { EvidenceKind, StepOrigin } from "./entries";
+import type { EvidenceKind, StepOrigin, StepState } from "./entries";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { RequestState } from "./requests";
@@ -15,8 +15,13 @@ export interface ReviewLink {
   strength: Strength;
   ticked: boolean;
 }
+export type SourceKind = "book" | "article" | "transcript" | "conversation" | "journal" | "note";
+/** Where a conversation left a claim. */
+export type Stance = "stated" | "accepted" | "suggested" | "rejected";
 export interface ReviewStep {
   text: string;
+  /** Said as done or intended, in a journal entry or note. */
+  state?: StepState | null;
   origin: StepOrigin | null;
   quote: string | null;
   paragraph: number | null;
@@ -53,6 +58,8 @@ export interface ReviewIdea {
   place: Place;
   links: ReviewLink[];
   ticked: boolean;
+  /** Set for an idea read from a conversation. */
+  stance?: Stance | null;
   /** Paths of the notes close to this idea: the choices offered for its place. */
   candidates: string[];
 }
@@ -73,6 +80,8 @@ export interface Review {
   instruction: string;
   sections: { title: string; summary: string; error: string | null }[];
   ideas: ReviewIdea[];
+  /** Open questions of the source, when the instruction asked for them. */
+  questions: { id: number; text: string; ticked: boolean }[];
   status: "open" | "applied" | "discarded";
   report: ReviewReport | null;
   /** Said when the comparison could not look at every idea. */
@@ -98,6 +107,13 @@ export interface IdeaPatch {
 export interface ReviewPatch {
   ideas?: IdeaPatch[];
   tick_all?: boolean;
+  questions?: { id: number; ticked: boolean }[];
+}
+/** What a source holds before it is read. */
+export interface SourcePreview {
+  title: string;
+  kind: SourceKind;
+  sections: { title: string; words: number }[];
 }
 export interface Answer {
   answer: string;
@@ -111,6 +127,8 @@ export interface Suggestion {
 
 export const aiApi = {
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
+  sourcePreview: (file: string | null, text: string | null, title: string) =>
+    invoke<SourcePreview>("source_preview", { file, text, title }),
   attachText: (title: string, text: string) => invoke<string>("attach_text", { title, text }),
   reviewGet: (id: number) => invoke<Review>("review_get", { id }),
   reviewUpdate: (id: number, patch: ReviewPatch) => invoke<Review>("review_update", { id, patch }),

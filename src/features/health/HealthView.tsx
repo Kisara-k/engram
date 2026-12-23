@@ -6,6 +6,7 @@ import { api, errorMessage, type Health, type NoteMeta } from "../../core/api";
 import { useStore } from "../../core/store";
 import { relativeTime, titleOf } from "../../core/text";
 import { EmptyState, ErrorState, KindDot, LoadingRows } from "../../design/ui";
+import { Tidy } from "./Tidy";
 import "./health.css";
 
 const LIMIT = 40;
@@ -107,6 +108,7 @@ export function HealthView() {
               <p>What your second brain holds, and the loose ends worth tidying so ideas stay connected.</p>
             </div>
             <p className="muted">{totals(health.stats)}</p>
+            <Tidy />
 
             {clean && (
               <div className="card">

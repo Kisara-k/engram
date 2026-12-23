@@ -5,7 +5,7 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { BookOpenText, FileUp, LoaderCircle, Sparkles, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { api } from "../../core/api";
+import { api, type SourceKind, type SourcePreview } from "../../core/api";
 import { useStore } from "../../core/store";
 import { loadRequests } from "../assistant/state";
 import { MarkdownInput } from "../notes/editor";
@@ -22,10 +22,53 @@ interface Draft {
   title: string;
   text: string;
   instruction: string;
+  /** "" tells the kind from the source. */
+  kind: "" | SourceKind;
+  /** Sections left out of a long source. */
+  skipped: string[];
 }
-const initial: Draft = { file: null, title: "", text: "", instruction: INSTRUCTION };
+const initial: Draft = {
+  file: null,
+  title: "",
+  text: "",
+  instruction: INSTRUCTION,
+  kind: "",
+  skipped: [],
+};
+
+const KINDS: Record<SourceKind, string> = {
+  book: "Book or chapter",
+  article: "Article",
+  transcript: "Transcript",
+  conversation: "Conversation",
+  journal: "Journal entry",
+  note: "Note",
+};
+
+/** What the source holds, looked at shortly after it stops changing. */
+function usePreview(draft: Draft): SourcePreview | null {
+  const [preview, setPreview] = useState<SourcePreview | null>(null);
+  const { file, text, title } = draft;
+  useEffect(() => {
+    let alive = true;
+    const wait = setTimeout(() => {
+      if (!file && !text.trim()) return setPreview(null);
+      api.sourcePreview(text.trim() ? null : file, text.trim() ? text : null, title).then(
+        (found) => alive && setPreview(found),
+        () => alive && setPreview(null),
+      );
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(wait);
+    };
+  }, [file, text, title]);
+  return preview;
+}
 const useDraft = create<Draft>(() => initial);
 const patch = (p: Partial<Draft>) => useDraft.setState(p);
+
+const fileStem = (path: string | null) => (path ? fileName(path).replace(/\.[^.]+$/, "") : "");
 
 export function AddSourceView() {
   const draft = useDraft();
@@ -35,6 +78,9 @@ export function AddSourceView() {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const { fail, go } = useStore.getState();
+  const preview = usePreview(draft);
+  const titles = preview?.sections.map((s) => s.title) ?? [];
+  const chosen = titles.filter((t) => !draft.skipped.includes(t));
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -46,7 +92,7 @@ export function AddSourceView() {
         else if (event.payload.type === "drop") {
           setOver(false);
           const path = event.payload.paths[0];
-          if (path) patch({ file: path });
+          if (path) patch({ file: path, skipped: [] });
         }
       })
       .then((unlisten) => (live ? (stop = unlisten) : unlisten()));
@@ -58,18 +104,27 @@ export function AddSourceView() {
 
   const choose = async () => {
     const path = await pickFile({ multiple: false, filters: [{ name: "Sources", extensions: EXTENSIONS }] });
-    if (typeof path === "string") patch({ file: path });
+    if (typeof path === "string") patch({ file: path, skipped: [] });
   };
 
   const ready =
-    problem === null && draft.instruction.trim() !== "" && (draft.file !== null || draft.text.trim() !== "");
+    problem === null &&
+    draft.instruction.trim() !== "" &&
+    (draft.file !== null || draft.text.trim() !== "") &&
+    (titles.length === 0 || chosen.length > 0);
 
   const submit = async () => {
     setBusy(true);
     try {
       await useStore.getState().flushAll();
-      const file = draft.file ?? (await api.attachText(draft.title, draft.text));
-      await api.requestSubmit(draft.instruction.trim(), [file]);
+      // With both, the text is what is read and the file is its original.
+      const files = draft.file ? [draft.file] : [];
+      if (draft.text.trim())
+        files.push(await api.attachText(draft.title || fileStem(draft.file), draft.text));
+      await api.requestSubmit(draft.instruction.trim(), files, {
+        ...(draft.kind && { kind: draft.kind }),
+        ...(chosen.length < titles.length && { sections: chosen }),
+      });
       useDraft.setState(initial);
       await loadRequests();
       await go({ at: "assistant" });
@@ -111,7 +166,7 @@ export function AddSourceView() {
                     type="button"
                     className="icon-button tiny"
                     aria-label="Remove the file"
-                    onClick={() => patch({ file: null })}
+                    onClick={() => patch({ file: null, skipped: [] })}
                   >
                     <X aria-hidden />
                   </button>
@@ -127,9 +182,12 @@ export function AddSourceView() {
               </button>
             </div>
 
-            {!draft.file && (
+            {
               <div className="card">
-                <h3>Or paste text</h3>
+                <h3>{draft.file ? "Text of this file, if you have it" : "Or paste text"}</h3>
+                {draft.file && (
+                  <p className="hint">The text is read and linked to; the file is kept as its original.</p>
+                )}
                 <label className="field">
                   Title
                   <input
@@ -155,7 +213,7 @@ export function AddSourceView() {
                   <span className="hint">{draft.text.trim().split(/\s+/).length.toLocaleString()} words</span>
                 )}
               </div>
-            )}
+            }
 
             <div className="card">
               <div className="field">
@@ -169,7 +227,65 @@ export function AddSourceView() {
                   onSubmit={() => ready && !busy && void submit()}
                 />
               </div>
+              <label className="field source-kind">
+                Kind of source
+                <select
+                  className="review-select"
+                  value={draft.kind}
+                  onChange={(e) => patch({ kind: e.target.value as Draft["kind"] })}
+                >
+                  <option value="">
+                    {preview ? `Told from the source: ${KINDS[preview.kind]}` : "Told from the source"}
+                  </option>
+                  {Object.entries(KINDS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
+
+            {titles.length > 1 && (
+              <details className="card">
+                <summary>
+                  Sections to read: {chosen.length} of {titles.length}
+                </summary>
+                <div className="row">
+                  <button type="button" className="quiet-button small" onClick={() => patch({ skipped: [] })}>
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    className="quiet-button small"
+                    onClick={() => patch({ skipped: titles })}
+                  >
+                    None
+                  </button>
+                </div>
+                <ul className="source-sections">
+                  {preview!.sections.map((section, at) => (
+                    <li key={at}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={!draft.skipped.includes(section.title)}
+                          onChange={(e) =>
+                            patch({
+                              skipped: e.target.checked
+                                ? draft.skipped.filter((t) => t !== section.title)
+                                : [...draft.skipped, section.title],
+                            })
+                          }
+                        />
+                        <span>{section.title}</span>
+                      </label>
+                      <span className="count">{section.words.toLocaleString()} words</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
 
             <div className="sticky-foot glass">
               <span className="hint grow">

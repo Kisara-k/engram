@@ -1,0 +1,38 @@
+/* One reading column of short lists. */
+.brief section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.brief-ideas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.brief-ideas p {
+  margin: 0;
+}
+.brief-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+.brief-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.brief-link:hover {
+  color: var(--accent);
+}
+.brief-title .brief-link {
+  font-weight: var(--fw-medium);
+}

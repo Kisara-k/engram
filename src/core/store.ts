@@ -10,6 +10,8 @@ export type Place =
   | { at: "collection"; kind: "source" | "idea" | "note" | "board" }
   /** Action steps and evidence, of everything or of one topic. */
   | { at: "actions"; topic?: string }
+  /** What the second brain says about a topic or a question. */
+  | { at: "briefing"; topic?: string; question?: string }
   | { at: "topic"; topic: string }
   | { at: "review"; id: number }
   | { at: "item"; path: string; anchor?: string };
@@ -134,6 +136,7 @@ const samePlace = (a: Place, b: Place) =>
   (a.at !== "collection" || a.kind === (b as typeof a).kind) &&
   (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
   (a.at !== "review" || a.id === (b as typeof a).id) &&
+  (a.at !== "briefing" || (a.topic === (b as typeof a).topic && a.question === (b as typeof a).question)) &&
   (a.at !== "item" || a.path === (b as typeof a).path);
 
 /** The file most recently on screen: the current one, else the last one stepped away from. */

@@ -3,3 +3,18 @@
   display: inline;
   color: var(--accent);
 }
+.tidy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+}
+.tidy-what {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+.tidy-what p {
+  margin: var(--sp-1) 0 0;
+}

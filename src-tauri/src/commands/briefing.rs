@@ -10,10 +10,14 @@ pub async fn briefing(
     engine: State<'_, Engine>,
     topic: Option<String>,
     question: Option<String>,
+    ideas: Option<Vec<String>>,
 ) -> Result<Briefing> {
     match (topic, question) {
         (Some(topic), _) => engine.briefing_topic(&topic),
-        (None, Some(question)) => engine.briefing_question(&question).await,
+        (None, Some(question)) => match ideas {
+            Some(ideas) => engine.briefing_ideas(&question, &ideas),
+            None => engine.briefing_question(&question).await,
+        },
         (None, None) => Err(AppError::invalid("Choose a topic or ask a question.")),
     }
 }

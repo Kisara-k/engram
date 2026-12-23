@@ -13,6 +13,7 @@ import { brainApi, brainEvents } from "./brain";
 import { knowledgeApi } from "./knowledge";
 import { collectionsApi } from "./collections";
 import { entriesApi } from "./entries";
+import { briefingApi } from "./briefing";
 
 export * from "./app";
 export * from "./notes";
@@ -28,8 +29,10 @@ export * from "./brain";
 export * from "./knowledge";
 export * from "./collections";
 export * from "./entries";
+export * from "./briefing";
 
 export const api = {
+  ...briefingApi,
   ...appApi,
   ...notesApi,
   ...searchApi,

@@ -45,6 +45,8 @@ pub struct Contradiction {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Briefing {
     pub title: String,
+    /// The ideas it was built from, so that it can be read again without asking.
+    pub paths: Vec<String>,
     pub ideas: Vec<BriefIdea>,
     pub ideas_total: usize,
     /// Suggested steps, the most worth attention first, each with why.
@@ -209,6 +211,7 @@ fn build(ws: &Workspace, title: &str, paths: &[String]) -> Result<Briefing> {
 
     Ok(Briefing {
         title: title.to_string(),
+        paths: paths.to_vec(),
         ideas_total: paths.len(),
         ideas,
         steps,
@@ -240,6 +243,18 @@ impl Engine {
                 .collect();
             paths.sort_by_cached_key(|p| (Reverse(ws.index.ties_of(p).len()), p.to_lowercase()));
             build(ws, &topic, &paths)
+        })
+    }
+
+    /// A question's briefing read again from the ideas it found. No model is used.
+    pub fn briefing_ideas(&self, question: &str, paths: &[String]) -> Result<Briefing> {
+        self.with_ws(|ws| {
+            let held: Vec<String> = paths
+                .iter()
+                .filter(|p| ws.index.get(p).is_some_and(|r| r.kind == "idea"))
+                .cloned()
+                .collect();
+            build(ws, question, &held)
         })
     }
 

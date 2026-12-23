@@ -3,7 +3,7 @@ import { memo, useState } from "react";
 import type { IdeaPatch, ReviewCite, ReviewIdea, ReviewStep, Strength } from "../../core/api";
 import { Markdown } from "../../design/Markdown";
 import { StrengthBars } from "../../design/ui";
-import { KINDS, ORIGINS } from "../actions/EntryRows";
+import { KINDS, ORIGINS, STATES } from "../actions/EntryRows";
 import { noteName, placeFrom, placeValue, RELATION } from "./text";
 
 /** A text field that reports its value when left, so typing stays quick in a long review. */
@@ -30,6 +30,13 @@ function Field(props: {
     <textarea {...shared} onChange={(e) => setDraft(e.target.value)} />
   );
 }
+
+const STANCES = {
+  stated: "You said this",
+  accepted: "Suggested to you, and you took it up",
+  suggested: "Suggested to you only",
+  rejected: "You turned this down",
+} as const;
 
 const names = (text: string) =>
   text
@@ -154,6 +161,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
             ))}
           </select>
         </div>
+        {idea.stance && <p className="review-reason">{STANCES[idea.stance]}</p>}
         {known && <p className="review-reason">{known} already says this. It gains this source.</p>}
         {idea.place.kind === "new" && (
           <div className="row wrap review-topic">
@@ -204,7 +212,16 @@ export const IdeaRow = memo(function IdeaRow(props: {
                   {idea.actions.map((step) => (
                     <li key={step.text}>
                       {step.text}
-                      {step.origin && <span className="muted"> ({ORIGINS[step.origin]})</span>}
+                      {(step.state || step.origin) && (
+                        <span className="muted">
+                          {" "}
+                          (
+                          {[step.state && STATES[step.state], step.origin && ORIGINS[step.origin]]
+                            .filter(Boolean)
+                            .join(", ")}
+                          )
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

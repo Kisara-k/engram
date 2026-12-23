@@ -152,3 +152,8 @@
   align-items: center;
   gap: var(--sp-3);
 }
+.review-question {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
