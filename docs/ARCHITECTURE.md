@@ -103,7 +103,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
 | `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
-| `ai::source`, `ai::readers`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; retrieval for answers. | `src-tauri/src/ai/` |
+| `ai::source`, `ai::readers`, `ai::kinds`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; retrieval for answers. | `src-tauri/src/ai/` |
 | `engine` | State and every operation, one file per area (`entries.rs`: the one list of steps and evidence and the change of a step). Emits events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
 | `link` | The connection for Franziska, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
 | `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
@@ -152,28 +152,44 @@ start; the registration file `<shared>/apps/<name>.json` tells her where (`name`
 | Function | In Engram |
 |---|---|
 | `describe` | "The owner's second brain": its kinds, what can be read, the workflows, actions and settings, and that everything else goes to the Assistant through `request`. |
-| `read` | `action_steps`, `evidence`, `library`, `notes`, `note`, `search`, `home`, `page`, `collection`, `topics`, `board`, `properties`, `graph`, `health`, `requests`, `request`, `review`, `history`, `versions`, `settings`. Lists are paged; a long note is paged by characters. |
+| `read` | `action_steps`, `evidence`, `briefing`, `library`, `notes`, `note`, `search`, `home`, `page`, `collection`, `topics`, `board`, `properties`, `graph`, `health`, `requests`, `request`, `review`, `history`, `versions`, `settings`. Lists are paged; a long note is paged by characters. |
 | `workflow` | `ask` and `add_source` (a text or files and an instruction). Each becomes a request. |
 | `request` | Hands an instruction to the Assistant with the owner's own words; with a `request_id` a follow-up, with `resume` continues a stopped one. Files are copied into the config folder. |
 | `progress` | State, summary, last lines, answer, review id; long poll up to 25 seconds; answers a question; cancels. An approval is never answered here. |
 | `open` | Brings the window forward and shows an item, a request, a review, Settings or History. |
 | `settings` | Lists settings (the location and the access switch read only); sets appearance, each as one History request by Franziska. |
 | `history` | Lists requests and single changes; `undo_change`, `undo_some`, `undo_request`. An undo that would change the access switch is refused. |
-| `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `set_action_step`, `rename_topic`, written with origin Franziska. |
+| `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `set_action_step`, `extract_from_note`, `join_ideas`, `rename_topic`, written with origin Franziska. |
 
 Nothing in `link` calls a model. Review `skip` from a caller counts only when the owner's words came
 with it.
 
 ### Adding a source
+The kind (book, article, transcript, conversation, journal, note) is told apart by
+`ai::kinds` or named by the caller and reaches the prompt. A conversation is rewritten one paragraph
+per turn with its speaker, and each idea from it carries a stance; refused ones are left out unless
+asked for. A journal entry or note is read in place (`source_prepare_note`): one request reads it
+whole, nothing is copied or changed, and passages link to the note's headings. Text given with a
+file is one source (the file is the original). Chosen sections are read while the whole text is
+kept. A paragraph over 1,200 characters is cut at sentence ends.
+
 The text is cut into sections of at most 20,000 characters with numbered paragraphs; each gives
 ideas with quote, paragraph, one main topic (from the topic tree in the prompt, or a new one with a
 reason), steps and evidence. One shortlist request then holds all new ideas and the catalogue (every
-idea's name and first sentence, at most 200,000 characters, the closest by keywords first) and
+idea's name and first sentence, the closest by keywords first, within the budget of the preset's
+provider: Claude 400,000 characters, Ollama 25,000, else 200,000) and
 returns up to 8 existing names per idea and the new ideas that say the same, which are joined. The
 names are merged with the keyword hits and judged in batches: `new`, `add_to` or `covered` (the
 existing idea gains the source line, passage, steps and evidence). If the shortlist fails, the
 keyword hits are used and the review says so. Saving writes the source note, the reading copy, the
-original and the ideas as one request.
+original and the ideas as one request. Source notes and journal entries never take an idea and are
+never a link's target.
+
+### Briefing and upkeep
+`engine::briefing` reads what the notes say about a topic (no model) or a question (one request that
+picks ideas from the catalogue; keywords if it fails; passages of the library only when no idea
+answers). `engine::upkeep` proposes ideas and topics that mean the same and steps unchanged for 90
+days; only an accepted item writes, as one history request. Joining two ideas is `ai::source::join`.
 
 ## Data and state
 - **The location's files**: owned by the user. Engram writes only through `vault` (temp file plus

@@ -274,6 +274,16 @@ over the content.
 - **Topic page.** Title: the topic's name, its parents as a quiet path above it. Under it the
   nested topics as chips with counts. Then the topic's collection: everything under the topic,
   grouped by kind with ideas first, in the arrangement last used.
+- **Briefing.** One reading column: main ideas (title, chips of its sources, first sentence), then
+  "Do next", "Planned", "Done", "Open questions", "Contradictions", evidence by kind and, only when
+  no idea answers, passages of the sources. Reached from a topic page and from Find or ask ("Brief
+  me on", offered for two words or more).
+- **Tidy up** (on Health). One card: a button that looks, then one row per proposal with its reason,
+  an accept button and "Leave as it is"; an accepted row says "Done" with "Show and undo".
+- **Note and journal entry as a source.** Under the text: "Ideas from this" when there are any, and
+  a quiet "Extract ideas".
+- **Add a source** also has "Kind of source" (told from the source unless chosen), a collapsed list
+  of sections when there is more than one, and the pasted text beside a chosen file.
 - **Action steps.** One column of rows. A segmented choice (Action steps, Evidence) and filters:
   topic, state (planned and suggested by default), origin, or kind. A row: the state select or the
   kind, the words, then origin, idea, sources and passage, and in faint why it stands this high. A

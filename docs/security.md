@@ -19,8 +19,8 @@ and says so. Nothing switches to another model by itself. There is no telemetry.
 
 What a model receives: the request text, the note text and search results the Assistant reads with
 its tools, and for an added source the passages of the source, the list of topics, the name and first
-sentence of every idea in the second brain (up to 200,000 characters, so that a known idea is
-recognised) and the candidate notes it is compared with. The change history is never given to a model as knowledge.
+sentence of every idea in the second brain (up to 400,000 characters by provider, so that a known idea is
+recognised; a question's briefing and an upkeep proposal send the same list, upkeep also the topics) and the candidate notes it is compared with. The change history is never given to a model as knowledge.
 
 **Franziska.** What she reads through the connection (note text, search results, reviews, requests,
 history rows, earlier versions of notes) is sent on to her own model by her application. Engram
@@ -114,6 +114,8 @@ Instructions and sources:
   whether those words asked for it.
 
 The connection:
+- `join_ideas` moves a note to the trash on Franziska's word that the owner accepted the pair;
+  `extract_from_note` sends any note she names to the model. Both are in the history.
 - Any program running as this Windows user can read the token from the registration file. With it,
   it can read the whole second brain and submit requests with invented owner words, which the guard and the
   review rule then trust. The switch that allows the connection is on by default.
