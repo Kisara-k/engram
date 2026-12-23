@@ -139,16 +139,60 @@ New engine operations, each usable by the UI, the Assistant and the connection: 
 `evidence_list`, `library_search`, `briefing` (topic or question), `upkeep_propose` and
 `upkeep_apply`, `extract_from_note`. The Assistant gets matching tools.
 
-## Design questions to settle before building
-- The library's folder name and shape inside the location; how Obsidian shows it.
-- How an action step's origin, state and passage are written in a line of Markdown so that it reads
-  plainly and survives hand edits (R2), and how a step is identified when its text changes.
-- The catalogue's line per idea (title only, or title and one line), its size limit and the
-  fallback to keyword pre-filtering.
-- How a quote is matched to the reading copy (exact, then ignoring whitespace and punctuation), and
-  what the owner sees for an unverified one.
-- How a conversation's turns and speakers are recognised across exports of different tools.
-- How ranking of action steps is computed and shown; no evidence supports any formula.
+## Changes from the independent design check (2026-12-23)
+These override the Design section above where they differ. The check read the code and ran
+nothing; all thirteen findings are accepted.
+
+1. **Reading copy is named `Library/<name> (text).md`**, never the bare source name: a bare name
+   would win link resolution over `Sources/<name>.md` (`index.rs` tie-break by depth, then name).
+2. **The original file gets a write target of its own** in the recorded write path: path and hash
+   are recorded, not bytes; undo moves the file to `.trash`, redo moves it back; rollback of a
+   failed save covers it.
+3. **The catalogue feeds one shortlist request, not the judge.** All new ideas of the request and
+   the catalogue go in once; out come up to 8 existing names per idea and groups of new ideas that
+   say the same (joined before judging). The shortlist is merged with the keyword hits, and the
+   existing judge keeps its excerpts. The budget is per preset; when the shortlist fails, keyword
+   hits are used and the review says so.
+4. **Action-step line**: `- Text (planned, from the source) [[...|passage]]`. The parentheses are
+   read only when every word in them is of the fixed vocabulary; otherwise they are text. No origin
+   means "not stated", no state means suggested. When and where stay in the text. No block id: a
+   step is addressed by path, line number and the expected line text, and a mismatch is refused. No
+   checkboxes.
+5. **No `## Sources` heading.** A further source is a line under `## Connections`:
+   `- Source: [[Study]] ([[Study (text)#^p12|Chapter 3, p. 41]])`, which the parser already reads.
+   Support is the count of distinct `Source` targets plus the `source` property.
+6. **Quotes never guess.** Paragraphs are numbered in the prompt; the model returns number and
+   quote; only an exact or normalised match counts (Unicode form, quotes, dashes, whitespace,
+   Markdown marks, hyphens at line ends), first in the claimed block, then in the passage; several
+   matches without the claimed one, or none, is unverified. A quote may span two neighbouring
+   blocks and links the first. One pure function computes blocks for review and saving.
+7. **Exclusions are fixed first**: library text is filtered inside the search query (not after the
+   limit), kept out of topics and counts, and never rewritten by a rename of a note or a topic.
+8. **The full extracted text is stored the first time** a source is added, whatever sections are
+   read; a later chapter reuses it when the hash matches; different text is a further reading copy.
+   A source page can have several.
+9. **Three places, no `related`**: `new`, `add_to`, `covered` (the stored name stays; it now means
+   "the existing idea gains the source, the passage and the evidence"). Old saved reviews still
+   load. The tick rule, "tick all" and the save all include `covered`. A skipped review saves them
+   too (agent's choice: they only add and are undone with the request).
+10. **Ideas of an in-place source** are found through `Source` lines for journal entries and notes,
+    and the entry itself is never offered as the place for an idea.
+11. **Block ids by block type**: on their own line after a table or a code fence; none inside.
+12. **Added detail goes under the note's own headings** (`## Action steps`, `## Evidence`), never a
+    second heading inside an appended block; every heading of that name is read.
+13. **Gaps closed**: evidence (R50) is built with action steps; text plus PDF is one source with
+    the text as reading copy, the PDF as original, and no page claims; the briefing's shape is
+    ideas, steps (with rank and reasons), planned and done, open questions, contradictions,
+    evidence by kind, each with idea and source.
+
+Also taken: no move of `Sources/text` (kind comes from `type`; old texts stay where they are); the
+hash recognises a source added again; one list operation for steps and evidence; a live test of
+about 20 labelled pairs (same, near miss, opposite) reported apart from the scripted tests.
+
+Build order (each stage ends with the full check): exclusions and line formats with parser tests;
+`covered` gains the source; library, originals, blocks, quotes; shortlist, then topics; evidence
+and steps (extraction, review, lists, state changes); conversations and reading in place;
+briefing, then upkeep.
 
 ## Risks open, none accepted by the owner
 A model can take a rejected idea in a conversation for an accepted one. A wrong "also supported by"
