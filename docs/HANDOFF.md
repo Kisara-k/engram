@@ -1,8 +1,8 @@
 ---
 updated: 2026-12-23
 branch: main
-history: [2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
-plan: docs/plans/m5-second-brain.md
+history: [2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+plan: docs/plans/m6-knowledge-from-sources.md
 ---
 
 # Handoff
@@ -16,12 +16,22 @@ Deliver what [SPEC.md](SPEC.md) specifies. M5 (the second brain by kind: one loc
 collections, topics, boards, live preview, Home, Find or ask) is built, and the findings of the
 independent visual review are fixed. Left: release build, criteria not yet observed.
 
-## Proposed next: M6, knowledge from sources
-On 2026-12-23 the owner gave four scenarios (SPEC S16 to S19) and asked for an investigation of what
-would make Engram more useful. Result: R42 to R49 and AC50 to AC57 in [SPEC.md](SPEC.md), proposed
-and not yet agreed; the missing parts by value and the order in
-[plans/m6-knowledge-from-sources.md](plans/m6-knowledge-from-sources.md); evidence in the three
-history records of that day. Nothing of M6 is built. Start only after the owner agrees.
+## M6, knowledge from sources: first part built
+Started on the owner's "Implement all the high value items in this application". Built (stages 1 to
+5 of the build order in [plans/m6-knowledge-from-sources.md](plans/m6-knowledge-from-sources.md)):
+library with reading copy, originals and passage links; a known idea gains the new source; catalogue
+shortlist and topics; evidence and action steps with a view of their own. AC50 to AC53 are ticked.
+AC54 and AC58: their checks pass (`cargo test source_steps`); opening the note in Obsidian was not
+done, so they stay open.
+
+Left: conversations by turn, extraction in place (journal, note), text plus PDF as one source, chosen
+sections, the briefing, upkeep, tests on book chapters, open questions as proposed question notes,
+the live test of about 20 labelled pairs.
+
+Not observed: a PDF in the running app; "Open the original"; a quote marked as not found, in the
+review; editing steps and evidence in the review; adding a step on an idea page; the filters of the
+action steps view and its link from a topic; 860x560; the connection's new functions with a real
+Franziska. The walks used the dev preset "standard" (Claude Haiku through Claude Code).
 
 ## Constraints
 - Requirements in [SPEC.md](SPEC.md); design in [ARCHITECTURE.md](ARCHITECTURE.md); look in

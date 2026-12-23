@@ -51,9 +51,11 @@ from its folder.
 
 | Folder / file | Holds | `type` frontmatter |
 |---|---|---|
-| `Sources/` | one note per added source: `kind`, `author`, `created`, summary, `## Ideas` in ranked order | `source` |
-| `Sources/text/` | extracted source text, shown only from its source's page | `source-text` |
-| `Ideas/` | one idea each: `source`, `importance` (`high`, `low`), examples, action steps, `## Connections` | `idea` |
+| `Sources/` | one note per added source: `kind`, `author`, `created`, summary, `Full text: [[S (text)]]`, `## Ideas` in ranked order | `source` |
+| `Library/<name> (text).md` | the reading copy: the full extracted text under its section headings, a block id on every block, `source`, `original`, hash | `source-text` |
+| `Library/files/` | the originals of attached files, byte for byte | - |
+| `Sources/text/` | source text kept by earlier versions, left where it is | `source-text` |
+| `Ideas/` | one idea each: `source`, `importance` (`high`, `low`), `## Examples`, `## Action steps`, `## Evidence`, `## Connections` | `idea` |
 | `Concepts/` | what several ideas share | `concept` |
 | `Questions/` | a question, `answered`, `## Answer`, `## Notes used` | `question` |
 | `Notes/` | the owner's writing and quick captures | none |
@@ -66,6 +68,21 @@ A line under `## Connections` of the form `- Supports|Contradicts|Example of|App
 (strong|medium|weak)`, `- Source: [[S]]` or `- Concepts: [[A]], [[B]]` is a connection known from
 both ends; a line of another shape is an ordinary link.
 
+A source line may name the passage: `- Source: [[S]] ([[S (text)#^p1|passage]])`. An idea that
+several sources state has one such line for each. The lines of the other two sections
+(`src-tauri/src/lines.rs`):
+
+- Step: `- Text (planned, from the source) [[S (text)#^p12|passage]]`. States: `suggested` (not
+  written), `planned`, `done`, `dropped`. Origins: `from the source`, `from Engram`, `mine`. The
+  parentheses are read only when every word in them is of this vocabulary.
+- Evidence: `- Study: Text [[S (text)#^p14|passage]]`, kinds `Study`, `Figure`, `Example`, `Quote`,
+  `Reference`. A line under `## Examples` counts as an example.
+
+Every trailing part is optional. A passage link exists only where the quoted words were found in the
+reading copy, exactly or after normalising spaces, quotes, dashes and Markdown marks. Text with the
+type `source-text` is left out of search, topics, counts, the graph and matching, and renames never
+rewrite it; it has a search of its own.
+
 Nothing is enforced: a file without a `type` is a note.
 
 ## Components
@@ -76,6 +93,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `index` | In-memory model plus FTS5: scan, per-file update, link resolution, search, backlinks, mentions, related, connections both ways, graph (items only), tag tree, health. | `src-tauri/src/index.rs` |
 | `knowledge` | What the index means: kinds, a page's context, ranked ideas, topic items, counts, ideas worth revisiting, open questions. | `src-tauri/src/knowledge.rs` |
 | `collections` | The structured query: kind, topic, source, conditions, sorts, one grouping, typed cells. | `src-tauri/src/collections.rs` |
+| `library`, `lines` | Pure: the reading copy (blocks, ids, hash, finding a quote); the step and evidence lines. | `src-tauri/src/{library,lines}.rs` |
 | `learned` | The account of what a request added, read from the journal. | `src-tauri/src/learned.rs` |
 | `notes` | `Workspace`: note, board and folder operations through the one recorded write path. | `src-tauri/src/notes.rs` |
 | `assets` | The `vault` URI scheme: serves images inside the location to the webview, nothing else. | `src-tauri/src/assets.rs` |
@@ -86,13 +104,14 @@ Nothing is enforced: a file without a `type` is a note.
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
 | `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
 | `ai::source`, `ai::readers`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; retrieval for answers. | `src-tauri/src/ai/` |
-| `engine` | State and every operation, one file per area. Emits events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
+| `engine` | State and every operation, one file per area (`entries.rs`: the one list of steps and evidence and the change of a step). Emits events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
 | `link` | The connection for Franziska, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
 | `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
 | `agent-kit` (copy) | The shared library 0.1.3: `models`, `history`, `connect`, `tools`, `paths`. Changed only in its own repository and copied in. | `src-tauri/crates/agent-kit`, `src/agent-kit/models` |
 | Shell | Rail, top bar, first run, router, current item, side peek, Find or ask (rows built by the pure `find.ts`), dialogs. | `src/app/`, `src/core/store.ts` |
 | Note surface | One editor (live preview, source), reading mode, the compact input form of the editor, typed property inputs, connections panel. | `src/features/notes/`, `src/design/Markdown.tsx` |
 | Pages and Home | A page per kind (header, details line, sections, "Put on a board"); what waits, what was learned, what to revisit, open questions, capture line. | `src/features/{pages,home}/` |
+| Action steps | Rows of steps and evidence, the view, the sections of an idea page and a source page. | `src/features/actions/` |
 | Collections and topics | Table and cards with sort, filter, group and columns (arrangement kept in `localStorage`); topic tree, topic page, rename. | `src/features/{collections,tags}/` |
 | Board | Pure model; the React Flow surface; tools. | `src/features/canvas/{model,surface,tools}/` |
 | Other views | Assistant, Review, Add a source, History, Health, Graph, Models (the library's page), Settings with the location. | `src/features/*` |
@@ -133,17 +152,28 @@ start; the registration file `<shared>/apps/<name>.json` tells her where (`name`
 | Function | In Engram |
 |---|---|
 | `describe` | "The owner's second brain": its kinds, what can be read, the workflows, actions and settings, and that everything else goes to the Assistant through `request`. |
-| `read` | `notes`, `note`, `search`, `home`, `page`, `collection`, `topics`, `board`, `properties`, `graph`, `health`, `requests`, `request`, `review`, `history`, `versions`, `settings`. Lists are paged; a long note is paged by characters. |
+| `read` | `action_steps`, `evidence`, `library`, `notes`, `note`, `search`, `home`, `page`, `collection`, `topics`, `board`, `properties`, `graph`, `health`, `requests`, `request`, `review`, `history`, `versions`, `settings`. Lists are paged; a long note is paged by characters. |
 | `workflow` | `ask` and `add_source` (a text or files and an instruction). Each becomes a request. |
 | `request` | Hands an instruction to the Assistant with the owner's own words; with a `request_id` a follow-up, with `resume` continues a stopped one. Files are copied into the config folder. |
 | `progress` | State, summary, last lines, answer, review id; long poll up to 25 seconds; answers a question; cancels. An approval is never answered here. |
 | `open` | Brings the window forward and shows an item, a request, a review, Settings or History. |
 | `settings` | Lists settings (the location and the access switch read only); sets appearance, each as one History request by Franziska. |
 | `history` | Lists requests and single changes; `undo_change`, `undo_some`, `undo_request`. An undo that would change the access switch is refused. |
-| `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `rename_topic`, written with origin Franziska. |
+| `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `set_action_step`, `rename_topic`, written with origin Franziska. |
 
 Nothing in `link` calls a model. Review `skip` from a caller counts only when the owner's words came
 with it.
+
+### Adding a source
+The text is cut into sections of at most 20,000 characters with numbered paragraphs; each gives
+ideas with quote, paragraph, one main topic (from the topic tree in the prompt, or a new one with a
+reason), steps and evidence. One shortlist request then holds all new ideas and the catalogue (every
+idea's name and first sentence, at most 200,000 characters, the closest by keywords first) and
+returns up to 8 existing names per idea and the new ideas that say the same, which are joined. The
+names are merged with the keyword hits and judged in batches: `new`, `add_to` or `covered` (the
+existing idea gains the source line, passage, steps and evidence). If the shortlist fails, the
+keyword hits are used and the review says so. Saving writes the source note, the reading copy, the
+original and the ideas as one request.
 
 ## Data and state
 - **The location's files**: owned by the user. Engram writes only through `vault` (temp file plus

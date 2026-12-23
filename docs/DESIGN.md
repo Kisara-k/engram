@@ -202,13 +202,15 @@ What the second brain holds, and how it is reached. Requirements: SPEC R37 to R4
 | Topic | A tag; nests with `/` | tags of any item | Topics; every tag pill |
 | Connection | A link between two items with a relation and a strength | a line under "Connections" | The connections of each end; the graph |
 
-- **Rail** (the only navigation): Home, Assistant, Sources, Ideas, Topics, Notes, Boards, Graph;
+- **Rail** (the only navigation): Home, Assistant, Sources, Ideas, Topics, Action steps, Notes,
+  Boards, Graph;
   apart: History, Health, Settings. Sources, Ideas, Notes and Boards open the collection of that
   kind; Topics opens the topic tree; an item opens as its page in the same place, with a step back
   (Alt+Left) to where it was opened from. Concepts and questions have no rail entry: there are few
   of them and they are reached from ideas, from Home and by finding.
 - **Find or ask** (Ctrl+K, a field in the top bar): by name, alias or text across all kinds, or
-  hand the words to the Assistant.
+  hand the words to the Assistant. It also searches the library (the full texts of sources), apart
+  from notes and ideas; a passage opens the reading copy there.
 - **Folders are not shown.** Where a file lies is the last row of a page's Details and a property
   the Notes collection can group by. New items are written where their kind lives (`Sources/`,
   `Ideas/`, `Concepts/`, `Questions/`, `Notes/`, `Journal/`, `Boards/`); nothing asks where to file.
@@ -245,12 +247,15 @@ over the content.
   "High" chip where it applies, its topics as pills and the number of its connections in faint; low
   ones follow the high ones. Then "What this changed": the same account as on Home for this source
   (new ideas, additions to existing notes with their names, concepts created, connections), with
-  "Undo this source" as a quiet button that leads to the request in History. Last, quiet: "Full
-  text" (the extracted text, opened in the peek). Empty: "No ideas were kept from this source" and
-  "Add ideas from it" (hands the source to the Assistant).
+  "Undo this source" as a quiet button that leads to the request in History. Empty: "No ideas were kept from this source" and
+  "Add ideas from it" (hands the source to the Assistant). After the ideas, "References it cites";
+  last "In the library": the full text, read, and "Open the original". A reading copy always opens in
+  reading mode.
 - **Idea page.** Details line: source (a chip that opens the source), importance (changed in
-  place), date, topics as pills. Text: the idea in the owner's words, then "Examples" and "Action
-  steps" as the headings the note carries; action steps render as the list they are. Then
+  place), date, topics as pills. Text: the idea in the owner's words, then "Examples" as the note
+  carries it. Then "Action steps" (a state select, the words changed on click, origin and passage in
+  muted, a field to add one) and "Evidence" (kind in muted, words, passage); in write and read mode
+  the page draws these from the note instead of the text, source mode shows the lines. Then
   "Connections": grouped by relation (Supports, Contradicts, Example of, Applies to; then Concepts),
   each row the other item's name with its kind dot, the strength bars, and under it the sentence
   around the link in muted; connections coming in from other ideas are listed in the same groups,
@@ -269,6 +274,10 @@ over the content.
 - **Topic page.** Title: the topic's name, its parents as a quiet path above it. Under it the
   nested topics as chips with counts. Then the topic's collection: everything under the topic,
   grouped by kind with ideas first, in the arrangement last used.
+- **Action steps.** One column of rows. A segmented choice (Action steps, Evidence) and filters:
+  topic, state (planned and suggested by default), origin, or kind. A row: the state select or the
+  kind, the words, then origin, idea, sources and passage, and in faint why it stands this high. A
+  topic page leads here with its topic chosen.
 - **Sources, Ideas, Notes, Boards.** The collection of the kind. Defaults: Sources as a table
   (name, author, kind, added, ideas) sorted by date added, newest first; Ideas as a table (name,
   importance, source, topics, added) sorted by importance then date; Notes as a table (name,
@@ -290,6 +299,7 @@ not text, it is focal by size and position.
 | Sources, Ideas, Notes, Boards (collections) | Finding and comparing the items of a kind | The items; the name column | Title and count, the toolbar, column headers, group counts |
 | Source page | Seeing what a source gave me | The ranked ideas (titles at medium) under the title | Details line, "What this changed", full text |
 | Idea page | Understanding one idea and where it leads | The idea's own text; the title is the only semibold UI text | Details line, strength bars, contexts, related ideas |
+| Action steps | Deciding what to do next | The words of the rows | Filters, origin, links, reasons |
 | Concept page | Seeing which ideas meet in a concept | The ideas that share it | Sources of those ideas, related concepts |
 | Question page | Getting or reading an answer | Open: "Ask Engram"; answered: the answer's text | Notes used |
 | Note, journal entry (live preview, reading) | Reading and writing | The text; the title is the only semibold UI text | Mode switch, save state, actions (hover reveal), Details |
@@ -300,7 +310,7 @@ not text, it is focal by size and position.
 | Board | Arranging ideas in space | The cards | Toolbar (quiet, bottom centre), handles and connection points (hover reveal), grid |
 | Graph | Seeing the shape of what I know | The graph, edge to edge | Filters and groups in a panel that opens on demand; the legend |
 | Add a source | Handing over a text | The drop and paste area, then the primary button | The instruction field, options |
-| Review | Deciding which ideas to keep | The ranked ideas, each title at medium; "Save" as the primary button | Reasons, links, strengths until an idea is opened |
+| Review | Deciding which ideas to keep | The ranked ideas, each title at medium; "Save" as the primary button | Reasons, links, strengths until an idea is opened; the topic in one field (a new one with its reason and "Leave it out"), steps with their origin and evidence with its kind under each idea, edited when opened |
 | Health | Fixing what is broken | The findings, grouped; each fix action on its row | Totals |
 | History | Seeing and undoing what changed | The newest requests; Undo visible on the newest and on hover for the rest | Who, when (`--fs-ui-xs`, muted) |
 | Settings | Changing one setting | The fields in one column | Explanations in `--muted` under each field; the location with "Show in folder" and "Move" as quiet buttons |

@@ -18,8 +18,9 @@ and says so. Nothing switches to another model by itself. There is no telemetry.
 | Ollama | The Ollama server at the configured address, by default `http://127.0.0.1:11434` | HTTP, no key. Text stays on this computer only while that address is local. |
 
 What a model receives: the request text, the note text and search results the Assistant reads with
-its tools, and for an added source the passages of the source and the candidate notes it is compared
-with. The change history is never given to a model as knowledge.
+its tools, and for an added source the passages of the source, the list of topics, the name and first
+sentence of every idea in the second brain (up to 200,000 characters, so that a known idea is
+recognised) and the candidate notes it is compared with. The change history is never given to a model as knowledge.
 
 **Franziska.** What she reads through the connection (note text, search results, reviews, requests,
 history rows, earlier versions of notes) is sent on to her own model by her application. Engram
@@ -46,7 +47,7 @@ checks that neither the token nor a key appears in what the functions return.
 - Franziska can read everything in the second brain (items, pages, collections, topics, boards,
   properties, Home, graph, health, requests, reviews, history, earlier versions), hand over requests,
   run the direct actions (`daily_note`, `journal_add`, `append`, `create_note`, `set_property`,
-  `rename_topic`), change appearance and undo changes. She reads the location and the access switch
+  `set_action_step`, `rename_topic`), search the full texts of sources, change appearance and undo changes. She reads the location and the access switch
   and can set neither, undo no change of the switch, and answer no approval: an approval is answered
   only in Engram's window. She cannot move the second brain.
 - What she sends is only ever the text of a request or the argument of an action. Nothing in `link`
@@ -63,6 +64,10 @@ checks that neither the token nor a key appears in what the functions return.
   that moves the location, runs a program or reads outside it, except the files attached to a request.
 - **Moving the location** (only from Settings) copies into a missing or empty folder, compares every
   file, and deletes nothing: the old folder stays, complete. It is refused under `ENGRAM_LOCATION`.
+- **Kept sources.** The full text of every added source and the attached files are stored inside the
+  location (`Library/`), in clear text like the notes. "Open the original" hands a file to the
+  program Windows uses for its type, only for files under `Library/files/` with a readable type
+  (text, Markdown, subtitles, HTML, EPUB, PDF).
 - **Images.** The `vault` URI scheme serves image files inside the location and nothing else, with
   `nosniff` and a sandbox policy for SVG (`cargo test path_` covers the path rules).
 - **Web content** in a note is fetched only after its button is used; a board's link card never loads
@@ -101,8 +106,10 @@ The location:
 Instructions and sources:
 - Hidden instructions in a source or a note can cause a wrong edit without a question. It shows in
   the history and can be undone.
-- Wording that skips the review ("just add them" and similar) is matched in the whole message the
-  owner sent, pasted text included, so a pasted source containing such words skips its own review.
+- Words that skip the review ("just add them" and similar) are looked for in the owner's message
+  without the sentences that are also in the source's text. A pasted text the Assistant does not
+  take as the source is not left out.
+- An HTML original opens in the browser with its scripts.
 - A caller's `review: skip` skips the review whenever owner words come with it; Engram cannot tell
   whether those words asked for it.
 
