@@ -43,6 +43,8 @@ pub struct AppInfo {
     ai_ready: bool,
     brain: Option<BrainInfo>,
     proposed_location: String,
+    /// The writing guidelines in use; `settings.writing_style` is null while they are built in.
+    writing_style: String,
 }
 
 /// A release build ignores the variable.
@@ -277,6 +279,7 @@ impl Engine {
                     notes: ws.index.len(),
                 }),
             proposed_location: PROPOSED_LOCATION.into(),
+            writing_style: settings.style().to_string(),
             settings,
         })
     }

@@ -570,7 +570,9 @@ impl Engine {
                     Ok(())
                 });
             };
+            let style = self.writing_style();
             let run = Run {
+                style: &style,
                 model: model.as_ref(),
                 notes: &notes,
                 preset: request.options.preset.as_deref(),

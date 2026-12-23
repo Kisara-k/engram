@@ -202,7 +202,7 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
             "create_note"
         ]
     );
-    assert_eq!(described["settings"].as_array().unwrap().len(), 5);
+    assert_eq!(described["settings"].as_array().unwrap().len(), 6);
 
     let note = ok(&client, "read", json!({ "what": "note", "id": "Spacing" })).await;
     assert_eq!(note["content"], "Review at [[Intervals]].\n");

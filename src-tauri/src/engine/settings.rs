@@ -2,6 +2,7 @@
 //! models library keeps its own history.
 
 use super::{AppInfo, Engine};
+use crate::ai::writing;
 use crate::changes::{Change, ChangeCtx};
 use crate::error::{AppError, Result};
 use crate::settings::{Appearance, GraphGroup, Settings};
@@ -11,6 +12,23 @@ use serde_json::Value;
 #[derive(Default, Deserialize)]
 pub struct SettingsPatch {
     pub appearance: Option<Appearance>,
+    /// New writing guidelines: empty for none, "default" for the built-in ones.
+    pub writing_style: Option<String>,
+}
+
+/// What a given text is held as.
+fn held_style(given: &str) -> Result<Option<String>> {
+    let text = given.trim().replace("\r\n", "\n");
+    if text.eq_ignore_ascii_case("default") || text == writing::DEFAULT_STYLE {
+        return Ok(None);
+    }
+    if text.chars().count() > writing::MAX_STYLE {
+        return Err(AppError::invalid(format!(
+            "The writing guidelines may have at most {} characters.",
+            writing::MAX_STYLE
+        )));
+    }
+    Ok(Some(text))
 }
 
 /// The `settings-changed` payload.
@@ -57,6 +75,14 @@ impl Engine {
             },
         );
         Ok(())
+    }
+
+    /// The writing guidelines in use, read at each request so that a change counts at once.
+    pub fn writing_style(&self) -> String {
+        match self.settings() {
+            Ok(settings) => settings.style().to_string(),
+            Err(_) => writing::DEFAULT_STYLE.to_string(),
+        }
     }
 
     pub(super) fn update_settings(
@@ -123,7 +149,11 @@ impl Engine {
         patch: SettingsPatch,
         graph_groups: Option<Vec<GraphGroup>>,
     ) -> Result<AppInfo> {
+        let style = patch.writing_style.as_deref().map(held_style).transpose()?;
         self.update_settings(ctx, |s| {
+            if let Some(style) = style {
+                s.writing_style = style;
+            }
             if let Some(appearance) = patch.appearance {
                 s.appearance = appearance;
             }

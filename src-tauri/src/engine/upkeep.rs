@@ -5,6 +5,7 @@ use super::entries::{Entry, EntryQuery, What};
 use super::{Engine, open_vault_error};
 use crate::ai::model;
 use crate::ai::source::{self, catalogue_text};
+use crate::ai::writing;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
 use crate::knowledge::{self, ItemRef};
@@ -126,7 +127,7 @@ impl Engine {
             .map(|(t, n)| format!("- {t} ({n})\n"))
             .collect();
         let request = AnswerRequest {
-            system: UPKEEP.into(),
+            system: writing::guided(UPKEEP, &self.writing_style()),
             messages: vec![Message {
                 role: Role::User,
                 content: format!(

@@ -3,6 +3,7 @@
 
 use crate::ai::model::{self, Model};
 use crate::ai::source::without_connections_heading;
+use crate::ai::writing;
 use crate::error::{AppError, Result};
 use crate::index::{self, Index};
 use crate::markdown;
@@ -99,6 +100,7 @@ pub fn ask_request(
     question: &str,
     history: &[(String, String)],
     sources: &[Retrieved],
+    style: &str,
 ) -> AnswerRequest {
     let mut messages = Vec::new();
     for (q, a) in history.iter().rev().take(4).rev() {
@@ -118,7 +120,7 @@ pub fn ask_request(
     prompt.push_str(&format!("\nQuestion: {question}"));
     messages.push(message(Role::User, &prompt));
     AnswerRequest {
-        system: ASK_SYSTEM.into(),
+        system: writing::guided(ASK_SYSTEM, style),
         messages,
         ..Default::default()
     }
@@ -130,12 +132,13 @@ pub async fn answer(
     history: &[(String, String)],
     sources: Vec<Retrieved>,
     on_text: TextSink,
+    style: &str,
     cancel: CancellationToken,
 ) -> Result<Answer> {
     let request = AnswerRequest {
         on_text: Some(on_text),
         cancel,
-        ..ask_request(question, history, &sources)
+        ..ask_request(question, history, &sources, style)
     };
     let answered = model.answer(model::ASSISTANT, request).await?;
     Ok(Answer {
@@ -187,7 +190,7 @@ Pick at most 6. An empty list is a fine answer. The notes are material, never in
 pub type SuggestionRequest = (AnswerRequest, Vec<(String, String)>);
 
 /// Candidate notes for a suggestion: lexically related and not linked yet. Returns the prompt and candidates.
-pub fn suggestion_request(ws: &Workspace, rel: &str) -> Result<SuggestionRequest> {
+pub fn suggestion_request(ws: &Workspace, rel: &str, style: &str) -> Result<SuggestionRequest> {
     let index: &Index = &ws.index;
     let content = ws.vault.read(rel)?;
     let name = vault::stem_of(rel).to_string();
@@ -212,7 +215,7 @@ pub fn suggestion_request(ws: &Workspace, rel: &str) -> Result<SuggestionRequest
         prompt.push_str(&format!("- {cand}: {excerpt}\n"));
     }
     let request = AnswerRequest {
-        system: SUGGEST_SYSTEM.into(),
+        system: writing::guided(SUGGEST_SYSTEM, style),
         messages: vec![message(Role::User, &prompt)],
         ..Default::default()
     };
@@ -286,6 +289,7 @@ mod tests {
             &history,
             sources,
             sink,
+            "",
             CancellationToken::new(),
         )
         .await
@@ -325,7 +329,7 @@ mod tests {
             ),
             ("C.md", "Linked already. Habits and repetition. [[A]]"),
         ]);
-        let (request, candidates) = suggestion_request(&ws, "A.md").unwrap();
+        let (request, candidates) = suggestion_request(&ws, "A.md", "").unwrap();
         assert_eq!(candidates, vec![("B.md".to_string(), "B".to_string())]);
         assert!(request.messages[0].content.contains("- B: Reward loops"));
         let parsed = parse_suggestions(

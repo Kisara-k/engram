@@ -1,6 +1,7 @@
 //! App settings: a JSON file in the config directory. It holds no key and no model choice; those
 //! are the shared models library's.
 
+use crate::ai::writing;
 use crate::error::{AppError, Result};
 use crate::vault;
 use serde::{Deserialize, Serialize};
@@ -53,6 +54,18 @@ pub struct Settings {
     /// Whether Franziska, the owner's assistant application, can reach Engram.
     pub franziska_access: bool,
     pub graph_groups: Vec<GraphGroup>,
+    /// The writing guidelines the reader set: `None` means the built-in ones, so that a better
+    /// default reaches them; empty means none.
+    pub writing_style: Option<String>,
+}
+
+impl Settings {
+    /// The guidelines in use.
+    pub fn style(&self) -> &str {
+        self.writing_style
+            .as_deref()
+            .unwrap_or(writing::DEFAULT_STYLE)
+    }
 }
 
 impl Default for Settings {
@@ -62,6 +75,7 @@ impl Default for Settings {
             appearance: Appearance::default(),
             franziska_access: true,
             graph_groups: Vec::new(),
+            writing_style: None,
         }
     }
 }
