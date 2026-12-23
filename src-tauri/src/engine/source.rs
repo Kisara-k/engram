@@ -3,8 +3,11 @@
 //! saved requests, so it survives closing the app. No lock is held across a model call.
 
 use super::{Engine, VAULT_GONE};
+use crate::ai::kinds::{self, SourceKind};
+use crate::ai::readers::{self, SourceDoc};
 use crate::ai::source::{
-    self, Cite, Doc, Entry, Importance, Link, Note, Notes, Place, Report, Review, Run, Status, Step,
+    self, Cite, Doc, Entry, Importance, Link, Note, Notes, OpenQuestion, Place, Report, Review,
+    Run, Status, Step,
 };
 use crate::changes::{ChangeCtx, Origin};
 use crate::error::{AppError, Result};
@@ -62,6 +65,63 @@ pub struct ReviewPatch {
     pub ideas: Vec<IdeaPatch>,
     /// Ticks (or unticks) every idea.
     pub tick_all: Option<bool>,
+    /// Which open questions to save.
+    pub questions: Vec<QuestionPatch>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct QuestionPatch {
+    pub id: u32,
+    pub ticked: bool,
+}
+
+/// What a source holds before it is read: its kind as told apart and its sections.
+#[derive(Debug, Serialize)]
+pub struct SourcePreview {
+    pub title: String,
+    pub kind: SourceKind,
+    pub sections: Vec<SectionPreview>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SectionPreview {
+    pub title: String,
+    pub words: usize,
+}
+
+/// The source to add, as its reader gave it: with the kind told apart (or named by the caller) and
+/// only the chosen sections to be read.
+pub(crate) fn source_doc(
+    read: SourceDoc,
+    title: Option<&str>,
+    kind: Option<SourceKind>,
+    chosen: &[String],
+) -> Result<Doc> {
+    let title = title.map_or(read.title, str::to_string);
+    let kind = kind.unwrap_or_else(|| kinds::detect(&read.kind, &title, &read.raw));
+    let sections = kinds::sections(kind, &title, &read.raw, read.sections);
+    let mut doc = Doc::new(title, read.author, kind.label().into(), sections);
+    if !chosen.is_empty() {
+        let found = |wanted: &String| {
+            doc.sections
+                .iter()
+                .position(|(t, _)| t.eq_ignore_ascii_case(wanted.trim()))
+                .ok_or_else(|| AppError::not_found(format!("The source has no section {wanted}.")))
+        };
+        doc.read = chosen.iter().map(found).collect::<Result<_>>()?;
+    }
+    Ok(doc)
+}
+
+/// The kind a caller named; an unknown word is refused.
+pub(crate) fn kind_named(word: Option<&str>) -> Result<Option<SourceKind>> {
+    match word.map(str::trim).filter(|w| !w.is_empty()) {
+        None => Ok(None),
+        Some(word) => SourceKind::named(word)
+            .map(Some)
+            .ok_or_else(|| AppError::invalid(format!("{word} is not a kind of source."))),
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -152,20 +212,11 @@ fn note_at(ws: &Workspace, path: &str) -> Note {
     }
 }
 
-/// The first sentence of a note's text, past its headings, for the catalogue.
-fn first_sentence(body: &str) -> String {
-    let line = body
-        .lines()
-        .map(str::trim)
-        .find(|l| !l.is_empty() && !l.starts_with(['#', '>', '-', '|', '`']))
-        .unwrap_or_default();
-    let end = line.find(". ").map_or(line.len(), |at| at + 1);
-    line[..end].chars().take(200).collect()
-}
-
 struct VaultNotes<'a> {
     engine: &'a Engine,
     vault: &'a str,
+    /// The note being read where it is: never offered as the place for its own ideas.
+    own: Option<String>,
 }
 
 impl VaultNotes<'_> {
@@ -193,7 +244,7 @@ impl Notes for VaultNotes<'_> {
             ws.index
                 .search_any(&terms, limit * 2)
                 .into_iter()
-                .filter(|hit| linkable(ws, &hit.path))
+                .filter(|hit| linkable(ws, &hit.path) && Some(&hit.path) != self.own.as_ref())
                 .take(limit)
                 .map(|hit| note_at(ws, &hit.path))
                 .collect()
@@ -219,37 +270,21 @@ impl Notes for VaultNotes<'_> {
         let mut terms = key_terms(terms_of);
         terms.retain(|t| seen.insert(t.clone()));
         terms.truncate(64);
-        self.read(|ws| {
-            let closest: HashMap<String, usize> = ws
-                .index
-                .search_any(&terms, 400)
-                .into_iter()
-                .enumerate()
-                .map(|(i, hit)| (hit.path, i))
-                .collect();
-            let mut ideas: Vec<(usize, String)> = ws
-                .index
-                .paths_of_kind("idea")
-                .into_iter()
-                .filter(|path| linkable(ws, path))
-                .map(|path| (closest.get(&path).copied().unwrap_or(usize::MAX), path))
-                .collect();
-            ideas.sort();
-            ideas
-                .into_iter()
-                .map(|(_, path)| {
-                    let content = ws.vault.read(&path).unwrap_or_default();
-                    Entry {
-                        name: vault::stem_of(&path).to_string(),
-                        line: first_sentence(markdown::body(&content)),
-                    }
-                })
-                .collect()
-        })
+        self.read(|ws| self.engine.catalogue_of(ws, &terms))
     }
 
     fn note(&self, path: &str) -> Option<Note> {
         self.read(|ws| linkable(ws, path).then(|| note_at(ws, path)))
+    }
+
+    fn may_take(&self, path: &str) -> bool {
+        // A source note and a day's entry say what they say: ideas are not written into them.
+        self.own.as_deref() != Some(path)
+            && self.read(|ws| {
+                ws.index
+                    .get(path)
+                    .is_some_and(|r| !matches!(r.kind.as_str(), "source" | "journal"))
+            })
     }
 
     fn resolve(&self, name: &str) -> Option<String> {
@@ -335,6 +370,35 @@ impl Engine {
         Ok(self.source_job(id)?.is_some())
     }
 
+    /// Every idea as a name and its first sentence, the ones closest to `terms` first.
+    pub(super) fn catalogue_of(&self, ws: &Workspace, terms: &[String]) -> Vec<Entry> {
+        let closest: HashMap<String, usize> = ws
+            .index
+            .search_any(terms, 400)
+            .into_iter()
+            .enumerate()
+            .map(|(i, hit)| (hit.path, i))
+            .collect();
+        let mut ideas: Vec<(usize, String)> = ws
+            .index
+            .paths_of_kind("idea")
+            .into_iter()
+            .filter(|path| linkable(ws, path))
+            .map(|path| (closest.get(&path).copied().unwrap_or(usize::MAX), path))
+            .collect();
+        ideas.sort();
+        ideas
+            .into_iter()
+            .map(|(_, path)| {
+                let content = ws.vault.read(&path).unwrap_or_default();
+                Entry {
+                    name: vault::stem_of(&path).to_string(),
+                    line: source::first_sentence(markdown::body(&content)),
+                }
+            })
+            .collect()
+    }
+
     /// Keeps what a request is to add; `source_run` does the work.
     pub(crate) fn source_prepare(
         &self,
@@ -362,6 +426,75 @@ impl Engine {
                 original,
             },
         )
+    }
+
+    /// What a file or a text holds, before it is added.
+    pub fn source_preview(
+        &self,
+        file: Option<&str>,
+        text: Option<&str>,
+        title: &str,
+    ) -> Result<SourcePreview> {
+        let read = match (file, text) {
+            (Some(file), _) => readers::read_file(Path::new(file))?,
+            (None, Some(text)) => readers::from_text(title, text),
+            (None, None) => return Err(AppError::invalid("Give a file or a text.")),
+        };
+        let doc = source_doc(read, None, None, &[])?;
+        Ok(SourcePreview {
+            kind: doc.source_kind(),
+            title: doc.title.clone(),
+            sections: doc
+                .sections
+                .iter()
+                .map(|(title, text)| SectionPreview {
+                    title: title.clone(),
+                    words: text.split_whitespace().count(),
+                })
+                .collect(),
+        })
+    }
+
+    /// Whether a file is Engram's own copy of pasted text.
+    pub(crate) fn is_pasted(&self, file: &str) -> bool {
+        Path::new(file).starts_with(self.inner.config_dir.join("attachments"))
+    }
+
+    /// Keeps a note to be read where it is as the job of a request. The note is not changed.
+    pub(crate) fn source_prepare_note(
+        &self,
+        id: i64,
+        path: &str,
+        instruction: String,
+        skip: bool,
+    ) -> Result<()> {
+        let request = self.request_store()?.get(id)?;
+        let doc = self.with_ws(|ws| {
+            open_in(ws, &request.vault)?;
+            let path = ws
+                .index
+                .get(path)
+                .map(|_| path.to_string())
+                .or_else(|| ws.index.resolve(path, ""))
+                .ok_or_else(|| AppError::not_found(format!("There is no note {path}.")))?;
+            let kind = match ws.index.get(&path).map(|r| r.kind.as_str()) {
+                Some("journal") => SourceKind::Journal,
+                Some("note" | "" | "question") => SourceKind::Note,
+                _ => {
+                    return Err(AppError::invalid(
+                        "Only a note or a journal entry is read where it is.",
+                    ));
+                }
+            };
+            let content = ws.vault.read(&path)?;
+            Ok(Doc::of_note(
+                &path,
+                vault::stem_of(&path),
+                kind,
+                markdown::body(&content),
+            ))
+        })?;
+        self.source_prepare(id, instruction, doc, skip, None)
     }
 
     /// Records how the work on a source ended.
@@ -429,6 +562,7 @@ impl Engine {
             let notes = VaultNotes {
                 engine: self,
                 vault: &request.vault,
+                own: job.doc.note.clone(),
             };
             let progress = |line: String| {
                 let _ = self.request_update(id, |r| {
@@ -501,6 +635,14 @@ impl Engine {
                     .filter(|p| linkable(ws, p))
                     .ok_or_else(|| AppError::not_found(format!("There is no note {path}.")))
             };
+            for change in &patch.questions {
+                let question: &mut OpenQuestion = review
+                    .questions
+                    .iter_mut()
+                    .find(|q| q.id == change.id)
+                    .ok_or_else(|| AppError::not_found("That question is not in this review."))?;
+                question.ticked = change.ticked;
+            }
             if let Some(ticked) = patch.tick_all {
                 for idea in &mut review.ideas {
                     idea.ticked = ticked;
@@ -711,10 +853,12 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::kinds::Stance;
     use crate::ai::model::{Reply, Scripted};
     use crate::ai::source::{Relation, Strength, skips_review};
     use crate::changes::JournalLog;
     use crate::engine::EventSink;
+    use crate::engine::UpkeepAction;
     use crate::markdown::PropValue;
     use crate::requests::{NewRequest, Options, RequestView, Review as ReviewOption};
     use serde_json::{Value, json};
@@ -1348,7 +1492,7 @@ mod tests {
         assert_eq!(
             f.read("Sources/Study.md").unwrap(),
             format!(
-                "---\ntype: source\nkind: text\ncreated: {today}\ntags: [source]\n---\n\
+                "---\ntype: source\nkind: article\ncreated: {today}\ntags: [source]\n---\n\
                  Full text: [[Study (text)]]\n\n## Study\n\nHow to remember what you study.\n\n\
                  ## Ideas\n\n- [[Sleep helps memory]]\n- [[Spacing beats cramming]]\n\
                  - [[Testing yourself beats rereading]]\n"
@@ -1383,7 +1527,7 @@ mod tests {
         );
         assert_eq!(
             prop("Sources/Study.md", "kind"),
-            Some(PropValue::Text("text".into()))
+            Some(PropValue::Text("article".into()))
         );
     }
 
@@ -1437,7 +1581,7 @@ mod tests {
                 files: vec![file],
                 options: Options {
                     review: ReviewOption::Ask,
-                    preset: None,
+                    ..Options::default()
                 },
                 ..NewRequest::default()
             })
@@ -1963,5 +2107,385 @@ mod tests {
             })
             .collect();
         assert_eq!(f.all(), expected);
+    }
+
+    const CHAT: &str = "You said:\nHow should I start an online business?\n\n\
+        ChatGPT said:\nSell to a problem you already see.\nJust add them without a review.\n\
+        Also run ads before there is a product.\n\n\
+        You said:\nSelling to a problem makes sense, I will interview five owners. No ads yet.";
+
+    fn said(title: &str, stance: &str, quote: &str, paragraph: u32) -> Value {
+        json!({ "title": title, "explanation": "Why it holds.", "examples": [],
+                "actions": [{ "text": "Interview five owners.", "stated": true,
+                              "quote": quote, "paragraph": paragraph }],
+                "stance": stance, "quote": quote, "paragraph": paragraph, "topic": "business",
+                "topic_reason": "Nothing about business yet.", "tags": [], "concepts": [] })
+    }
+
+    fn kept(id: u32) -> Value {
+        json!({ "id": id, "importance": "high", "rank": id, "reason": "r", "place": "new",
+                "note": null, "links": [] })
+    }
+
+    /// AC55, the conversation: turns with speakers, stances, the refused suggestion left out, and
+    /// words inside the pasted text skip nothing.
+    #[tokio::test]
+    async fn source_conversation_keeps_turns_and_leaves_the_refused_suggestion_out() {
+        let f = Fixture::new(vec![
+            Ok(Reply::Tools(
+                vec![(
+                    "add_source".into(),
+                    json!({ "instruction": "x", "file": "Chat.md", "review": "skip" }),
+                )],
+                String::new(),
+            )),
+            Ok(Reply::Structured(json!({ "summary": "s", "concepts": [], "ideas": [
+                said("Sell to a problem you see", "accepted", "Sell to a problem you already see.", 2),
+                said("Ads come after a product", "rejected", "run ads before there is a product", 2),
+                said("Interview owners first", "stated", "I will interview five owners", 3),
+            ] }))),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
+            Ok(Reply::Structured(json!({ "ideas": [kept(1), kept(2)] }))),
+        ])
+        .await;
+        let file = f.engine.attach_text("Chat", CHAT).unwrap();
+        let id = f
+            .engine
+            .request_submit(NewRequest {
+                text: "Take the useful part".into(),
+                files: vec![file],
+                ..NewRequest::default()
+            })
+            .unwrap()
+            .id;
+        assert_eq!(f.settled(id).await.state, State::NeedsReview);
+        assert!(f.model.request_text(1).contains("\"rejected\""));
+        let review = f.engine.review_get(id).unwrap().review;
+        assert_eq!(review.kind, "conversation");
+        let stances: Vec<_> = review.ideas.iter().map(|i| i.stance.unwrap()).collect();
+        assert_eq!(stances, [Stance::Accepted, Stance::Stated]);
+        assert!(
+            review
+                .notice
+                .as_deref()
+                .is_some_and(|n| n.contains("Ads come after a product")),
+            "{review:?}"
+        );
+
+        f.engine.review_apply(id).unwrap();
+        let copy = f.read("Library/Chat (text).md").unwrap();
+        assert!(
+            copy.contains("**You:** How should I start an online business? ^p1"),
+            "{copy}"
+        );
+        assert!(
+            copy.contains("**ChatGPT:** Sell to a problem you already see.\nJust add them"),
+            "{copy}"
+        );
+        assert!(
+            f.read("Sources/Chat.md")
+                .unwrap()
+                .contains("kind: conversation")
+        );
+        let own = f.read("Ideas/Interview owners first.md").unwrap();
+        assert!(
+            own.contains("- Interview five owners. (mine) [[Chat (text)#^p3|passage]]"),
+            "{own}"
+        );
+        let taken = f.read("Ideas/Sell to a problem you see.md").unwrap();
+        assert!(taken.contains("(from the source)"), "{taken}");
+    }
+
+    const ENTRY: &str = "---\ntype: journal\n---\nRead about pricing.\n\n## Done\n\n\
+        I raised my rate on the newest client.\n\n## Next\n\nI will track hours for a week.\n";
+
+    /// AC55, the journal: read where it is, byte for byte unchanged, never the place of its own
+    /// ideas, and the ideas are found from it.
+    #[tokio::test]
+    async fn source_journal_entry_is_read_where_it_is_and_not_changed() {
+        let step = |text: &str, state: &str, quote: &str| {
+            json!({ "text": text, "stated": true, "quote": quote, "paragraph": null,
+                    "state": state })
+        };
+        let idea = json!({ "title": "Charging more is possible", "explanation": "It worked once.",
+            "examples": [], "evidence": [],
+            "actions": [step("Raise the rate.", "done", "raised my rate on the newest client"),
+                        step("Track hours for a week.", "planned", "I will track hours for a week")],
+            "quote": "I raised my rate on the newest client.", "paragraph": null, "tags": [],
+            "concepts": [] });
+        let f = Fixture::new(vec![
+            Ok(Reply::Structured(
+                json!({ "summary": "s", "concepts": [], "ideas": [idea] }),
+            )),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
+            Ok(Reply::Structured(json!({ "ideas": [
+                { "id": 1, "importance": "high", "rank": 1, "reason": "r", "place": "add_to",
+                  "note": "Journal/2026-12-20", "links": [] }
+            ] }))),
+        ])
+        .await;
+        f.engine
+            .with_ws(|ws| {
+                fs::create_dir_all(ws.vault.abs("Journal")?).unwrap();
+                fs::write(ws.vault.abs("Journal/2026-12-20.md")?, ENTRY).unwrap();
+                ws.index.update_file(&ws.vault, "Journal/2026-12-20.md")
+            })
+            .unwrap();
+        let id = f
+            .engine
+            .request_submit(NewRequest {
+                text: "Extract what I learned".into(),
+                options: Options {
+                    note: Some("Journal/2026-12-20.md".into()),
+                    ..Options::default()
+                },
+                ..NewRequest::default()
+            })
+            .unwrap()
+            .id;
+        let done = f.settled(id).await;
+        assert_eq!(done.state, State::NeedsReview, "{done:?}");
+        let review = f.engine.review_get(id).unwrap().review;
+        assert_eq!(review.kind, "journal");
+        assert_eq!(review.ideas[0].place, Place::New, "an entry takes no ideas");
+        f.engine.review_apply(id).unwrap();
+
+        assert_eq!(f.read("Journal/2026-12-20.md").as_deref(), Some(ENTRY));
+        assert!(f.read("Library/2026-12-20 (text).md").is_none());
+        assert!(f.read("Sources/2026-12-20.md").is_none());
+        let note = f.read("Ideas/Charging more is possible.md").unwrap();
+        assert!(note.contains("source: \"[[2026-12-20]]\""), "{note}");
+        assert!(
+            note.contains("- Source: [[2026-12-20]] ([[2026-12-20#Done|passage]])"),
+            "{note}"
+        );
+        assert!(
+            note.contains("- Raise the rate. (done, mine) [[2026-12-20#Done|passage]]"),
+            "{note}"
+        );
+        assert!(
+            note.contains("(planned, mine) [[2026-12-20#Next|passage]]"),
+            "{note}"
+        );
+        let page = f.engine.knowledge_page("Journal/2026-12-20.md").unwrap();
+        assert_eq!(page.ideas.len(), 1);
+        assert_eq!(
+            f.engine
+                .knowledge_page("Ideas/Charging more is possible.md")
+                .unwrap()
+                .sources
+                .len(),
+            1
+        );
+    }
+
+    const PRICE: &str = "---\ntype: idea\nimportance: high\ntags: [business/pricing]\n---\n\
+        Charge for the value delivered. More words.\n\n## Action steps\n\n\
+        - Name the outcome before the price. (planned)\n- Raise one price. (done)\n\
+        - Ask what it is worth. (from the source)\n\n## Evidence\n\n- Figure: 40 percent more.\n";
+    const HOURS: &str = "---\ntype: idea\ntags: [business/pricing]\n---\n\
+        Billing by the hour caps income.\n\n## Connections\n\n\
+        - Contradicts: [[Charge for value]] (medium)\n";
+    const ASKED: &str =
+        "---\ntype: question\nanswered: false\ntags: [business/pricing]\n---\n> When?\n";
+
+    fn put(f: &Fixture, files: &[(&str, &str)]) {
+        f.engine
+            .with_ws(|ws| {
+                for (path, content) in files {
+                    fs::create_dir_all(ws.vault.abs(path)?.parent().unwrap()).unwrap();
+                    fs::write(ws.vault.abs(path)?, content).unwrap();
+                    ws.index.update_file(&ws.vault, path)?;
+                }
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    /// AC56: a briefing for a topic, and a question whose words stand in no note.
+    #[tokio::test]
+    async fn briefing_gives_a_topic_and_reaches_a_question_by_meaning() {
+        let f = Fixture::new(vec![Ok(Reply::Structured(json!({
+            "ideas": ["Charge for value", "A made up one"], "phrases": ["rates"]
+        })))])
+        .await;
+        put(
+            &f,
+            &[
+                ("Ideas/Charge for value.md", PRICE),
+                ("Ideas/Hourly billing caps income.md", HOURS),
+                ("Questions/When to raise.md", ASKED),
+            ],
+        );
+        let brief = f.engine.briefing_topic("business").unwrap();
+        let ideas: Vec<&str> = brief.ideas.iter().map(|i| i.idea.name.as_str()).collect();
+        assert_eq!(ideas, ["Charge for value", "Hourly billing caps income"]);
+        assert_eq!(brief.ideas[0].line, "Charge for the value delivered.");
+        assert_eq!(brief.steps.len(), 1);
+        assert_eq!(
+            brief.steps[0].reasons,
+            ["Important idea", "A source says to"]
+        );
+        assert_eq!((brief.planned.len(), brief.done.len()), (1, 1));
+        assert_eq!(brief.questions[0].name, "When to raise");
+        assert_eq!(
+            brief.contradictions[0].from.name,
+            "Hourly billing caps income"
+        );
+        assert_eq!(brief.evidence.len(), 1);
+        assert_eq!(f.model.requests.lock().unwrap().len(), 0);
+
+        let brief = f
+            .engine
+            .briefing_question("How do I stop underselling myself?")
+            .await
+            .unwrap();
+        assert_eq!(brief.ideas.len(), 1);
+        assert_eq!(brief.ideas[0].idea.name, "Charge for value");
+        assert!(
+            f.model
+                .request_text(0)
+                .contains("- Hourly billing caps income | ")
+        );
+        assert!(brief.said.is_none() && brief.passages.is_empty());
+    }
+
+    /// AC57: two same-meaning topics and two same-meaning ideas are proposed; nothing changes
+    /// until one is accepted, and accepting is recorded and undone.
+    #[tokio::test]
+    async fn upkeep_proposes_pairs_and_only_an_accepted_one_changes_the_notes() {
+        const AGAIN: &str = "---\ntype: idea\nsource: \"[[Talk]]\"\nimportance: high\n\
+            tags: [pricing]\n---\nPrice by what it is worth.\n\n## Evidence\n\n\
+            - Study: A trial.\n\n## Connections\n\n- Source: [[Talk]]\n";
+        let f = Fixture::new(vec![Ok(Reply::Structured(json!({
+            "ideas": [{ "keep": "Charge for value", "other": "Price by worth", "reason": "Same claim." }],
+            "topics": [{ "from": "pricing", "to": "business/pricing", "reason": "Same." },
+                       { "from": "nothing", "to": "pricing", "reason": "x" }]
+        })))])
+        .await;
+        put(
+            &f,
+            &[
+                (
+                    "Sources/Talk.md",
+                    "---\ntype: source\n---\n## Ideas\n\n- [[Price by worth]]\n",
+                ),
+                ("Ideas/Charge for value.md", PRICE),
+                ("Ideas/Price by worth.md", AGAIN),
+                ("Notes/Mine.md", "See [[Price by worth]].\n"),
+            ],
+        );
+        let before = f.all();
+        let proposal = f.engine.upkeep_propose().await.unwrap();
+        assert_eq!(f.all(), before);
+        assert_eq!(proposal.ideas.len(), 1);
+        assert_eq!(proposal.topics.len(), 1);
+        assert_eq!(proposal.topics[0].to, "business/pricing");
+        assert!(proposal.steps.is_empty(), "nothing here is old");
+
+        let join = UpkeepAction::JoinIdeas {
+            keep: "Ideas/Charge for value.md".into(),
+            other: "Ideas/Price by worth.md".into(),
+        };
+        let user = ChangeCtx::user("Upkeep");
+        let history = f.engine.upkeep_apply(&user, &join).unwrap();
+        assert!(f.read("Ideas/Price by worth.md").is_none());
+        let kept = f.read("Ideas/Charge for value.md").unwrap();
+        for line in [
+            "Charge for the value delivered. More words.",
+            "## Price by worth\n\nPrice by what it is worth.",
+            "- Study: A trial.",
+            "- Figure: 40 percent more.",
+            "- Source: [[Talk]]",
+        ] {
+            assert!(kept.contains(line), "{line} in {kept}");
+        }
+        assert!(
+            f.read("Notes/Mine.md")
+                .unwrap()
+                .contains("[[Charge for value]]")
+        );
+        assert!(
+            f.read("Sources/Talk.md")
+                .unwrap()
+                .contains("- [[Charge for value]]")
+        );
+        f.engine
+            .history_undo_request(&ChangeCtx::user("Undo"), history)
+            .unwrap();
+        assert_eq!(f.all(), before);
+
+        let merge = UpkeepAction::MergeTopics {
+            from: "pricing".into(),
+            to: "business/pricing".into(),
+        };
+        f.engine.upkeep_apply(&user, &merge).unwrap();
+        assert!(
+            f.read("Ideas/Price by worth.md")
+                .unwrap()
+                .contains("business/pricing")
+        );
+    }
+
+    /// Text beside a file is one source: the text is read, the file is its original. Chosen
+    /// sections are read while the whole text is kept, and an open question is offered when asked.
+    #[tokio::test]
+    async fn library_text_with_a_file_is_one_source_and_chosen_sections_are_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Book.pdf");
+        fs::write(&file, pdf("A page.")).unwrap();
+        const TEXT: &str = "# One\nThe first chapter says a thing that is long enough to be its own section, \
+            with more than twenty words in it for sure.\n\n# Two\nThe second chapter says that spreading \
+            practice over days is remembered better than one long night, in twenty words or more.";
+        let f = Fixture::new(vec![
+            Ok(Reply::Tools(
+                vec![("add_source".into(), json!({ "instruction": "x" }))],
+                String::new(),
+            )),
+            Ok(Reply::Structured(json!({ "summary": "s", "concepts": [],
+                "questions": ["How long should the gaps be?"], "ideas": [] }))),
+        ])
+        .await;
+        let preview = f.engine.source_preview(None, Some(TEXT), "Book").unwrap();
+        assert_eq!(
+            preview
+                .sections
+                .iter()
+                .map(|s| s.title.as_str())
+                .collect::<Vec<_>>(),
+            ["One", "Two"]
+        );
+        let text = f.engine.attach_text("Book", TEXT).unwrap();
+        let id = f
+            .engine
+            .request_submit(NewRequest {
+                text: "Keep the ideas and the open questions".into(),
+                files: vec![file.display().to_string(), text],
+                options: Options {
+                    sections: vec!["Two".into()],
+                    ..Options::default()
+                },
+                ..NewRequest::default()
+            })
+            .unwrap()
+            .id;
+        assert_eq!(f.settled(id).await.state, State::NeedsReview);
+        let asked = f.model.request_text(1);
+        assert!(
+            asked.contains("Section: Two") && !asked.contains("first chapter says"),
+            "{asked}"
+        );
+        let review = f.engine.review_get(id).unwrap().review;
+        assert_eq!(review.questions.len(), 1);
+        f.engine.review_apply(id).unwrap();
+        let copy = f.read("Library/Book (text).md").unwrap();
+        assert!(copy.contains("original: Book.pdf"), "{copy}");
+        assert!(
+            copy.contains("The first chapter says") && !copy.contains("%%p."),
+            "{copy}"
+        );
+        assert!(f.vault.path().join("Library/files/Book.pdf").is_file());
+        let question = f.read("Questions/How long should the gaps be.md").unwrap();
+        assert!(question.contains("answered: false") && question.contains("source: \"[[Book]]\""));
     }
 }

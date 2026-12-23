@@ -3,6 +3,7 @@
 
 mod ask;
 mod brain;
+mod briefing;
 mod collections;
 mod entries;
 mod health;
@@ -21,6 +22,7 @@ mod tags;
 
 pub use ask::*;
 pub use brain::*;
+pub use briefing::*;
 pub use collections::*;
 pub use entries::*;
 pub use health::*;

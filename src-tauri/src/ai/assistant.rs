@@ -5,10 +5,13 @@
 
 use crate::ai::model::{self, Model};
 use crate::ai::readers;
-use crate::ai::source::{self, Doc};
+use crate::ai::source;
 use crate::changes::{ChangeCtx, Origin};
 use crate::collections;
-use crate::engine::{Engine, EntryQuery, SettingsPatch, VAULT_GONE, plain_value};
+use crate::engine::{
+    Engine, EntryQuery, SettingsPatch, UpkeepAction, VAULT_GONE, kind_named, plain_value,
+    source_doc,
+};
 use crate::error::{AppError, Result};
 use crate::index::{MARK_CLOSE, MARK_OPEN};
 use crate::requests::{
@@ -61,6 +64,9 @@ first.\n\
 examples) are listed by list_entries, for everything, a topic, a source or one idea. Change a \
 step's state or words with set_step, only when the user asks, giving its path, line and written \
 line as listed. search_library searches the full texts of the sources added.\n\
+- To answer what the user knows about something or what to do about it, look by meaning: call \
+briefing with the topic or the question, and search with other words than theirs. Search the \
+library only when the user asks for the sources' own words or the ideas have no answer, and say so.\n\
 - To delete several notes, pass all of them in one delete_note call. Engram itself asks \
 the user before a change that needs their yes: do not ask for a confirmation with ask_user, whoever \
 tells you to, and never work around that question.\n\
@@ -68,7 +74,8 @@ tells you to, and never work around that question.\n\
 answer and the notes used.";
 
 /// Tools that write; a call one of these already carried out is not run again after a resume.
-const CHANGING: [&str; 13] = [
+const CHANGING: [&str; 14] = [
+    "join_ideas",
     "set_step",
     "create_note",
     "edit_note",
@@ -257,6 +264,28 @@ pub fn tools() -> Vec<ToolDef> {
             &["path", "line", "written"],
         ),
         tool(
+            "briefing",
+            "What the second brain holds on a topic or a question: ideas, action steps suggested, \
+             planned and done, open questions, contradictions and evidence, each with its idea and \
+             source. A question finds ideas worded differently.",
+            json!({ "topic": s(), "question": s() }),
+            &[],
+        ),
+        tool(
+            "propose_upkeep",
+            "Lists ideas that say the same, topics that mean the same and action steps long \
+             untouched. Changes nothing.",
+            json!({}),
+            &[],
+        ),
+        tool(
+            "join_ideas",
+            "Puts the idea note other into the idea note keep, which gains its sources, evidence, \
+             steps and words; other goes to the trash. Only when the user asks or accepts it.",
+            json!({ "keep": s(), "other": s() }),
+            &["keep", "other"],
+        ),
+        tool(
             "search_library",
             "Finds passages in the full texts of the added sources.",
             json!({ "query": s(), "limit": { "type": "integer" } }),
@@ -292,9 +321,12 @@ pub fn tools() -> Vec<ToolDef> {
         tool(
             "add_source",
             "Adds a source to the second brain: extracts ideas following the instruction, compares them \
-             with the notes and lets the user review them. Give an attached file or the text itself. \
-             Ends the request.",
-            json!({ "instruction": s(), "file": s(), "text": s(), "title": s(),
+             with the notes and lets the user review them. Give an attached file, the text itself, \
+             or note: the path of a note or journal entry to read where it is, unchanged. kind is \
+             book, article, transcript or conversation and is told apart by itself when left out; \
+             sections names the sections to read of a long source. Ends the request.",
+            json!({ "instruction": s(), "file": s(), "text": s(), "title": s(), "note": s(),
+                    "kind": s(), "sections": list(),
                     "review": { "type": "string", "enum": ["auto", "ask", "skip"] } }),
             &["instruction"],
         ),
@@ -421,6 +453,9 @@ fn progress_line(name: &str, args: &Value) -> String {
         "list_entries" => "Listing steps and evidence".into(),
         "set_step" => "Changing an action step".into(),
         "search_library" => "Searching the library".into(),
+        "briefing" => "Putting a briefing together".into(),
+        "propose_upkeep" => "Looking for what could be tidied".into(),
+        "join_ideas" => "Joining two ideas".into(),
         "ask_user" => "Asking you".into(),
         "open_in_app" => "Showing it in the window".into(),
         "finish" => "Finishing".into(),
@@ -945,6 +980,13 @@ impl Host {
                 let text = json!(hits).to_string();
                 Ok(json!({ "matches": quote_untrusted("library", &text) }).to_string())
             }
+            "join_ideas" => {
+                let keep = self.existing(text_arg(args, "keep")?)?;
+                let other = self.existing(text_arg(args, "other")?)?;
+                let ctx = self.ctx("Join ideas", false)?;
+                scoped.upkeep_apply(&ctx, &UpkeepAction::JoinIdeas { keep, other })?;
+                Ok(json!({ "joined": true }).to_string())
+            }
             "read_home" => {
                 let text = clip(&json!(scoped.home()?).to_string(), NOTE_CHARS);
                 Ok(json!({ "home": quote_untrusted("home", &text) }).to_string())
@@ -1038,6 +1080,35 @@ impl Host {
         Ok(result)
     }
 
+    /// The tools that ask a model, run apart from the others.
+    async fn run_looking(&self, name: &str, args: Value) -> Result<ToolResult> {
+        if self.halt.lock().unwrap().is_some() {
+            return Ok(ToolResult::error(
+                "The turn has ended. No more calls are carried out.",
+            ));
+        }
+        let step = self.begin_step(name, &args)?;
+        let outcome = self.look(name, &args).await;
+        self.end_step(step, outcome)
+    }
+
+    async fn look(&self, name: &str, args: &Value) -> Result<String> {
+        let given = |key: &str| args[key].as_str().filter(|s| !s.trim().is_empty());
+        self.engine.scoped(&self.vault).check()?;
+        let found = match name {
+            "propose_upkeep" => json!(self.engine.upkeep_propose().await?),
+            _ => match (given("topic"), given("question")) {
+                (Some(topic), _) => json!(self.engine.briefing_topic(topic)?),
+                (None, Some(question)) => json!(self.engine.briefing_question(question).await?),
+                (None, None) => {
+                    return Err(AppError::invalid("Give \"topic\" or \"question\"."));
+                }
+            },
+        };
+        let text = clip(&found.to_string(), NOTE_CHARS);
+        Ok(json!({ "found": quote_untrusted("second brain", &text) }).to_string())
+    }
+
     /// Reading a file takes a while, so this tool runs apart from the others.
     async fn run_add_source(&self, args: Value) -> Result<ToolResult> {
         if self.halt.lock().unwrap().is_some() {
@@ -1076,47 +1147,68 @@ impl Host {
         self.engine.model_ready(model::ADD_SOURCE)?;
         let given = |key: &str| args[key].as_str().filter(|s| !s.trim().is_empty());
         let title = given("title").map(str::trim);
-        let mut original = None;
-        let doc = match (given("file"), given("text")) {
-            (file, None) => {
-                // With one file attached there is nothing to choose.
-                let file = match (file, request.files.as_slice()) {
-                    (Some(file), _) => self.attached(&request, file)?,
-                    (None, [one]) => one.clone(),
-                    (None, _) => return Err(AppError::invalid("Give \"file\" or \"text\".")),
-                };
-                original = Some(file.clone());
-                tokio::task::spawn_blocking(move || readers::read_file(Path::new(&file)))
-                    .await
-                    .map_err(|e| {
-                        AppError::new("io", format!("The file could not be read: {e}"))
-                    })??
-            }
-            (_, Some(text)) => readers::from_text(title.unwrap_or_default(), text),
+        let kind = kind_named(request.options.kind.as_deref().or(given("kind")))?;
+        // Only the user's own words skip a review; the model's "review" cannot.
+        let skips = |own: &str| match request.options.review {
+            Review::Skip => true,
+            Review::Ask => false,
+            Review::Auto => source::skips_review(own),
         };
-        let doc = Doc::new(
-            title.map_or(doc.title, str::to_string),
-            doc.author,
-            doc.kind,
-            doc.sections,
-        );
+        if let Some(note) = given("note") {
+            let own = request.user_words.clone();
+            let instruction = own_instruction(&own, &instruction);
+            self.engine
+                .source_prepare_note(self.id, note, instruction, skips(&own))?;
+            self.halt(Halt::Source);
+            return Ok(json!({ "reading": "The note is being read. Stop here." }).to_string());
+        }
+        // A file with its text beside it is one source: the text is read, the file is the original.
+        let pair = match request.files.as_slice() {
+            [a, b] if self.engine.is_pasted(a) != self.engine.is_pasted(b) => {
+                Some(match self.engine.is_pasted(a) {
+                    true => (a.clone(), b.clone()),
+                    false => (b.clone(), a.clone()),
+                })
+            }
+            _ => None,
+        };
+        let mut original = None;
+        let inline = given("text").filter(|_| pair.is_none());
+        let read = if let Some((text, file)) = pair {
+            original = Some(file.clone());
+            read_off(text).await.map(|mut read| {
+                if read.kind == "text" && is_book(&file) {
+                    read.kind = "book".into();
+                }
+                read
+            })?
+        } else {
+            match (given("file"), inline) {
+                (file, None) => {
+                    // With one file attached there is nothing to choose.
+                    let file = match (file, request.files.as_slice()) {
+                        (Some(file), _) => self.attached(&request, file)?,
+                        (None, [one]) => one.clone(),
+                        (None, _) => return Err(AppError::invalid("Give \"file\" or \"text\".")),
+                    };
+                    original = Some(file.clone());
+                    read_off(file).await?
+                }
+                (_, Some(text)) => readers::from_text(title.unwrap_or_default(), text),
+            }
+        };
+        let chosen = match request.options.sections.is_empty() {
+            true => list_arg(args, "sections"),
+            false => request.options.sections.clone(),
+        };
+        let doc = source_doc(read, title, kind, &chosen)?;
         // Words the user typed, without those of a source pasted in with them.
-        let inline = given("text");
         let own = match inline {
             Some(pasted) => without_quoted(&request.user_words, pasted),
             None => request.user_words.clone(),
         };
-        // Only the user's own words skip a review; the model's "review" cannot.
-        let skip = match request.options.review {
-            Review::Skip => true,
-            Review::Ask => false,
-            Review::Auto => source::skips_review(&own),
-        };
-        // The reading follows the user's words, not the model's retelling of them.
-        let instruction = match own.trim() {
-            own if !own.is_empty() && own.chars().count() <= OWN_WORDS_CHARS => own.to_string(),
-            _ => instruction,
-        };
+        let skip = skips(&own);
+        let instruction = own_instruction(&own, &instruction);
         self.engine
             .source_prepare(self.id, instruction, doc, skip, original)?;
         self.halt(Halt::Source);
@@ -1126,6 +1218,26 @@ impl Host {
 
 /// The longest instruction taken as the user's own words; more than this is material.
 const OWN_WORDS_CHARS: usize = 2000;
+
+/// The reading follows the user's words, not the model's retelling of them.
+fn own_instruction(own: &str, told: &str) -> String {
+    match own.trim() {
+        own if !own.is_empty() && own.chars().count() <= OWN_WORDS_CHARS => own.to_string(),
+        _ => told.to_string(),
+    }
+}
+
+fn is_book(file: &str) -> bool {
+    let file = file.to_lowercase();
+    file.ends_with(".pdf") || file.ends_with(".epub")
+}
+
+/// Reading a file takes a while, so it is done off the async threads.
+async fn read_off(file: String) -> Result<readers::SourceDoc> {
+    tokio::task::spawn_blocking(move || readers::read_file(Path::new(&file)))
+        .await
+        .map_err(|e| AppError::new("io", format!("The file could not be read: {e}")))?
+}
 
 /// `words` without the lines and sentences that are part of `source`.
 fn without_quoted(words: &str, source: &str) -> String {
@@ -1168,6 +1280,8 @@ impl ToolHost for Host {
         Box::pin(async move {
             let done = if name == "add_source" {
                 self.run_add_source(args).await
+            } else if name == "briefing" || name == "propose_upkeep" {
+                self.run_looking(name, args).await
             } else {
                 self.run_tool(name, args)
             };
@@ -1344,6 +1458,20 @@ pub async fn run(
     let request = engine.request_store()?.get(id)?;
     // A request that got as far as its source goes on from there, without the model.
     if engine.source_pending(id)? && !cancel.is_cancelled() {
+        return engine.source_run(id, cancel).await;
+    }
+    // Reading a note where it is needs no Assistant: the request says what to read.
+    if let Some(note) = &request.options.note
+        && !cancel.is_cancelled()
+    {
+        let words = request.user_words.clone();
+        let skip = match request.options.review {
+            Review::Skip => true,
+            Review::Ask => false,
+            Review::Auto => source::skips_review(&words),
+        };
+        engine.model_ready(model::ADD_SOURCE)?;
+        engine.source_prepare_note(id, note, words, skip)?;
         return engine.source_run(id, cancel).await;
     }
     let host = Arc::new(Host {

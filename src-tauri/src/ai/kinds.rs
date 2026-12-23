@@ -1,0 +1,299 @@
+//! What kind of source is being read (R47): how it is told apart, how the words of each kind are
+//! turned into what the library keeps, and what each kind asks of the model. Pure; no I/O.
+
+use crate::ai::readers::Section;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceKind {
+    Book,
+    Article,
+    Transcript,
+    Conversation,
+    Journal,
+    Note,
+}
+
+impl SourceKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            SourceKind::Book => "book",
+            SourceKind::Article => "article",
+            SourceKind::Transcript => "transcript",
+            SourceKind::Conversation => "conversation",
+            SourceKind::Journal => "journal",
+            SourceKind::Note => "note",
+        }
+    }
+
+    /// The kind a word names; `text` and unknown words name none.
+    pub fn named(word: &str) -> Option<SourceKind> {
+        [
+            SourceKind::Book,
+            SourceKind::Article,
+            SourceKind::Transcript,
+            SourceKind::Conversation,
+            SourceKind::Journal,
+            SourceKind::Note,
+        ]
+        .into_iter()
+        .find(|k| k.label().eq_ignore_ascii_case(word.trim()))
+    }
+}
+
+/// How a claim of a conversation stands with the reader.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stance {
+    /// The reader said or concluded it.
+    Stated,
+    /// The other side suggested it and the reader took it up.
+    Accepted,
+    /// The other side said it and the reader neither took it up nor refused it.
+    Suggested,
+    Rejected,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    /// The reader's own turn.
+    pub own: bool,
+    pub speaker: String,
+    pub text: String,
+}
+
+/// A label of a turn, as common exports write them: `You said:`, `User:`, `## Assistant`,
+/// `**Claude:**`, `ChatGPT said:` and so on, with the words of the turn possibly after it.
+static LABEL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)^\s*(#{1,6}\s+)?(\*\*)?(you said|chatgpt said|claude said|gemini said|copilot said|user|assistant|human|you|me|chatgpt|claude|gemini|copilot|ai)(\*\*)?\s*(:(\*\*)?\s*(.*))?$",
+    )
+    .expect("valid pattern")
+});
+
+fn speaker_of(label: &str) -> (bool, String) {
+    let word = label.to_lowercase();
+    match word.trim_end_matches(" said") {
+        "you" | "user" | "human" | "me" => (true, "You".into()),
+        "chatgpt" => (false, "ChatGPT".into()),
+        "claude" => (false, "Claude".into()),
+        "gemini" => (false, "Gemini".into()),
+        "copilot" => (false, "Copilot".into()),
+        _ => (false, "Assistant".into()),
+    }
+}
+
+/// The turns of a conversation; `None` when the text does not show both sides speaking.
+pub fn turns(text: &str) -> Option<Vec<Turn>> {
+    let mut out: Vec<Turn> = Vec::new();
+    let mut fenced = false;
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        }
+        // A label is a line of its own with a colon, or a heading.
+        let label = LABEL
+            .captures(line)
+            .filter(|c| !fenced && (c.get(5).is_some() || c.get(1).is_some()));
+        match label {
+            Some(found) => {
+                let (own, speaker) = speaker_of(&found[3]);
+                let rest = found.get(7).map_or("", |m| m.as_str().trim());
+                out.push(Turn {
+                    own,
+                    speaker,
+                    text: rest.to_string(),
+                });
+            }
+            None => {
+                if let Some(turn) = out.last_mut() {
+                    if !turn.text.is_empty() {
+                        turn.text.push('\n');
+                    }
+                    turn.text.push_str(line);
+                }
+            }
+        }
+    }
+    out.retain(|t| !t.text.trim().is_empty());
+    (out.iter().any(|t| t.own) && out.iter().any(|t| !t.own)).then_some(out)
+}
+
+/// The most of one turn in one paragraph; a longer one is cut between its paragraphs.
+const TURN_CHARS: usize = 3_500;
+
+/// One line of a turn so that the whole turn stays one paragraph of Markdown.
+fn flat_line(line: &str) -> Option<String> {
+    let t = line.trim();
+    if t.is_empty() || t.starts_with("```") || t == "---" {
+        return None;
+    }
+    if let Some(heading) = t.strip_prefix('#') {
+        let words = heading.trim_start_matches('#').trim();
+        return Some(format!("**{words}**"));
+    }
+    for marker in ["- ", "* ", "+ "] {
+        if let Some(item) = t.strip_prefix(marker) {
+            return Some(format!("\u{2022} {item}"));
+        }
+    }
+    let digits = t.chars().take_while(char::is_ascii_digit).count();
+    if digits > 0 && (t[digits..].starts_with(". ") || t[digits..].starts_with(") ")) {
+        return Some(format!("{}\\. {}", &t[..digits], &t[digits + 2..]));
+    }
+    Some(match t.strip_prefix('|') {
+        Some(row) => format!("\\|{row}"),
+        None => t.trim_start_matches('>').trim_start().to_string(),
+    })
+}
+
+/// The turns as paragraphs, each starting with who speaks in bold.
+pub fn turns_text(turns: &[Turn]) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for turn in turns {
+        let start = format!("**{}:** ", turn.speaker);
+        let mut current = String::new();
+        for line in turn.text.lines().filter_map(flat_line) {
+            if !current.is_empty() && current.len() + line.len() > TURN_CHARS {
+                out.push(format!("{start}{current}"));
+                current.clear();
+            }
+            if !current.is_empty() {
+                current.push('\n');
+            }
+            current.push_str(&line);
+        }
+        if !current.is_empty() {
+            out.push(format!("{start}{current}"));
+        }
+    }
+    out.join("\n\n")
+}
+
+static CHAPTERED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\bchapter\s+([0-9]+|[ivxlc]+|one|two|three|four|five)\b")
+        .expect("valid pattern")
+});
+
+/// What a reader's output is, before the reader of Engram says otherwise. `read_as` is what the
+/// file type told (`book`, `article`, `transcript` or `text`).
+pub fn detect(read_as: &str, title: &str, raw: &str) -> SourceKind {
+    if turns(raw).is_some() {
+        return SourceKind::Conversation;
+    }
+    match SourceKind::named(read_as) {
+        Some(kind) => kind,
+        None if CHAPTERED.is_match(title)
+            || raw
+                .lines()
+                .filter(|l| CHAPTERED.is_match(l) && l.len() < 90)
+                .count()
+                > 1 =>
+        {
+            SourceKind::Book
+        }
+        None => SourceKind::Article,
+    }
+}
+
+/// The sections of a source of this kind: a conversation is one section of turns, whatever
+/// headings its answers hold.
+pub fn sections(kind: SourceKind, title: &str, raw: &str, sections: Vec<Section>) -> Vec<Section> {
+    match turns(raw).filter(|_| kind == SourceKind::Conversation) {
+        Some(turns) => vec![Section {
+            title: title.to_string(),
+            text: turns_text(&turns),
+        }],
+        None => sections,
+    }
+}
+
+/// What the kind asks of the model, added to the instruction of the extraction.
+pub fn guidance(kind: SourceKind) -> &'static str {
+    match kind {
+        SourceKind::Book => {
+            "This is a chapter of a book. Keep what the author claims that the reader can use: \
+             principles, mechanisms, rules for deciding and the cases that show them."
+        }
+        SourceKind::Article => "This is an article.",
+        SourceKind::Transcript => {
+            "This is a transcript of speech. Ignore filler, repetition, greetings and promotion."
+        }
+        SourceKind::Conversation => {
+            "This is a conversation between the reader, marked \"You\", and an AI. Each idea also \
+             has \"stance\": \"stated\" when the reader said or concluded it; \"accepted\" when \
+             the AI proposed it and the reader then took it up; \"suggested\" when the AI proposed \
+             it and the reader neither took it up nor refused it; \"rejected\" when the reader \
+             refused it or argued against it. Judge by what the reader says afterwards, and give a \
+             rejected proposal as an idea too, marked \"rejected\", so that it can be left out. \
+             Do not make ideas of praise, restatements or questions. An action step is the \
+             reader's own when the reader said they will do it."
+        }
+        SourceKind::Journal => {
+            "This is the reader's own journal entry. The ideas are what the reader concluded or \
+             noticed, not the passing events. Under the idea they belong to, give as action steps \
+             what the reader says they did (\"state\": \"done\") and what they say they will do \
+             (\"state\": \"planned\"), each with \"stated\": true."
+        }
+        SourceKind::Note => {
+            "This is the reader's own note. The ideas are what the reader claims in it. Where it \
+             says something was done or is intended, give it as an action step with \"state\" \
+             \"done\" or \"planned\" and \"stated\": true."
+        }
+    }
+}
+
+/// Whether the kind is the reader's own writing, so that its steps are theirs.
+pub fn own_writing(kind: SourceKind) -> bool {
+    matches!(kind, SourceKind::Journal | SourceKind::Note)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CHAT: &str = "You said:\nHow do I start?\n\nChatGPT said:\n## Steps\n- Find a problem.\n1. Talk to people.\n\n```\ncode\n```\n\nYou: I will interview five owners.";
+
+    #[test]
+    fn kind_conversation_is_split_by_the_labels_of_exports() {
+        let turns = turns(CHAT).unwrap();
+        assert_eq!(
+            turns
+                .iter()
+                .map(|t| (t.own, t.speaker.as_str()))
+                .collect::<Vec<_>>(),
+            [(true, "You"), (false, "ChatGPT"), (true, "You")]
+        );
+        assert_eq!(
+            turns_text(&turns),
+            "**You:** How do I start?\n\n**ChatGPT:** **Steps**\n\u{2022} Find a problem.\n1\\. Talk to people.\ncode\n\n**You:** I will interview five owners."
+        );
+        for (text, speaker) in [
+            ("## User\nq\n## Assistant\na", "Assistant"),
+            ("Human: q\n\nAssistant: a", "Assistant"),
+            ("**You:** q\n**Claude:** a", "Claude"),
+        ] {
+            assert_eq!(super::turns(text).unwrap()[1].speaker, speaker, "{text}");
+        }
+        // One side alone, or a word of prose, is no conversation.
+        assert!(super::turns("User: a\nUser: b").is_none());
+        assert!(super::turns("Me and my AI\nUser\nbase").is_none());
+    }
+
+    #[test]
+    fn kind_is_told_from_the_words_and_the_file() {
+        assert_eq!(detect("text", "Chat", CHAT), SourceKind::Conversation);
+        assert_eq!(detect("book", "X", "Plain."), SourceKind::Book);
+        assert_eq!(detect("transcript", "X", "Plain."), SourceKind::Transcript);
+        assert_eq!(
+            detect("text", "Deep Work, chapter 1", "Plain."),
+            SourceKind::Book
+        );
+        assert_eq!(detect("text", "Thoughts", "Plain."), SourceKind::Article);
+        assert_eq!(SourceKind::named("Journal"), Some(SourceKind::Journal));
+        assert_eq!(SourceKind::named("text"), None);
+    }
+}

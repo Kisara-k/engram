@@ -344,6 +344,11 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
                 &index.listed_ideas(rec),
             );
         }
+        Kind::Journal | Kind::Note => {
+            let all = index.source_ideas();
+            let ideas = all.get(path).into_iter().flatten().map(String::as_str);
+            page.ideas = ranked(index, ideas, &HashMap::new());
+        }
         Kind::Question => {
             let mut seen = HashSet::from([rec.path.clone()]);
             page.used = rec
@@ -355,7 +360,7 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
                 .map(item_ref)
                 .collect();
         }
-        Kind::Journal | Kind::Note | Kind::Board => {}
+        Kind::Board => {}
     }
     Some(page)
 }

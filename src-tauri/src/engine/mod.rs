@@ -6,6 +6,7 @@
 //! Every method that writes takes a `ChangeCtx` saying who asked.
 
 mod ask;
+mod briefing;
 mod entries;
 mod history;
 mod items;
@@ -21,16 +22,20 @@ mod source;
 mod tags;
 #[cfg(test)]
 mod tests;
+mod upkeep;
 mod vault;
 
+pub use briefing::Briefing;
 pub use entries::{Entry, EntryQuery, What};
 pub use history::{HistoryQuery, NoteVersion};
 pub use notes::Listing;
 pub use requests::VAULT_GONE;
 use settings::SettingsChanged;
 pub use settings::SettingsPatch;
-pub use source::{ReviewPatch, ReviewView};
+pub use source::{ReviewPatch, ReviewView, SourcePreview};
+pub(crate) use source::{kind_named, source_doc};
 pub use tags::TagRename;
+pub use upkeep::{Upkeep, UpkeepAction};
 pub use vault::AppInfo;
 
 use crate::ai::model::{self, Model};
@@ -47,6 +52,14 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
+
+/// The second brain that was asked about is not the one open any more.
+fn open_vault_error() -> AppError {
+    AppError::new(
+        VAULT_GONE,
+        "This was asked for another location of the second brain.",
+    )
+}
 
 /// Where events go. `emit` may be called while a lock is held, so it must not call back into the
 /// engine.

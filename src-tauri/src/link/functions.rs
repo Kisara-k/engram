@@ -6,6 +6,7 @@ use super::ShowWindow;
 use crate::board;
 use crate::changes::{ChangeCtx, Origin};
 use crate::collections;
+use crate::engine::UpkeepAction;
 use crate::engine::{Engine, HistoryQuery, SettingsPatch, plain_value};
 use crate::engine::{EntryQuery, What};
 use crate::error::{AppError, Result};
@@ -288,6 +289,12 @@ fn read_kinds() -> Vec<protocol::Entry> {
             paged(json!({ "query": s() })),
         ),
         offer(
+            "briefing",
+            "What the second brain holds on a topic: ideas, action steps, planned and done, open \
+             questions, contradictions and evidence. id is the topic. For a question, ask.",
+            object(json!({ "id": s() }), &["id"]),
+        ),
+        offer(
             "library",
             "Passages in the full texts of the added sources that match the words in query.",
             paged(json!({ "query": s() })),
@@ -421,6 +428,21 @@ fn actions() -> Vec<protocol::Entry> {
             ),
         ),
         offer(
+            "extract_from_note",
+            "Reads a note or journal entry where it is, unchanged, and offers its ideas in a \
+             review. instruction is what the owner asked for, in their words.",
+            object(
+                json!({ "note": s(), "instruction": s() }),
+                &["note", "instruction"],
+            ),
+        ),
+        offer(
+            "join_ideas",
+            "Puts the idea note other into the idea note keep, which gains all of it; other goes \
+             to the trash. Only for a pair the owner accepted.",
+            object(json!({ "keep": s(), "other": s() }), &["keep", "other"]),
+        ),
+        offer(
             "rename_topic",
             "Renames a topic in every note that has it, or merges it into an existing one.",
             object(json!({ "from": s(), "to": s() }), &["from", "to"]),
@@ -461,6 +483,7 @@ impl Handover {
         Options {
             review,
             preset: self.preset.clone(),
+            ..Options::default()
         }
     }
 }
@@ -673,6 +696,7 @@ impl Functions {
                     .collect::<Result<_>>()?;
                 page(items, args.limit, cursor)
             }
+            "briefing" => value(self.engine.briefing_topic(needed(id, "id")?)?),
             "home" => value(self.engine.knowledge_home()?),
             "page" => value(self.engine.knowledge_page(&self.note(needed(id, "id")?)?)?),
             "collection" => self.collection(needed(id, "id")?, query, args.limit, cursor),
@@ -1079,6 +1103,31 @@ impl Functions {
                     given["text"].as_str(),
                 )?;
                 Ok(json!({ "path": path, "written": written }))
+            }
+            "extract_from_note" => {
+                let path = self.note(text_of(&given, "note")?)?;
+                let words = text_of(&given, "instruction")?.trim().to_string();
+                let view = self.engine.request_submit(NewRequest {
+                    text: words.clone(),
+                    user_words: Some(words),
+                    origin: Requester::Franziska,
+                    options: Options {
+                        note: Some(path),
+                        ..Options::default()
+                    },
+                    ..NewRequest::default()
+                })?;
+                value(protocol::Accepted {
+                    request_id: view.id.to_string(),
+                })
+            }
+            "join_ideas" => {
+                let keep = self.note(text_of(&given, "keep")?)?;
+                let other = self.note(text_of(&given, "other")?)?;
+                let request = self
+                    .engine
+                    .upkeep_apply(&ctx("Join ideas"), &UpkeepAction::JoinIdeas { keep, other })?;
+                Ok(json!({ "history_request": request }))
             }
             "set_property" => {
                 let path = self.note(text_of(&given, "note")?)?;

@@ -33,6 +33,8 @@ pub struct EntryQuery {
     pub source: Option<String>,
     /// One idea, by path or name.
     pub idea: Option<String>,
+    /// These ideas, by path.
+    pub ideas: Option<Vec<String>>,
     pub states: Vec<StepState>,
     pub origins: Vec<StepOrigin>,
     pub kinds: Vec<EvidenceKind>,
@@ -88,11 +90,14 @@ fn ideas_of(index: &Index, query: &EntryQuery) -> Result<Vec<String>> {
         let idea = named(index, idea)?;
         ideas.retain(|path| *path == idea);
     }
+    if let Some(wanted) = &query.ideas {
+        ideas.retain(|path| wanted.contains(path));
+    }
     ideas.sort();
     Ok(ideas)
 }
 
-fn entries(ws: &Workspace, query: &EntryQuery) -> Result<Vec<Entry>> {
+pub(super) fn entries(ws: &Workspace, query: &EntryQuery) -> Result<Vec<Entry>> {
     let index = &ws.index;
     let mut out: Vec<(u8, u32, Entry)> = Vec::new();
     for path in ideas_of(index, query)? {

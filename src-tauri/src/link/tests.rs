@@ -169,6 +169,7 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
             "search",
             "action_steps",
             "evidence",
+            "briefing",
             "library",
             "home",
             "page",
@@ -194,6 +195,8 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
             "journal_add",
             "set_property",
             "set_action_step",
+            "extract_from_note",
+            "join_ideas",
             "rename_topic",
             "append",
             "create_note"

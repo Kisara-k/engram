@@ -692,8 +692,11 @@ impl Index {
     /// `source` property first, then those of the further lines.
     pub fn sources_of<'a>(&'a self, rec: &'a NoteRec) -> Vec<(&'a NoteRec, Vec<&'a str>)> {
         let mut out: Vec<(&NoteRec, Vec<&str>)> = Vec::new();
+        // A journal entry or a note read where it is is a source of its ideas too.
+        let is_source =
+            |r: &NoteRec| matches!(r.kind_of(), Kind::Source | Kind::Journal | Kind::Note);
         if let Some(first) = self.linked_by(rec, "source")
-            && first.kind_of() == Kind::Source
+            && is_source(first)
         {
             out.push((first, Vec::new()));
         }
@@ -702,11 +705,7 @@ impl Index {
             if tie.relation != Relation::Source {
                 continue;
             }
-            let Some(source) = self
-                .notes
-                .get(target)
-                .filter(|r| r.kind_of() == Kind::Source)
-            else {
+            let Some(source) = self.notes.get(target).filter(|r| is_source(r)) else {
                 continue;
             };
             let at = match out.iter().position(|(s, _)| s.path == source.path) {

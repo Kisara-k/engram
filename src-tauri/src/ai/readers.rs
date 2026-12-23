@@ -21,6 +21,9 @@ pub struct SourceDoc {
     /// book, article, transcript or text.
     pub kind: String,
     pub sections: Vec<Section>,
+    /// The text before it was cut into sections.
+    #[serde(skip)]
+    pub raw: String,
 }
 
 const MAX_BYTES: u64 = 80 * 1024 * 1024;
@@ -323,6 +326,11 @@ fn read_epub(path: &Path) -> Result<SourceDoc> {
         title: tag_text(&opf, "dc:title").unwrap_or(stem),
         author: tag_text(&opf, "dc:creator"),
         kind: "book".into(),
+        raw: sections
+            .iter()
+            .map(|s| s.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n\n"),
         sections,
     })
 }
@@ -377,6 +385,7 @@ pub fn from_text(title: &str, text: &str) -> SourceDoc {
         author: None,
         kind: "text".into(),
         sections: split_sections(text, title),
+        raw: text.to_string(),
     }
 }
 
@@ -407,15 +416,19 @@ pub fn read_file(path: &Path) -> Result<SourceDoc> {
             kind: "book".into(),
             ..from_text(&stem, &read_pdf(path)?)
         },
-        "srt" | "vtt" => SourceDoc {
-            title: stem.clone(),
-            author: None,
-            kind: "transcript".into(),
-            sections: vec![Section {
+        "srt" | "vtt" => {
+            let spoken = subtitles_to_text(&read_text()?);
+            SourceDoc {
                 title: stem.clone(),
-                text: subtitles_to_text(&read_text()?),
-            }],
-        },
+                author: None,
+                kind: "transcript".into(),
+                sections: vec![Section {
+                    title: stem.clone(),
+                    text: spoken.clone(),
+                }],
+                raw: spoken,
+            }
+        }
         "html" | "htm" => {
             let html = read_text()?;
             let title = tag_text(&html, "title").unwrap_or_else(|| stem.clone());

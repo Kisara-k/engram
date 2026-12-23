@@ -82,6 +82,12 @@ pub struct Options {
     pub review: Review,
     /// A preset named for this one request.
     pub preset: Option<String>,
+    /// The kind of the source to add, when the caller says it.
+    pub kind: Option<String>,
+    /// The titles of the sections to read; all when empty.
+    pub sections: Vec<String>,
+    /// A note to read where it is, by path: the request is that extraction.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

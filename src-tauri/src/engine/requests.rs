@@ -2,6 +2,7 @@
 //! and the vault operations its tools use. Those check, under the same lock as the operation, that
 //! the vault the request was asked in is still the open one. No lock is held across a model call.
 
+use super::UpkeepAction;
 use super::{Engine, Inner};
 use super::{Entry, EntryQuery};
 use crate::ai::{assistant, model};
@@ -319,6 +320,16 @@ impl Scoped<'_> {
         self.read_with(|ws| collections::query(&ws.index, spec))
     }
 
+    /// That the folder this request was asked for is the one open.
+    pub fn check(&self) -> Result<()> {
+        self.read_with(|_| Ok(()))
+    }
+
+    pub fn upkeep_apply(&self, ctx: &ChangeCtx, action: &UpkeepAction) -> Result<i64> {
+        self.check()?;
+        self.engine.upkeep_apply(ctx, action)
+    }
+
     pub fn entries(&self, query: &EntryQuery) -> Result<Vec<Entry>> {
         self.read_with(|_| Ok(()))?;
         self.engine.entries(query)
@@ -391,7 +402,7 @@ impl Engine {
         self.history_changed();
     }
 
-    fn open_vault(&self) -> Option<String> {
+    pub(super) fn open_vault(&self) -> Option<String> {
         self.inner
             .workspace
             .lock()

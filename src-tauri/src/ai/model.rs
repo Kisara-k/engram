@@ -3,7 +3,7 @@
 
 use crate::error::{AppError, Result};
 use agent_kit::models::{
-    Answer, AnswerRequest, Error, Models, Need, RunOutcome, RunRequest, TaskSpec,
+    Answer, AnswerRequest, Error, Models, Need, ProviderId, RunOutcome, RunRequest, TaskSpec,
 };
 use serde_json::Value;
 use std::future::Future;
@@ -17,6 +17,9 @@ pub const ADD_SOURCE: &str = "engram.add_source";
 
 const APP: &str = "engram";
 
+/// About 50,000 tokens: what a provider whose context is not known is shown of the ideas.
+const ROOM: usize = 200_000;
+
 pub type ModelFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 pub trait Model: Send + Sync {
@@ -28,6 +31,11 @@ pub trait Model: Send + Sync {
 
     /// Says in plain words why a task cannot run, for example that no model is chosen for it.
     fn available(&self, task: &str) -> Result<()>;
+
+    /// The most characters of the list of ideas this task's preset is shown.
+    fn room(&self, _task: &str, _preset: Option<&str>) -> usize {
+        ROOM
+    }
 
     /// The commands of the Models settings page.
     fn ui<'a>(&'a self, cmd: &'a str, args: Value) -> ModelFuture<'a, Value>;
@@ -131,6 +139,19 @@ impl Model for Library {
         Ok(())
     }
 
+    fn room(&self, task: &str, preset: Option<&str>) -> usize {
+        let resolved = self
+            .ready()
+            .and_then(|m| m.resolve(task, preset).map_err(plain));
+        match resolved.map(|r| r.provider) {
+            // Claude reads far more; a local model runs with a short context unless its own file
+            // says otherwise, and cuts what does not fit without saying so.
+            Ok(ProviderId::Claude) => 2 * ROOM,
+            Ok(ProviderId::Ollama) => ROOM / 8,
+            _ => ROOM,
+        }
+    }
+
     fn ui<'a>(&'a self, cmd: &'a str, args: Value) -> ModelFuture<'a, Value> {
         Box::pin(async move { self.ready()?.ui(cmd, args).await.map_err(plain) })
     }
@@ -143,7 +164,7 @@ pub use scripted::{Reply, Scripted, Turn};
 mod scripted {
     use super::*;
     use agent_kit::ToolResult;
-    use agent_kit::models::{Message, ProviderId, Resolved, Role, RunEvent, Stop, Usage};
+    use agent_kit::models::{Message, Resolved, Role, RunEvent, Stop, Usage};
     use std::collections::VecDeque;
     use std::sync::Mutex;
 
