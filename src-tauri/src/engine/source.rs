@@ -1735,6 +1735,110 @@ mod tests {
         assert!(f.read(".trash/Talk.txt").is_some());
     }
 
+    /// A one-page PDF holding one line of text.
+    fn pdf(line: &str) -> Vec<u8> {
+        let content = format!("BT /F1 12 Tf 72 720 Td ({line}) Tj ET");
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+             /Resources << /Font << /F1 5 0 R >> >> >>"
+                .to_string(),
+            format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            ),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica \
+             /Encoding /WinAnsiEncoding >>"
+                .to_string(),
+        ];
+        let mut out = String::from("%PDF-1.4\n");
+        let mut offsets = Vec::new();
+        for (at, object) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.push_str(&format!("{} 0 obj\n{object}\nendobj\n", at + 1));
+        }
+        let xref = out.len();
+        out.push_str("xref\n0 6\n0000000000 65535 f \n");
+        for offset in offsets {
+            out.push_str(&format!("{offset:010} 00000 n \n"));
+        }
+        out.push_str(&format!(
+            "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+        ));
+        out.into_bytes()
+    }
+
+    #[tokio::test]
+    async fn library_keeps_a_pdf_and_its_text_apart_from_the_notes() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Paper.pdf");
+        // A PDF with fewer than twenty words is taken for a scanned one.
+        let bytes = pdf(&format!(
+            "{TALK} Recall tests taken a week apart keep it longer than a single session."
+        ));
+        fs::write(&file, &bytes).unwrap();
+        let f = Fixture::new(add(
+            "Paper.pdf",
+            quoting("Spacing matters", "spread over days is remembered", 1),
+            judged("new", Value::Null),
+        ))
+        .await;
+        let before = f.all();
+        let done = f.added(&file).await;
+
+        assert!(f.read("Library/Paper (text).md").unwrap().contains("^p1"));
+        let original = f
+            .engine
+            .with_ws(|ws| Ok(fs::read(ws.vault.abs("Library/files/Paper.pdf")?).unwrap()))
+            .unwrap();
+        assert_eq!(original, bytes);
+        // Neither is a note: not in the search, the graph, the notes or what ideas are compared
+        // with. The library's search finds the text.
+        let outside = |path: &str| !path.starts_with("Library/");
+        let hits = f.engine.search("remembered", None).unwrap();
+        assert!(hits.iter().all(|h| outside(&h.path)));
+        assert!(
+            f.engine
+                .graph()
+                .unwrap()
+                .nodes
+                .iter()
+                .all(|n| outside(&n.id))
+        );
+        f.engine
+            .with_ws(|ws| {
+                for kind in ["note", "idea", "source"] {
+                    let paths = ws.index.paths_of_kind(kind);
+                    assert!(paths.iter().all(|p| outside(p)), "{kind}: {paths:?}");
+                }
+                Ok(())
+            })
+            .unwrap();
+        assert!(
+            !f.engine
+                .library_search("remembered", None)
+                .unwrap()
+                .is_empty()
+        );
+
+        f.engine
+            .history_undo_request(&ChangeCtx::user("Undo"), done.history_ids[0])
+            .unwrap();
+        assert_eq!(f.all(), before);
+        assert!(
+            f.engine
+                .library_search("remembered", None)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            f.engine
+                .with_ws(|ws| Ok(!ws.vault.abs("Library/files/Paper.pdf")?.exists()))
+                .unwrap()
+        );
+    }
+
     #[tokio::test]
     async fn library_a_quote_not_in_the_source_links_nowhere_and_the_same_text_is_kept_once() {
         let dir = tempfile::tempdir().unwrap();
@@ -1752,7 +1856,9 @@ mod tests {
             judged("new", Value::Null),
         ));
         let f = Fixture::new(replies).await;
-        f.added(&file).await;
+        let done = f.added(&file).await;
+        let idea = &f.engine.review_get(done.id).unwrap().review.ideas[0];
+        assert!(idea.quote.is_some() && idea.passage.is_none(), "{idea:?}");
         let idea = f.read("Ideas/Spacing matters.md").unwrap();
         assert!(
             idea.contains("- Source: [[Talk]]\n") && !idea.contains("#^"),
