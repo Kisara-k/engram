@@ -6,7 +6,7 @@
 const LINK = String.raw`\[\[[^\]\n]+\]\]`;
 const LISTED = new RegExp(`^[-*] ${LINK}$`);
 const TIE = new RegExp(
-  `^[-*] (?:source|concepts|supports|contradicts|example of|applies to): ${LINK}(?:, ${LINK})*(?: \\([^()\\n]*\\))?$`,
+  `^[-*] (?:source|concepts|supports|contradicts|example of|applies to): ${LINK}(?:, ${LINK})*(?: \\((?:[^()\\n]|\\([^()\\n]*\\))*\\))?$`,
   "i",
 );
 

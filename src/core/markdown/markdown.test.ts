@@ -180,6 +180,10 @@ describe("what a page draws itself", () => {
   it("finds the section only when every line is of the drawn form", () => {
     expect(drawnLines(idea, "idea")).toEqual([[3, 5]]);
     expect(drawnLines(idea, "note")).toEqual([]);
+    // A passage link names its reading copy, which has parentheses of its own.
+    expect(drawnLines("## Connections\n- Source: [[S]] ([[S (text)#^p1|passage]])\n", "idea")).toEqual([
+      [1, 2],
+    ]);
     expect(drawnLines("## Action steps\n- Do it. (planned)\n## Evidence\n- Study: X\n", "idea")).toEqual([
       [1, 2],
       [3, 4],
