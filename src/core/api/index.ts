@@ -12,6 +12,7 @@ import { itemsApi } from "./items";
 import { brainApi, brainEvents } from "./brain";
 import { knowledgeApi } from "./knowledge";
 import { collectionsApi } from "./collections";
+import { entriesApi } from "./entries";
 
 export * from "./app";
 export * from "./notes";
@@ -26,6 +27,7 @@ export * from "./items";
 export * from "./brain";
 export * from "./knowledge";
 export * from "./collections";
+export * from "./entries";
 
 export const api = {
   ...appApi,
@@ -41,6 +43,7 @@ export const api = {
   ...brainApi,
   ...knowledgeApi,
   ...collectionsApi,
+  ...entriesApi,
 };
 
 export const events = {

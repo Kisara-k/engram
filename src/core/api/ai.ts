@@ -1,4 +1,5 @@
 // Models, questions, sources and their review. Part of the typed client in ./index.ts.
+import type { EvidenceKind, StepOrigin } from "./entries";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { RequestState } from "./requests";
@@ -14,13 +15,28 @@ export interface ReviewLink {
   strength: Strength;
   ticked: boolean;
 }
+export interface ReviewStep {
+  text: string;
+  origin: StepOrigin | null;
+  quote: string | null;
+  paragraph: number | null;
+  passage: number | null;
+}
+export interface ReviewCite {
+  kind: EvidenceKind;
+  text: string;
+  quote: string | null;
+  paragraph: number | null;
+  passage: number | null;
+}
 export interface ReviewIdea {
   id: number;
   section: string;
   title: string;
   body: string;
   examples: string[];
-  actions: string[];
+  actions: ReviewStep[];
+  evidence: ReviewCite[];
   quote: string | null;
   /** The paragraph the quote was found in; null with a quote: saved without a passage link. */
   passage: number | null;
@@ -70,7 +86,8 @@ export interface IdeaPatch {
   title?: string;
   body?: string;
   examples?: string[];
-  actions?: string[];
+  actions?: ReviewStep[];
+  evidence?: ReviewCite[];
   topic?: string;
   tags?: string[];
   concepts?: string[];

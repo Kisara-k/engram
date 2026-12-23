@@ -14,6 +14,7 @@ import {
 import { useStore } from "../../core/store";
 import { contextText, titleOf } from "../../core/text";
 import { Chip, KindDot, Menu, Pill, RevealGroup, StrengthBars } from "../../design/ui";
+import { IdeaEntries } from "../actions/IdeaEntries";
 import { connect, RELATION_WORDS } from "./connect";
 
 const GROUPS: [TieRelation, string][] = [
@@ -159,6 +160,7 @@ export function IdeaSections(props: { page: PageContext }) {
   const path = page.item.path;
   return (
     <>
+      <IdeaEntries path={path} />
       <Section title="Connections">
         {ties.length === 0 ? (
           <>

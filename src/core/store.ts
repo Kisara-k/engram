@@ -8,6 +8,8 @@ import type { Kind } from "./api/knowledge";
 export type Place =
   | { at: "home" | "assistant" | "topics" | "graph" | "history" | "health" | "add_source" }
   | { at: "collection"; kind: "source" | "idea" | "note" | "board" }
+  /** Action steps and evidence, of everything or of one topic. */
+  | { at: "actions"; topic?: string }
   | { at: "topic"; topic: string }
   | { at: "review"; id: number }
   | { at: "item"; path: string; anchor?: string };

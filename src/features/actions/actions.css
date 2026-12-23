@@ -1,0 +1,61 @@
+/* Steps and evidence: a narrow column for the state or kind, the words and where they come from. */
+.entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-3);
+}
+.entry.finished .entry-text {
+  color: var(--muted);
+}
+.entry-state,
+.entry-kind {
+  min-height: var(--h-row);
+}
+.entry-kind {
+  padding-top: var(--sp-1);
+}
+.entry-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.entry-text {
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+.entry-input {
+  width: 100%;
+}
+.entry-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-ui-s);
+  line-height: var(--lh-ui-s);
+}
+.entry-why {
+  color: var(--faint);
+}
+.action-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+}

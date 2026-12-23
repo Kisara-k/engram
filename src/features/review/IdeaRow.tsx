@@ -1,8 +1,9 @@
 // One idea of a review: whether to keep it, how much it matters, where it goes and what it links to.
 import { memo, useState } from "react";
-import type { IdeaPatch, ReviewIdea, Strength } from "../../core/api";
+import type { IdeaPatch, ReviewCite, ReviewIdea, ReviewStep, Strength } from "../../core/api";
 import { Markdown } from "../../design/Markdown";
 import { StrengthBars } from "../../design/ui";
+import { KINDS, ORIGINS } from "../actions/EntryRows";
 import { noteName, placeFrom, placeValue, RELATION } from "./text";
 
 /** A text field that reports its value when left, so typing stays quick in a long review. */
@@ -43,6 +44,39 @@ const lines = (text: string) =>
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
+
+/** Steps as edited: a line that was there keeps its origin and passage, a new one is the owner's. */
+const editedSteps = (text: string, before: ReviewStep[]): ReviewStep[] =>
+  lines(text).map(
+    (line) =>
+      before.find((s) => s.text === line) ?? {
+        text: line,
+        origin: "mine",
+        quote: null,
+        paragraph: null,
+        passage: null,
+      },
+  );
+
+const citeLine = (c: ReviewCite) => `${KINDS[c.kind]}: ${c.text}`;
+
+/** Evidence as edited, one "Kind: words" per line; a line without a kind is a reference. */
+const editedCites = (text: string, before: ReviewCite[]): ReviewCite[] =>
+  lines(text).map((line) => {
+    const known = before.find((c) => citeLine(c) === line);
+    if (known) return known;
+    const [, label, words] = /^([A-Za-z]+):\s*(.*)$/.exec(line) ?? [];
+    const kind = (Object.keys(KINDS) as (keyof typeof KINDS)[]).find(
+      (k) => k.toLowerCase() === label?.toLowerCase(),
+    );
+    return {
+      kind: kind ?? "reference",
+      text: kind ? words : line,
+      quote: null,
+      paragraph: null,
+      passage: null,
+    };
+  });
 
 export const IdeaRow = memo(function IdeaRow(props: {
   idea: ReviewIdea;
@@ -153,23 +187,41 @@ export const IdeaRow = memo(function IdeaRow(props: {
         {!opened && (
           <>
             <Markdown text={idea.body} from="Ideas/review.md" embedded />
-            {(
-              [
-                ["Examples", idea.examples],
-                ["Action steps", idea.actions],
-              ] as const
-            ).map(
-              ([label, items]) =>
-                items.length > 0 && (
-                  <div key={label} className="review-list">
-                    <span className="review-label">{label}</span>
-                    <ul>
-                      {items.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ),
+            {idea.examples.length > 0 && (
+              <div className="review-list">
+                <span className="review-label">Examples</span>
+                <ul>
+                  {idea.examples.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {idea.actions.length > 0 && (
+              <div className="review-list">
+                <span className="review-label">Action steps</span>
+                <ul>
+                  {idea.actions.map((step) => (
+                    <li key={step.text}>
+                      {step.text}
+                      {step.origin && <span className="muted"> ({ORIGINS[step.origin]})</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {idea.evidence.length > 0 && (
+              <div className="review-list">
+                <span className="review-label">Evidence</span>
+                <ul>
+                  {idea.evidence.map((cite) => (
+                    <li key={citeLine(cite)}>
+                      <span className="muted">{KINDS[cite.kind]}:</span> {cite.text}
+                      {cite.passage === null && <span className="muted"> (no passage found)</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {idea.links.some((l) => l.ticked) && (
               <ul className="review-ties" aria-label="Links">
@@ -205,16 +257,27 @@ export const IdeaRow = memo(function IdeaRow(props: {
             />
           </div>
         )}
-        {opened && idea.actions.length > 0 && (
-          <div className="review-list">
-            <span className="review-label">Action steps, one per line</span>
-            <Field
-              className="idea-body"
-              label="Action steps"
-              value={idea.actions.join("\n")}
-              onCommit={(text) => onChange({ id, actions: lines(text) })}
-            />
-          </div>
+        {opened && (
+          <>
+            <div className="review-list">
+              <span className="review-label">Action steps, one per line</span>
+              <Field
+                className="idea-body"
+                label="Action steps"
+                value={idea.actions.map((a) => a.text).join("\n")}
+                onCommit={(text) => onChange({ id, actions: editedSteps(text, idea.actions) })}
+              />
+            </div>
+            <div className="review-list">
+              <span className="review-label">Evidence, one per line as Study: words</span>
+              <Field
+                className="idea-body"
+                label="Evidence"
+                value={idea.evidence.map(citeLine).join("\n")}
+                onCommit={(text) => onChange({ id, evidence: editedCites(text, idea.evidence) })}
+              />
+            </div>
+          </>
         )}
         {opened && (
           <>

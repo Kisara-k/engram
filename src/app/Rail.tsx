@@ -12,6 +12,7 @@ import {
   Network,
   NotebookText,
   Settings,
+  ListChecks,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { kindAt, type Place, useStore } from "../core/store";
@@ -28,6 +29,7 @@ const MAIN: Entry[] = [
   { label: "Sources", icon: <BookOpen aria-hidden />, place: { at: "collection", kind: "source" } },
   { label: "Ideas", icon: <Lightbulb aria-hidden />, place: { at: "collection", kind: "idea" } },
   { label: "Topics", icon: <Hash aria-hidden />, place: { at: "topics" } },
+  { label: "Action steps", icon: <ListChecks aria-hidden />, place: { at: "actions" } },
   { label: "Notes", icon: <NotebookText aria-hidden />, place: { at: "collection", kind: "note" } },
   { label: "Boards", icon: <Frame aria-hidden />, place: { at: "collection", kind: "board" } },
   { label: "Graph", icon: <Network aria-hidden />, place: { at: "graph" } },

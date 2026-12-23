@@ -180,6 +180,10 @@ describe("what a page draws itself", () => {
   it("finds the section only when every line is of the drawn form", () => {
     expect(drawnLines(idea, "idea")).toEqual([[3, 5]]);
     expect(drawnLines(idea, "note")).toEqual([]);
+    expect(drawnLines("## Action steps\n- Do it. (planned)\n## Evidence\n- Study: X\n", "idea")).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
     expect(drawnLines(idea.replace("- Supports", "My own words\n- Supports"), "idea")).toEqual([]);
     expect(drawnLines("Full text: [[T]]\n## Ideas\n- [[A]]\n", "source")).toEqual([
       [1, 1],

@@ -5,6 +5,7 @@ import { api, type Learned, type PageContext } from "../../../core/api";
 import { useStore } from "../../../core/store";
 import { learnedParts, when } from "../../history/text";
 import { noteName } from "../../review/text";
+import { SourceReferences } from "../../actions/IdeaEntries";
 import { IdeaRow, Section } from "../sections";
 
 export function SourceSections(props: { page: PageContext }) {
@@ -42,6 +43,7 @@ export function SourceSections(props: { page: PageContext }) {
           page.ideas.map((idea) => <IdeaRow key={idea.path} idea={idea} />)
         )}
       </Section>
+      <SourceReferences path={page.item.path} />
       {changed.length > 0 && (
         <Section title="What this changed">
           {changed.map((entry) => (

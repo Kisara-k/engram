@@ -48,6 +48,7 @@ const PLACES: [string, FindAction][] = [
   ["Sources", { do: "go", place: { at: "collection", kind: "source" } }],
   ["Ideas", { do: "go", place: { at: "collection", kind: "idea" } }],
   ["Topics", { do: "go", place: { at: "topics" } }],
+  ["Action steps", { do: "go", place: { at: "actions" } }],
   ["Notes", { do: "go", place: { at: "collection", kind: "note" } }],
   ["Boards", { do: "go", place: { at: "collection", kind: "board" } }],
   ["Graph", { do: "go", place: { at: "graph" } }],
