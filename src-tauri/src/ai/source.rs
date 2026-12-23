@@ -2971,4 +2971,278 @@ mod tests {
             assert!(!near_topic(a, b), "{a} {b}");
         }
     }
+
+    /// Twenty ideas written for this test, each beside one note: the same claim in other words,
+    /// a near miss on the same subject, or its opposite. Only the same claim may join a note.
+    /// Live: `ENGRAM_LIVE_SHARED` names a folder whose `models/models.json` chooses the model.
+    /// `cargo test live_labelled_pairs -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore = "live: needs a model; see the comment"]
+    async fn live_labelled_pairs() {
+        // (note title, note text, new idea title, new idea text, what the new idea is)
+        const PAIRS: [(&str, &str, &str, &str, &str); 20] = [
+            (
+                "Spacing practice beats cramming",
+                "Study spread over several days is remembered longer than one long session.",
+                "Short sessions on separate days stick better",
+                "Memory lasts when the same hours are split across a week instead of packed into one night.",
+                "same",
+            ),
+            (
+                "Price by the value delivered",
+                "A price should follow what the result is worth to the buyer, not what the work cost.",
+                "What the outcome is worth should set the fee",
+                "Charge according to the gain the customer gets; your hours are not the measure.",
+                "same",
+            ),
+            (
+                "Sell before you build",
+                "Take money or a firm commitment from buyers before making the product.",
+                "Get paid orders first, then make the thing",
+                "A pre-order proves demand, so collect it before putting in the development work.",
+                "same",
+            ),
+            (
+                "Sleep fixes what was learned",
+                "Memories from the day are consolidated during sleep.",
+                "A night's rest locks in new material",
+                "The brain settles what you studied while you are asleep.",
+                "same",
+            ),
+            (
+                "Automate only a process that already works",
+                "Automating a broken process makes the errors faster.",
+                "Fix the workflow before handing it to software",
+                "Software multiplies whatever it is given, so the steps must be right first.",
+                "same",
+            ),
+            (
+                "One customer segment first",
+                "A narrow group of buyers lets one answer serve many of them.",
+                "Start with a tight niche",
+                "Serving a single kind of customer means each solution is reused across the whole group.",
+                "same",
+            ),
+            (
+                "Attention is lost at every interruption",
+                "After being interrupted it takes many minutes to get back to deep work.",
+                "Switching away costs long recovery time",
+                "Each break in concentration is paid for by a slow return to the task.",
+                "same",
+            ),
+            (
+                "Retrieval practice strengthens memory",
+                "Recalling material from memory teaches more than reading it again.",
+                "Testing yourself shows what you do not know",
+                "A self-test reveals gaps that rereading hides, so it tells you where to study next.",
+                "near",
+            ),
+            (
+                "Recurring revenue makes income predictable",
+                "Subscriptions bring money every month without a new sale.",
+                "Recurring revenue raises what a business sells for",
+                "Buyers of companies pay a higher multiple for subscription income.",
+                "near",
+            ),
+            (
+                "Word of mouth follows a product worth recommending",
+                "People tell others about a product that solves their problem unusually well.",
+                "Referral rewards increase sign-ups",
+                "Paying customers for introductions brings more new accounts.",
+                "near",
+            ),
+            (
+                "Exercise improves mood",
+                "Regular physical activity lowers symptoms of low mood.",
+                "Exercise improves sleep",
+                "People who move during the day fall asleep sooner.",
+                "near",
+            ),
+            (
+                "Keep a fixed time for weekly review",
+                "A review at the same hour every week keeps plans current.",
+                "Keep the weekly review short",
+                "A review longer than half an hour gets skipped, so limit it.",
+                "near",
+            ),
+            (
+                "Hire when a task repeats",
+                "Work that returns every week is worth handing to someone.",
+                "Write the steps down before delegating",
+                "A delegated task goes well when the person has a written procedure.",
+                "near",
+            ),
+            (
+                "Small habits are easier to start",
+                "A habit of two minutes meets little resistance.",
+                "Habits grow by tying them to a cue",
+                "Attaching a new action to an existing routine makes it automatic.",
+                "near",
+            ),
+            (
+                "Passion should come before the market",
+                "Choose work you love; the money follows from the devotion.",
+                "Market need should come before passion",
+                "Choose what people lack; love of the work does not create demand.",
+                "opposite",
+            ),
+            (
+                "Raise outside money early",
+                "Funding at the start lets a company grow before rivals do.",
+                "Grow on your own revenue instead of raising money",
+                "Taking investment early gives up control and hides whether customers will pay.",
+                "opposite",
+            ),
+            (
+                "Multitasking saves time",
+                "Doing two tasks together gets more done in the same hour.",
+                "Doing one thing at a time is faster",
+                "Switching between tasks loses time, so two done together take longer than in turn.",
+                "opposite",
+            ),
+            (
+                "Release only a polished product",
+                "A rough first version loses the trust of early buyers for good.",
+                "Ship a rough first version",
+                "An early crude release teaches what buyers want, which polishing in private cannot.",
+                "opposite",
+            ),
+            (
+                "Advertise to create demand",
+                "Paid promotion is what makes people want a new product.",
+                "Advertising cannot rescue a weak product",
+                "Demand comes from what the product does; promotion only spends money on it.",
+                "opposite",
+            ),
+            (
+                "Save steadily and retire late",
+                "Compound interest over forty working years is the sound road to wealth.",
+                "Waiting decades on compound interest is a poor plan",
+                "A business that earns without your hours frees you long before a savings account does.",
+                "opposite",
+            ),
+        ];
+        struct Held(Vec<(String, String)>);
+        impl Held {
+            fn at(&self, path: &str) -> Option<Note> {
+                let (title, text) = self
+                    .0
+                    .iter()
+                    .find(|(t, _)| path == format!("Ideas/{t}.md"))?;
+                Some(Note {
+                    path: path.to_string(),
+                    name: title.clone(),
+                    excerpt: text.clone(),
+                })
+            }
+        }
+        impl Notes for Held {
+            fn concepts(&self) -> Vec<String> {
+                Vec::new()
+            }
+            fn similar(&self, _text: &str, _limit: usize) -> Vec<Note> {
+                Vec::new()
+            }
+            fn resolve(&self, name: &str) -> Option<String> {
+                let name = name.trim_start_matches("Ideas/").trim_end_matches(".md");
+                self.0
+                    .iter()
+                    .find(|(t, _)| t.eq_ignore_ascii_case(name))
+                    .map(|(t, _)| format!("Ideas/{t}.md"))
+            }
+            fn catalogue(&self, _terms_of: &str) -> Vec<Entry> {
+                self.0
+                    .iter()
+                    .map(|(name, line)| Entry {
+                        name: name.clone(),
+                        line: line.clone(),
+                    })
+                    .collect()
+            }
+            fn note(&self, path: &str) -> Option<Note> {
+                self.at(path)
+            }
+        }
+        struct NoKeys;
+        impl agent_kit::models::SecretStore for NoKeys {
+            fn get(&self, _: &str) -> agent_kit::models::Result<Option<String>> {
+                Ok(None)
+            }
+            fn set(&self, _: &str, _: &str) -> agent_kit::models::Result<()> {
+                Ok(())
+            }
+            fn delete(&self, _: &str) -> agent_kit::models::Result<()> {
+                Ok(())
+            }
+        }
+
+        let dir = std::env::var("ENGRAM_LIVE_SHARED").expect("ENGRAM_LIVE_SHARED names a folder");
+        let model = crate::ai::model::Library::with(dir.into(), std::sync::Arc::new(NoKeys));
+        let notes = Held(
+            PAIRS
+                .iter()
+                .map(|p| (p.0.to_string(), p.1.to_string()))
+                .collect(),
+        );
+        let cancel = CancellationToken::new();
+        let run = Run {
+            model: &model,
+            notes: &notes,
+            preset: None,
+            cancel: &cancel,
+            progress: &|_| {},
+        };
+        let mut ideas: Vec<(ReviewIdea, Vec<Note>)> = PAIRS
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let idea = serde_json::from_value(json!({
+                    "id": i + 1, "section": "s", "title": p.2, "body": p.3,
+                    "importance": "low", "rank": i + 1, "reason": "", "place": { "kind": "new" },
+                    "links": [], "ticked": true, "candidates": [], "concepts": [], "tags": [],
+                }))
+                .expect("an idea");
+                (idea, Vec::new())
+            })
+            .collect();
+        run.shortlist(&mut ideas).await.unwrap();
+        let judged = run
+            .judge(ideas, "Keep what is worth remembering.")
+            .await
+            .unwrap();
+        let mut right = [0; 3];
+        let mut total = [0; 3];
+        let mut contradicts = 0;
+        for idea in judged {
+            let pair = &PAIRS[idea.id as usize - 1];
+            let note = format!("Ideas/{}.md", pair.0);
+            let joined = match &idea.place {
+                Place::New => None,
+                Place::AddTo { note } | Place::Covered { note } => Some(note.clone()),
+            };
+            let (at, ok) = match pair.4 {
+                "same" => (0, joined.as_deref() == Some(note.as_str())),
+                "near" => (1, joined.is_none()),
+                _ => (2, joined.is_none()),
+            };
+            total[at] += 1;
+            right[at] += usize::from(ok);
+            if at == 2
+                && idea
+                    .links
+                    .iter()
+                    .any(|l| l.note == note && l.relation == Relation::Contradicts)
+            {
+                contradicts += 1;
+            }
+            if !ok {
+                println!("wrong ({}): {} -> {:?}", pair.4, pair.2, joined);
+            }
+        }
+        println!(
+            "same joined {}/{}, near miss kept apart {}/{}, opposite kept apart {}/{}, \
+             of those linked as contradicting {contradicts}",
+            right[0], total[0], right[1], total[1], right[2], total[2]
+        );
+    }
 }
