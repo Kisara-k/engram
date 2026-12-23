@@ -42,7 +42,7 @@ describe("find or ask", () => {
     const byAlias = findRows("distributed", listing, [], []);
     expect(byAlias[0]).toMatchObject({ group: "Ideas", hint: "also Distributed practice" });
     const memory = findRows("memory", listing, [], []);
-    expect(memory.map((r) => r.group)).toEqual(["Topics", "Boards", "", ""]);
+    expect(memory.map((r) => r.group)).toEqual(["Topics", "Boards", "", "", ""]);
     expect(memory[0].action).toEqual({ do: "topic", topic: "learning/memory" });
   });
 
@@ -54,7 +54,7 @@ describe("find or ask", () => {
       [],
       [hit("Notes/Gardening.md"), hit("log.md"), hit("Sources/text/Make It Stick.md")],
     );
-    expect(rows.map((r) => r.key)).toEqual(["Notes/Gardening.md", "create", "ask"]);
+    expect(rows.map((r) => r.key)).toEqual(["Notes/Gardening.md", "scope", "create", "ask"]);
     expect(rows[0].snippet).toBe("about soil");
   });
 

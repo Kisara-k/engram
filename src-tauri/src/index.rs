@@ -1104,6 +1104,14 @@ impl Index {
             .unwrap_or_default()
     }
 
+    /// True when a reading copy's text is no longer what it was written as.
+    pub fn edited(&self, rel: &str) -> bool {
+        self.notes.get(rel).is_some_and(|rec| {
+            matches!(rec.prop("sha256"), Some(PropValue::Text(hash))
+                if *hash != crate::library::hash(&self.body_of(rel)))
+        })
+    }
+
     /// The first sentence of a note's first line of prose.
     pub fn opening(&self, rel: &str) -> Option<String> {
         let body = self.body_of(rel);

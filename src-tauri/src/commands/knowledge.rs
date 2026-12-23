@@ -5,12 +5,22 @@ pub use crate::knowledge::{IdeaRef, ItemRef, Kind, PageContext, TopicItems};
 use crate::knowledge::{Importance, Relation};
 
 use crate::engine::Engine;
-use crate::error::Result;
-use tauri::State;
+use crate::error::{AppError, Result};
+use tauri::{AppHandle, State};
+use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
 pub fn knowledge_page(engine: State<'_, Engine>, path: String) -> Result<PageContext> {
     engine.knowledge_page(&path)
+}
+
+/// Opens a kept original with whatever the system opens such a file with.
+#[tauri::command]
+pub fn original_open(app: AppHandle, engine: State<'_, Engine>, path: String) -> Result<()> {
+    let file = engine.original_file(&path)?;
+    app.opener()
+        .open_path(file.display().to_string(), None::<&str>)
+        .map_err(|e| AppError::new("io", format!("The original could not be opened: {e}")))
 }
 
 #[tauri::command]

@@ -1,15 +1,17 @@
 // What a source gave: its ideas in order of importance, what adding it changed, and its text.
+import { BookOpenText, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Learned, type PageContext } from "../../../core/api";
 import { useStore } from "../../../core/store";
 import { learnedParts, when } from "../../history/text";
+import { noteName } from "../../review/text";
 import { IdeaRow, Section } from "../sections";
 
 export function SourceSections(props: { page: PageContext }) {
   const { page } = props;
   const revision = useStore((s) => s.revision);
   const [changed, setChanged] = useState<Learned[]>([]);
-  const { showChanges, openPeek, ask, open } = useStore.getState();
+  const { showChanges, openPeek, ask, open, fail } = useStore.getState();
 
   useEffect(() => {
     let alive = true;
@@ -76,14 +78,26 @@ export function SourceSections(props: { page: PageContext }) {
           ))}
         </Section>
       )}
-      {page.source_text && (
-        <button
-          type="button"
-          className="quiet-button small page-action"
-          onClick={() => void openPeek(page.source_text!)}
-        >
-          Full text
-        </button>
+      {page.texts.length > 0 && (
+        <Section title="In the library">
+          {page.texts.map((text) => (
+            <div key={text.path} className="library-text">
+              <button type="button" className="quiet-button small" onClick={() => void openPeek(text.path)}>
+                <BookOpenText aria-hidden /> {page.texts.length > 1 ? noteName(text.path) : "Full text"}
+              </button>
+              {text.original && (
+                <button
+                  type="button"
+                  className="quiet-button small"
+                  onClick={() => void api.openOriginal(text.original!).catch(fail)}
+                >
+                  <FileText aria-hidden /> Open the original
+                </button>
+              )}
+              {text.edited && <span className="page-muted">Changed by hand since it was kept.</span>}
+            </div>
+          ))}
+        </Section>
       )}
     </>
   );

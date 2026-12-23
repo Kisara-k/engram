@@ -22,6 +22,8 @@ export interface ReviewIdea {
   examples: string[];
   actions: string[];
   quote: string | null;
+  /** The paragraph the quote was found in; null with a quote: saved without a passage link. */
+  passage: number | null;
   tags: string[];
   concepts: string[];
   importance: Importance;

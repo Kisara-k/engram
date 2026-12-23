@@ -122,6 +122,14 @@ pub fn item_kind(rel: &str) -> Option<ItemKind> {
         .find(|k| ext.eq_ignore_ascii_case(k.ext()))
 }
 
+/// The SHA-256 of a file's bytes, as hex.
+pub fn hash_of(path: &Path) -> Result<String> {
+    use sha2::Digest;
+    let mut hasher = sha2::Sha256::new();
+    std::io::copy(&mut fs::File::open(path)?, &mut hasher)?;
+    Ok(crate::library::hex(&hasher.finalize()))
+}
+
 /// The file name of an item without its extension.
 pub fn name_of(rel: &str) -> &str {
     let file = rel.rsplit('/').next().unwrap_or(rel);
@@ -131,9 +139,17 @@ pub fn name_of(rel: &str) -> &str {
     }
 }
 
-/// True for a note or canvas file outside hidden folders.
+/// True for a note or canvas file outside hidden folders and outside the library's originals,
+/// which are kept as they came.
 pub fn is_item_path(rel: &str) -> bool {
-    item_kind(rel).is_some() && !rel.split('/').any(hidden)
+    item_kind(rel).is_some() && !rel.split('/').any(hidden) && !is_original(rel)
+}
+
+fn is_original(rel: &str) -> bool {
+    let prefix = crate::library::ORIGINALS.len();
+    rel.len() > prefix
+        && rel.as_bytes()[prefix] == b'/'
+        && rel.as_bytes()[..prefix].eq_ignore_ascii_case(crate::library::ORIGINALS.as_bytes())
 }
 
 /// True for a path the note index should hold: a Markdown file outside hidden folders.
@@ -301,6 +317,44 @@ impl Vault {
         }
         self.rename(&rel, &target)?;
         Ok(target)
+    }
+
+    /// The SHA-256 of a file's bytes; `None` when there is no such file.
+    pub fn file_hash(&self, rel: &str) -> Result<Option<String>> {
+        let path = self.abs(rel)?;
+        path.is_file().then(|| hash_of(&path)).transpose()
+    }
+
+    /// Copies a file from anywhere into a place that must be free, byte for byte.
+    pub fn copy_in(&self, from: &Path, rel: &str) -> Result<()> {
+        let path = self.abs(rel)?;
+        let dir = path.parent().unwrap_or(&self.root);
+        fs::create_dir_all(dir)?;
+        if path.exists() {
+            return Err(AppError::exists(format!("{rel} already exists.")));
+        }
+        let temp = dir.join(format!("{TEMP_PREFIX}{}.tmp", std::process::id()));
+        fs::copy(from, &temp)
+            .and_then(|_| retry(|| fs::rename(&temp, &path)))
+            .inspect_err(|_| {
+                let _ = fs::remove_file(&temp);
+            })?;
+        Ok(())
+    }
+
+    /// Brings back the file in `.trash` with these bytes.
+    pub fn restore_file(&self, rel: &str, hash: &str) -> Result<()> {
+        let trash = self.abs(TRASH)?;
+        let found = fs::read_dir(trash)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|p| p.is_file() && hash_of(p).is_ok_and(|h| h == hash));
+        let gone = || AppError::not_found(format!("{rel} is no longer in the trash."));
+        let found = found.ok_or_else(gone)?;
+        let name = found.file_name().ok_or_else(gone)?.to_string_lossy();
+        self.rename(&format!("{TRASH}/{name}"), rel)
     }
 
     pub fn create_dir(&self, rel: &str) -> Result<()> {

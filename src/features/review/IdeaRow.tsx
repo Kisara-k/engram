@@ -178,6 +178,9 @@ export const IdeaRow = memo(function IdeaRow(props: {
           </div>
         )}
         {idea.quote && <div className="idea-quote">{idea.quote}</div>}
+        {idea.quote && idea.passage === null && (
+          <p className="review-reason">Not found word for word in the source, so no passage is linked.</p>
+        )}
         {opened && idea.links.length > 0 && (
           <ul className="review-links" aria-label="Links">
             {idea.links.map((link, at) => {

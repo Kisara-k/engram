@@ -1003,6 +1003,7 @@ impl Host {
         self.engine.model_ready(model::ADD_SOURCE)?;
         let given = |key: &str| args[key].as_str().filter(|s| !s.trim().is_empty());
         let title = given("title").map(str::trim);
+        let mut original = None;
         let doc = match (given("file"), given("text")) {
             (file, None) => {
                 // With one file attached there is nothing to choose.
@@ -1011,6 +1012,7 @@ impl Host {
                     (None, [one]) => one.clone(),
                     (None, _) => return Err(AppError::invalid("Give \"file\" or \"text\".")),
                 };
+                original = Some(file.clone());
                 tokio::task::spawn_blocking(move || readers::read_file(Path::new(&file)))
                     .await
                     .map_err(|e| {
@@ -1032,7 +1034,7 @@ impl Host {
             Review::Auto => source::skips_review(&request.user_words),
         };
         self.engine
-            .source_prepare(self.id, instruction, doc, skip)?;
+            .source_prepare(self.id, instruction, doc, skip, original)?;
         self.halt(Halt::Source);
         Ok(json!({ "reading": "The source is being read. Stop here." }).to_string())
     }

@@ -10,6 +10,7 @@ const idea = (id: number, patch: Partial<ReviewIdea>): ReviewIdea => ({
   examples: [],
   actions: [],
   quote: null,
+  passage: null,
   tags: [],
   concepts: [],
   importance: "high",

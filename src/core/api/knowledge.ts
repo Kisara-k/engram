@@ -33,6 +33,13 @@ export interface Passage {
   /** What the link says, as "Chapter 3, p. 41". */
   label: string;
 }
+export interface SourceText {
+  path: string;
+  /** The original file kept with it. */
+  original: string | null;
+  /** Its text is no longer what it was written as. */
+  edited: boolean;
+}
 export interface IdeaSource extends ItemRef {
   passages: Passage[];
 }
@@ -42,8 +49,8 @@ export interface PageContext {
   ties: Tie[];
   /** Of an idea: where it comes from, each source once. */
   sources: IdeaSource[];
-  /** Of a source: the path of its text. */
-  source_text: string | null;
+  /** Of a source: its reading copies in the library, the first kept first. */
+  texts: SourceText[];
   /** Of a source, ranked; of a concept, the ideas that share it. */
   ideas: IdeaRef[];
   /** Of an idea, those not yet connected; of a concept, related concepts. */
@@ -83,6 +90,7 @@ export interface Home {
 }
 
 export const knowledgeApi = {
+  openOriginal: (path: string) => invoke<void>("original_open", { path }),
   knowledgePage: (path: string) => invoke<PageContext>("knowledge_page", { path }),
   topicItems: (topic: string) => invoke<TopicItems[]>("topic_items", { topic }),
   /** With a `path`: the requests that created or changed that source and its ideas. */

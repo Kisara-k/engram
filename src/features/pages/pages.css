@@ -149,6 +149,13 @@
   width: auto;
   padding: 0 var(--sp-3);
 }
+.library-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: calc(-1 * var(--sp-3));
+}
 .learned-entry {
   margin-bottom: var(--sp-4);
 }

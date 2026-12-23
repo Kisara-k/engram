@@ -16,6 +16,7 @@ use crate::vault;
 use agent_kit::history::{Filter, RequestId};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::path::Path;
 use tokio_util::sync::CancellationToken;
 
 /// The most of one note shown to the model that judges an idea.
@@ -30,6 +31,9 @@ struct SourceJob {
     skip: bool,
     /// `None` until the source has been read and compared.
     review: Option<Review>,
+    /// The file the source was read from, to be kept with it. Not pasted text.
+    #[serde(default)]
+    original: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -95,6 +99,14 @@ fn view(id: i64, request_state: State, review: Review) -> ReviewView {
         request_state,
         review,
         counts,
+    }
+}
+
+/// Looks each quote up again, so that a review shows what saving will link.
+fn find_passages(doc: &Doc, review: &mut Review) {
+    let layout = doc.layout();
+    for idea in &mut review.ideas {
+        idea.passage = doc.passage_of(&layout, idea);
     }
 }
 
@@ -258,7 +270,11 @@ impl Engine {
         instruction: String,
         doc: Doc,
         skip: bool,
+        original: Option<String>,
     ) -> Result<()> {
+        // Pasted text is kept by the request as a file of Engram's own: it has no original.
+        let pasted = self.inner.config_dir.join("attachments");
+        let original = original.filter(|file| !Path::new(file).starts_with(&pasted));
         if doc.sections.is_empty() {
             return Err(AppError::invalid(
                 "No readable text was found in this source.",
@@ -271,6 +287,7 @@ impl Engine {
                 doc,
                 skip,
                 review: None,
+                original,
             },
         )
     }
@@ -390,7 +407,8 @@ impl Engine {
     }
 
     pub fn review_get(&self, id: i64) -> Result<ReviewView> {
-        let (request, _, review) = self.saved_review(id)?;
+        let (request, job, mut review) = self.saved_review(id)?;
+        find_passages(&job.doc, &mut review);
         self.with_ws(|ws| open_in(ws, &request.vault))?;
         Ok(view(id, request.state, review))
     }
@@ -459,6 +477,7 @@ impl Engine {
                     idea.actions = actions;
                 }
             }
+            find_passages(&job.doc, &mut review);
             job.review = Some(review.clone());
             self.save_source_job(id, &job)?;
             Ok(view(id, request.state, review))
@@ -516,7 +535,16 @@ impl Engine {
             if review.status != Status::Open {
                 return Err(waiting());
             }
-            let report = source::apply(ws, &ctx, &review, &job.doc, &notes::today(), &last)?;
+            let original = job.original.as_deref().map(Path::new);
+            let report = source::apply(
+                ws,
+                &ctx,
+                &review,
+                &job.doc,
+                original,
+                &notes::today(),
+                &last,
+            )?;
             review.status = Status::Applied;
             review.report = Some(report);
             job.review = Some(review.clone());
@@ -790,7 +818,10 @@ mod tests {
         assert!(
             f.model.request(1).messages[0]
                 .1
-                .contains(&agent_kit::models::quote_untrusted("Study", PASSAGE))
+                .contains(&agent_kit::models::quote_untrusted(
+                    "Study",
+                    &format!("[1] {PASSAGE}")
+                ))
         );
         assert!(f.model.request_text(2).contains("Ideas/Sleep helps memory"));
 
@@ -871,7 +902,8 @@ mod tests {
         // The note that already said the third idea gains the source and nothing of its text.
         let spacing = f.read(SPACING_PATH).unwrap();
         assert!(
-            spacing.contains("## Connections\n\n- Source: [[Study]]\n"),
+            spacing
+                .contains("## Connections\n\n- Source: [[Study]] ([[Study (text)#^p1|passage]])\n"),
             "{spacing}"
         );
         assert!(!spacing.contains("Spacing matters"), "{spacing}");
@@ -895,9 +927,9 @@ mod tests {
             "{source}"
         );
         assert!(
-            f.read("Sources/text/Study (text).md")
+            f.read("Library/Study (text).md")
                 .unwrap()
-                .contains(PASSAGE)
+                .contains(&format!("## Study\n\n{PASSAGE} ^p1\n"))
         );
         let memory = f.read("Concepts/Memory.md").unwrap();
         assert!(memory.starts_with(CONCEPT));
@@ -979,7 +1011,8 @@ mod tests {
                  tags: [learning]\n---\nRecall practice builds memory that lasts.\n\n\
                  > Space your practice.\n\n## Examples\n\n- Flash cards.\n\n\
                  ## Action steps\n\n- Close the book and recall.\n\n## Connections\n\n\
-                 - Source: [[Study]]\n- Concepts: [[Memory]], [[Consolidation]]\n\
+                 - Source: [[Study]] ([[Study (text)#^p1|passage]])\n\
+                 - Concepts: [[Memory]], [[Consolidation]]\n\
                  - Supports: [[Retrieval practice]] (strong)\n"
             )
         );
@@ -990,7 +1023,8 @@ mod tests {
                  A short nap helps memory keep what was studied.\n\n> Space your practice.\n\n\
                  ### Examples\n\n- Flash cards.\n\n\
                  ### Action steps\n\n- Close the book and recall.\n\n## Connections\n\n\
-                 - Source: [[Study]]\n- Concepts: [[Memory]], [[Consolidation]]\n\
+                 - Source: [[Study]] ([[Study (text)#^p1|passage]])\n\
+                 - Concepts: [[Memory]], [[Consolidation]]\n\
                  - Applies to: [[Spacing beats cramming]] (medium)\n",
                 crate::markdown::body(SLEEP)
             )
@@ -1237,6 +1271,245 @@ mod tests {
             .history_undo_request(&ChangeCtx::user("Undo"), history)
             .unwrap();
         assert_eq!(f.read(SPACING_PATH).as_deref(), Some(SPACING));
+    }
+
+    /// One request that adds `file` and saves without a review.
+    fn add(file: &str, idea: Value, judged: Value) -> Vec<Result<Reply>> {
+        vec![
+            Ok(Reply::Tools(
+                vec![(
+                    "add_source".into(),
+                    json!({ "instruction": "x", "file": file }),
+                )],
+                String::new(),
+            )),
+            Ok(Reply::Structured(
+                json!({ "summary": "About memory.", "ideas": [idea], "concepts": [] }),
+            )),
+            Ok(Reply::Structured(json!({ "ideas": [judged] }))),
+        ]
+    }
+
+    fn quoting(title: &str, quote: &str, paragraph: u32) -> Value {
+        json!({ "title": title, "explanation": "Spread practice lasts.", "examples": [],
+                "actions": [], "quote": quote, "paragraph": paragraph, "tags": [],
+                "concepts": [] })
+    }
+
+    fn judged(place: &str, note: Value) -> Value {
+        json!({ "id": 1, "importance": "high", "rank": 1, "reason": "r", "place": place,
+                "note": note, "links": [] })
+    }
+
+    impl Fixture {
+        /// A request that attaches a file of the owner's, outside the second brain.
+        async fn added(&self, file: &Path) -> RequestView {
+            let id = self
+                .engine
+                .request_submit(NewRequest {
+                    text: "Extract key insights and just add them".into(),
+                    files: vec![file.display().to_string()],
+                    ..NewRequest::default()
+                })
+                .unwrap()
+                .id;
+            let done = self.settled(id).await;
+            assert_eq!(done.state, State::Done, "{done:?}");
+            done
+        }
+    }
+
+    const TALK: &str = "Practice spread over days is remembered better than one long night.";
+
+    #[tokio::test]
+    async fn library_keeps_the_text_and_the_original_and_undo_takes_both_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Talk.txt");
+        fs::write(&file, format!("{TALK}\n\nA second paragraph.\n")).unwrap();
+        let f = Fixture::new(add(
+            "Talk.txt",
+            quoting(
+                "Spacing matters",
+                "remembered   better than one long night",
+                1,
+            ),
+            judged("new", Value::Null),
+        ))
+        .await;
+        let before = f.all();
+        let done = f.added(&file).await;
+
+        let copy = f.read("Library/Talk (text).md").unwrap();
+        assert!(
+            copy.starts_with("---\ntype: source-text\nsource: \"[[Talk]]\"\noriginal: Talk.txt\n"),
+            "{copy}"
+        );
+        assert!(
+            copy.contains(&format!(
+                "## Talk\n\n{TALK} ^p1\n\nA second paragraph. ^p2\n"
+            )),
+            "{copy}"
+        );
+        assert_eq!(
+            f.read("Library/files/Talk.txt"),
+            Some(fs::read_to_string(&file).unwrap())
+        );
+        let idea = f.read("Ideas/Spacing matters.md").unwrap();
+        assert!(
+            idea.contains("- Source: [[Talk]] ([[Talk (text)#^p1|passage]])"),
+            "{idea}"
+        );
+        assert!(
+            f.read("Sources/Talk.md")
+                .unwrap()
+                .contains("Full text: [[Talk (text)]]")
+        );
+        // Found in the library's search and nowhere else, and not in the graph.
+        assert!(
+            f.engine
+                .search("second paragraph", None)
+                .unwrap()
+                .is_empty()
+        );
+        let found = f.engine.library_search("second paragraph", None).unwrap();
+        assert_eq!(found[0].block.as_deref(), Some("p2"));
+        assert!(
+            f.engine
+                .graph()
+                .unwrap()
+                .nodes
+                .iter()
+                .all(|n| !n.id.starts_with("Library/"))
+        );
+        let page = f.engine.knowledge_page("Sources/Talk.md").unwrap();
+        assert_eq!(page.texts.len(), 1);
+        assert_eq!(
+            page.texts[0].original.as_deref(),
+            Some("Library/files/Talk.txt")
+        );
+        assert!(!page.texts[0].edited);
+        // A hand edit is noticed.
+        let changed = copy.replace("A second paragraph.", "Another paragraph.");
+        f.engine
+            .note_save(
+                &ChangeCtx::user("Edit"),
+                "Library/Talk (text).md",
+                &changed,
+                None,
+            )
+            .unwrap();
+        assert!(f.engine.knowledge_page("Sources/Talk.md").unwrap().texts[0].edited);
+        f.engine
+            .note_save(
+                &ChangeCtx::user("Edit"),
+                "Library/Talk (text).md",
+                &copy,
+                None,
+            )
+            .unwrap();
+
+        let outcome = f
+            .engine
+            .history_undo_request(&ChangeCtx::user("Undo"), done.history_ids[0])
+            .unwrap();
+        assert!(outcome.conflicts.is_empty(), "{outcome:?}");
+        assert_eq!(f.all(), before);
+        assert_eq!(f.read("Library/files/Talk.txt"), None);
+        assert!(f.read(".trash/Talk.txt").is_some());
+    }
+
+    #[tokio::test]
+    async fn library_a_quote_not_in_the_source_links_nowhere_and_the_same_text_is_kept_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Talk.md");
+        fs::write(&file, TALK).unwrap();
+        let invented = quoting(
+            "Spacing matters",
+            "Sleep is the best way to learn anything.",
+            1,
+        );
+        let mut replies = add("Talk.md", invented, judged("new", Value::Null));
+        replies.extend(add(
+            "Talk.md",
+            quoting("Spread it out", "spread over days is remembered", 1),
+            judged("new", Value::Null),
+        ));
+        let f = Fixture::new(replies).await;
+        f.added(&file).await;
+        let idea = f.read("Ideas/Spacing matters.md").unwrap();
+        assert!(
+            idea.contains("- Source: [[Talk]]\n") && !idea.contains("#^"),
+            "{idea}"
+        );
+        f.added(&file).await;
+        assert!(f.read("Library/Talk (text) 2.md").is_none());
+        assert!(f.read("Library/files/Talk 2.md").is_none());
+        // Its original, a Markdown file, is not a note of the second brain.
+        assert!(
+            f.engine
+                .search("remembered", None)
+                .unwrap()
+                .iter()
+                .all(|h| !h.path.starts_with("Library/"))
+        );
+        let second = f.read("Ideas/Spread it out.md").unwrap();
+        assert!(second.contains("[[Talk (text)#^p1|passage]]"), "{second}");
+    }
+
+    #[tokio::test]
+    async fn source_two_sources_saying_one_idea_make_one_note_that_names_both() {
+        let dir = tempfile::tempdir().unwrap();
+        let (book, talk) = (dir.path().join("Book.txt"), dir.path().join("Talk.txt"));
+        fs::write(&book, format!("{TALK} It says so in a book.")).unwrap();
+        fs::write(&talk, format!("In short: {TALK}")).unwrap();
+        let mut replies = add(
+            "Book.txt",
+            quoting("Spread practice lasts", TALK, 1),
+            judged("new", Value::Null),
+        );
+        replies.extend(add(
+            "Talk.txt",
+            quoting("Spacing helps memory", TALK, 1),
+            judged("covered", json!("Spread practice lasts")),
+        ));
+        let f = Fixture::new(replies).await;
+        f.added(&book).await;
+        let first = f.read("Ideas/Spread practice lasts.md").unwrap();
+        let second = f.added(&talk).await;
+
+        assert!(f.read("Ideas/Spacing helps memory.md").is_none());
+        let idea = f.read("Ideas/Spread practice lasts.md").unwrap();
+        assert!(
+            idea.contains("- Source: [[Book]] ([[Book (text)#^p1|passage]])"),
+            "{idea}"
+        );
+        assert!(
+            idea.contains("- Source: [[Talk]] ([[Talk (text)#^p1|passage]])"),
+            "{idea}"
+        );
+        let page = f
+            .engine
+            .knowledge_page("Ideas/Spread practice lasts.md")
+            .unwrap();
+        let named: Vec<&str> = page.sources.iter().map(|s| s.item.name.as_str()).collect();
+        assert_eq!(named, ["Book", "Talk"]);
+        assert_eq!(
+            page.sources[1].passages[0].path.as_deref(),
+            Some("Library/Talk (text).md")
+        );
+        assert_eq!(page.sources[1].passages[0].anchor, "^p1");
+        for source in ["Sources/Book.md", "Sources/Talk.md"] {
+            assert_eq!(
+                f.engine.knowledge_page(source).unwrap().ideas.len(),
+                1,
+                "{source}"
+            );
+        }
+        f.engine
+            .history_undo_request(&ChangeCtx::user("Undo"), second.history_ids[0])
+            .unwrap();
+        assert_eq!(f.read("Ideas/Spread practice lasts.md"), Some(first));
+        assert!(f.read("Sources/Talk.md").is_none() && f.read("Library/Talk (text).md").is_none());
     }
 
     #[tokio::test]

@@ -30,7 +30,7 @@ const page: PageContext = {
     },
   ],
   sources: [],
-  source_text: null,
+  texts: [],
   ideas: [],
   related: [],
   used: [],

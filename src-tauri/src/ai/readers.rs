@@ -1,6 +1,7 @@
 //! Source files to plain text and sections. No model involved.
 
 use crate::error::{AppError, Result};
+use crate::library::page_mark;
 use regex::Regex;
 use serde::Serialize;
 use std::io::Read;
@@ -112,21 +113,43 @@ fn word_count(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
+/// A section under this many words is read with a neighbour: it is not worth a request of its own.
+const SHORT: usize = 20;
+
 /// Splits text at Markdown headings (levels 1 and 2) and "Chapter N" lines.
-/// Text before the first heading becomes its own section; near-empty sections are dropped.
+/// Text before the first heading becomes its own section. No text is left out: a short section
+/// joins the one before it under its heading, and a short opening the one after it.
 pub fn split_sections(text: &str, fallback_title: &str) -> Vec<Section> {
     let mut sections: Vec<Section> = Vec::new();
     let mut title = String::new();
     let mut body = String::new();
-    let flush = |title: &str, body: &str, sections: &mut Vec<Section>| {
-        if word_count(body) >= 20 {
+    // A short opening waits for the section after it.
+    let mut opening = String::new();
+    let mut flush = |title: &str, body: &str, sections: &mut Vec<Section>| {
+        let body = body.trim();
+        if body.is_empty() {
+            return;
+        }
+        let short = word_count(body) < SHORT;
+        if let Some(last) = sections.last_mut()
+            && short
+        {
+            last.text.push_str(&format!("\n\n## {title}\n\n{body}"));
+        } else if short && title.is_empty() {
+            opening = body.to_string();
+        } else {
+            let text = if opening.is_empty() {
+                body.to_string()
+            } else {
+                format!("{}\n\n{body}", std::mem::take(&mut opening))
+            };
             sections.push(Section {
                 title: if title.is_empty() {
                     "Opening".to_string()
                 } else {
                     title.to_string()
                 },
-                text: body.trim().to_string(),
+                text,
             });
         }
     };
@@ -158,6 +181,7 @@ pub fn split_sections(text: &str, fallback_title: &str) -> Vec<Section> {
         }
     }
     flush(&title, &body, &mut sections);
+    drop(flush);
     if sections.len() == 1 && sections[0].title == "Opening" {
         sections[0].title = fallback_title.to_string();
     }
@@ -305,33 +329,41 @@ fn read_epub(path: &Path) -> Result<SourceDoc> {
 
 fn read_pdf(path: &Path) -> Result<String> {
     let path = path.to_path_buf();
-    let text = std::panic::catch_unwind(move || pdf_extract::extract_text(&path))
+    let pages = std::panic::catch_unwind(move || pdf_extract::extract_text_by_pages(&path))
         .map_err(|_| AppError::invalid("This PDF could not be read."))?
         .map_err(|e| AppError::invalid(format!("This PDF could not be read: {e}")))?;
-    if word_count(&text) < 20 {
+    if pages.iter().map(|page| word_count(page)).sum::<usize>() < 20 {
         return Err(AppError::invalid(
             "This PDF has no text layer (it may be scanned). Convert it to text first.",
         ));
     }
-    // Lines broken by the page layout are joined; a blank line keeps a paragraph break.
+    Ok(pages_to_text(&pages))
+}
+
+/// The pages of a PDF as paragraphs, each page after its mark. Lines broken by the page layout
+/// are joined; a blank line keeps a paragraph break.
+fn pages_to_text(pages: &[String]) -> String {
     let mut out = String::new();
-    for para in text.replace('\u{c}', "\n\n").split("\n\n") {
-        let lines: Vec<&str> = para
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .collect();
-        if lines.is_empty() {
+    for (i, page) in pages.iter().enumerate() {
+        if page.trim().is_empty() {
             continue;
         }
-        if lines.len() == 1 && CHAPTER.is_match(lines[0]) {
-            out.push_str(lines[0]);
-        } else {
-            out.push_str(&lines.join(" "));
-        }
+        out.push_str(&page_mark(u32::try_from(i + 1).unwrap_or(u32::MAX)));
         out.push_str("\n\n");
+        for para in page.replace('\u{c}', "\n\n").split("\n\n") {
+            let lines: Vec<&str> = para
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect();
+            if lines.is_empty() {
+                continue;
+            }
+            out.push_str(&lines.join(" "));
+            out.push_str("\n\n");
+        }
     }
-    Ok(out)
+    out
 }
 
 pub fn from_text(title: &str, text: &str) -> SourceDoc {
@@ -418,11 +450,26 @@ mod tests {
         let doc = from_text("Book", &text);
         let titles: Vec<&str> = doc.sections.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(titles, vec!["One", "Chapter 2: The Second"]);
+        assert!(doc.sections[0].text.starts_with("Intro words only.\n\n"));
+        assert!(doc.sections[1].text.ends_with("## Tiny\n\nshort"));
         assert!(doc.sections[0].text.contains("# not a heading"));
         let single = from_text("Plain", PARA);
         assert_eq!(single.sections.len(), 1);
         assert_eq!(single.sections[0].title, "Plain");
         assert_eq!(from_text("", "tiny").sections[0].title, "Untitled source");
+    }
+
+    #[test]
+    fn reader_pdf_pages_are_marked_and_their_lines_joined() {
+        let pages = [
+            "A line\nbroken in two.\n\nChapter 1".to_string(),
+            " ".to_string(),
+            "Next.".to_string(),
+        ];
+        assert_eq!(
+            pages_to_text(&pages),
+            "%%p. 1%%\n\nA line broken in two.\n\nChapter 1\n\n%%p. 3%%\n\nNext.\n\n"
+        );
     }
 
     #[test]

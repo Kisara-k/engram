@@ -49,8 +49,8 @@ pub struct PageContext {
     pub ties: Vec<Tie>,
     /// Of an idea: where it comes from, each source once.
     pub sources: Vec<IdeaSource>,
-    /// Of a source: the path of its text.
-    pub source_text: Option<String>,
+    /// Of a source: its reading copies in the library, the first kept first.
+    pub texts: Vec<SourceText>,
     /// Of a source, ranked; of a concept, the ideas that share it.
     pub ideas: Vec<IdeaRef>,
     /// Of an idea, those not yet connected; of a concept, related concepts.
@@ -58,6 +58,50 @@ pub struct PageContext {
     /// Of a question: the notes used.
     pub used: Vec<ItemRef>,
     pub boards: Vec<ItemRef>,
+}
+
+/// One reading copy of a source.
+#[derive(Debug, Clone, Serialize)]
+pub struct SourceText {
+    pub path: String,
+    /// The original file kept with it.
+    pub original: Option<String>,
+    /// Its text is no longer what it was written as.
+    pub edited: bool,
+}
+
+/// The reading copies of a source: those that name it, and those its text links, which still do
+/// after the source was renamed.
+fn texts_of(index: &Index, source: &NoteRec) -> Vec<SourceText> {
+    let linked: HashSet<String> = source
+        .links
+        .iter()
+        .filter_map(|l| index.resolve(&l.target, &source.path))
+        .collect();
+    let mut found: Vec<&NoteRec> = index
+        .records()
+        .filter(|r| r.is_library())
+        .filter(|r| {
+            linked.contains(&r.path)
+                || index
+                    .linked_by(r, "source")
+                    .is_some_and(|s| s.path == source.path)
+        })
+        .collect();
+    found.sort_by_key(|r| (r.ctime, r.path.clone()));
+    found
+        .into_iter()
+        .map(|r| SourceText {
+            path: r.path.clone(),
+            original: match r.prop("original") {
+                Some(PropValue::Text(name)) if !name.is_empty() => {
+                    Some(format!("{}/{name}", crate::library::ORIGINALS))
+                }
+                _ => None,
+            },
+            edited: index.edited(&r.path),
+        })
+        .collect()
 }
 
 /// A source of an idea and the passages of it the idea names.
@@ -257,7 +301,7 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
         folder: vault::folder_of(path).to_string(),
         ties: ties(index, path),
         sources: Vec::new(),
-        source_text: None,
+        texts: Vec::new(),
         ideas: Vec::new(),
         related: Vec::new(),
         used: Vec::new(),
@@ -275,15 +319,7 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
             let all = index.source_ideas();
             let ideas = all.get(path).into_iter().flatten().map(String::as_str);
             page.ideas = ranked(index, ideas, &index.listed_ideas(rec));
-            page.source_text = index
-                .records()
-                .find(|r| {
-                    r.kind == "source-text"
-                        && index
-                            .linked_by(r, "source")
-                            .is_some_and(|s| s.path == rec.path)
-                })
-                .map(|r| r.path.clone());
+            page.texts = texts_of(index, rec);
         }
         Kind::Idea => {
             page.sources = index
@@ -566,9 +602,10 @@ mod tests {
                 "Rereading feels like knowing",
             ]
         );
+        // A text kept before there was a library is still found.
         assert_eq!(
-            source.source_text.as_deref(),
-            Some("Sources/text/Desirable Difficulties (text).md")
+            source.texts[0].path,
+            "Sources/text/Desirable Difficulties (text).md"
         );
     }
 

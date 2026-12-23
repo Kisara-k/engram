@@ -11,6 +11,7 @@ mod error;
 mod index;
 mod knowledge;
 mod learned;
+mod library;
 mod lines;
 mod link;
 mod markdown;
@@ -153,6 +154,7 @@ pub fn run() {
             commands::item_save,
             commands::item_create,
             commands::knowledge_page,
+            commands::original_open,
             commands::topic_items,
             commands::collection_query,
             commands::learned,

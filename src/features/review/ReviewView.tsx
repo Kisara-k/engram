@@ -134,9 +134,7 @@ export function ReviewView() {
   };
 
   const tickAll = () => {
-    setReview((old) =>
-      old ? { ...old, ideas: old.ideas.map((i) => ({ ...i, ticked: true })) } : old,
-    );
+    setReview((old) => (old ? { ...old, ideas: old.ideas.map((i) => ({ ...i, ticked: true })) } : old));
     send({ tick_all: true });
   };
 

@@ -10,6 +10,7 @@ use crate::vault::{self, ItemKind, Vault};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::sync::Arc;
 
 pub struct Workspace {
@@ -32,6 +33,8 @@ pub struct Written {
     path: String,
     record: i64,
     before: Option<String>,
+    /// A kept original rather than a note.
+    original: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -293,6 +296,22 @@ impl Workspace {
             path: rel.to_string(),
             record,
             before: None,
+            original: false,
+        })
+    }
+
+    /// Keeps an original file: copied byte for byte to a free place under `Library/files`. The
+    /// journal records its path and hash, not its bytes.
+    pub fn keep_file(&mut self, ctx: &ChangeCtx, from: &Path, rel: &str) -> Result<Written> {
+        let hash = vault::hash_of(from)?;
+        let record = self.record(ctx, "file", rel, None, Some(&hash))?;
+        self.commit(record, self.vault.copy_in(from, rel))?;
+        self.changed.paths.insert(rel.to_string());
+        Ok(Written {
+            path: rel.to_string(),
+            record,
+            before: None,
+            original: true,
         })
     }
 
@@ -306,6 +325,7 @@ impl Workspace {
             path: rel.to_string(),
             record,
             before,
+            original: false,
         })
     }
 
@@ -321,7 +341,9 @@ impl Workspace {
             if restored.is_ok() {
                 self.log.retract(write.record);
             }
-            let _ = self.index.update_file(&self.vault, &write.path);
+            if !write.original {
+                let _ = self.index.update_file(&self.vault, &write.path);
+            }
         }
     }
 
@@ -628,6 +650,7 @@ impl Workspace {
     pub fn content_of(&self, kind: &str, rel: &str) -> Result<Option<String>> {
         match kind {
             "folder" => Ok(self.vault.abs(rel)?.is_dir().then(String::new)),
+            "file" => self.vault.file_hash(rel),
             _ => self.current(&item_path(rel)?.0),
         }
     }
@@ -641,6 +664,22 @@ impl Workspace {
                 None => self.vault.remove_empty_dir(rel)?,
             }
             self.changed.full = true;
+            return Ok(());
+        }
+        if kind == "file" {
+            match content {
+                Some(hash) => {
+                    if self.vault.file_hash(rel)?.as_deref() != Some(hash) {
+                        self.vault.restore_file(rel, hash)?;
+                    }
+                }
+                None => {
+                    if self.vault.exists(rel) {
+                        self.vault.trash(rel)?;
+                    }
+                }
+            }
+            self.changed.paths.insert(rel.to_string());
             return Ok(());
         }
         let (rel, _) = item_path(rel)?;

@@ -58,6 +58,9 @@ export function describe(row: ChangeRow): string {
   if (row.moved_from !== null) {
     const before = row.target.kind === "note" ? noteName(row.moved_from) : row.moved_from;
     did = back ? `Renamed ${name} to ${before}` : `Renamed ${before} to ${name}`;
+  } else if (row.target.kind === "file") {
+    const file = row.target.id.split("/").pop()!;
+    did = deleted ? `Removed the original ${file}` : `Kept the original ${file}`;
   } else if (deleted) did = `Deleted ${name}`;
   else if (created) did = `Created ${name}`;
   else if (row.target.kind === "setting")

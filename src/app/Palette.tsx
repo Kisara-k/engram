@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type SearchHit } from "../core/api";
 import { useStore } from "../core/store";
 import { Highlight, KindDot } from "../design/ui";
-import { findRows, type FindRow } from "./find";
+import { findRows, libraryRows, type FindRow } from "./find";
 
 function RowIcon({ row }: { row: FindRow }) {
   if (row.kind === "topic")
@@ -27,6 +27,7 @@ export function Palette() {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [at, setAt] = useState(0);
+  const [library, setLibrary] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const q = query.trim();
@@ -35,8 +36,7 @@ export function Palette() {
     if (q.length < 2) return setHits([]);
     let live = true;
     const timer = window.setTimeout(() => {
-      api
-        .search(q, 20)
+      (library ? api.librarySearch : api.search)(q, 20)
         .then((found) => live && setHits(found))
         .catch(() => live && setHits([]));
     }, 120);
@@ -44,9 +44,12 @@ export function Palette() {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, library]);
 
-  const rows = useMemo(() => findRows(q, listing, recent, hits), [q, listing, recent, hits]);
+  const rows = useMemo(
+    () => (library ? libraryRows(q, hits) : findRows(q, listing, recent, hits)),
+    [library, q, listing, recent, hits],
+  );
 
   const active = Math.min(at, rows.length - 1);
   useEffect(() => {
@@ -59,6 +62,12 @@ export function Palette() {
   };
   const run = (row: FindRow | undefined) => {
     if (!row) return;
+    if (row.action.do === "scope") {
+      setLibrary(row.action.library);
+      setHits([]);
+      setAt(0);
+      return;
+    }
     set({ paletteOpen: false });
     const s = useStore.getState();
     const action = row.action;
@@ -68,7 +77,8 @@ export function Palette() {
     else if (action.do === "journal") void s.openJournal();
     else if (action.do === "settings") set({ settingsOpen: true });
     else if (action.do === "create") void s.createNote(action.name);
-    else void s.ask(action.text);
+    else if (action.do === "passage") void s.open(action.path, { anchor: action.anchor });
+    else if (action.do === "ask") void s.ask(action.text);
   };
 
   return (
@@ -79,7 +89,7 @@ export function Palette() {
           <input
             autoFocus
             value={query}
-            placeholder="Find by name or text, or ask a question"
+            placeholder={library ? "Find in the texts you added" : "Find by name or text, or ask a question"}
             aria-label="Find or ask"
             role="combobox"
             aria-expanded="true"

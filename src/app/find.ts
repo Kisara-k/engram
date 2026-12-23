@@ -12,6 +12,9 @@ export type FindAction =
   | { do: "journal" }
   | { do: "settings" }
   | { do: "create"; name: string }
+  /** Switches between everything and the library's texts; the words typed stay. */
+  | { do: "scope"; library: boolean }
+  | { do: "passage"; path: string; anchor?: string }
   | { do: "ask"; text: string };
 
 export interface FindRow {
@@ -98,6 +101,27 @@ export const plain = (snippet: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+const scopeRow = (library: boolean): FindRow => ({
+  key: "scope",
+  group: "",
+  label: library ? "Search the library" : "Search notes and ideas",
+  action: { do: "scope", library },
+});
+
+/** The library's scope: the reading copies of the sources, each match at its passage. */
+export function libraryRows(query: string, hits: readonly SearchHit[]): FindRow[] {
+  const rows: FindRow[] = hits.map((hit) => ({
+    key: hit.path,
+    group: "Library",
+    label: hit.name,
+    snippet: plain(hit.snippet),
+    action: { do: "passage", path: hit.path, anchor: hit.block ? `^${hit.block}` : undefined },
+  }));
+  return query.trim() && rows.length === 0
+    ? [{ ...scopeRow(false), group: "Library" }]
+    : [...rows, scopeRow(false)];
+}
+
 const askRow = (q: string): FindRow => ({
   key: "ask",
   group: "",
@@ -180,6 +204,7 @@ export function findRows(
   const taken = all.some(
     (i) => i.name.toLowerCase() === lower || i.aliases.some((a) => a.toLowerCase() === lower),
   );
+  out.push(scopeRow(true));
   if (!taken)
     out.push({ key: "create", group: "", label: `New note "${q}"`, action: { do: "create", name: q } });
   out.push(askRow(q));
