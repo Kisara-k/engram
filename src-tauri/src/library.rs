@@ -15,7 +15,7 @@ pub const FOLDER: &str = "Library";
 pub const ORIGINALS: &str = "Library/files";
 
 /// A paragraph longer than this is cut at sentence ends, so that a passage stays readable.
-const BLOCK_CHARS: usize = 4_000;
+const BLOCK_CHARS: usize = 1_200;
 /// A quote shorter than this says too little to be found.
 const QUOTE_CHARS: usize = 12;
 

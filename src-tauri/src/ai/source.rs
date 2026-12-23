@@ -805,20 +805,23 @@ fn read_steps(value: &Value) -> Vec<Step> {
                     .filter(|s| !s.text.is_empty());
             }
             let text = text_of(&item["text"]);
+            // A state is given only for what the reader says they did or will do.
+            let state = match item["state"].as_str() {
+                Some("done") => Some(StepState::Done),
+                Some("planned") => Some(StepState::Planned),
+                _ => None,
+            };
             (!text.is_empty()).then(|| Step {
                 text,
-                origin: Some(match item["stated"].as_bool() {
-                    Some(true) => StepOrigin::Source,
+                origin: Some(match (state, item["stated"].as_bool()) {
+                    (Some(_), _) => StepOrigin::Mine,
+                    (None, Some(true)) => StepOrigin::Source,
                     _ => StepOrigin::Engram,
                 }),
                 quote: quote_of(&item["quote"]),
                 paragraph: number_of(&item["paragraph"]),
                 passage: None,
-                state: match item["state"].as_str() {
-                    Some("done") => Some(StepState::Done),
-                    Some("planned") => Some(StepState::Planned),
-                    _ => None,
-                },
+                state,
             })
         })
         .collect()
@@ -851,15 +854,15 @@ const EXTRACT: &str = r#"You turn a passage of a source into notes for the reade
 
 Follow the reader's instruction: it says what to extract and what to concentrate on.
 - "summary": 3 to 6 sentences saying what the passage argues or explains.
-- "ideas": only the distinct ideas worth remembering for that instruction, never more than the limit given with the passage; fewer is better. One idea takes in its own examples and steps: do not list a habit, its schedule and its illustration as separate ideas. Skip filler and repetition. Each idea has:
+- "ideas": only the distinct ideas worth remembering for that instruction, never more than the limit given with the passage; fewer is better. One idea takes in its own examples and steps: do not list a habit, its schedule and its illustration as separate ideas. No two ideas may make the same claim in other words or from the other side: before answering, join any two that the same evidence would support. Skip filler and repetition. Each idea has:
   - "title": the idea as a short statement that makes a claim, not a topic label. At most 12 words, no trailing period.
   - "explanation": 2 to 5 sentences in plain words that make sense without the source. Do not write "the author says".
   - "examples": concrete examples of the idea from the passage, when the instruction asks for examples; otherwise empty.
-  - "actions": specific action steps or recommendations, when the instruction asks for action steps; otherwise empty. Each has "text"; "stated": true when the passage itself says to do it, false when you draw it from what it says; "quote" and "paragraph": the words of the passage it rests on, copied word for word, and their paragraph number, or null.
-  - "evidence": what the passage gives in support of the idea: each has "kind" ("study" for research or an experiment, "figure" for a number or statistic, "quote" for words quoted from a named person, "reference" for a book, paper or person the passage points to), "text" (for a quote, the quoted words exactly), and "quote" and "paragraph" as above. Empty when the passage gives none. Never add evidence the passage does not contain.
+  - "actions": specific action steps or recommendations, when the instruction asks for action steps; otherwise empty. At most 3, each doing something different from the others: never one step in two wordings. Draw a step the passage does not state only when it states none for this idea. Each has "text"; "stated": true when the passage itself says to do it, false when you draw it from what it says; "quote" and "paragraph": the words of the passage it rests on, copied word for word, and their paragraph number, or null.
+  - "evidence": what the passage gives in support of the idea: each has "kind" ("study" for research or an experiment, "figure" for a number or statistic, "quote" for words the passage puts in quotation marks and gives to a named person, "reference" for a book, paper or person the passage points to), "text" (for a quote, the quoted words exactly; otherwise what was found or said, complete enough to be understood on its own), and "quote" and "paragraph" as above. Empty when the passage gives none. Never add evidence the passage does not contain.
   - "quote": one short sentence copied word for word from a paragraph of the passage that supports the idea, or null.
   - "paragraph": the number in [brackets] before the paragraph the quote is copied from, or null.
-  - "topic": the one topic the idea belongs under. Take one of the existing topics whenever one fits, spelled as listed. Only when none fits, a new short one: lowercase, words joined with hyphens, written "topic/subtopic" when it is a part of an existing topic.
+  - "topic": the one topic the idea belongs under: the subject it is about, in everyday words someone would use whatever they read it in, never a term one author coined, a title or a name. Take an existing topic when the idea is about that subject, spelled as listed; do not put an idea under a topic only because it came from the same kind of source. Otherwise a new short one: lowercase, words joined with hyphens, written "subject/aspect" so that ideas on different aspects of one subject stay apart.
   - "topic_reason": for a new topic only, one sentence saying why no existing one fits; otherwise null.
   - "tags": 0 to 2 further topics the idea also belongs under, written the same way; usually none.
   - "concepts": 1 to 4 key concepts, people or works, as short names in Title Case and singular form. Reuse a name from the existing concepts list when it means the same thing.
@@ -885,7 +888,7 @@ fn extraction_schema(asked: Asked) -> Value {
         "quote": { "type": ["string", "null"] },
         "paragraph": { "type": ["integer", "null"] },
     });
-    if kinds::own_writing(asked.kind) {
+    if kinds::own_writing(asked.kind) || asked.kind == SourceKind::Conversation {
         step["state"] = json!({ "type": ["string", "null"], "enum": ["done", "planned", null] });
     }
     let mut fields = json!({
@@ -1502,7 +1505,7 @@ impl Run<'_> {
             let relation = serde_json::from_value::<Relation>(link["relation"].clone());
             let strength = serde_json::from_value::<Strength>(link["strength"].clone());
             let (Some(note), Ok(relation), Ok(strength)) =
-                (note(&link["note"]), relation, strength)
+                (takes(&link["note"]), relation, strength)
             else {
                 continue;
             };
@@ -1542,10 +1545,10 @@ pub(crate) fn first_sentence(body: &str) -> String {
 const JUDGE: &str = r#"You compare new ideas from a source with the notes the reader already has.
 
 For every idea, given by its "id", answer:
-- "importance": "high" when it is worth keeping for the reader's instruction and adds something to what the notes hold; otherwise "low".
+- "importance": "high" only for the ideas that would change what the reader does or believes and add something the notes do not hold, at most about half of the ideas given; otherwise "low".
 - "rank": its order of importance among these ideas, 1 is the most important.
 - "reason": one sentence saying why, referring to what the reader's notes already have (name the note when one is close).
-- "place": "new" for a claim that stands on its own, "add_to" only when it is a detail, example or step of one existing note's own claim, "covered" when an existing note already says it.
+- "place": "covered" when an existing note already makes this claim; "add_to" when it makes this claim and the idea only brings it an example, a figure or a step; otherwise "new". The test: could the existing note's title be this idea's title with nothing lost and nothing added? A note that is merely related, broader, narrower, a cause or a consequence of the idea, or on the same subject, is not the same claim: the idea is then "new" with a link. When in doubt, "new".
 - "note": the exact name of that existing note for "add_to" and "covered"; null for "new".
 - "links": connections to existing notes, each with "note" (exact name), "relation" ("supports", "contradicts", "example_of" or "applies_to", read as: the new idea ... the note) and "strength" ("strong", "medium" or "weak"). Only real connections; empty when none.
 

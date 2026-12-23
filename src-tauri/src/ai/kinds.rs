@@ -229,8 +229,10 @@ pub fn guidance(kind: SourceKind) -> &'static str {
              it and the reader neither took it up nor refused it; \"rejected\" when the reader \
              refused it or argued against it. Judge by what the reader says afterwards, and give a \
              rejected proposal as an idea too, marked \"rejected\", so that it can be left out. \
-             Do not make ideas of praise, restatements or questions. An action step is the \
-             reader's own when the reader said they will do it."
+             Do not make ideas of praise, restatements or questions. What the reader said they \
+             will do, or will not do, is their own action step, with \"state\": \"planned\" (\"done\" \
+             when they say they did it) and \"stated\": true, its quote taken from their turn; \
+             what only the AI proposed has no state."
         }
         SourceKind::Journal => {
             "This is the reader's own journal entry. The ideas are what the reader concluded or \
