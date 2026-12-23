@@ -519,6 +519,11 @@ fn split_block_id(line: &str) -> Option<(&str, &str)> {
         .then(|| (before.trim_end(), id))
 }
 
+/// The block id a line ends with or is.
+pub fn block_id_of(line: &str) -> Option<&str> {
+    split_block_id(line).map(|(_, id)| id)
+}
+
 /// Byte ranges of the tags written in the text, without their `#`. The one scanner for indexing
 /// and renaming.
 fn scan_tags(src: &str, body_start: usize) -> Vec<(usize, usize)> {
@@ -822,6 +827,16 @@ pub struct TieLine {
     pub line: usize,
     /// The line, trimmed.
     pub text: String,
+    /// What a `Source` line says after the source in parentheses, when that is a passage link:
+    /// the inside of the `[[...]]`, as `Study (text)#^p12|Chapter 3, p. 41`.
+    pub passage: Option<String>,
+}
+
+/// The passage link of a `Source` line.
+fn source_passage(line: &str) -> Option<String> {
+    let (_, after) = line.split_once("]]")?;
+    let inner = after.trim().strip_prefix("([[")?.strip_suffix("]])")?;
+    (!inner.contains("[[") && inner.contains("#^")).then(|| inner.to_string())
 }
 
 /// The note a `[[...]]` at the start of `text` names, and what follows it.
@@ -905,7 +920,12 @@ pub fn ties(src: &str) -> Vec<TieLine> {
         let Some((relation, targets, strength)) = tie_line(line) else {
             return;
         };
+        let passage = match relation {
+            Relation::Source => source_passage(line),
+            _ => None,
+        };
         out.extend(targets.into_iter().map(|target| TieLine {
+            passage: passage.clone(),
             relation,
             target: target.to_string(),
             strength,
@@ -913,6 +933,30 @@ pub fn ties(src: &str) -> Vec<TieLine> {
             text: line.trim().chars().take(240).collect(),
         }));
     });
+    out
+}
+
+/// The list lines under every heading of one name, of any level, each up to the next heading, with
+/// their 1-based line in the whole file. Lines nested under another are not their own.
+#[allow(dead_code)] // The action-step and evidence lists read it.
+pub fn list_lines_under<'a>(src: &'a str, heading: &str) -> Vec<(usize, &'a str)> {
+    let (_, body_start) = split_frontmatter(src);
+    let first = src[..body_start].matches('\n').count();
+    let mut out = Vec::new();
+    let mut inside = false;
+    let mut fenced = false;
+    for (i, line) in src.lines().enumerate().skip(first) {
+        let t = line.trim_start();
+        if t.starts_with("```") || t.starts_with("~~~") {
+            fenced = !fenced;
+        } else if !fenced {
+            if let Some((_, text)) = heading_of(line) {
+                inside = text.eq_ignore_ascii_case(heading);
+            } else if inside && indent_of(line) < 2 && is_list_item(line) {
+                out.push((i + 1, line));
+            }
+        }
+    }
     out
 }
 
@@ -1063,6 +1107,29 @@ mod tests {
             ]
         );
         assert_eq!(ties(src)[0].line, 6);
+    }
+
+    #[test]
+    fn knowledge_a_source_line_names_its_passage_and_list_lines_are_read_under_every_heading() {
+        let src = "---\ntype: idea\n---\n## Action steps\n- one\n  - detail\n```\n- code\n```\n## Connections\n- Source: [[S]] ([[S (text)#^p12|Chapter 3, p. 41]])\n- Source: [[T]] (Chapter 1)\n### action steps\n* two\n## Other\n- three\n";
+        let passages: Vec<(String, Option<String>)> = ties(src)
+            .into_iter()
+            .map(|t| (t.target, t.passage))
+            .collect();
+        assert_eq!(
+            passages,
+            vec![
+                (
+                    "S".into(),
+                    Some("S (text)#^p12|Chapter 3, p. 41".to_string())
+                ),
+                ("T".into(), None)
+            ]
+        );
+        assert_eq!(
+            list_lines_under(src, "Action steps"),
+            vec![(5, "- one"), (14, "* two")]
+        );
     }
 
     #[test]

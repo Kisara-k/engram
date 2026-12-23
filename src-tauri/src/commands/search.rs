@@ -13,6 +13,15 @@ pub fn search(
 }
 
 #[tauri::command]
+pub fn library_search(
+    engine: State<'_, Engine>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<Vec<SearchHit>> {
+    engine.library_search(&query, limit)
+}
+
+#[tauri::command]
 pub fn connections(engine: State<'_, Engine>, path: String) -> Result<Connections> {
     engine.connections(&path)
 }

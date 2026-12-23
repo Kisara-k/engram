@@ -523,7 +523,9 @@ impl Workspace {
         if !case_only && (self.vault.exists(&to) || self.index.contains_path_ci(&to)) {
             return Err(AppError::exists(format!("{to} already exists.")));
         }
-        let sources = self.index.linking_sources(&from);
+        // A source's reading copy is written once: its text is never rewritten.
+        let mut sources = self.index.linking_sources(&from);
+        sources.retain(|path| !self.index.get(path).is_some_and(|r| r.is_library()));
         let record = self.log.record_move(ctx, "note", &from, &to)?;
         self.commit(record, self.vault.rename(&from, &to))?;
         self.changed.paths.extend([from.clone(), to.clone()]);
@@ -718,6 +720,20 @@ mod tests {
         assert_eq!(ws.index.backlinks("Sub/C.md").len(), 5);
         assert!(ws.index.get("Sub/B.md").is_none());
         assert_eq!(ws.vault.read("Other.md").unwrap(), "[[Unrelated]]");
+    }
+
+    #[test]
+    fn rename_never_rewrites_a_reading_copy() {
+        let copy = "---\ntype: source-text\nsource: \"[[Study]]\"\n---\nOn [[Study]]. ^p1\n";
+        let (_d, mut ws) = workspace(&[
+            ("Sources/Study.md", "Full text: [[Study (text)]]"),
+            ("Library/Study (text).md", copy),
+        ]);
+        let report = ws
+            .rename(&ctx(), "Sources/Study.md", "Sources/Paper.md")
+            .unwrap();
+        assert!(report.updated.is_empty());
+        assert_eq!(ws.vault.read("Library/Study (text).md").unwrap(), copy);
     }
 
     #[test]

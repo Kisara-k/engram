@@ -23,6 +23,11 @@ impl Engine {
         self.with_ws(|ws| Ok(ws.index.graph()))
     }
 
+    /// Search among the reading copies of the library, which no other search reaches.
+    pub fn library_search(&self, query: &str, limit: Option<usize>) -> Result<Vec<SearchHit>> {
+        self.with_ws(|ws| Ok(ws.index.search_library(query, limit.unwrap_or(30))))
+    }
+
     pub fn health(&self) -> Result<Health> {
         self.with_ws(|ws| Ok(ws.index.health()))
     }

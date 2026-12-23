@@ -41,6 +41,8 @@ export interface SearchHit {
   name: string;
   kind: string;
   snippet: string;
+  /** The passage of a reading copy the match is in (library search only). */
+  block?: string;
 }
 export interface GraphNode {
   id: string;
@@ -65,6 +67,7 @@ export interface Health {
 
 export const searchApi = {
   search: (query: string, limit = 30) => invoke<SearchHit[]>("search", { query, limit }),
+  librarySearch: (query: string, limit = 30) => invoke<SearchHit[]>("library_search", { query, limit }),
   connections: (path: string) => invoke<Connections>("connections", { path }),
   graph: () => invoke<Graph>("graph"),
   health: () => invoke<Health>("health"),

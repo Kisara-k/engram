@@ -102,7 +102,13 @@ impl NoteRec {
 
     /// False for what only serves another item: a source's extracted text and the ingest log.
     pub fn is_item(&self) -> bool {
-        self.kind != "source-text" && self.path != "log.md"
+        !self.is_library() && self.path != "log.md"
+    }
+
+    /// A source's reading copy: library text, searched on its own and never counted, rewritten or
+    /// tagged.
+    pub fn is_library(&self) -> bool {
+        self.kind == "source-text"
     }
 
     /// A frontmatter value; names differing only in case are one.
@@ -276,6 +282,9 @@ pub struct SearchHit {
     pub kind: String,
     /// Excerpt with matches wrapped in MARK_OPEN / MARK_CLOSE.
     pub snippet: String,
+    /// The passage of a reading copy the match is in (library search only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -462,11 +471,20 @@ fn fts_or(terms: &[String]) -> String {
         .join(" OR ")
 }
 
+fn words_of(query: &str) -> Vec<String> {
+    query
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
 impl Index {
     pub fn new() -> Result<Index> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(
-            "CREATE VIRTUAL TABLE fts USING fts5(path UNINDEXED, title, body, tokenize='porter unicode61');",
+            "CREATE VIRTUAL TABLE fts USING fts5(path UNINDEXED, title, body, library UNINDEXED, tokenize='porter unicode61');",
         )?;
         Ok(Index {
             notes: BTreeMap::new(),
@@ -519,13 +537,22 @@ impl Index {
             Some(t) => t.to_lowercase(),
             None => "note".to_string(),
         };
-        let ties = if kind == "source-text" || path == "log.md" {
+        let library = kind == "source-text";
+        let ties = if library || path == "log.md" {
             Vec::new()
         } else {
             markdown::ties(content)
         };
-        let link_context = parsed
-            .links
+        // What a source's own text writes is not the owner's: only the properties of its reading
+        // copy link and nothing in it is a tag.
+        let body_line = content[..parsed.body_start].matches('\n').count() + 1;
+        let aliases = parsed.aliases();
+        let (mut links, mut tags) = (parsed.links, parsed.tags);
+        if library {
+            links.retain(|l| l.line < body_line);
+            tags.clear();
+        }
+        let link_context = links
             .iter()
             .map(|l| {
                 let line = lines.get(l.line - 1).map(|s| s.trim()).unwrap_or("");
@@ -539,13 +566,13 @@ impl Index {
             ctime: entry.ctime,
             hash: content_hash(content),
             words: markdown::word_count(content),
-            aliases: parsed.aliases(),
-            body_line: content[..parsed.body_start].matches('\n').count() + 1,
+            aliases,
+            body_line,
             blocks: parsed.blocks,
             props: parsed.props,
             excerpt: markdown::excerpt(content, 180),
-            tags: parsed.tags,
-            links: parsed.links,
+            tags,
+            links,
             link_context,
             headings: parsed.headings,
             stem: stem.clone(),
@@ -554,8 +581,8 @@ impl Index {
         self.conn
             .execute("DELETE FROM fts WHERE path = ?1", params![path])?;
         self.conn.execute(
-            "INSERT INTO fts(path, title, body) VALUES (?1, ?2, ?3)",
-            params![path, stem, markdown::body(content)],
+            "INSERT INTO fts(path, title, body, library) VALUES (?1, ?2, ?3, ?4)",
+            params![path, stem, markdown::body(content), library],
         )?;
         self.notes.insert(path.to_string(), rec);
         Ok(())
@@ -868,7 +895,7 @@ impl Index {
             children: BTreeMap<String, Node>,
         }
         let mut root = Node::default();
-        for rec in self.notes.values() {
+        for rec in self.notes.values().filter(|r| !r.is_library()) {
             let own: HashSet<String> = rec.tags.iter().map(|t| tag_key(t)).collect();
             let mut all: HashSet<String> = HashSet::new();
             for tag in &own {
@@ -918,6 +945,7 @@ impl Index {
         let below = format!("{wanted}/");
         self.notes
             .values()
+            .filter(|n| !n.is_library())
             .filter(|n| {
                 n.tags.iter().any(|t| {
                     let t = tag_key(t);
@@ -932,7 +960,7 @@ impl Index {
     pub fn props_catalogue(&self) -> Vec<PropInfo> {
         type Found = (String, usize, BTreeMap<PropType, usize>, BTreeSet<Kind>);
         let mut found: BTreeMap<String, Found> = BTreeMap::new();
-        for rec in self.notes.values() {
+        for rec in self.notes.values().filter(|r| !r.is_library()) {
             for prop in &rec.props {
                 let entry = found
                     .entry(prop.key.to_lowercase())
@@ -1055,14 +1083,16 @@ impl Index {
         Some(line[..end].chars().take(240).collect())
     }
 
-    fn fts_query(&self, query: &str, limit: usize) -> Vec<(String, String)> {
+    /// Full-text matches among the notes, or among the reading copies of the library. The one kind
+    /// is told from the other inside the query, so the other never takes a place under the limit.
+    fn fts_query(&self, query: &str, limit: usize, library: bool) -> Vec<(String, String)> {
         let sql = format!(
-            "SELECT path, snippet(fts, 2, '{MARK_OPEN}', '{MARK_CLOSE}', '…', 18) FROM fts WHERE fts MATCH ?1 ORDER BY bm25(fts, 0.0, 6.0, 1.0) LIMIT ?2"
+            "SELECT path, snippet(fts, 2, '{MARK_OPEN}', '{MARK_CLOSE}', '…', 18) FROM fts WHERE fts MATCH ?1 AND library = ?3 ORDER BY bm25(fts, 0.0, 6.0, 1.0) LIMIT ?2"
         );
         let Ok(mut stmt) = self.conn.prepare(&sql) else {
             return Vec::new();
         };
-        stmt.query_map(params![query, limit as i64], |r| {
+        stmt.query_map(params![query, limit as i64, library], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
         })
         .map(|rows| rows.flatten().collect())
@@ -1076,11 +1106,51 @@ impl Index {
             name: rec.stem.clone(),
             kind: rec.kind.clone(),
             snippet,
+            block: None,
         })
     }
 
     /// Search as the user types: names containing the query first, then notes containing every word.
     pub fn search(&self, query: &str, limit: usize) -> Vec<SearchHit> {
+        self.search_in(query, limit, false)
+    }
+
+    /// The same over the library's reading copies only; a match in the text names its passage.
+    pub fn search_library(&self, query: &str, limit: usize) -> Vec<SearchHit> {
+        let mut hits = self.search_in(query, limit, true);
+        let words = words_of(query);
+        for hit in &mut hits {
+            hit.block = self.passage_of(&hit.path, &words);
+        }
+        hits
+    }
+
+    /// The block id of the first paragraph of a reading copy that holds every word, or else the
+    /// first word of the query.
+    fn passage_of(&self, rel: &str, words: &[String]) -> Option<String> {
+        let body = self.body_of(rel);
+        let holds = |line: &str, all: bool| {
+            let line = line.to_lowercase();
+            let mut found = words.iter().map(|w| line.contains(w.as_str()));
+            if all {
+                found.all(|f| f)
+            } else {
+                found.any(|f| f)
+            }
+        };
+        let lines: Vec<&str> = body.lines().collect();
+        let at = lines
+            .iter()
+            .position(|l| holds(l, true))
+            .or_else(|| lines.iter().position(|l| holds(l, false)))?;
+        // The id ends the paragraph, or stands on its own line after a table or a code block.
+        lines[at..]
+            .iter()
+            .find_map(|l| markdown::block_id_of(l))
+            .map(str::to_string)
+    }
+
+    fn search_in(&self, query: &str, limit: usize, library: bool) -> Vec<SearchHit> {
         let needle = query.trim().to_lowercase();
         if needle.is_empty() {
             return Vec::new();
@@ -1090,6 +1160,7 @@ impl Index {
         let mut by_name: Vec<&NoteRec> = self
             .notes
             .values()
+            .filter(|n| n.is_library() == library)
             .filter(|n| {
                 n.stem.to_lowercase().contains(&needle)
                     || n.aliases.iter().any(|a| a.to_lowercase().contains(&needle))
@@ -1103,19 +1174,16 @@ impl Index {
                 name: rec.stem.clone(),
                 kind: rec.kind.clone(),
                 snippet: rec.excerpt.clone(),
+                block: None,
             });
         }
-        let words: Vec<String> = needle
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|w| !w.is_empty())
-            .map(str::to_string)
-            .collect();
+        let words = words_of(&needle);
         if !words.is_empty() {
             let mut parts: Vec<String> = words.iter().map(|w| format!("\"{w}\"")).collect();
             if let Some(last) = parts.last_mut() {
                 last.push('*');
             }
-            for (path, snippet) in self.fts_query(&parts.join(" "), limit) {
+            for (path, snippet) in self.fts_query(&parts.join(" "), limit, library) {
                 if seen.insert(path.clone())
                     && let Some(hit) = self.hit(&path, snippet)
                 {
@@ -1132,7 +1200,7 @@ impl Index {
         if terms.is_empty() {
             return Vec::new();
         }
-        self.fts_query(&fts_or(terms), limit)
+        self.fts_query(&fts_or(terms), limit, false)
             .into_iter()
             .filter_map(|(path, snippet)| self.hit(&path, snippet))
             .collect()
@@ -1189,7 +1257,7 @@ impl Index {
         let mut out = Vec::new();
         for name in names {
             let phrase = format!("body : \"{}\"", name.replace('"', ""));
-            for (path, _) in self.fts_query(&phrase, 30) {
+            for (path, _) in self.fts_query(&phrase, 30, false) {
                 if path == rec.path
                     || linked.contains(&path)
                     || out.iter().any(|m: &LinkRef| m.path == path)
@@ -1258,6 +1326,8 @@ impl Index {
             let shared_links: Vec<&String> = other_targets
                 .iter()
                 .filter(|t| my_targets.contains(*t) && t.as_str() != rel)
+                // Two ideas quoting one book share a source, which `Source` lines already say.
+                .filter(|t| !self.notes.get(t.as_str()).is_some_and(NoteRec::is_library))
                 .collect();
             if shared_tags.is_empty() && shared_links.is_empty() {
                 continue;
@@ -1407,7 +1477,7 @@ impl Index {
         let mut has_in: HashSet<String> = HashSet::new();
         let mut has_out: HashSet<String> = HashSet::new();
         let mut link_count = 0;
-        for rec in self.notes.values() {
+        for rec in self.notes.values().filter(|r| !r.is_library()) {
             for (i, link) in rec.links.iter().enumerate() {
                 if is_attachment(&link.target) {
                     continue;
@@ -1453,9 +1523,14 @@ impl Index {
             }),
             unresolved: unresolved.into_values().collect(),
             stats: Stats {
-                notes: self.notes.len(),
+                notes: self.notes.values().filter(|r| !r.is_library()).count(),
                 links: link_count,
-                words: self.notes.values().map(|r| r.words).sum(),
+                words: self
+                    .notes
+                    .values()
+                    .filter(|r| !r.is_library())
+                    .map(|r| r.words)
+                    .sum(),
                 tags: self.tags().len(),
             },
         }
@@ -1681,6 +1756,44 @@ mod tests {
         assert_eq!(g.edges.len(), 3);
         assert!(g.nodes.iter().any(|n| n.missing && n.name == "Ghost"));
         assert_eq!(g.nodes.iter().find(|n| n.id == "A.md").unwrap().degree, 3);
+    }
+
+    #[test]
+    fn library_text_is_outside_search_topics_counts_and_links_and_has_a_search_of_its_own() {
+        let mut notes = vec![
+            ("Idea.md".to_string(), "---\ntype: idea\ntags: [memory]\n---\nRetention grows.".to_string()),
+            (
+                "Library/Study (text).md".to_string(),
+                "---\ntype: source-text\nsource: \"[[Study]]\"\n---\n# One\n\nRetention of #chapter words. ^p1\n\nSee [[Nowhere]] about forgetting. ^p2\n".to_string(),
+            ),
+        ];
+        // More notes than the limit that match must not push the library out of its own search.
+        for i in 0..5 {
+            notes.push((format!("Note {i}.md"), "retention forgetting".to_string()));
+        }
+        let pairs: Vec<(&str, &str)> = notes
+            .iter()
+            .map(|(p, c)| (p.as_str(), c.as_str()))
+            .collect();
+        let (_dir, _, index) = testing::fixture(&pairs);
+        assert!(
+            index
+                .search("forgetting", 3)
+                .iter()
+                .all(|h| !h.path.starts_with("Library/"))
+        );
+        assert!(index.search("study", 10).is_empty());
+        assert!(index.search_any(&["chapter".into()], 10).is_empty());
+        let found = index.search_library("forgetting", 3);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path, "Library/Study (text).md");
+        assert_eq!(found[0].block.as_deref(), Some("p2"));
+        let tags: Vec<String> = index.tags().into_iter().map(|t| t.tag).collect();
+        assert_eq!(tags, vec!["memory"]);
+        assert!(index.notes_with_tag("chapter").is_empty());
+        let health = index.health();
+        assert!(health.unresolved.is_empty());
+        assert_eq!(health.stats.notes, 6);
     }
 
     #[test]

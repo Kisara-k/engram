@@ -11,6 +11,7 @@ mod error;
 mod index;
 mod knowledge;
 mod learned;
+mod lines;
 mod link;
 mod markdown;
 mod notes;
@@ -158,6 +159,7 @@ pub fn run() {
             commands::knowledge_home,
             commands::journal_add,
             commands::search,
+            commands::library_search,
             commands::connections,
             commands::graph,
             commands::health,
