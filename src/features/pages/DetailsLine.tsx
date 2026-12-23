@@ -98,12 +98,12 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
         <span key="source" className="detail detail-sources">
           <span className="detail-name">{page.sources.length > 1 ? "Sources" : "Source"}</span>
           {page.sources.map((source) => (
-            <span key={source.path} className="detail">
+            <span key={source.path} className="detail-source">
               <Chip kind="source" onClick={() => void openItem(source.path)}>
                 {source.name}
               </Chip>
               {source.passages.map(
-                (p) =>
+                (p, i) =>
                   p.path && (
                     <button
                       key={`${p.path}${p.anchor}`}
@@ -112,7 +112,11 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
                       title={`Read the passage in ${source.name}`}
                       onClick={() => void openItem(p.path!, { anchor: p.anchor })}
                     >
-                      {p.label || "passage"}
+                      {p.label && p.label !== "passage"
+                        ? p.label
+                        : source.passages.length > 1
+                          ? `passage ${i + 1}`
+                          : "passage"}
                     </button>
                   ),
               )}

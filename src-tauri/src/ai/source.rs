@@ -1204,10 +1204,13 @@ impl Writer<'_> {
         on: Option<i64>,
     ) -> Result<Option<i64>> {
         let content = self.ws.vault.read(path)?;
+        let Some(line) = without_named_concepts(&content, line) else {
+            return Ok(None);
+        };
         if content.lines().any(|l| l.trim() == line) {
             return Ok(None);
         }
-        let text = append_under_heading(&content, heading, &[line.to_string()]);
+        let text = append_under_heading(&content, heading, &[line]);
         let ctx = self.ctx_for(label, on);
         let written = self.ws.replace_file(&ctx, path, &text)?;
         self.written.push(written);
@@ -1255,6 +1258,18 @@ impl Writer<'_> {
         self.ws.index.update_file(&self.ws.vault, path)?;
         Ok(id)
     }
+}
+
+/// A `Concepts` line without those the note already links; nothing when it names them all.
+fn without_named_concepts(content: &str, line: &str) -> Option<String> {
+    let Some(named) = line.strip_prefix("- Concepts: ") else {
+        return Some(line.to_string());
+    };
+    let new: Vec<&str> = named
+        .split(", ")
+        .filter(|link| !content.contains(link))
+        .collect();
+    (!new.is_empty()).then(|| format!("- Concepts: {}", new.join(", ")))
 }
 
 /// Writes the source note, the picked ideas, the concepts and the ticked links. Every change that
@@ -1636,7 +1651,9 @@ fn write(
                 }
                 let change = w.enrich(path, idea, root)?;
                 root = root.or(change);
-                report.added_to.push(path.clone());
+                if !report.added_to.contains(path) {
+                    report.added_to.push(path.clone());
+                }
                 root
             }
         };

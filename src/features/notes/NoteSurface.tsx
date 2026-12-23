@@ -68,6 +68,23 @@ export function NoteSurface(props: {
   const [versionsOf, setVersionsOf] = useState<string | null>(null);
   const closeVersions = useCallback(() => setVersionsOf(null), []);
 
+  // A reading copy from the library opens to be read; the next note gets the mode used before.
+  const before = useRef<NoteMode | null>(null);
+  const copy = doc?.meta.kind === "source-text";
+  const openedPath = doc?.meta.path;
+  useEffect(() => {
+    if (openedPath === undefined) return;
+    setMode((current) => {
+      if (copy) {
+        before.current ??= current;
+        return "read";
+      }
+      const restore = before.current;
+      before.current = null;
+      return restore ?? current;
+    });
+  }, [copy, openedPath]);
+
   // What the save routine needs, readable without re-creating it on every keystroke.
   const live = useRef({ text: "", hash: null as string | null, dirty: false, problem: "" });
   const timer = useRef<number | undefined>(undefined);

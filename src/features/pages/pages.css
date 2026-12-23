@@ -43,6 +43,14 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+/* A source keeps its passages beside it when the line wraps. */
+.detail-source {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
 .passage {
   color: var(--accent);
 }
