@@ -204,6 +204,7 @@ mod tests {
                 String::new(),
             )),
             Ok(Reply::Structured(extraction)),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
             Ok(Reply::Structured(judgement)),
         ]
     }

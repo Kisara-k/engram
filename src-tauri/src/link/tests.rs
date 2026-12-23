@@ -689,6 +689,7 @@ async fn connect_follows_a_request_to_review_ready() {
             String::new(),
         )),
         Ok(Reply::Structured(extraction)),
+        Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
         Ok(Reply::Structured(judgement)),
     ])
     .await;

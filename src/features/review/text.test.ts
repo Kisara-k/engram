@@ -11,6 +11,8 @@ const idea = (id: number, patch: Partial<ReviewIdea>): ReviewIdea => ({
   actions: [],
   quote: null,
   passage: null,
+  topic: "",
+  topic_reason: "",
   tags: [],
   concepts: [],
   importance: "high",

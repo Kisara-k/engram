@@ -30,6 +30,14 @@ function Field(props: {
   );
 }
 
+const names = (text: string) =>
+  text
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
+
+const RELATIONS = Object.keys(RELATION) as (keyof typeof RELATION)[];
+
 const lines = (text: string) =>
   text
     .split("\n")
@@ -38,9 +46,11 @@ const lines = (text: string) =>
 
 export const IdeaRow = memo(function IdeaRow(props: {
   idea: ReviewIdea;
+  /** The topic is one no note has yet. */
+  newTopic: boolean;
   onChange: (patch: IdeaPatch) => void;
 }) {
-  const { idea, onChange } = props;
+  const { idea, newTopic, onChange } = props;
   const { id } = idea;
   const known = idea.place.kind === "covered" ? noteName(idea.place.note) : null;
   const off = !idea.ticked;
@@ -111,6 +121,35 @@ export const IdeaRow = memo(function IdeaRow(props: {
           </select>
         </div>
         {known && <p className="review-reason">{known} already says this. It gains this source.</p>}
+        {idea.place.kind === "new" && (
+          <div className="row wrap review-topic">
+            <label className="row">
+              <span className="review-label">Topic</span>
+              <input
+                key={idea.topic}
+                className="review-select"
+                list="review-topics"
+                defaultValue={idea.topic}
+                placeholder="None"
+                spellCheck={false}
+                onBlur={(e) => e.target.value !== idea.topic && onChange({ id, topic: e.target.value })}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />
+            </label>
+            {newTopic && (
+              <>
+                <span className="review-reason grow">New topic. {idea.topic_reason}</span>
+                <button
+                  type="button"
+                  className="quiet-button small"
+                  onClick={() => onChange({ id, topic: "" })}
+                >
+                  Leave it out
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {!opened && (
           <>
             <Markdown text={idea.body} from="Ideas/review.md" embedded />
@@ -177,14 +216,69 @@ export const IdeaRow = memo(function IdeaRow(props: {
             />
           </div>
         )}
-        {idea.quote && <div className="idea-quote">{idea.quote}</div>}
+        {opened && (
+          <>
+            {(
+              [
+                ["Further topics, separated by commas", "tags", idea.tags],
+                ["Concepts, separated by commas", "concepts", idea.concepts],
+              ] as const
+            ).map(([label, key, value]) => (
+              <div key={key} className="review-list">
+                <span className="review-label">{label}</span>
+                <Field
+                  line
+                  className="review-select"
+                  label={label}
+                  value={value.join(", ")}
+                  onCommit={(text) => onChange({ id, [key]: names(text) })}
+                />
+              </div>
+            ))}
+            <div className="review-list">
+              <span className="review-label">Quote, word for word from the source</span>
+              <Field
+                className="idea-body"
+                label="Quote"
+                value={idea.quote ?? ""}
+                onCommit={(quote) => onChange({ id, quote })}
+              />
+            </div>
+          </>
+        )}
+        {!opened && idea.quote && <div className="idea-quote">{idea.quote}</div>}
         {idea.quote && idea.passage === null && (
           <p className="review-reason">Not found word for word in the source, so no passage is linked.</p>
+        )}
+        {opened && idea.candidates.some((c) => !idea.links.some((l) => l.note === c)) && (
+          <select
+            className="review-select"
+            aria-label="Add a link"
+            value=""
+            onChange={(e) =>
+              onChange({
+                id,
+                links: [
+                  ...idea.links,
+                  { note: e.target.value, relation: "supports", strength: "medium", ticked: true },
+                ],
+              })
+            }
+          >
+            <option value="">Add a link to…</option>
+            {idea.candidates
+              .filter((c) => !idea.links.some((l) => l.note === c))
+              .map((c) => (
+                <option key={c} value={c}>
+                  {noteName(c)}
+                </option>
+              ))}
+          </select>
         )}
         {opened && idea.links.length > 0 && (
           <ul className="review-links" aria-label="Links">
             {idea.links.map((link, at) => {
-              const change = (patch: { ticked?: boolean; strength?: Strength }) =>
+              const change = (patch: Partial<typeof link>) =>
                 onChange({ id, links: idea.links.map((l, i) => (i === at ? { ...l, ...patch } : l)) });
               const name = noteName(link.note);
               return (
@@ -195,10 +289,20 @@ export const IdeaRow = memo(function IdeaRow(props: {
                       checked={link.ticked}
                       onChange={(e) => change({ ticked: e.target.checked })}
                     />
-                    <span>
-                      <span className="muted">{RELATION[link.relation]}</span> <b>{name}</b>
-                    </span>
+                    <span>{name}</span>
                   </label>
+                  <select
+                    className="review-select"
+                    aria-label={`Relation to ${name}`}
+                    value={link.relation}
+                    onChange={(e) => change({ relation: e.target.value as typeof link.relation })}
+                  >
+                    {RELATIONS.map((relation) => (
+                      <option key={relation} value={relation}>
+                        {RELATION[relation]}
+                      </option>
+                    ))}
+                  </select>
                   <select
                     className="review-select"
                     aria-label={`Strength of the link to ${name}`}

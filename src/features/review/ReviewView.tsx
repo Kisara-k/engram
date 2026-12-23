@@ -1,7 +1,7 @@
 // The review of an added source: its ideas by importance, what to keep, where each goes and what it
 // links to. Changes are saved as they are made; nothing is written before Save.
 import { ArrowLeft, Check, LoaderCircle, TriangleAlert } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   type AssistantRequest,
@@ -73,6 +73,9 @@ export function ReviewView() {
   // Changes go one after the other, and Save waits for the last.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const { go, fail, refresh } = useStore.getState();
+
+  const tags = useStore((s) => s.listing.tags);
+  const topics = useMemo(() => new Set(tags.map((t) => t.tag.toLowerCase())), [tags]);
 
   const load = useCallback(async () => {
     if (id === null) return;
@@ -205,13 +208,25 @@ export function ReviewView() {
                           </span>
                         </div>
                       ))}
+                    {review.notice && <p className="muted">{review.notice}</p>}
+                    <datalist id="review-topics">
+                      {tags
+                        .filter((t) => t.tag !== "source")
+                        .map((t) => (
+                          <option key={t.tag} value={t.tag} />
+                        ))}
+                    </datalist>
                     {ideas.map((idea, at) => (
                       <Fragment key={idea.id}>
                         {at === 0 && high > 0 && <h3 className="section-label">High importance ({high})</h3>}
                         {at === high && (
                           <h3 className="section-label">Low importance ({ideas.length - high})</h3>
                         )}
-                        <IdeaRow idea={idea} onChange={change} />
+                        <IdeaRow
+                          idea={idea}
+                          newTopic={idea.topic !== "" && !topics.has(idea.topic)}
+                          onChange={change}
+                        />
                       </Fragment>
                     ))}
                     <div className="sticky-foot glass">

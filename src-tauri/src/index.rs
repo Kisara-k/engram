@@ -1580,6 +1580,14 @@ impl Index {
     }
 
     /// Names of notes of one kind, for prompts.
+    pub fn paths_of_kind(&self, kind: &str) -> Vec<String> {
+        self.notes
+            .iter()
+            .filter(|(_, r)| r.kind == kind)
+            .map(|(path, _)| path.clone())
+            .collect()
+    }
+
     pub fn names_of_kind(&self, kind: &str) -> Vec<String> {
         self.notes
             .values()

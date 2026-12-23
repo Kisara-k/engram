@@ -24,6 +24,11 @@ export interface ReviewIdea {
   quote: string | null;
   /** The paragraph the quote was found in; null with a quote: saved without a passage link. */
   passage: number | null;
+  /** The one topic it is filed under; "" when none. */
+  topic: string;
+  /** Why the topic is a new one. */
+  topic_reason: string;
+  /** Further topics. */
   tags: string[];
   concepts: string[];
   importance: Importance;
@@ -54,6 +59,8 @@ export interface Review {
   ideas: ReviewIdea[];
   status: "open" | "applied" | "discarded";
   report: ReviewReport | null;
+  /** Said when the comparison could not look at every idea. */
+  notice: string | null;
   counts: { ideas: number; high: number; ticked: number; links: number };
 }
 export interface IdeaPatch {
@@ -64,6 +71,10 @@ export interface IdeaPatch {
   body?: string;
   examples?: string[];
   actions?: string[];
+  topic?: string;
+  tags?: string[];
+  concepts?: string[];
+  quote?: string;
   place?: Place;
   links?: ReviewLink[];
 }

@@ -4,18 +4,18 @@
 
 use super::{Engine, VAULT_GONE};
 use crate::ai::source::{
-    self, Doc, Importance, Link, Note, Notes, Place, Report, Review, Run, Status,
+    self, Doc, Entry, Importance, Link, Note, Notes, Place, Report, Review, Run, Status,
 };
 use crate::changes::{ChangeCtx, Origin};
 use crate::error::{AppError, Result};
-use crate::index::key_terms;
+use crate::index::{TagNode, key_terms};
 use crate::markdown;
 use crate::notes::{self, Workspace};
 use crate::requests::{Failure, Request, Requester, State};
 use crate::vault;
 use agent_kit::history::{Filter, RequestId};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use tokio_util::sync::CancellationToken;
 
@@ -72,6 +72,12 @@ pub struct IdeaPatch {
     pub importance: Option<Importance>,
     pub title: Option<String>,
     pub body: Option<String>,
+    /// Empty takes the topic away.
+    pub topic: Option<String>,
+    pub tags: Option<Vec<String>>,
+    pub concepts: Option<Vec<String>>,
+    /// Empty takes the quote away.
+    pub quote: Option<String>,
     pub examples: Option<Vec<String>>,
     pub actions: Option<Vec<String>>,
     pub place: Option<Place>,
@@ -132,6 +138,30 @@ fn linkable(ws: &Workspace, path: &str) -> bool {
     path != "log.md" && ws.index.get(path).is_some_and(|r| r.kind != "source-text")
 }
 
+fn note_at(ws: &Workspace, path: &str) -> Note {
+    let content = ws.vault.read(path).unwrap_or_default();
+    Note {
+        excerpt: markdown::body(&content)
+            .trim()
+            .chars()
+            .take(EXCERPT_CHARS)
+            .collect(),
+        name: vault::stem_of(path).to_string(),
+        path: path.to_string(),
+    }
+}
+
+/// The first sentence of a note's text, past its headings, for the catalogue.
+fn first_sentence(body: &str) -> String {
+    let line = body
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with(['#', '>', '-', '|', '`']))
+        .unwrap_or_default();
+    let end = line.find(". ").map_or(line.len(), |at| at + 1);
+    line[..end].chars().take(200).collect()
+}
+
 struct VaultNotes<'a> {
     engine: &'a Engine,
     vault: &'a str,
@@ -164,20 +194,61 @@ impl Notes for VaultNotes<'_> {
                 .into_iter()
                 .filter(|hit| linkable(ws, &hit.path))
                 .take(limit)
-                .map(|hit| {
-                    let content = ws.vault.read(&hit.path).unwrap_or_default();
-                    Note {
-                        excerpt: markdown::body(&content)
-                            .trim()
-                            .chars()
-                            .take(EXCERPT_CHARS)
-                            .collect(),
-                        path: hit.path,
-                        name: hit.name,
+                .map(|hit| note_at(ws, &hit.path))
+                .collect()
+        })
+    }
+
+    fn topics(&self) -> Vec<(String, usize)> {
+        fn walk(nodes: &[TagNode], out: &mut Vec<(String, usize)>) {
+            for node in nodes {
+                out.push((node.tag.clone(), node.count));
+                walk(&node.children, out);
+            }
+        }
+        self.read(|ws| {
+            let mut out = Vec::new();
+            walk(&ws.index.tag_tree(), &mut out);
+            out
+        })
+    }
+
+    fn catalogue(&self, terms_of: &str) -> Vec<Entry> {
+        let mut seen = HashSet::new();
+        let mut terms = key_terms(terms_of);
+        terms.retain(|t| seen.insert(t.clone()));
+        terms.truncate(64);
+        self.read(|ws| {
+            let closest: HashMap<String, usize> = ws
+                .index
+                .search_any(&terms, 400)
+                .into_iter()
+                .enumerate()
+                .map(|(i, hit)| (hit.path, i))
+                .collect();
+            let mut ideas: Vec<(usize, String)> = ws
+                .index
+                .paths_of_kind("idea")
+                .into_iter()
+                .filter(|path| linkable(ws, path))
+                .map(|path| (closest.get(&path).copied().unwrap_or(usize::MAX), path))
+                .collect();
+            ideas.sort();
+            ideas
+                .into_iter()
+                .map(|(_, path)| {
+                    let content = ws.vault.read(&path).unwrap_or_default();
+                    Entry {
+                        name: vault::stem_of(&path).to_string(),
+                        line: first_sentence(markdown::body(&content)),
                     }
                 })
                 .collect()
         })
+    }
+
+    fn note(&self, path: &str) -> Option<Note> {
+        self.read(|ws| linkable(ws, path).then(|| note_at(ws, path)))
     }
 
     fn resolve(&self, name: &str) -> Option<String> {
@@ -476,6 +547,26 @@ impl Engine {
                 if let Some(actions) = change.actions {
                     idea.actions = actions;
                 }
+                if let Some(topic) = change.topic {
+                    let topic = markdown::clean_tag(&topic);
+                    if topic != idea.topic {
+                        idea.topic = topic;
+                        idea.topic_reason.clear();
+                    }
+                }
+                if let Some(tags) = change.tags {
+                    idea.tags = tags
+                        .iter()
+                        .map(|t| markdown::clean_tag(t))
+                        .filter(|t| !t.is_empty())
+                        .collect();
+                }
+                if let Some(concepts) = change.concepts {
+                    idea.concepts = concepts;
+                }
+                if let Some(quote) = change.quote {
+                    idea.quote = Some(quote.trim().to_string()).filter(|q| !q.is_empty());
+                }
             }
             find_passages(&job.doc, &mut review);
             job.review = Some(review.clone());
@@ -697,6 +788,7 @@ mod tests {
                 String::new(),
             )),
             Ok(Reply::Structured(extraction)),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
             Ok(Reply::Structured(judgement)),
         ]
     }
@@ -823,7 +915,10 @@ mod tests {
                     &format!("[1] {PASSAGE}")
                 ))
         );
-        assert!(f.model.request_text(2).contains("Ideas/Sleep helps memory"));
+        // The shortlist sees every idea by name; the judge then reads the notes it names.
+        assert!(f.model.request_text(2).contains("- Sleep helps memory | "));
+        assert!(f.model.request_text(2).contains("- id 1: Naps aid recall."));
+        assert!(f.model.request_text(3).contains("Ideas/Sleep helps memory"));
 
         let ideas = &review.review.ideas;
         let order: Vec<(u32, u32, Importance, bool)> = ideas
@@ -956,6 +1051,120 @@ mod tests {
         assert!(f.read("log.md").unwrap().contains("ingest | Study"));
         assert_eq!(f.engine.request_get(review.id).unwrap().state, State::Done);
         assert!(f.engine.review_apply(review.id).is_err(), "saved once only");
+    }
+
+    /// AC53: the request carries the topic tree, one main topic per idea, a new topic is shown
+    /// with its reason and is not created when the owner takes it away.
+    #[tokio::test]
+    async fn source_topics_are_shown_to_the_model_and_a_new_one_can_be_refused() {
+        let filed = |title: &str, topic: &str, reason: Value| {
+            json!({ "title": title, "explanation": "Why it holds.", "examples": [], "actions": [],
+                    "quote": null, "paragraph": null, "topic": topic, "topic_reason": reason,
+                    "tags": [], "concepts": [] })
+        };
+        let judged = |id: u32| {
+            json!({ "id": id, "importance": "high", "rank": id, "reason": "r", "place": "new",
+                    "note": null, "links": [] })
+        };
+        let f = Fixture::new(vec![
+            Ok(Reply::Tools(
+                vec![(
+                    "add_source".into(),
+                    json!({ "instruction": "x", "file": "Study.md" }),
+                )],
+                String::new(),
+            )),
+            Ok(Reply::Structured(
+                json!({ "summary": "s", "concepts": [], "ideas": [
+                filed("Testing helps", "learning/memory", Value::Null),
+                filed("Charge more", "Business/Pricing", json!("Nothing there is about money.")),
+            ] }),
+            )),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
+            Ok(Reply::Structured(
+                json!({ "ideas": [judged(1), judged(2)] }),
+            )),
+        ])
+        .await;
+        f.engine
+            .with_ws(|ws| {
+                fs::write(
+                    ws.vault.abs("Ideas/Retrieval practice.md")?,
+                    "---\ntype: idea\ntags: [learning/memory]\n---\nRecall.\n",
+                )
+                .unwrap();
+                ws.index
+                    .update_file(&ws.vault, "Ideas/Retrieval practice.md")
+            })
+            .unwrap();
+        let review = f.reviewed().await;
+        assert!(
+            f.model
+                .request_text(1)
+                .contains("learning (1); learning/memory (1)"),
+            "{}",
+            f.model.request_text(1)
+        );
+        let ideas = &review.review.ideas;
+        assert_eq!(ideas[0].topic, "learning/memory");
+        assert_eq!(ideas[1].topic, "business/pricing");
+        assert_eq!(ideas[1].topic_reason, "Nothing there is about money.");
+
+        let patch = serde_json::from_value::<ReviewPatch>(json!({ "ideas": [
+            { "id": 2, "topic": "", "concepts": ["Memory"], "quote": "naps HELP memory" }
+        ] }))
+        .unwrap();
+        let changed = f.engine.review_update(review.id, patch).unwrap();
+        assert_eq!(changed.review.ideas[1].topic, "");
+        f.engine.review_apply(review.id).unwrap();
+        let first = f.read("Ideas/Testing helps.md").unwrap();
+        assert!(first.contains("\ntags: [learning/memory]\n"), "{first}");
+        let second = f.read("Ideas/Charge more.md").unwrap();
+        assert!(second.contains("\ntags: []\n"), "{second}");
+        assert!(second.contains("- Concepts: [[Memory]]"), "{second}");
+        assert!(!f.all().iter().any(|(_, text)| text.contains("business")));
+    }
+
+    #[tokio::test]
+    async fn source_ideas_saying_the_same_are_joined_and_a_failed_shortlist_is_said() {
+        let said = |title: &str, step: &str| {
+            json!({ "title": title, "explanation": "e", "examples": [], "actions": [step],
+                    "quote": null, "paragraph": null, "tags": [], "concepts": [] })
+        };
+        let replies = |shortlist: Result<Reply>| {
+            vec![
+                Ok(Reply::Tools(
+                    vec![(
+                        "add_source".into(),
+                        json!({ "instruction": "x", "file": "Study.md" }),
+                    )],
+                    String::new(),
+                )),
+                Ok(Reply::Structured(
+                    json!({ "summary": "s", "concepts": [], "ideas": [
+                    said("Sleep fixes memory", "Sleep."),
+                    said("Memory is fixed in sleep", "Nap."),
+                ] }),
+                )),
+                shortlist,
+                Ok(Reply::Structured(json!({ "ideas": [] }))),
+            ]
+        };
+        let f = Fixture::new(replies(Ok(Reply::Structured(json!({
+            "ideas": [{ "id": 1, "notes": ["Sleep helps memory", "A made up name"] }],
+            "same": [[1, 2], [9]]
+        })))))
+        .await;
+        let review = f.reviewed().await.review;
+        assert_eq!(review.ideas.len(), 1);
+        assert_eq!(review.ideas[0].actions, ["Sleep.", "Nap."]);
+        assert!(review.ideas[0].candidates.contains(&SLEEP_PATH.to_string()));
+        assert_eq!(review.notice, None);
+
+        let f = Fixture::new(replies(Err(AppError::ai("Too long.")))).await;
+        let review = f.reviewed().await.review;
+        assert_eq!(review.ideas.len(), 2);
+        assert!(review.notice.unwrap().contains("shared words only"));
     }
 
     #[tokio::test]
@@ -1243,6 +1452,7 @@ mod tests {
                 "ideas": [idea("Spacing matters", "Practice spread over days lasts.", &[])],
                 "concepts": []
             }))),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
             Ok(Reply::Structured(json!({ "ideas": [
                 { "id": 1, "importance": "low", "rank": 1, "reason": "Already there.",
                   "place": "covered", "note": "Spacing beats cramming", "links": [] }
@@ -1286,6 +1496,7 @@ mod tests {
             Ok(Reply::Structured(
                 json!({ "summary": "About memory.", "ideas": [idea], "concepts": [] }),
             )),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [] }))),
             Ok(Reply::Structured(json!({ "ideas": [judged] }))),
         ]
     }
