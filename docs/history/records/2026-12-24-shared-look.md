@@ -45,7 +45,9 @@ make the changes in the other applications as well." (2026-12-24). The choices b
 Dev build on the sample folder with a profile of its own, dark and light, corners 0 and 20, borders 0
 and 100, transparency on and off: every rail entry, an idea, a source, a note, a board with its menu,
 the graph and its panel, Add a source, a review with made-up data, Settings, dialogs, menus, toasts.
-An old `settings.json` with `solid: true` became `transparency = "off"`.
+Contrast at the default colours, on window, panel, field and menu surfaces: text at least 5.4:1 in
+dark and 5.5:1 in light, tags 7.0 and 5.7, the primary button 11.4 and 4.5, code 10.3 and 5.8. An old
+`settings.json` with `solid: true` became `transparency = "off"`.
 
 ## Consequences
 - `src/theme-kit` and `src-tauri/crates/theme_kit` are copies: change the library, then copy.

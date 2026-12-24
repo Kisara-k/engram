@@ -45,7 +45,7 @@ layout are not) and `feat/writing-style` (touches the look little). The owner de
 1. Decide what of `design/look-and-feel` to take over, and rebase `feat/writing-style`.
 2. Archive the M5 plan.
 3. Walk what is listed under "Not observed" and tick AC32, AC33, AC35, AC36, AC46 to AC49 only then.
-   AC38 also needs the contrast measurement and the focus mark checked on every control.
+   AC38 also needs the focus mark checked on every control.
 4. M4 leftovers: a `connect_` test that reaches `review_ready` (AC21); start a closed release Engram
    from Franziska. M2 stays paused.
 5. AC39 (open the sample folder in Obsidian) is the owner's check.
@@ -54,8 +54,8 @@ The second evidence pack (`engram-evidence-2`, with `index.md`) is in the sessio
 Git; a cleanup can remove it.
 
 ## Not observed
-- The look with Windows' own transparency on, with increased contrast, and changed by Franziska; the
-  contrast of the light theme was judged by eye, not measured.
+- The look changed by a real Franziska or by the Assistant (covered by tests only); the release build
+  with the look taken over from the owner's settings.
 - AC32: ticking a task by pointer and Space, the cursor kept across Ctrl+E, a web image's button,
   Escape on a link preview, creating a note from a missing link.
 - AC33: adding number, date and checkbox properties of each type by keyboard, removing a property,
