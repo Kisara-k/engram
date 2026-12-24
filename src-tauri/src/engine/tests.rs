@@ -275,16 +275,14 @@ async fn engine_records_folders_and_settings() {
             appearance: Some(appearance),
         }
     };
-    let before = serde_json::to_value(engine.settings().unwrap().appearance).unwrap();
     engine.settings_set(&ctx(), patch()).unwrap();
-    let after = serde_json::to_value(engine.settings().unwrap().appearance).unwrap();
     assert_eq!(
         f.log.take(),
         vec![change(
             "setting",
             "appearance",
-            Some(&before.to_string()),
-            Some(&after.to_string())
+            Some(r##"{"accent":"#5fd3a8","base_tint":"#1e3a30","solid":false}"##),
+            Some(r##"{"accent":"#5fd3a8","base_tint":"#1e3a30","solid":true}"##)
         )]
     );
     assert_eq!(

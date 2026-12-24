@@ -14,6 +14,7 @@ mod learned;
 mod library;
 mod lines;
 mod link;
+mod look;
 mod markdown;
 mod notes;
 mod props;
@@ -73,6 +74,9 @@ fn dev_shared_dir(identifier: &str, set: Option<&Path>, appdata: Option<&Path>) 
     }
 }
 
+/// Where theme-kit looks for presets instead of the owner's shared folder.
+const PRESETS_DIR_ENV: &str = "AGENTIC_PRESETS_DIR";
+
 fn use_dev_shared_dir(identifier: &str) {
     let var = |name| {
         std::env::var_os(name)
@@ -84,6 +88,14 @@ fn use_dev_shared_dir(identifier: &str) {
         // SAFETY: the first thing `run` does after reading the configuration, before the app or any
         // thread exists, so nothing reads the environment meanwhile.
         unsafe { std::env::set_var(agent_kit::paths::SHARED_DIR_ENV, dir) };
+    }
+    // The look's presets are shared between apps as well.
+    if identifier.ends_with(".dev")
+        && var(PRESETS_DIR_ENV).is_none()
+        && let Some(shared) = agent_kit::paths::shared_dir()
+    {
+        // SAFETY: as above.
+        unsafe { std::env::set_var(PRESETS_DIR_ENV, shared.join("presets")) };
     }
 }
 
@@ -125,6 +137,10 @@ pub fn run() {
                 Arc::new(move || show_main(&window)),
             ));
             app.manage(link.clone());
+            for config in app.config().app.windows.clone() {
+                commands::open_window(app.handle(), &config)?;
+            }
+            commands::follow_look(app.handle());
             // The switch can also change by an undo.
             let switched = link.clone();
             app.listen("settings-changed", move |_| {
@@ -183,6 +199,7 @@ pub fn run() {
             commands::health,
             commands::resolve_link,
             commands::settings_set,
+            commands::theme,
             commands::models_ui,
             commands::attach_text,
             commands::source_preview,

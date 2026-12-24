@@ -19,6 +19,7 @@ mod search;
 mod settings;
 mod source;
 mod tags;
+mod theme;
 
 pub use ask::*;
 pub use brain::*;
@@ -38,6 +39,7 @@ pub use search::*;
 pub use settings::*;
 pub use source::*;
 pub use tags::*;
+pub use theme::*;
 
 use crate::engine::EventSink;
 use tauri::{AppHandle, Emitter};

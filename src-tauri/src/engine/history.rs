@@ -3,9 +3,11 @@
 //! write lock. Ids of settings changes and their requests are negative (see `changes`).
 
 use super::items::merged_canvas;
+use super::settings::as_object;
 use super::{Engine, SettingsChanged};
 use crate::changes::{ChangeCtx, FOUND, JournalLog, Origin, is_app};
 use crate::error::{AppError, Result};
+use crate::look;
 use crate::notes::Workspace;
 use crate::settings::Settings;
 use crate::vault::{self, ItemKind};
@@ -117,6 +119,7 @@ fn is_canvas(target: &Target) -> bool {
 /// Writes settings fields for an undo. A field's content is its JSON text.
 struct SettingsApplier<'a> {
     dir: &'a Path,
+    look: &'a theme_kit::Store,
     settings: RefCell<&'a mut Option<Settings>>,
     changed: RefCell<Vec<String>>,
     relocate: &'a Relocate<'a>,
@@ -129,8 +132,8 @@ type Relocate<'a> = dyn Fn(Option<&str>, Option<&str>, &dyn Fn() -> Result<()>) 
 impl SettingsApplier<'_> {
     fn fields(&self) -> std::result::Result<serde_json::Map<String, Value>, String> {
         let settings = self.settings.borrow();
-        match settings.as_ref().map(serde_json::to_value) {
-            Some(Ok(Value::Object(map))) => Ok(map),
+        match settings.as_ref().map(as_object) {
+            Some(Ok(map)) => Ok(map),
             _ => Err("The settings could not be read.".into()),
         }
     }
@@ -152,15 +155,13 @@ impl Applier for SettingsApplier<'_> {
             target.id.clone(),
             serde_json::from_str(content).map_err(unfit)?,
         );
-        let held = self
-            .settings
-            .borrow()
-            .as_ref()
-            .and_then(|s| s.location.clone());
+        let held = self.settings.borrow().clone().unwrap_or_default();
         let new: Settings = serde_json::from_value(Value::Object(fields)).map_err(unfit)?;
         let save = || new.save(self.dir);
         if target.id == "location" {
-            (self.relocate)(held.as_deref(), new.location.as_deref(), &save)
+            (self.relocate)(held.location.as_deref(), new.location.as_deref(), &save)
+        } else if target.id == "appearance" {
+            look::change(self.look, &held.appearance, &new.appearance)
         } else {
             save()
         }
@@ -347,8 +348,10 @@ impl Engine {
         };
         let (outcome, fields) = {
             let mut guard = self.inner.settings.lock().unwrap();
+            *guard = Some(self.with_look(guard.as_ref()));
             let applier = SettingsApplier {
                 dir: &self.inner.config_dir,
+                look: &self.inner.look,
                 settings: RefCell::new(&mut guard),
                 changed: RefCell::default(),
                 relocate: &relocate,
@@ -867,7 +870,7 @@ mod tests {
         )
         .unwrap();
         e.franziska_access_set(&user(), false).unwrap();
-        let saved = || fs::read_to_string(f.config.path().join("settings.json")).unwrap();
+        let saved = || fs::read_to_string(f.config.path().join("appearance.toml")).unwrap();
         assert!(saved().contains("#ff0000"));
         assert!(!e.settings().unwrap().franziska_access);
         let rows = f.all();

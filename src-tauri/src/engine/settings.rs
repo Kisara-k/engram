@@ -4,6 +4,7 @@
 use super::{AppInfo, Engine};
 use crate::changes::{Change, ChangeCtx};
 use crate::error::{AppError, Result};
+use crate::look;
 use crate::settings::{Appearance, GraphGroup, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,9 +21,12 @@ pub(super) struct SettingsChanged {
     pub(super) source: &'static str,
 }
 
-fn as_object(settings: &Settings) -> Result<serde_json::Map<String, Value>> {
-    match serde_json::to_value(settings) {
-        Ok(Value::Object(map)) => Ok(map),
+/// The settings as recorded in the history: names in alphabetical order, as earlier records have them.
+pub(super) fn as_object(settings: &Settings) -> Result<serde_json::Map<String, Value>> {
+    let mut value = serde_json::to_value(settings).unwrap_or_default();
+    value.sort_all_objects();
+    match value {
+        Value::Object(map) => Ok(map),
         _ => Err(AppError::new("io", "The settings could not be compared.")),
     }
 }
@@ -30,11 +34,17 @@ fn as_object(settings: &Settings) -> Result<serde_json::Map<String, Value>> {
 impl Engine {
     pub fn settings(&self) -> Result<Settings> {
         let mut guard = self.inner.settings.lock().unwrap();
-        match &*guard {
-            Some(settings) => Ok(settings.clone()),
-            None => Ok(guard
-                .insert(Settings::load(&self.inner.config_dir)?)
-                .clone()),
+        if guard.is_none() {
+            *guard = Some(Settings::load(&self.inner.config_dir)?);
+        }
+        Ok(self.with_look(guard.as_ref()))
+    }
+
+    /// The settings with the look as it is now; it also changes from the window and from outside.
+    pub(super) fn with_look(&self, settings: Option<&Settings>) -> Settings {
+        Settings {
+            appearance: look::read(&self.inner.look),
+            ..settings.cloned().unwrap_or_default()
         }
     }
 
@@ -67,7 +77,7 @@ impl Engine {
         self.settings()?;
         let fields = {
             let mut guard = self.inner.settings.lock().unwrap();
-            let old = guard.clone().unwrap_or_default();
+            let old = self.with_look(guard.as_ref());
             let mut new = old.clone();
             change(&mut new);
             let before = as_object(&old)?;
@@ -89,6 +99,7 @@ impl Engine {
                     )?);
                     fields.push(field);
                 }
+                look::change(&self.inner.look, &old.appearance, &new.appearance)?;
                 new.save(&self.inner.config_dir)
             })();
             outcome.inspect_err(|_| {

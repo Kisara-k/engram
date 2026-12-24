@@ -75,6 +75,7 @@ pub struct Engine {
 
 struct Inner {
     config_dir: PathBuf,
+    look: Arc<theme_kit::Store>,
     model: Arc<dyn Model>,
     events: Arc<dyn EventSink>,
     log: Arc<dyn ChangeLog>,
@@ -110,6 +111,7 @@ impl Engine {
     ) -> Engine {
         Engine {
             inner: Arc::new(Inner {
+                look: crate::look::open(&config_dir),
                 config_dir,
                 model: model::default_model(),
                 events,
@@ -124,6 +126,11 @@ impl Engine {
                 counter: AtomicU64::new(1),
             }),
         }
+    }
+
+    /// How the window looks.
+    pub fn look(&self) -> Arc<theme_kit::Store> {
+        self.inner.look.clone()
     }
 
     /// Replaces the scripted model a test engine starts with.

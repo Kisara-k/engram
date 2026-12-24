@@ -9,6 +9,7 @@ use std::path::Path;
 
 const FILE: &str = "settings.json";
 
+/// The part of the look the Assistant and Franziska can change (`look`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Appearance {
@@ -49,6 +50,7 @@ pub struct Settings {
     /// names it `last_vault`.
     #[serde(alias = "last_vault")]
     pub location: Option<String>,
+    /// Read from the look's own store each time, never kept in this file.
     pub appearance: Appearance,
     /// Whether Franziska, the owner's assistant application, can reach Engram.
     pub franziska_access: bool,
@@ -90,11 +92,33 @@ impl Settings {
             .map_err(|e| unreadable(e.to_string()))
     }
 
-    /// Replaces the file atomically: a temp file beside it, then a rename over it.
+    /// The look an earlier version kept in this file, when it still holds one (`look`).
+    pub fn held_appearance(dir: &Path) -> Result<Option<Appearance>> {
+        #[derive(Deserialize)]
+        struct Held {
+            appearance: Option<Appearance>,
+        }
+        Self::load(dir)?;
+        let Ok(text) = std::fs::read_to_string(dir.join(FILE)) else {
+            return Ok(None);
+        };
+        Ok(
+            serde_json::from_str::<Held>(text.trim_start_matches('\u{feff}'))
+                .ok()
+                .and_then(|held| held.appearance),
+        )
+    }
+
+    /// Replaces the file atomically: a temp file beside it, then a rename over it. The look is not
+    /// part of it.
     pub fn save(&self, dir: &Path) -> Result<()> {
         std::fs::create_dir_all(dir)?;
-        let text =
-            serde_json::to_string_pretty(self).map_err(|e| AppError::new("io", e.to_string()))?;
+        let unfit = |e: serde_json::Error| AppError::new("io", e.to_string());
+        let mut fields = serde_json::to_value(self).map_err(unfit)?;
+        if let Some(fields) = fields.as_object_mut() {
+            fields.remove("appearance");
+        }
+        let text = serde_json::to_string_pretty(&fields).map_err(unfit)?;
         let temp = dir.join(format!("{FILE}.{}.tmp", std::process::id()));
         let written = (|| -> std::io::Result<()> {
             let mut file = std::fs::File::create(&temp)?;

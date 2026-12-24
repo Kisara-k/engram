@@ -13,13 +13,13 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Engram",
         "width": 1320,
         "height": 840,
         "minWidth": 860,
         "minHeight": 560,
         "decorations": false,
-        "backgroundColor": "#131514",
         "resizable": true,
         "dragDropEnabled": true
       }
