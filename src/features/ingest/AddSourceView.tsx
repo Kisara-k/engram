@@ -172,7 +172,7 @@ export function AddSourceView() {
                 </Chip>
               ) : (
                 <div>
-                  <b>Drop a file here</b>
+                  <span>Drop a file here</span>
                   <div className="hint">EPUB, PDF, Markdown, text, HTML, or subtitles (SRT, VTT)</div>
                 </div>
               )}

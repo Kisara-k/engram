@@ -26,7 +26,7 @@ const EXCEPTIONS: { path: RegExp; rules: "all" | string[]; why: string }[] = [
   {
     path: /^agent-kit\//,
     rules: "all",
-    why: "the shared library's Models page is styled only through its --ak variables",
+    why: "the shared library's Models page, copied as it is",
   },
   { path: /\.test\.tsx?$/, rules: "all", why: "tests show nothing to the user" },
 ];
@@ -191,8 +191,8 @@ describe("presentation system", () => {
   });
 
   it("the app's rules are in its layer, so the kit and the owner's own rules keep their place", () => {
-    // Against styles that are added outside every layer: CodeMirror's and the Models page's.
-    const outside = ["design/index.css", "features/models/models.css", "features/notes/editor/editor.css"];
+    // Against styles that are added outside every layer: CodeMirror's.
+    const outside = ["design/index.css", "features/notes/editor/editor.css"];
     const loose = files
       .filter((f) => f.endsWith(".css") && !/^(agent|theme)-kit\//.test(f) && !outside.includes(f))
       .filter(

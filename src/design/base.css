@@ -22,8 +22,6 @@
     line-height: inherit;
     font-weight: var(--app-weight-regular);
   }
-  b,
-  strong,
   th {
     font-weight: var(--app-weight-regular);
   }

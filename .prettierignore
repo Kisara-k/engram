@@ -1,2 +1,3 @@
 # Copies of shared libraries keep the form they come in.
+src/agent-kit
 src/theme-kit
