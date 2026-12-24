@@ -15,6 +15,7 @@
     "format": "prettier --write src",
     "format:check": "prettier --check src",
     "test": "vitest run",
+    "demo": "node scripts/demo.mjs",
     "rust:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
     "rust:clippy": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -q -- -D warnings",
     "rust:test": "cargo test --manifest-path src-tauri/Cargo.toml -q",

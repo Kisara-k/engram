@@ -100,6 +100,10 @@ Do not invent benchmark or load-test requirements the specification does not hav
    everything except the window works without it. Approvals are answered in Engram's window only.
 6. Stop every process you started.
 
+Demo pictures and videos: `pnpm demo` makes them in `demo/` (git-ignored) from made-up notes and a
+scripted model, with a window that is never shown. `pnpm demo graph` makes only the items with that
+word in their name.
+
 Component behavior is tested in jsdom: the test file starts with `// @vitest-environment jsdom`
 (others run in node). jsdom has no layout, so sizes, clipping and scrolling are seen in walks only.
 

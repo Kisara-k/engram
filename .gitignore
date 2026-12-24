@@ -50,3 +50,5 @@ design/references/
 tmp/
 *.lnk
 evidence/
+# Demo pictures and videos, made by `pnpm demo`
+/demo/
