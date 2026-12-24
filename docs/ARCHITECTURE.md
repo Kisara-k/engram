@@ -276,7 +276,8 @@ Windows only. `pnpm app:dev` runs the dev profile; `pnpm app:build` produces an 
 release executable, to which a git-ignored `Engram.lnk` in the repository root points. One instance
 per profile: a second launch brings the running window forward, unless it was started with
 `--background`, which also starts a first instance with the window hidden. Closing the window quits
-the application.
+the application; `--quit` does the same to a running instance, and without one ends at once, starting
+nothing.
 
 ## Significant design decisions
 | Id | Decision | Status | History record |

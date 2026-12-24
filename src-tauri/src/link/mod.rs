@@ -17,11 +17,18 @@ use tauri::State;
 
 /// Starts without showing the window, for a launch made on the user's behalf.
 const BACKGROUND: &str = "--background";
+/// Ends the running instance; without one, the launch itself ends at once.
+const QUIT: &str = "--quit";
 
 /// Whether a launch with these arguments shows the window: the first one by starting visible, a
 /// later one by bringing the running window forward.
 pub fn shows_window<S: AsRef<OsStr>>(args: impl IntoIterator<Item = S>) -> bool {
     !args.into_iter().any(|a| a.as_ref() == BACKGROUND)
+}
+
+/// Whether a launch with these arguments asks the running instance to end.
+pub fn asks_to_quit<S: AsRef<OsStr>>(args: impl IntoIterator<Item = S>) -> bool {
+    args.into_iter().any(|a| a.as_ref() == QUIT)
 }
 
 /// Brings Engram's window forward. A closure, so that only `lib.rs` knows the window.

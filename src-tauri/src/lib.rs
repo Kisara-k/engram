@@ -34,6 +34,14 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// Ends the application the way closing its window does.
+fn quit(app: &AppHandle) {
+    match app.get_webview_window("main") {
+        Some(window) if window.close().is_ok() => {}
+        _ => app.exit(0),
+    }
+}
+
 /// A debug build is a dev profile whatever it was started as: with an identifier ending in `.dev`,
 /// its settings, journals, webview data, single instance, shared folder and registration are all
 /// apart from the owner's. A release build keeps the identifier it has.
@@ -91,9 +99,11 @@ pub fn run() {
             window.focus = false;
         }
     }
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if link::shows_window(&args) {
+            if link::asks_to_quit(&args) {
+                quit(app);
+            } else if link::shows_window(&args) {
                 show_main(app);
             }
         }))
@@ -204,13 +214,18 @@ pub fn run() {
             link::franziska_access_set,
         ])
         .build(context)
-        .expect("error while running tauri application")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
-                // Clears the registration, so Franziska knows Engram is closed.
-                tauri::async_runtime::block_on(app.state::<Arc<link::Link>>().close());
-            }
-        });
+        .expect("error while running tauri application");
+    // A running instance has taken the arguments and ended this process during `build`. Here there
+    // is none; the window and the setup come only with `run`.
+    if link::asks_to_quit(std::env::args_os()) {
+        return;
+    }
+    app.run(|app, event| {
+        if let RunEvent::Exit = event {
+            // Clears the registration, so Franziska knows Engram is closed.
+            tauri::async_runtime::block_on(app.state::<Arc<link::Link>>().close());
+        }
+    });
 }
 
 #[cfg(test)]

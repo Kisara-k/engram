@@ -45,6 +45,7 @@ pnpm app:dev
 ```
 
 `pnpm app:build` produces the release executable and installer under `src-tauri/target/release`.
+`engram.exe --quit` closes a running Engram.
 
 ## Documentation
 [docs/README.md](docs/README.md) maps the specification, architecture, design, plan and history.

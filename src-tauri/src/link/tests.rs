@@ -724,6 +724,14 @@ fn connect_background_launches_never_show_the_window() {
     assert!(!shows_window(vec!["--background".to_string()]));
 }
 
+#[test]
+fn only_the_quit_flag_asks_to_quit() {
+    assert!(asks_to_quit(["engram.exe", "--quit"]));
+    assert!(asks_to_quit(["engram.exe", "--background", "--quit"]));
+    assert!(!asks_to_quit(["engram.exe", "--background"]));
+    assert!(!asks_to_quit(Vec::<String>::new()));
+}
+
 #[tokio::test]
 async fn connect_reads_a_board_as_text() {
     let f = Fixture::new(Vec::new()).await;
