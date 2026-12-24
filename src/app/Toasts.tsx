@@ -1,7 +1,7 @@
 // Transient messages, bottom right, in the kit's look. The app's own come first; they may carry an
 // action, which the kit's messages (used by its settings panel) do not.
 import { AlertTriangle, Check, Info, X } from "lucide-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useStore } from "../core/store";
 import { currentToasts, dismissToast, subscribeToasts, type ToastKind } from "../theme-kit/ui/toast";
 
@@ -36,8 +36,15 @@ export function Toasts() {
   const toasts = useStore((s) => s.toasts);
   const dismiss = useStore((s) => s.dismiss);
   const kit = useSyncExternalStore(subscribeToasts, currentToasts);
+  const stack = useRef<HTMLDivElement>(null);
+  const any = toasts.length + kit.length > 0;
+  // In the top layer, which the kit's style for the stack expects.
+  useLayoutEffect(() => {
+    if (any) stack.current?.showPopover();
+    else stack.current?.hidePopover();
+  }, [any]);
   return (
-    <div className="toasts" role="region" aria-label="Notifications">
+    <div ref={stack} popover="manual" className="toasts" role="region" aria-label="Notifications">
       {toasts.map((t) => (
         <Message
           key={t.id}

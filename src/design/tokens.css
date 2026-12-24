@@ -47,8 +47,6 @@
     --app-card-bg: var(--ui-hover-bg-soft);
     --app-accent-line: color-mix(in srgb, var(--t-accent-text) 35%, transparent);
     --app-selection: color-mix(in srgb, var(--t-accent) 28%, transparent);
-    --app-window-close: #c94a5c;
-    --app-on-window-close: #ffffff;
   }
 
   /* Colours that carry a meaning of their own, readable on dark surfaces. */
@@ -64,14 +62,8 @@
     --app-kind-note: #a3aca7;
     --app-kind-missing: #737d77;
 
-    --app-callout-note: #8ccaf5;
-    --app-callout-info: #8ccaf5;
     --app-callout-tip: #86d9d4;
-    --app-callout-success: #8fd6a0;
     --app-callout-question: #f5d08a;
-    --app-callout-warning: #f0a86b;
-    --app-callout-danger: #f28d98;
-    --app-callout-bug: #f28d98;
     --app-callout-example: #b9adff;
     --app-callout-quote: #a3aca7;
 
@@ -100,14 +92,8 @@
     --app-kind-note: #66736c;
     --app-kind-missing: #8a958f;
 
-    --app-callout-note: #2272b8;
-    --app-callout-info: #2272b8;
     --app-callout-tip: #12807a;
-    --app-callout-success: #2e8044;
     --app-callout-question: #8f6a00;
-    --app-callout-warning: #b35a12;
-    --app-callout-danger: #c23b4a;
-    --app-callout-bug: #c23b4a;
     --app-callout-example: #6a55d0;
     --app-callout-quote: #66736c;
 

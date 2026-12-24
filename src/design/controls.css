@@ -25,13 +25,6 @@
     color: var(--t-text-2);
     min-width: 0;
   }
-  textarea.input {
-    height: auto;
-    min-height: 64px;
-    padding: var(--ui-space-sm) var(--ui-space-md);
-    line-height: var(--app-line-md);
-    resize: vertical;
-  }
 
   /* Marks and metadata */
   .kbd {
@@ -302,7 +295,7 @@
     gap: var(--ui-space-sm);
   }
   .error-state > svg.lucide {
-    color: var(--t-danger);
+    color: var(--ui-danger);
     margin-top: var(--ui-space-2xs);
   }
   .skeleton {
@@ -355,13 +348,13 @@
     margin: 0 var(--app-edge) var(--ui-space-sm);
     padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-lg);
     border-radius: var(--t-radius-sm);
-    background: color-mix(in srgb, var(--t-warning) 14%, transparent);
-    border: var(--ui-border-width) solid color-mix(in srgb, var(--t-warning) 30%, transparent);
+    background: var(--ui-warning-subtle);
+    border: var(--ui-border-width) solid color-mix(in srgb, var(--ui-warning) 30%, transparent);
     flex: none;
   }
   .banner.error {
-    background: color-mix(in srgb, var(--t-danger) 13%, transparent);
-    border-color: color-mix(in srgb, var(--t-danger) 30%, transparent);
+    background: var(--ui-danger-subtle);
+    border-color: color-mix(in srgb, var(--ui-danger) 30%, transparent);
   }
   .page-inner > .banner {
     margin: 0;
@@ -466,10 +459,6 @@
   .field > .input,
   .field > .combobox {
     width: 100%;
-  }
-  /* What is typed keeps the weight of all other text. */
-  label.field {
-    font-weight: var(--app-weight-regular);
   }
   /* A field or dropdown that shows its box only while it is wanted, for values read more than changed. */
   :is(.input.quiet, .combobox.quiet .input):not(:hover, :focus, [aria-expanded="true"]) {

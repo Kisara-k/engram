@@ -14,7 +14,7 @@
   --ak-text: var(--t-text);
   --ak-muted: var(--t-text-2);
   --ak-accent: var(--t-accent-text);
-  --ak-danger: var(--t-danger);
+  --ak-danger: var(--ui-danger);
   --ak-radius: var(--t-radius-sm);
   --ak-gap: var(--ui-space-sm);
   min-width: 0;

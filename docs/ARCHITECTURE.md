@@ -109,7 +109,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `link` | The connection for Franziska, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
 | `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
 | `agent-kit` (copy) | The shared library 0.1.3: `models`, `history`, `connect`, `tools`, `paths`. Changed only in its own repository and copied in. | `src-tauri/crates/agent-kit`, `src/agent-kit/models` |
-| `theme-kit` (copy) | The shared library 4.0.0: appearance store and stylesheet (Rust), controls and the Appearance panel (React). Changed only in its own repository and copied in with `project_sync.py update-library`. First look: `theme-kit.json`. | `src-tauri/crates/theme_kit`, `src/theme-kit` |
+| `theme-kit` (copy) | The shared library 5.0.0: appearance store and stylesheet (Rust), controls and the Appearance panel (React). Changed only in its own repository and copied in with `project_sync.py update-library`. First look: `theme-kit.json`. | `src-tauri/crates/theme_kit`, `src/theme-kit` |
 | Shell | Rail, top bar, first run, router, current item, side peek, Find or ask (rows built by the pure `find.ts`), dialogs. | `src/app/`, `src/core/store.ts` |
 | Note surface | One editor (live preview, source), reading mode, the compact input form of the editor, typed property inputs, connections panel. | `src/features/notes/`, `src/design/Markdown.tsx` |
 | Pages and Home | A page per kind (header, details line, sections, "Put on a board"); what waits, what was learned, what to revisit, open questions, capture line. | `src/features/{pages,home}/` |

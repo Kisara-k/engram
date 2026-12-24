@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef } from "react";
 import type { Graph, GraphNode } from "../../core/api";
 import { titleOf } from "../../core/text";
+import { readColor } from "../../theme-kit/appearance";
 import "./graph.css";
 
 interface SimNode extends SimulationNodeDatum, GraphNode {
@@ -42,14 +43,8 @@ const COLOURS = {
 
 /** The canvas draws with the same tokens as the style sheets, worked out by the browser. */
 function palette(el: HTMLElement): Record<string, string> {
-  const probe = el.ownerDocument.createElement("span");
-  el.parentElement?.append(probe);
   const out: Record<string, string> = {};
-  for (const [name, token] of Object.entries(COLOURS)) {
-    probe.style.color = `var(${token})`;
-    out[name] = getComputedStyle(probe).color;
-  }
-  probe.remove();
+  for (const [name, token] of Object.entries(COLOURS)) out[name] = readColor(token);
   const { fontSize, fontFamily } = getComputedStyle(el);
   return { ...out, labelSize: fontSize, labelFont: fontFamily };
 }

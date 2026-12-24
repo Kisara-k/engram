@@ -226,7 +226,7 @@
 
   /* Callouts, in reading and live preview: a bar, an icon and a faint tint of the type's colour. */
   .md-callout {
-    --callout: var(--app-callout-note);
+    --callout: var(--ui-info);
     margin: 0 0 var(--app-gap-paragraph);
     padding: var(--ui-space-sm) var(--ui-space-lg);
     border-left: 3px solid var(--callout);
@@ -260,30 +260,30 @@
     margin-bottom: 0;
   }
   [data-callout="info"] {
-    --callout: var(--app-callout-info);
+    --callout: var(--ui-info);
   }
   [data-callout="abstract"],
   [data-callout="tip"] {
     --callout: var(--app-callout-tip);
   }
   [data-callout="todo"] {
-    --callout: var(--app-callout-info);
+    --callout: var(--ui-info);
   }
   [data-callout="success"] {
-    --callout: var(--app-callout-success);
+    --callout: var(--ui-success);
   }
   [data-callout="question"] {
     --callout: var(--app-callout-question);
   }
   [data-callout="warning"] {
-    --callout: var(--app-callout-warning);
+    --callout: var(--ui-warning);
   }
   [data-callout="danger"],
   [data-callout="failure"] {
-    --callout: var(--app-callout-danger);
+    --callout: var(--ui-danger);
   }
   [data-callout="bug"] {
-    --callout: var(--app-callout-bug);
+    --callout: var(--ui-danger);
   }
   [data-callout="example"] {
     --callout: var(--app-callout-example);

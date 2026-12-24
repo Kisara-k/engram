@@ -6,6 +6,7 @@ import { optionsOf } from "../../design/options";
 import { Chip, Dialog, Menu } from "../../design/ui";
 import { Combobox, Select } from "../../theme-kit/ui/Combobox";
 import { DateField } from "../../theme-kit/ui/DateField";
+import { NumberField } from "../../theme-kit/ui/NumberField";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { formatDate } from "./cells/Value";
 import {
@@ -244,12 +245,18 @@ function FilterDialog(props: {
               <Select aria-label="Value" value={text} onChange={setText} options={YES_NO} />
             ) : type === "date" || type === "datetime" ? (
               <DateField label="Value" value={text} onChange={setText} />
+            ) : type === "number" ? (
+              <NumberField
+                aria-label="Value"
+                optional
+                decimals={10}
+                value={text.trim() === "" || Number.isNaN(Number(text)) ? null : Number(text)}
+                onChange={(next) => setText(next === null ? "" : String(next))}
+              />
             ) : (
               <input
                 className="input"
                 aria-label="Value"
-                // The kit's number field takes whole numbers only.
-                inputMode={type === "number" ? "decimal" : undefined}
                 value={text}
                 spellCheck={false}
                 onChange={(e) => setText(e.target.value)}

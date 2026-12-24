@@ -48,7 +48,7 @@
     flex: none;
     width: var(--ui-space-xl);
     height: var(--ui-space-xl);
-    color: var(--t-warning);
+    color: var(--ui-warning);
   }
   .prop-new {
     display: grid;

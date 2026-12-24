@@ -93,14 +93,14 @@ Every colour in a style sheet is a token; raw colour values exist only in `src/d
 | Dividers | `--t-line` |
 | Edge of a panel, card or box; of a field; of a button | `--ui-panel-border-color`; `--ui-field-border-color`; `--ui-button-border-color` (each follows its border setting) |
 | Fills of controls and rows | `--t-raised`, `--t-raised-hover`, `--ui-hover-bg-soft`, `--ui-field-bg` |
-| Status | `--t-danger`, `--t-warning`, `--t-success` |
+| Errors and deleting; needs attention; done or added; neutral news | `--ui-danger`, `--ui-warning`, `--ui-success`, `--ui-info`, each with a `-subtle` fill; `--ui-danger-fill` on the close button. Their values are the first lines of the kit's `tokens.css` |
 
 **Engram's own** (`--app-*`), because they carry a meaning that is not the accent's:
 
 | Role | Token | Hues |
 |---|---|---|
 | Kinds (a dot only) | `--app-kind-*` | idea takes the accent; source amber, concept violet, question rose, journal blue, note grey, board cyan, missing dim grey |
-| Callouts (left bar, icon, 6% tint) | `--app-callout-*` | note and info blue, tip cyan, success green, question amber, warning orange, danger and bug red, example violet, quote grey |
+| Callouts (left bar, icon, 6% tint) | `--app-callout-*` | tip cyan, question amber, example violet, quote grey; note and info, success, warning, danger and bug take the status tokens |
 | Canvas presets 1 to 6 | `--app-canvas-1` to `--app-canvas-6` | red, orange, yellow, green, cyan, purple |
 | Author's highlight (`==text==`), text selection | `--app-highlight`, `--app-selection` | amber; accent |
 | Code | `--app-code-*` | five low-saturation hues |
@@ -127,7 +127,7 @@ The kit's controls are used as they are: `Select`, `Combobox`, `ToggleBar`, `Num
 `DateField`, `TimeField`, the colour picker, checkbox, switch, tooltips and toasts. Nothing drawn by
 the browser is left. Engram's own, where the kit has no counterpart, on the kit's tokens: `Menu`
 (anchored) and the board's menu at a point, `Dialog`, `SuggestInput` (free text with known words to
-choose from), the decimal number field, the date and time pair, the progress bar of a move, and
+choose from), the number field of a property (any precision, saved once), the date and time pair, the progress bar of a move, and
 toasts with an action.
 
 - **Buttons**: `btn primary` (at most one per view, accent fill), `btn` (secondary, control fill),
@@ -203,7 +203,7 @@ Every view that loads data has all four, built from the shared components in `sr
 |---|---|
 | Loading | Skeleton rows or blocks in the shape of the content after 150ms (nothing before, so fast loads do not flash); never a blank pane, never a spinner alone |
 | Empty | One sentence saying what belongs here and one action that makes the first item; `--t-text-2`, on the pane's left edge, near the top, no illustration |
-| Error | What failed in the user's words, the reason from the app, and a way on (retry, open in source mode, undo); `--t-danger` only on the icon |
+| Error | What failed in the user's words, the reason from the app, and a way on (retry, open in source mode, undo); `--ui-danger` only on the icon |
 | Filled | The content |
 
 ## Information architecture

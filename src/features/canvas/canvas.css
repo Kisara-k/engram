@@ -385,7 +385,7 @@
   .canvas-banner svg {
     width: var(--ui-space-xl);
     height: var(--ui-space-xl);
-    color: var(--t-danger);
+    color: var(--ui-danger);
   }
   .canvas-empty {
     position: absolute;

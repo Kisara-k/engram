@@ -90,8 +90,8 @@
     color: var(--t-text);
   }
   .window-controls button.close:hover {
-    background: var(--app-window-close);
-    color: var(--app-on-window-close);
+    background: var(--ui-danger-fill);
+    color: var(--ui-on-danger-fill);
   }
   /* Narrow windows, down to the 860px minimum: the top bar keeps its controls on screen. */
   @media (max-width: 1000px) {

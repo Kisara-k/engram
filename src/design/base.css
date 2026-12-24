@@ -114,7 +114,7 @@
     line-height: var(--app-line-sm);
   }
   .error-text {
-    color: var(--t-danger);
+    color: var(--ui-danger);
     font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);
   }

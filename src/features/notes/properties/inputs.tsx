@@ -113,7 +113,7 @@ export function TextInput(props: InputProps) {
   );
 }
 
-/** Any number; the kit's number field takes whole ones only and cannot be empty. */
+/** Any number at any precision, saved once when it is left; the kit's number field rounds and reports every key. */
 export const NumberInput = (props: InputProps) => (
   <Field
     {...props}

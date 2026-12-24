@@ -98,7 +98,7 @@
     overflow-wrap: anywhere;
   }
   .review-saved-mark {
-    color: var(--t-success);
+    color: var(--ui-success);
   }
   .review .page-inner {
     margin-left: 0;
