@@ -1,7 +1,9 @@
 # Design
 
-Visual direction and the presentation system of the UI. The values live in `src/design/tokens.css`
-(until M5 task P1: in `src/design/app.css`); this file says what they are for and when each may be
+Visual direction and the presentation system of the UI. Colours, corners, borders, controls and
+spacing come from the shared library theme-kit (`src/theme-kit/`, a copy, never edited here); its
+values are `--t-*` (the owner's look) and `--ui-*` (the controls). What Engram needs beside them is
+`--app-*` in `src/design/tokens.css`. This file says what they are for and when each may be
 used. Behaviour requirements are in [SPEC.md](SPEC.md) (R34 points here).
 
 ## Direction
@@ -12,7 +14,8 @@ not a file manager, and no screen is organised around folders or files (the inte
 
 - The owner's standalone `image-translate` page: dark, tinted glass. One deep green-charcoal backdrop
   with soft radial light, and frosted panels (`.glass`: translucent fill, 16px blur, hairline border,
-  soft shadow, faint top sheen) floating on it. This stays the look of the shell.
+  soft shadow, faint top sheen) floating on it. This is the look Engram starts with
+  (`theme-kit.json`); the owner can change all of it, light mode included, in Settings, Appearance.
 - Obsidian and Notion, for how a second brain stays calm (values in
   `C:\Dev\Agentic\Reports\second-brain-apps-research.md`, section 3): one centred readable column,
   chrome smaller and quieter than content, a shallow heading scale, one accent, controls that appear
@@ -29,20 +32,20 @@ Emphasis that is everywhere is no emphasis.
 The window draws its own title bar (no system frame); the top bar is the drag region.
 
 ## Type
-Two families: UI and note text in Segoe UI Variable Text; code and source mode in `--mono`
+Two families: UI and note text in Segoe UI Variable Text; code and source mode in `--app-font-mono`
 (Cascadia Code). Sizes are tokens; no other size appears in a style sheet or a component.
 
 | Token | Size / line height | Used for |
 |---|---|---|
-| `--fs-ui-xs` | 12px / 16px | Metadata, counts, timestamps, column headers, section labels of side panels, keyboard hints |
-| `--fs-ui-s` | 13px / 20px | The default for the UI: rows, rail and tree items, buttons, fields, menus, table cells, card text in lists |
-| `--fs-ui-m` | 15px / 22px | View titles, dialog titles, the instruction box, the "Find or ask" input |
-| `--fs-meta` | 14px / 20px | Inside note text only: the details line and property strip, tag pills, footnotes, captions, code (0.875 of the text size) |
-| `--fs-text` | 16px / 1.5 | Note text in live preview and reading mode, text cards on a canvas, the Assistant's answers |
-| `--fs-h6` to `--fs-h1` | 16, 17, 19, 21, 23, 26px / 1.25 | Headings in note text (Obsidian's ratios 1, 1.076, 1.188, 1.318, 1.462, 1.618 of 16px). `--fs-h1` is also the note title; `--fs-h2` the first-run heading and the heading of Home |
+| `--ui-text-sm` | 12px / 16px | Metadata, counts, timestamps, column headers, section labels of side panels, keyboard hints |
+| `--ui-text-md` | 13px / 20px | The default for the UI: rows, rail and tree items, buttons, fields, menus, table cells, card text in lists |
+| `--ui-text-lg` | 15px / 22px | View titles, dialog titles, the instruction box, the "Find or ask" input |
+| `--ui-text-base` | 14px / 20px | Inside note text only: the details line and property strip, tag pills, footnotes, captions, code (0.875 of the text size) |
+| `--app-text-note` | 16px / 1.5 | Note text in live preview and reading mode, text cards on a canvas, the Assistant's answers |
+| `--app-text-h6` to `--app-text-h1` | 16, 17, 19, 21, 23, 26px / 1.25 | Headings in note text (Obsidian's ratios 1, 1.076, 1.188, 1.318, 1.462, 1.618 of 16px). `--app-text-h1` is also the note title; `--app-text-h2` the first-run heading and the heading of Home |
 
-Note text sits in a centred column of at most 700px (`--measure`), with 1em between paragraphs and
-2em above a heading (1.25em above h4 to h6). Source mode uses `--mono` at 14px in the same column.
+Note text sits in a centred column of at most 700px (`--app-measure`), with 1em between paragraphs and
+2em above a heading (1.25em above h4 to h6). Source mode uses `--app-font-mono` at 14px in the same column.
 Tables, code blocks and canvases embedded in a note may grow to the pane's width and scroll sideways
 inside themselves; they never widen the column.
 
@@ -51,130 +54,146 @@ Three, as tokens. No other weight appears anywhere.
 
 | Token | Weight | Allowed for |
 |---|---|---|
-| `--fw-regular` | 400 | Everything unless named below: note text, every label, row, rail and tree item, button, field, menu item, table cell, column header, pill, count, metadata |
-| `--fw-medium` | 500 | The label of the current item in a navigation (the current rail item, the open topic in the tree, the chosen layout); the label of the primary button; view, dialog and group titles; headings h4 to h6 in note text; the title of an idea or a card where a list is a list of titled things |
-| `--fw-semibold` | 600 | The author's own `**bold**`; headings h1 to h3 and the note title; the one focal element of a view when that element is text (table below) |
+| `--app-weight-regular` | 400 | Everything unless named below: note text, every label, row, rail and tree item, button, field, menu item, table cell, column header, pill, count, metadata |
+| `--ui-weight-medium` | 500 | The label of the current item in a navigation (the current rail item, the open topic in the tree, the chosen layout); the label of the primary button; view, dialog and group titles; headings h4 to h6 in note text; the title of an idea or a card where a list is a list of titled things |
+| `--ui-weight-semibold` | 600 | The author's own `**bold**`; headings h1 to h3 and the note title; the one focal element of a view when that element is text (table below) |
 
 Never semibold: labels, rows, buttons, tabs, column headers, pills, counts. Hierarchy between UI
 elements comes from size, colour role and space, in that order, before weight. Italic is for the
 author's emphasis and for nothing in the UI. No capitals-only labels, no letter-spacing changes
-except -0.01em on `--fs-h1` and `--fs-h2`.
+except -0.01em on `--app-text-h1` and `--app-text-h2`.
 
 ## Space and edges
-Steps: `--sp-1` 2px, `--sp-2` 4px, `--sp-3` 8px, `--sp-4` 12px, `--sp-5` 16px, `--sp-6` 24px,
-`--sp-7` 32px, `--sp-8` 48px. No other distance for padding, margin or gap.
+Steps: `--ui-space-3xs` 2px, `2xs` 4px, `xs` 6px, `sm` 8px, `md` 10px, `lg` 12px, `xl` 16px, `2xl` 24px,
+`3xl` 32px, and `--app-space-4xl` 48px. No other distance for padding, margin or gap.
 
-- **One left edge per pane**: text starts `--edge` (16px) from the pane's border, in the header, in
+- **One left edge per pane**: text starts `--app-edge` (16px) from the pane's border, in the header, in
   every row and in the empty state alike. Rows that highlight on hover reach 8px from the border and
   pad 8px, so their text still sits on the edge. Nested tree levels add 16px each.
 - Panes are separated by 12px of backdrop; inside a pane, groups are separated by 24px and items of
-  a group by 2 to 8px. Lines between rows are not drawn; `--line-soft` separates only a header from
+  a group by 2 to 8px. Lines between rows are not drawn; `--t-line` separates only a header from
   its body and columns of a table header.
 - Control heights: 28px (rows, small buttons), 32px (buttons, fields), 40px (the instruction
   box and the "Find or ask" input).
-- Radii: `--radius` 17px panels and dialogs, `--radius-s` 10px controls and cards, `--radius-xs` 6px
-  rows, inline code and small insets, `--radius-pill` for pills.
+- Corners follow Settings: `--ui-panel-radius` panels, `--ui-popover-radius` dialogs and menus,
+  `--ui-field-radius` fields, `--ui-button-radius` buttons, `--t-radius-sm` cards, `--ui-row-radius`
+  rows, `--app-radius-inline` code and marks in text, `--ui-pill-radius` pills.
 
 ## Colour roles
-Every colour in a style sheet is one of these tokens (on `.workspace`); raw colour values exist only
-in the token file. The token file holds one block per theme; only the dark theme is filled today.
+Every colour in a style sheet is a token; raw colour values exist only in `src/design/tokens.css`
+(checked by `presentation.test.ts`), each with a second value for light surfaces.
 
-| Role | Token | Default (dark) |
+**From the owner's settings** (`--t-*`, made by theme-kit from mode, accent and background colour):
+
+| Role | Token |
+|---|---|
+| Window, panels, menus and dialogs | `--t-bg`, `--t-panel` (`--t-panel-solid`), `--ui-popover-bg` |
+| Text, secondary, tertiary | `--t-text`, `--t-text-2`, `--t-text-3` |
+| Accent for text and marks; filled; its tint | `--t-accent-text`; `--t-accent` with `--t-on-accent`; `--t-accent-subtle` |
+| Dividers | `--t-line` |
+| Edge of a panel, card or box; of a field; of a button | `--ui-panel-border-color`; `--ui-field-border-color`; `--ui-button-border-color` (each follows its border setting) |
+| Fills of controls and rows | `--t-raised`, `--t-raised-hover`, `--ui-hover-bg-soft`, `--ui-field-bg` |
+| Status | `--t-danger`, `--t-warning`, `--t-success` |
+
+**Engram's own** (`--app-*`), because they carry a meaning that is not the accent's:
+
+| Role | Token | Hues |
 |---|---|---|
-| Backdrop tint, user-adjustable | `--base-tint` | `#1e3a30` |
-| Accent, user-adjustable | `--accent-choice` | `#5fd3a8` |
-| Accent for text and the focus mark | `--accent` | accent mixed 40% into white |
-| Accent tint: pills, selection, the open item | `--accent-tint` | accent at 12% |
-| Primary fill | `--accent-fill` | accent mixed 32% into `#141c18` |
-| Text, secondary, tertiary | `--text`, `--muted`, `--faint` | `#f3f6f4`, `#b4bcb7`, `#929b96` |
-| Borders | `--line`, `--line-soft` | white at 13% and 7% |
-| Control fills | `--control`, `--hover`, `--pressed` | white at 4%, 8%, 14% |
-| Surfaces | `--shell`, `--glass-fill`, `--card`, `--well` | derived from the tint |
-| Text selection | `--selection` | accent at 28% |
-| Author's highlight (`==text==`) | `--highlight` | amber at 28% |
-| Code | `--code-bg`, `--code-keyword`, `--code-string`, `--code-number`, `--code-comment`, `--code-name` | well; five low-saturation hues |
-| Status | `--danger`, `--warn`, `--ok` | `#ffb9c6`, `#f5d08a`, accent |
-| Kinds (a dot only) | `--kind-idea`, `--kind-source`, `--kind-concept`, `--kind-question`, `--kind-journal`, `--kind-note`, `--kind-board`, `--kind-missing` | accent, amber, violet, rose, blue, grey, cyan, dim grey (`-question` and `-board` are added by plan task S1) |
-| Callouts (left bar, icon, 6% tint) | `--callout-note`, `-info`, `-tip`, `-success`, `-question`, `-warning`, `-danger`, `-bug`, `-example`, `-quote` | blue, blue, cyan, green, amber, orange, red, red, violet, grey |
-| Canvas presets 1 to 6 | `--canvas-1` to `--canvas-6` | red, orange, yellow, green, cyan, purple |
-| Scrim | `--scrim` | black at 55% |
+| Kinds (a dot only) | `--app-kind-*` | idea takes the accent; source amber, concept violet, question rose, journal blue, note grey, board cyan, missing dim grey |
+| Callouts (left bar, icon, 6% tint) | `--app-callout-*` | note and info blue, tip cyan, success green, question amber, warning orange, danger and bug red, example violet, quote grey |
+| Canvas presets 1 to 6 | `--app-canvas-1` to `--app-canvas-6` | red, orange, yellow, green, cyan, purple |
+| Author's highlight (`==text==`), text selection | `--app-highlight`, `--app-selection` | amber; accent |
+| Code | `--app-code-*` | five low-saturation hues |
 
 **One accent.** The accent marks exactly four things: links, tags, the selected or open item, and the
 primary action. Status colours appear only on a status. Kind, callout and canvas colours are the
 author's content, not UI emphasis: a type is a 7px dot, a callout a 3px bar with its icon and a 6%
 tint, a canvas colour a card's border and a 10% tint. A tag is never coloured per tag.
 
-Text roles: `--text` for content and the current item; `--muted` for labels, unselected navigation,
-secondary columns and metadata; `--faint` for hints, placeholders, disabled items and syntax marks in
-the editor. All three meet 4.5:1 on glass (N5); `--faint` is never used for text a task depends on.
+Text roles: `--t-text` for content and the current item; `--t-text-2` for labels, unselected
+navigation, secondary columns and metadata; `--t-text-3` for hints, placeholders, disabled items and
+syntax marks in the editor, never for text a task depends on.
 
-`prefers-reduced-transparency` and the "solid panels" switch replace the glass fill with the opaque
-`--shell`; `prefers-reduced-motion` removes animation. Both adjustable colours are in Settings.
+Transparency, animations and contrast follow Settings, which follow Windows until changed. No style
+sheet names a duration of its own: `--ui-duration*` is nothing while animations are off.
+
+## Cascade
+`src/design/index.css` sets the order `base, ui-kit, app, theme, user`. Every rule of the app is in
+`base` (resets the kit may override) or `app`. Outside the layers, because the styles they answer are
+too: the CodeMirror rules at the end of `editor.css`, and `features/models/models.css`.
 
 ## Components
-- **Buttons**: `primary-button` (at most one per view, accent fill, medium), `soft-button`
-  (secondary, control fill), `quiet-button` (text only until hover), `icon-button` (28px, a tooltip
-  and an accessible name). Hover and pressed are fills, never outlines.
-- **Fields**: `--well` fill with one even border; focus is the focus mark, not a colour change alone.
-- **Pills**: tags and aliases. `--fs-meta` in note text, `--fs-ui-xs` in the UI; `--accent` text on
-  `--accent-tint`, no border, `--radius-pill`, padding 2px 8px. A removable pill shows its remove
+The kit's controls are used as they are: `Select`, `Combobox`, `ToggleBar`, `NumberField`, `Slider`,
+`DateField`, `TimeField`, the colour picker, checkbox, switch, tooltips and toasts. Nothing drawn by
+the browser is left. Engram's own, where the kit has no counterpart, on the kit's tokens: `Menu`
+(anchored) and the board's menu at a point, `Dialog`, `SuggestInput` (free text with known words to
+choose from), the decimal number field, the date and time pair, the progress bar of a move, and
+toasts with an action.
+
+- **Buttons**: `btn primary` (at most one per view, accent fill), `btn` (secondary, control fill),
+  `btn ghost` (text only until hover), `btn ghost icon` (a tooltip and an accessible name). Hover and
+  pressed are fills.
+- **Fields**: one box, `.input`; the focus mark is the kit's. A field with `quiet` shows its box only
+  on hover or focus.
+- **Pills**: tags and aliases. `--ui-text-base` in note text, `--ui-text-sm` in the UI; `--t-accent-text` text on
+  `--t-accent-subtle`, no border, `--ui-pill-radius`, padding 2px 8px. A removable pill shows its remove
   button on hover or focus. Note references and types use a quiet chip (muted text, control fill,
   the type dot), not a pill.
-- **Selection and the open item**: `--accent-tint` background, `--text` label at medium. No border,
-  no bar. Hover is `--hover`.
+- **Selection and the open item**: `--t-accent-subtle` background, `--t-text` label at medium. No border,
+  no bar. Hover is `--t-raised`.
 - **Hover reveal**: secondary controls of a row, a card, a property, a heading or a table column
   (rename, remove, more, drag handle, fold) are hidden until the pointer is over the item or focus is
   inside it. They keep their place in the layout, so nothing moves when they appear, and stay
   reachable by Tab. The one action a view exists for is never hidden.
-- **Focus**: every control shows `outline: 2px solid var(--accent); outline-offset: 2px` on
-  `:focus-visible` (inside a clipped row: offset -2px). Never removed without a replacement.
+- **Focus**: every control shows the kit's mark (`--ui-focus-line`) on `:focus-visible`; a composite
+  field shows it on its own edge. Never removed without a replacement.
 - **Rail**: the one navigation, on the left of the window, 200px (48px with icons only below
-  1100px, the name as a tooltip and accessible name). Rows of 28px at `--fs-ui-s`, regular, `--muted`;
-  the current one tinted, `--text`, medium. Two groups 24px apart: Home, Assistant, Sources, Ideas,
+  1100px, the name as a tooltip). Rows of 28px at `--ui-text-md`, regular, `--t-text-2`;
+  the current one tinted, `--t-text`, medium. Two groups 24px apart: Home, Assistant, Sources, Ideas,
   Topics, Notes, Boards, Graph; then History, Health, Settings at the bottom. In the narrow rail
   the name shows beside the icon on hover and keyboard focus. "Add a source" is a
   soft button above the first group (the primary button of Home and of Add a source itself). Counts
   are not shown in the rail.
 - **Page header**: in the readable column. A quiet line above the title with the kind chip (the
-  kind's dot and name, muted); the title (`--fs-h1`, the only semibold UI text of a page); under it
+  kind's dot and name, muted); the title (`--app-text-h1`, the only semibold UI text of a page); under it
   the **details line**: the few properties that mean something for the kind, as values with a muted
-  name before each, in one wrapping line at `--fs-meta`, each changed in place on click or Enter
+  name before each, in one wrapping line at `--ui-text-base`, each changed in place on click or Enter
   with the input of its type. Everything else a note carries is in the property strip, folded under
   "Details" at the end of that line, with the file's place in the folder as its last, faint row.
-- **Property strip**: one row per property: the name in `--muted` at `--fs-meta` in a 120px column,
+- **Property strip**: one row per property: the name in `--t-text-2` at `--ui-text-base` in a 120px column,
   the value beside it with an input that fits its type and no visible box until hover or focus.
-  Empty values show "Empty" in `--faint`. "Add property" is a quiet button revealed with the strip's
+  Empty values show "Empty" in `--t-text-3`. "Add property" is a quiet button revealed with the strip's
   hover or focus.
 - **Importance**: shown by order first (ranked lists put high above low), and by a quiet chip that
   reads "High" (muted text, control fill). Low shows no chip. Never a colour, never bold.
-- **Strength of a connection**: three small bars of which one, two or three are filled in `--muted`
-  (the rest `--line`), with the word (strong, medium, weak) as the accessible name and tooltip.
+- **Strength of a connection**: three small bars of which one, two or three are filled in `--t-text-2`
+  (the rest `--ui-panel-border-color`), with the word (strong, medium, weak) as the accessible name and tooltip.
   In the graph and on a page it is never the accent.
-- **Compact input** (R41): the note editor's live preview in a field: `--well` fill, the focus mark,
-  `--fs-text`, one line high when empty (40px in the instruction box, 32px elsewhere), growing to
-  eight lines and scrolling beyond. Inline formatting only; the placeholder in `--faint`. The send
+- **Compact input** (R41): the note editor's live preview in a field: `--ui-field-bg` fill, the focus mark,
+  `--app-text-note`, one line high when empty (40px in the instruction box, 32px elsewhere), growing to
+  eight lines and scrolling beyond. Inline formatting only; the placeholder in `--t-text-3`. The send
   button sits inside the field's right edge and is the view's primary button where the field is the
   focal element.
-- **Side panels and the peek**: a panel has a 28px header (its title at `--fs-ui-xs`, muted) and
+- **Side panels and the peek**: a panel has a 28px header (its title at `--ui-text-sm`, muted) and
   scrolls by itself. The peek slides over the right side of the view at 480px (the full width below
   900px) with its own close button.
 - **Collections** (R40): one quiet toolbar (layout switch, sort, filter, group, columns; active
-  conditions as removable chips) over the items. Table: 32px rows, headers at `--fs-ui-xs` muted
-  regular, no zebra, `--line-soft` under the header only, the first column (the item's name with its
-  kind dot) in `--text` and the others in `--muted` until edited; group headings at medium with the
-  count in `--faint`. Cards: `--card` fill, `--radius-s`, the name at medium, up to four properties
-  below in `--muted`, 240px wide in a wrapping grid. A click opens the peek; Enter on a focused row
+  conditions as removable chips) over the items. Table: 32px rows, headers at `--ui-text-sm` muted
+  regular, no zebra, `--t-line` under the header only, the first column (the item's name with its
+  kind dot) in `--t-text` and the others in `--t-text-2` until edited; group headings at medium with the
+  count in `--t-text-3`. Cards: `--app-card-bg` fill, `--t-radius-sm`, the name at medium, up to four properties
+  below in `--t-text-2`, 240px wide in a wrapping grid. A click opens the peek; Enter on a focused row
   does the same; a double click or Ctrl+Enter opens the page.
-- **Canvas cards**: `--card` fill, `--radius-s`, a `--line` border that takes the card's colour;
-  resize handles and connection points appear on hover and selection; the grid is `--line-soft` dots.
-- **Dialogs and "Find or ask"**: on `--scrim`, close with Escape, return focus to the opener. Find or
-  ask (Ctrl+K) lists results under kind headings (`--fs-ui-xs`, muted) with the kind dot before each
+- **Canvas cards**: `--app-card-bg` fill, `--t-radius-sm`, a `--ui-panel-border-color` border that takes the card's colour;
+  resize handles and connection points appear on hover and selection; the grid is `--t-line` dots.
+- **Dialogs and "Find or ask"**: on `--ui-backdrop`, close with Escape, return focus to the opener. Find or
+  ask (Ctrl+K) lists results under kind headings (`--ui-text-sm`, muted) with the kind dot before each
   name, at most six a group, topics among them, an excerpt for a match in the text (not the idea's
   source), places under "Go to" once something is typed, "New note" when nothing has that name, and
   always last "Ask Engram: <what was typed>". Empty, it shows what was opened recently.
 - **Put on a board**: a page's header button, beside "Show in folder", opens a dialog that picks a
   board or makes one.
-- **Menus and the link preview**: glass, `--radius-s`, 13px rows of 28px; the preview shows the
+- **Menus and the link preview**: glass, `--t-radius-sm`, 13px rows of 28px; the preview shows the
   note's first 1,200 characters rendered, 360px wide.
 
 ### States
@@ -183,8 +202,8 @@ Every view that loads data has all four, built from the shared components in `sr
 | State | Shows |
 |---|---|
 | Loading | Skeleton rows or blocks in the shape of the content after 150ms (nothing before, so fast loads do not flash); never a blank pane, never a spinner alone |
-| Empty | One sentence saying what belongs here and one action that makes the first item; `--muted`, on the pane's left edge, near the top, no illustration |
-| Error | What failed in the user's words, the reason from the app, and a way on (retry, open in source mode, undo); `--danger` only on the icon |
+| Empty | One sentence saying what belongs here and one action that makes the first item; `--t-text-2`, on the pane's left edge, near the top, no illustration |
+| Error | What failed in the user's words, the reason from the app, and a way on (retry, open in source mode, undo); `--t-danger` only on the icon |
 | Filled | The content |
 
 ## Information architecture
@@ -222,14 +241,14 @@ What the second brain holds, and how it is reached. Requirements: SPEC R37 to R4
 ## Pages
 Every page of an item is the one note surface (title, text in the readable column, three modes)
 with the page header above and the kind's own sections below the text. A section is a muted label
-at `--fs-ui-xs` over its list; an empty section is not drawn, except the one the page exists for,
+at `--ui-text-sm` over its list; an empty section is not drawn, except the one the page exists for,
 which shows its empty sentence. The connections panel on the right holds what is common to all
 kinds (linked from, unlinked mentions, outline, on boards); below 1100px it is closed and opens
 over the content.
 
-- **First run.** One glass card, centred. An `--fs-h2` heading "Where should your second brain
+- **First run.** One glass card, centred. An `--app-text-h2` heading "Where should your second brain
   live?", one sentence (plain Markdown files in one folder, yours to open with any editor), the
-  proposed location as a path in `--mono` with a quiet "Choose another folder", and the primary
+  proposed location as a path in `--app-font-mono` with a quiet "Choose another folder", and the primary
   button "Start". Nothing else: no list, no second choice. Error (the folder cannot be written):
   the reason under the path. After it: Home.
 - **Home.** One column, 700px, on the pane's left edge. Top: a line with today's date (muted) and
@@ -292,7 +311,7 @@ over the content.
   (name, author, kind, added, ideas) sorted by date added, newest first; Ideas as a table (name,
   importance, source, topics, added) sorted by importance then date; Notes as a table (name,
   topics, changed) with journal entries under a "Journal" group; Boards as cards. The view's title
-  is the kind's name at `--fs-ui-m` with the count in faint beside it. Empty: one sentence and the
+  is the kind's name at `--ui-text-lg` with the count in faint beside it. Empty: one sentence and the
   action that makes the first item ("Add a source"; for Ideas the same; "New note"; "New board").
 - **Board.** The canvas edge to edge, its name in the pane's header. Cards that show an item carry
   the kind dot before the title; a double click opens the item in the peek.
@@ -303,9 +322,9 @@ not text, it is focal by size and position.
 
 | View | It is for | Focal element | Recedes |
 |---|---|---|---|
-| First run | Saying where the second brain lives, once | "Start" as the primary button under the `--fs-h2` heading | The path, "Choose another folder" |
+| First run | Saying where the second brain lives, once | "Start" as the primary button under the `--app-text-h2` heading | The path, "Choose another folder" |
 | Home | Seeing what needs me and what my second brain took in | The first section that has something: "Waiting for you", else "Learned lately" (titles at medium); empty: "Add a source" | Dates, counts, Undo (hover reveal), the capture line |
-| Assistant | Saying what should be done and seeing it done | The instruction box (40px, `--fs-ui-m`), then the newest request | Earlier requests, their details until opened |
+| Assistant | Saying what should be done and seeing it done | The instruction box (40px, `--ui-text-lg`), then the newest request | Earlier requests, their details until opened |
 | Sources, Ideas, Notes, Boards (collections) | Finding and comparing the items of a kind | The items; the name column | Title and count, the toolbar, column headers, group counts |
 | Source page | Seeing what a source gave me | The ranked ideas (titles at medium) under the title | Details line, "What this changed", full text |
 | Idea page | Understanding one idea and where it leads | The idea's own text; the title is the only semibold UI text | Details line, strength bars, contexts, related ideas |
@@ -313,23 +332,24 @@ not text, it is focal by size and position.
 | Concept page | Seeing which ideas meet in a concept | The ideas that share it | Sources of those ideas, related concepts |
 | Question page | Getting or reading an answer | Open: "Ask Engram"; answered: the answer's text | Notes used |
 | Note, journal entry (live preview, reading) | Reading and writing | The text; the title is the only semibold UI text | Mode switch, save state, actions (hover reveal), Details |
-| Note (source mode) | Seeing the exact Markdown | The text in `--mono` | The same |
-| Topics | Finding knowledge by topic | The topic tree | Counts in `--faint`, rename and merge (hover reveal), sort |
+| Note (source mode) | Seeing the exact Markdown | The text in `--app-font-mono` | The same |
+| Topics | Finding knowledge by topic | The topic tree | Counts in `--t-text-3`, rename and merge (hover reveal), sort |
 | Topic page | Seeing everything about a topic | The items, grouped by kind | Parent path, nested topic chips, toolbar |
-| Connections panel | Seeing what an item touches | The contexts (the sentence around each link) | Section labels (`--fs-ui-xs`, muted), counts |
+| Connections panel | Seeing what an item touches | The contexts (the sentence around each link) | Section labels (`--ui-text-sm`, muted), counts |
 | Board | Arranging ideas in space | The cards | Toolbar (quiet, bottom centre), handles and connection points (hover reveal), grid |
 | Graph | Seeing the shape of what I know | The graph, edge to edge | Filters and groups in a panel that opens on demand; the legend |
 | Add a source | Handing over a text | The drop and paste area, then the primary button | The instruction field, options |
 | Review | Deciding which ideas to keep | The ranked ideas, each title at medium; "Save" as the primary button | Reasons, links, strengths until an idea is opened; the topic in one field (a new one with its reason and "Leave it out"), steps with their origin and evidence with its kind under each idea, edited when opened |
 | Health | Fixing what is broken | The findings, grouped; each fix action on its row | Totals |
-| History | Seeing and undoing what changed | The newest requests; Undo visible on the newest and on hover for the rest | Who, when (`--fs-ui-xs`, muted) |
-| Settings | Changing one setting | The fields in one column | Explanations in `--muted` under each field; the location with "Show in folder" and "Move" as quiet buttons |
+| History | Seeing and undoing what changed | The newest requests; Undo visible on the newest and on hover for the rest | Who, when (`--ui-text-sm`, muted) |
+| Settings | Changing one setting | The fields in one column | Explanations in `--t-text-2` under each field; the location with "Show in folder" and "Move" as quiet buttons |
 | Models | Seeing what each task runs on | The task-to-preset table | Preset editing until opened |
-| Find or ask | Getting to an item by name, or asking | The input and the first result (tinted) | Kind headings, sources of ideas in `--faint`, hints |
-| Rail | Moving between the parts of the second brain | The current entry (tinted, medium) | Every other entry (`--muted`) |
+| Find or ask | Getting to an item by name, or asking | The input and the first result (tinted) | Kind headings, sources of ideas in `--t-text-3`, hints |
+| Rail | Moving between the parts of the second brain | The current entry (tinted, medium) | Every other entry (`--t-text-2`) |
 
 ## Checks
-- Mechanical (SPEC AC31, `pnpm test presentation`): sizes and weights only through the tokens above,
+- Mechanical (SPEC AC31, `pnpm test presentation`): sizes, weights and durations only through the tokens above, every
+  rule inside its layer,
   no colour value outside the token file, no size, weight or colour literal in component code, no em
   dash and never the word "vault" in text the app shows. The shared Models page (`src/agent-kit/`) is styled only through its
   `--ak` variables, which map to these tokens, and is outside the check.
@@ -337,7 +357,6 @@ not text, it is focal by size and position.
   this document, above all the focal-element table and the left edges.
 
 ## Not covered
-No light theme yet: every colour is a role in one token block so that a second block is all a light
-theme needs, but none is written or tested. No mobile or touch layout. The minimum window is 860x560;
+No mobile or touch layout. The minimum window is 860x560;
 at that size the rail shows icons only, and both side panels are closed by default and open over
 the content.

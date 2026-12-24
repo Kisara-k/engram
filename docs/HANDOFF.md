@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-24
 branch: main
-history: [2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+history: [2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
 plan: docs/plans/m6-knowledge-from-sources.md
 ---
 
@@ -33,15 +33,17 @@ functions with a real Franziska; reading a note through the Assistant by instruc
   [DESIGN.md](DESIGN.md). The owner's product words: a second brain, not vault management; one
   tracked location; no grey fills; test together after major changes, without heavy parallel work.
 - Never type or read a real provider key ([security.md](security.md)). Walks use the Claude provider.
-- The `agent-kit` copies are changed only in `C:\Dev\Agentic\Libraries\agent-kit` and copied in.
+- The `agent-kit` and `theme-kit` copies are changed only in `C:\Dev\Agentic\Libraries` and copied in.
 
 ## State
-The review fixes are on a branch of their own, to be integrated into `main`. What was rejected and
-why: [history/records/2026-12-22-visual-review-fixes.md](history/records/2026-12-22-visual-review-fixes.md).
+The look comes from theme-kit since 2026-12-24
+([record](history/records/2026-12-24-shared-look.md)), on `main`. Two finished branches are not merged:
+`design/look-and-feel` (its style sheets are superseded; its graph motion, review editing and Home
+layout are not) and `feat/writing-style` (touches the look little). The owner decides on both.
 
 ## Next steps
-1. Integrate the branch.
-2. `pnpm app:build`, refresh `Engram.lnk`, archive the M5 plan.
+1. Decide what of `design/look-and-feel` to take over, and rebase `feat/writing-style`.
+2. Archive the M5 plan.
 3. Walk what is listed under "Not observed" and tick AC32, AC33, AC35, AC36, AC46 to AC49 only then.
    AC38 also needs the contrast measurement and the focus mark checked on every control.
 4. M4 leftovers: a `connect_` test that reaches `review_ready` (AC21); start a closed release Engram
@@ -52,6 +54,8 @@ The second evidence pack (`engram-evidence-2`, with `index.md`) is in the sessio
 Git; a cleanup can remove it.
 
 ## Not observed
+- The look with Windows' own transparency on, with increased contrast, and changed by Franziska; the
+  contrast of the light theme was judged by eye, not measured.
 - AC32: ticking a task by pointer and Space, the cursor kept across Ctrl+E, a web image's button,
   Escape on a link preview, creating a note from a missing link.
 - AC33: adding number, date and checkbox properties of each type by keyboard, removing a property,

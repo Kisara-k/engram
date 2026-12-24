@@ -99,7 +99,8 @@ Nothing is enforced: a file without a `type` is a note.
 | `assets` | The `vault` URI scheme: serves images inside the location to the webview, nothing else. | `src-tauri/src/assets.rs` |
 | `watch` | File watcher on the location; debounced paths go to the engine. | `src-tauri/src/watch.rs` |
 | `changes` | `ChangeCtx`, `Origin`, the `ChangeLog` contract and `JournalLog` over `agent-kit` journals. | `src-tauri/src/changes.rs` |
-| `settings` | The settings file: location (also read from the earlier `last_vault`), appearance, the switch for Franziska, graph colour groups. A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
+| `settings` | The settings file: location (also read from the earlier `last_vault`), the switch for Franziska, graph colour groups. A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
+| `look` | The appearance store (`theme_kit`): takes the look of an earlier `settings.json` over once, and turns the three values the Assistant and Franziska set (`base_tint`, `accent`, `solid`) into changes of it. | `src-tauri/src/look.rs`, `src-tauri/src/commands/theme.rs` |
 | `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
 | `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
@@ -108,6 +109,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `link` | The connection for Franziska, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
 | `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
 | `agent-kit` (copy) | The shared library 0.1.3: `models`, `history`, `connect`, `tools`, `paths`. Changed only in its own repository and copied in. | `src-tauri/crates/agent-kit`, `src/agent-kit/models` |
+| `theme-kit` (copy) | The shared library 4.0.0: appearance store and stylesheet (Rust), controls and the Appearance panel (React). Changed only in its own repository and copied in with `project_sync.py update-library`. First look: `theme-kit.json`. | `src-tauri/crates/theme_kit`, `src/theme-kit` |
 | Shell | Rail, top bar, first run, router, current item, side peek, Find or ask (rows built by the pure `find.ts`), dialogs. | `src/app/`, `src/core/store.ts` |
 | Note surface | One editor (live preview, source), reading mode, the compact input form of the editor, typed property inputs, connections panel. | `src/features/notes/`, `src/design/Markdown.tsx` |
 | Pages and Home | A page per kind (header, details line, sections, "Put on a board"); what waits, what was learned, what to revisit, open questions, capture line. | `src/features/{pages,home}/` |
@@ -140,6 +142,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `ChangeLog` | `changes` | `notes`, `engine` | trait in `changes.rs`; journal behaviour in INTERFACES.md section 3 | draft |
 | The nine functions | `link` | Franziska | INTERFACES.md section 4.4 (names and arguments frozen); what Engram offers under them is listed by `describe` | frozen by the library |
 | Models page | `agent-kit` web copy | `features/models` | one command `models_ui(cmd, args)`; INTERFACES.md sections 2.4 and 2.5 | frozen by the library |
+| Look | `theme-kit` web copy, the window | `commands/theme` | one command `theme(op, args)`, event `theme-version`; the stylesheet is put into the page before its first paint | frozen by the library |
 | File conventions | `ai::source`, `ai::ask`, `notes` | user, Obsidian | table above; frontmatter keys `type`, `tags`, `aliases`, `source`, `importance`, `answered`, `author`, `kind`, `created` | draft |
 | Review form | `ai::source` prompts | `ai::source` parser, `features/review` | types in `source.rs` (`Importance`, `Place`, `Relation`, `Strength`, `Review`) | draft |
 
@@ -198,7 +201,8 @@ days; only an accepted item writes, as one history request. Joining two ideas is
   headings, hash), name lookup maps and one FTS5 table. Rebuilt on open. Link targets are stored as
   written and resolved at query time.
 - **App config folder** (per profile, from Tauri's identifier):
-  - `settings.json`: location, appearance, `franziska_access` (default on), graph colour groups.
+  - `appearance.toml`: the look, theme-kit's file. Presets are shared: `%APPDATA%\Agentic\presets` (dev: `Agentic.dev\presets`).
+  - `settings.json`: location, `franziska_access` (default on), graph colour groups.
   - `history.db`: the journal of settings changes.
   - `vaults/<id>/history.db`: the journal of the location's files; `<id>` is derived from its path
     and moved with it. Full text before and after each change.
