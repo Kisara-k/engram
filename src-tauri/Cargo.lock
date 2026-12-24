@@ -4731,7 +4731,7 @@ dependencies = [
 
 [[package]]
 name = "theme-kit"
-version = "5.0.1"
+version = "5.1.0"
 dependencies = [
  "notify",
  "serde_json",

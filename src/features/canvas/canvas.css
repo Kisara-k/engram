@@ -278,16 +278,11 @@
     border-radius: var(--t-radius-sm);
     background: var(--t-overlay-solid);
   }
-  .canvas-bar:hover .btn,
-  .canvas-bar:focus-within .btn {
+  .canvas-bar:hover .btn:not([aria-pressed="true"]),
+  .canvas-bar:focus-within .btn:not([aria-pressed="true"]) {
     color: var(--t-text-2);
   }
-  .canvas-bar .btn:not(:disabled):hover {
-    color: var(--t-text);
-  }
-  /* A switch that is on is shown by its fill; the accent stays for the selection on the board. */
-  .canvas-bar .btn[aria-pressed="true"] {
-    background: var(--t-raised-hover);
+  .canvas-bar .btn:not(:disabled, [aria-pressed="true"]):hover {
     color: var(--t-text);
   }
   .canvas-bar-gap {

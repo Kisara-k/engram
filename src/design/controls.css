@@ -1,10 +1,5 @@
 /* Controls and small pieces used by more than one area. */
 @layer app {
-  /* The kit draws no button that is switched on. */
-  .btn:not(.primary)[aria-pressed="true"] {
-    background: var(--t-accent-subtle);
-    color: var(--t-accent-text);
-  }
   .spin {
     animation: spin var(--ui-duration-loop) linear infinite;
   }
