@@ -2,7 +2,11 @@
 import { useEffect, useRef } from "react";
 import type { PropValue } from "../../../core/api";
 import { PropInput } from "../../notes/properties/inputs";
+import { optionsOf } from "../../../design/options";
+import { Select } from "../../../theme-kit/ui/Combobox";
 import type { ValueType } from "../state";
+
+const IMPORTANCE = [{ value: "", label: "Not set" }, ...optionsOf({ high: "High", low: "Low" })];
 
 export function CellEditor(props: {
   path: string;
@@ -14,26 +18,27 @@ export function CellEditor(props: {
   /** The editor was left; `back` when Escape or Enter asks for the cell again. */
   onDone: () => void;
 }) {
-  const select = useRef<HTMLSelectElement>(null);
-  useEffect(() => select.current?.focus(), []);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => box.current?.querySelector("button")?.focus(), []);
   if (props.column === "importance")
     return (
-      <select
-        ref={select}
-        className="prop-input"
-        aria-label={props.label}
-        value={String(props.value?.value ?? "")}
-        onChange={(e) => {
-          props.onCommit(e.target.value ? { type: "text", value: e.target.value } : null);
-          props.onDone();
-        }}
+      <span
+        ref={box}
         onBlur={props.onDone}
+        // An open list closes itself first and keeps the key.
         onKeyDown={(e) => e.key === "Escape" && props.onDone()}
       >
-        <option value="">Not set</option>
-        <option value="high">High</option>
-        <option value="low">Low</option>
-      </select>
+        <Select
+          className="quiet"
+          aria-label={props.label}
+          value={String(props.value?.value ?? "")}
+          onChange={(value) => {
+            props.onCommit(value ? { type: "text", value } : null);
+            props.onDone();
+          }}
+          options={IMPORTANCE}
+        />
+      </span>
     );
   return (
     <PropInput

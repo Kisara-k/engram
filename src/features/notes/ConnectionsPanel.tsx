@@ -127,7 +127,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                     </button>
                     <button
                       type="button"
-                      className="icon-button tiny"
+                      className="btn ghost icon small"
                       aria-label={`Turn the mention in ${m.name} into a link`}
                       title="Turn the mention into a link"
                       onClick={() => void linkMentionIn(m.path, m.name)}

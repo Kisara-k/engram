@@ -16,9 +16,14 @@ export function LinkDialog(props: { onSubmit: (text: string) => void; onClose: (
       <form className="canvas-link-form" onSubmit={submit}>
         <label className="field">
           Web address
-          <input value={value} onChange={(e) => setValue(e.target.value)} spellCheck={false} />
+          <input
+            className="input"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            spellCheck={false}
+          />
         </label>
-        <button type="submit" className="primary-button" disabled={!value.trim()}>
+        <button type="submit" className="btn primary" disabled={!value.trim()}>
           Add link
         </button>
       </form>

@@ -1,49 +1,189 @@
 /* The note editor. Sizes, weights, distances and colours are the tokens of docs/DESIGN.md. */
+@layer app {
+  /* The compact input is note text in a field (the instruction box sets its own size); its box is the
+   mounting view's to draw. */
+  .md-input {
+    font-size: var(--app-text-note);
+  }
+  /* The focus mark is on the box, since the editor inside draws none. */
+  .md-input:focus-within {
+    outline: var(--ui-focus-line);
+    outline-offset: calc(-1 * var(--ui-focus-width));
+  }
+  /* A box around it shows the focus on its own border. */
+  .md-input.input-box:focus-within {
+    outline: none;
+    border-color: var(--ui-focus-color);
+  }
+  .md-input-disabled {
+    color: var(--t-text-3);
+  }
+
+  :is(.md-editor, .md-input) .md-syntax {
+    color: var(--t-text-3);
+    font-weight: var(--app-weight-regular);
+  }
+  :is(.md-editor, .md-input) .md-heading,
+  :is(.md-editor, .md-input) .md-src-heading {
+    font-weight: var(--ui-weight-semibold);
+  }
+  :is(.md-editor, .md-input) .md-h1 {
+    font-size: var(--app-text-h1);
+    letter-spacing: var(--app-tracking-heading);
+  }
+  :is(.md-editor, .md-input) .md-h2 {
+    font-size: var(--app-text-h2);
+    letter-spacing: var(--app-tracking-heading);
+  }
+  :is(.md-editor, .md-input) .md-h3 {
+    font-size: var(--app-text-h3);
+  }
+  :is(.md-editor, .md-input) .md-h4 {
+    font-size: var(--app-text-h4);
+    font-weight: var(--ui-weight-medium);
+  }
+  :is(.md-editor, .md-input) .md-h5 {
+    font-size: var(--app-text-h5);
+    font-weight: var(--ui-weight-medium);
+  }
+  :is(.md-editor, .md-input) .md-h6 {
+    font-size: var(--app-text-h6);
+    font-weight: var(--ui-weight-medium);
+  }
+  :is(.md-editor, .md-input) .md-emphasis {
+    font-style: italic;
+    /* The UI face has no italic of its own, and app.css turns synthesis off. */
+    font-synthesis: style;
+  }
+  :is(.md-editor, .md-input) .md-strong {
+    font-weight: var(--ui-weight-semibold);
+  }
+  :is(.md-editor, .md-input) .md-strike {
+    text-decoration: line-through;
+  }
+  :is(.md-editor, .md-input) .md-highlight {
+    background: var(--app-highlight);
+  }
+  :is(.md-editor, .md-input) .md-comment,
+  :is(.md-editor, .md-input) .md-comment * {
+    color: var(--t-text-3);
+  }
+  :is(.md-editor, .md-input) .md-code {
+    font-family: var(--app-font-mono);
+    font-size: var(--ui-text-base);
+    background: var(--t-input);
+    border-radius: var(--ui-row-radius);
+    padding: var(--ui-space-3xs) var(--ui-space-2xs);
+  }
+  :is(.md-editor, .md-input) .md-src-code {
+    font-family: var(--app-font-mono);
+  }
+  :is(.md-editor, .md-input) .md-wikilink *,
+  :is(.md-editor, .md-input) .md-link * {
+    color: inherit;
+  }
+  :is(.md-editor, .md-input) .md-link,
+  :is(.md-editor, .md-input) .md-wikilink {
+    cursor: pointer;
+  }
+  :is(.md-editor, .md-input) .md-wikilink .md-syntax {
+    color: var(--t-text-3);
+  }
+  :is(.md-editor, .md-input) .md-unresolved {
+    opacity: 0.7;
+  }
+  :is(.md-editor, .md-input) .md-tag {
+    font-size: var(--ui-text-base);
+    color: var(--t-accent-text);
+    background: var(--t-accent-subtle);
+    border-radius: var(--ui-pill-radius);
+    padding: var(--ui-space-3xs) var(--ui-space-sm);
+  }
+  :is(.md-editor, .md-input) .md-tag * {
+    color: inherit;
+  }
+  :is(.md-editor, .md-input) .md-footnote-ref {
+    font-size: var(--ui-text-base);
+    vertical-align: super;
+    color: var(--t-accent-text);
+  }
+  :is(.md-editor, .md-input) .md-footnote-inline {
+    font-size: var(--ui-text-base);
+    color: var(--t-text-2);
+  }
+  :is(.md-editor, .md-input) .md-src-key {
+    color: var(--t-text-2);
+  }
+  .md-editor .md-blockid {
+    color: var(--t-text-3);
+    font-size: var(--ui-text-sm);
+  }
+
+  /* Blocks of live preview. */
+  .md-editor .md-block {
+    cursor: text;
+    white-space: normal;
+    /* Child margins stay inside, or the editor measures the block too short. */
+    display: flow-root;
+  }
+  .md-editor .md-block .md-read > * {
+    margin-bottom: 0;
+  }
+  :is(.md-editor, .md-input) .md-bullet,
+  :is(.md-editor, .md-input) .md-list {
+    color: var(--t-text-2);
+  }
+  :is(.md-editor, .md-input) input.md-task {
+    margin: 0 var(--ui-space-sm) 0 0;
+    vertical-align: middle;
+  }
+  :is(.md-editor, .md-input) .md-rule {
+    display: inline-block;
+    width: 100%;
+    vertical-align: middle;
+    border-top: var(--ui-border-width) solid var(--t-line);
+  }
+}
+
+/* CodeMirror adds its own styles outside every layer at run time, so what stands against them is
+   outside as well. */
 .cm-editor {
   background: transparent;
-}
-/* The caret marks the focus of the text area. */
+} /* The caret marks the focus of the text area. */
 .cm-editor.cm-focused {
   outline: none;
 }
 .cm-editor .cm-cursor {
-  border-left-color: var(--accent);
+  border-left-color: var(--t-accent-text);
   border-left-width: 2px;
 }
 .cm-editor .cm-selectionBackground,
 .cm-editor.cm-focused .cm-selectionBackground {
-  background: var(--selection) !important;
+  background: var(--app-selection) !important;
 }
 .cm-editor .cm-placeholder {
-  color: var(--faint);
+  color: var(--t-text-3);
 }
 .md-editor .cm-editor {
-  font-size: var(--fs-text);
-}
-/* The page scrolls, not the editor. */
+  font-size: var(--app-text-note);
+} /* The page scrolls, not the editor. */
 .md-editor .cm-scroller {
   font-family: inherit;
-  line-height: var(--lh-text);
+  line-height: var(--app-line-note);
   overflow: visible;
 }
 .md-editor .cm-content {
-  max-width: calc(var(--measure) + 2 * var(--edge));
+  max-width: calc(var(--app-measure) + 2 * var(--app-edge));
   margin: 0 auto;
-  padding: var(--sp-2) var(--edge);
-  caret-color: var(--accent);
+  padding: var(--ui-space-2xs) var(--app-edge);
+  caret-color: var(--t-accent-text);
 }
 .md-editor .cm-line {
   padding: 0;
 }
 .md-editor .md-source .cm-scroller {
-  font-family: var(--mono);
-  font-size: var(--fs-meta);
-}
-
-/* The compact input is note text in a field (the instruction box sets its own size); its box is the
-   mounting view's to draw. */
-.md-input {
-  font-size: var(--fs-text);
+  font-family: var(--app-font-mono);
+  font-size: var(--ui-text-base);
 }
 .md-input .cm-editor {
   height: auto;
@@ -52,7 +192,7 @@
 }
 .md-input .cm-scroller {
   font-family: inherit;
-  line-height: var(--lh-text);
+  line-height: var(--app-line-note);
   padding: 0;
   max-height: calc(var(--md-input-lines) * 1lh);
   overflow: auto;
@@ -65,209 +205,74 @@
 .md-input .cm-line {
   padding: 0;
 }
-/* The focus mark is on the box, since the editor inside draws none. */
-.md-input:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.md-input-disabled {
-  color: var(--faint);
-}
-
-:is(.md-editor, .md-input) .md-syntax {
-  color: var(--faint);
-  font-weight: var(--fw-regular);
-}
 :is(.md-editor, .md-input) .cm-line.md-heading {
-  line-height: var(--lh-head);
-  padding-top: var(--sp-5);
-}
-:is(.md-editor, .md-input) .md-heading,
-:is(.md-editor, .md-input) .md-src-heading {
-  font-weight: var(--fw-semibold);
-}
-:is(.md-editor, .md-input) .md-h1 {
-  font-size: var(--fs-h1);
-  letter-spacing: var(--ls-tight);
-}
-:is(.md-editor, .md-input) .md-h2 {
-  font-size: var(--fs-h2);
-  letter-spacing: var(--ls-tight);
-}
-:is(.md-editor, .md-input) .md-h3 {
-  font-size: var(--fs-h3);
-}
-:is(.md-editor, .md-input) .md-h4 {
-  font-size: var(--fs-h4);
-  font-weight: var(--fw-medium);
-}
-:is(.md-editor, .md-input) .md-h5 {
-  font-size: var(--fs-h5);
-  font-weight: var(--fw-medium);
-}
-:is(.md-editor, .md-input) .md-h6 {
-  font-size: var(--fs-h6);
-  font-weight: var(--fw-medium);
-}
-:is(.md-editor, .md-input) .md-emphasis {
-  font-style: italic;
-  /* The UI face has no italic of its own, and app.css turns synthesis off. */
-  font-synthesis: style;
-}
-:is(.md-editor, .md-input) .md-strong {
-  font-weight: var(--fw-semibold);
-}
-:is(.md-editor, .md-input) .md-strike {
-  text-decoration: line-through;
-}
-:is(.md-editor, .md-input) .md-highlight {
-  background: var(--highlight);
-}
-:is(.md-editor, .md-input) .md-comment,
-:is(.md-editor, .md-input) .md-comment * {
-  color: var(--faint);
-}
-:is(.md-editor, .md-input) .md-code {
-  font-family: var(--mono);
-  font-size: var(--fs-meta);
-  background: var(--code-bg);
-  border-radius: var(--radius-xs);
-  padding: var(--sp-1) var(--sp-2);
-}
-:is(.md-editor, .md-input) .md-src-code {
-  font-family: var(--mono);
+  line-height: var(--app-line-heading);
+  padding-top: var(--ui-space-xl);
 }
 :is(.md-editor, .md-input) .md-link,
 :is(.md-editor, .md-input) .md-wikilink,
 :is(.md-editor, .md-input) .cm-line span.md-embed,
 :is(.md-editor, .md-input) .md-src-link {
-  color: var(--accent);
-}
-:is(.md-editor, .md-input) .md-wikilink *,
-:is(.md-editor, .md-input) .md-link * {
-  color: inherit;
-}
-:is(.md-editor, .md-input) .md-link,
-:is(.md-editor, .md-input) .md-wikilink {
-  cursor: pointer;
-}
-:is(.md-editor, .md-input) .md-wikilink .md-syntax {
-  color: var(--faint);
-}
-:is(.md-editor, .md-input) .md-unresolved {
-  opacity: 0.7;
-}
-:is(.md-editor, .md-input) .md-tag {
-  font-size: var(--fs-meta);
-  color: var(--accent);
-  background: var(--accent-tint);
-  border-radius: var(--radius-pill);
-  padding: var(--sp-1) var(--sp-3);
-}
-:is(.md-editor, .md-input) .md-tag * {
-  color: inherit;
-}
-:is(.md-editor, .md-input) .md-footnote-ref {
-  font-size: var(--fs-meta);
-  vertical-align: super;
-  color: var(--accent);
-}
-:is(.md-editor, .md-input) .md-footnote-inline {
-  font-size: var(--fs-meta);
-  color: var(--muted);
-}
-:is(.md-editor, .md-input) .md-src-key {
-  color: var(--muted);
-}
-/* The space around blocks as in reading: 2em above h1 to h3, 1.25em above h4 to h6, 1em between
+  color: var(--t-accent-text);
+} /* The space around blocks as in reading: 2em above h1 to h3, 1.25em above h4 to h6, 1em between
    paragraphs. A blank line of the file is that 1em; a heading adds the rest. */
 .md-editor .cm-line.md-blank {
-  line-height: var(--lh-blank);
+  line-height: var(--app-line-blank);
 }
 .md-editor .cm-line.md-blank.md-after-heading {
-  line-height: var(--lh-ui-xs);
+  line-height: var(--app-line-sm);
 }
 .md-editor .cm-line:is(.md-h4, .md-h5, .md-h6) {
-  padding-top: var(--sp-2);
+  padding-top: var(--ui-space-2xs);
 }
 .md-editor .cm-line.md-item {
-  padding-left: var(--sp-4);
+  padding-left: var(--ui-space-lg);
 }
-.md-editor .md-blockid {
-  color: var(--faint);
-  font-size: var(--fs-ui-xs);
-}
-
 .cm-tooltip {
-  border: 1px solid var(--line) !important;
-  border-radius: var(--radius-s) !important;
-  background: var(--tooltip-fill) !important;
-  backdrop-filter: blur(14px);
-  box-shadow: var(--popup-shadow);
+  border: var(--ui-border-width) solid var(--ui-popover-border-color) !important;
+  border-radius: var(--ui-popover-radius) !important;
+  background: var(--ui-popover-bg) !important;
+  backdrop-filter: var(--ui-popover-blur);
+  box-shadow: var(--ui-popover-shadow);
   overflow: hidden;
 }
 .cm-tooltip-autocomplete ul {
-  font-family: var(--ff-ui) !important;
+  font-family: var(--ui-font) !important;
   max-height: 240px !important;
-  padding: var(--sp-2);
+  padding: var(--ui-space-2xs);
 }
 .cm-tooltip-autocomplete ul li {
-  padding: var(--sp-2) var(--sp-3) !important;
-  border-radius: var(--radius-xs);
-  color: var(--text);
-  font-size: var(--fs-ui-s);
-  line-height: var(--lh-ui-s);
+  padding: var(--ui-space-2xs) var(--ui-space-sm) !important;
+  border-radius: var(--ui-row-radius);
+  color: var(--t-text);
+  font-size: var(--ui-text-md);
+  line-height: var(--app-line-md);
 }
 .cm-tooltip-autocomplete ul li[aria-selected] {
-  background: var(--accent-tint) !important;
-  color: var(--text) !important;
+  background: var(--t-accent-subtle) !important;
+  color: var(--t-text) !important;
 }
 .cm-completionDetail {
-  color: var(--faint);
+  color: var(--t-text-3);
   font-style: normal !important;
-  margin-left: var(--sp-3) !important;
-  font-size: var(--fs-ui-xs);
-}
-
-/* Blocks of live preview. */
-.md-editor .md-block {
-  cursor: text;
-  white-space: normal;
-  /* Child margins stay inside, or the editor measures the block too short. */
-  display: flow-root;
-}
-.md-editor .md-block .md-read > * {
-  margin-bottom: 0;
-}
-:is(.md-editor, .md-input) .md-bullet,
-:is(.md-editor, .md-input) .md-list {
-  color: var(--muted);
-}
-:is(.md-editor, .md-input) input.md-task {
-  margin: 0 var(--sp-3) 0 0;
-  vertical-align: middle;
+  margin-left: var(--ui-space-sm) !important;
+  font-size: var(--ui-text-sm);
 }
 :is(.md-editor, .md-input) .cm-line.md-quote {
-  padding-left: var(--sp-4);
-  border-left: 3px solid color-mix(in srgb, var(--accent-choice) 55%, transparent);
-  color: var(--muted);
+  padding-left: var(--ui-space-lg);
+  border-left: 3px solid color-mix(in srgb, var(--t-accent) 55%, transparent);
+  color: var(--t-text-2);
 }
 .md-editor .cm-line.md-code-line {
-  padding: 0 var(--sp-4);
-  background: var(--code-bg);
-  font-family: var(--mono);
-  font-size: var(--fs-meta);
-}
-:is(.md-editor, .md-input) .md-rule {
-  display: inline-block;
-  width: 100%;
-  vertical-align: middle;
-  border-top: 1px solid var(--line);
+  padding: 0 var(--ui-space-lg);
+  background: var(--t-input);
+  font-family: var(--app-font-mono);
+  font-size: var(--ui-text-base);
 }
 .md-editor .cm-line.md-code-line.md-fence {
-  line-height: var(--lh-ui-xs);
+  line-height: var(--app-line-sm);
 }
 .md-editor .cm-line.md-footnote-def {
-  color: var(--muted);
-  font-size: var(--fs-meta);
+  color: var(--t-text-2);
+  font-size: var(--ui-text-base);
 }

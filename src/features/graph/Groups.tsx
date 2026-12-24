@@ -3,6 +3,9 @@ import { X } from "lucide-react";
 import { api, type GraphGroup } from "../../core/api";
 import { KIND_LABEL, useStore } from "../../core/store";
 import { IconButton } from "../../design/ui";
+import { SavedColorMenu } from "../../theme-kit/ui/ColorPicker";
+import { Combobox } from "../../theme-kit/ui/Combobox";
+import { useAppearance } from "../../theme-kit/ui/useAppearance";
 
 const KINDS = ["idea", "source", "concept", "question", "journal", "note"];
 
@@ -17,22 +20,22 @@ async function save(groups: GraphGroup[]) {
 
 export function Groups({ topics }: { topics: string[] }) {
   const groups = useStore((s) => s.info?.settings.graph_groups) ?? [];
-  const accent = useStore((s) => s.info?.settings.appearance.accent) ?? "";
+  const accent = useAppearance().state?.settings.accent;
   const nameOf = (g: GraphGroup) => (g.kind === "tag" ? `#${g.value}` : (KIND_LABEL[g.value] ?? g.value));
   const add = (chosen: string) => {
     const [kind, value] = chosen.split(":") as [GraphGroup["kind"], string];
-    if (value) void save([...groups, { kind, value, color: accent }]);
+    if (value && accent) void save([...groups, { kind, value, color: accent }]);
   };
   return (
     <div className="group-list" role="group" aria-label="Colour groups">
       <span className="section-label">Colour groups</span>
       {groups.map((group, i) => (
         <div key={`${group.kind}:${group.value}`} className="group-item">
-          <input
-            type="color"
-            aria-label={`Colour of ${nameOf(group)}`}
-            value={group.color}
-            onChange={(e) => void save(groups.map((g, j) => (j === i ? { ...g, color: e.target.value } : g)))}
+          <SavedColorMenu
+            label={`Colour of ${nameOf(group)}`}
+            seed={group.color}
+            selection={group.color}
+            onSelect={(color) => void save(groups.map((g, j) => (j === i ? { ...g, color } : g)))}
           />
           <span className="grow ellipsis">{nameOf(group)}</span>
           <IconButton
@@ -43,22 +46,19 @@ export function Groups({ topics }: { topics: string[] }) {
           />
         </div>
       ))}
-      <label className="field">
-        Add a group
-        <select value="" onChange={(e) => add(e.target.value)}>
-          <option value="">Choose a topic or a kind</option>
-          {topics.map((tag) => (
-            <option key={tag} value={`tag:${tag}`}>
-              #{tag}
-            </option>
-          ))}
-          {KINDS.map((kind) => (
-            <option key={kind} value={`type:${kind}`}>
-              {KIND_LABEL[kind]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="field">
+        <span>Add a group</span>
+        <Combobox
+          aria-label="Add a group"
+          value=""
+          onChange={add}
+          options={[
+            { value: "", label: "Choose a topic or a kind" },
+            ...topics.map((tag) => ({ value: `tag:${tag}`, label: `#${tag}` })),
+            ...KINDS.map((kind) => ({ value: `type:${kind}`, label: KIND_LABEL[kind] })),
+          ]}
+        />
+      </div>
     </div>
   );
 }

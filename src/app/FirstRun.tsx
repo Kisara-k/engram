@@ -45,7 +45,7 @@ export function FirstRun() {
     <main className="first-run">
       <div className="first-card glass">
         <h2>{set ? "Engram cannot open your second brain" : "Where should your second brain live?"}</h2>
-        <p className="muted">
+        <p className="secondary">
           {set
             ? "Its folder is not there or cannot be opened. If it is on a drive, connect it and try again."
             : "It is plain Markdown files in one folder, yours to open with any editor."}
@@ -56,12 +56,12 @@ export function FirstRun() {
             {problem}
           </p>
         )}
-        <div className="row wrap">
+        <div className="row">
           {set ? (
             <>
               <button
                 type="button"
-                className="primary-button"
+                className="btn primary"
                 disabled={busy}
                 onClick={() => void run(() => api.start())}
               >
@@ -69,7 +69,7 @@ export function FirstRun() {
               </button>
               <button
                 type="button"
-                className="quiet-button"
+                className="btn ghost"
                 disabled={busy}
                 onClick={() => void chooseAgain(set)}
               >
@@ -80,14 +80,14 @@ export function FirstRun() {
             <>
               <button
                 type="button"
-                className="primary-button"
+                className="btn primary"
                 autoFocus
                 disabled={busy}
                 onClick={() => void run(() => api.brainSetup(location))}
               >
                 Start
               </button>
-              <button type="button" className="quiet-button" disabled={busy} onClick={() => void choose()}>
+              <button type="button" className="btn ghost" disabled={busy} onClick={() => void choose()}>
                 Choose another folder
               </button>
             </>

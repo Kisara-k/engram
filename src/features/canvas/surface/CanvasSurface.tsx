@@ -493,7 +493,8 @@ export function CanvasSurface(props: CanvasViewProps) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
       if (event.key.toLowerCase() !== "a" || event.defaultPrevented) return;
       const at = event.target as HTMLElement;
-      const own = "input, textarea, select, [contenteditable='true'], .scrim, .menu, .ui-side-panel";
+      const own =
+        "input, textarea, select, [contenteditable='true'], .dialog-backdrop, .menu, .ui-side-panel";
       if (wrapper.current?.contains(at) || at.closest?.(own)) return;
       event.preventDefault();
       selectAllLive.current();
@@ -523,7 +524,11 @@ export function CanvasSurface(props: CanvasViewProps) {
       }
       return;
     }
-    if (target.closest("textarea, input, .md-editor, .canvas-banner, .canvas-notice, .canvas-menu, .scrim"))
+    if (
+      target.closest(
+        "textarea, input, .md-editor, .canvas-banner, .canvas-notice, .canvas-menu, .dialog-backdrop",
+      )
+    )
       return;
     // On the toolbar, keys belong to its buttons; shortcuts with Ctrl still reach the board.
     if (target.closest(".canvas-bar") && !event.ctrlKey && !event.metaKey) return;
@@ -664,9 +669,9 @@ export function CanvasSurface(props: CanvasViewProps) {
           fitViewOptions={FIT_ON_OPEN}
           minZoom={0.1}
           maxZoom={2}
-          defaultMarkerColor="var(--faint)"
+          defaultMarkerColor="var(--t-text-3)"
         >
-          <Background variant={BackgroundVariant.Dots} gap={GRID} color="var(--line)" />
+          <Background variant={BackgroundVariant.Dots} gap={GRID} color="var(--t-line)" />
           <ViewportPortal>
             {all &&
               gesture.guides.map((g) => (
@@ -700,17 +705,17 @@ export function CanvasSurface(props: CanvasViewProps) {
             {state.conflict ? (
               <>
                 <span>This board changed elsewhere while it had unsaved changes.</span>
-                <button type="button" className="soft-button" onClick={() => session.useFile()}>
+                <button type="button" className="btn" onClick={() => session.useFile()}>
                   Use the other version
                 </button>
-                <button type="button" className="soft-button" onClick={() => session.keepMine()}>
+                <button type="button" className="btn" onClick={() => session.keepMine()}>
                   Keep my version
                 </button>
               </>
             ) : (
               <>
                 <span>Not saved: {state.saveError}</span>
-                <button type="button" className="soft-button" onClick={() => session.retry()}>
+                <button type="button" className="btn" onClick={() => session.retry()}>
                   Try again
                 </button>
               </>

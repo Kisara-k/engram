@@ -177,7 +177,7 @@ export function HistoryView() {
           <>
             <button
               type="button"
-              className={newest ? "quiet-button small" : "quiet-button small reveal"}
+              className={newest ? "btn ghost small" : "btn ghost small reveal"}
               disabled={busy}
               onClick={() =>
                 guard(
@@ -198,7 +198,7 @@ export function HistoryView() {
             {!several && (
               <button
                 type="button"
-                className="icon-button reveal"
+                className="btn ghost icon reveal"
                 aria-label={`Erase for good: ${subject(row)}`}
                 title="Erase for good"
                 disabled={busy}
@@ -242,7 +242,7 @@ export function HistoryView() {
           </button>
           <button
             type="button"
-            className={newest ? "quiet-button small" : "quiet-button small reveal"}
+            className={newest ? "btn ghost small" : "btn ghost small reveal"}
             disabled={busy}
             onClick={() =>
               guard(undone ? api.historyChanges({ request: request.id }).then(redo) : undoRequest(request))
@@ -270,12 +270,8 @@ export function HistoryView() {
               </p>
             </div>
             {only && (
-              <div className="row">
-                <button
-                  type="button"
-                  className="soft-button small"
-                  onClick={() => void go({ at: "history" })}
-                >
+              <div className="line">
+                <button type="button" className="btn small" onClick={() => void go({ at: "history" })}>
                   Show all history
                 </button>
               </div>
@@ -289,18 +285,18 @@ export function HistoryView() {
             ) : !items ? (
               <LoadingRows />
             ) : items.length === 0 ? (
-              <div className="card">
+              <div className="card inset">
                 <EmptyState>Nothing is recorded yet. Changes appear here as you make them.</EmptyState>
               </div>
             ) : (
-              <div className="card">
+              <div className="card inset">
                 <div>
                   {items.map((item, i) =>
                     "request" in item ? requestRow(item.request, i === 0) : changeRow([item.row], i === 0),
                   )}
                 </div>
                 {more && (
-                  <button type="button" className="quiet-button" onClick={() => setLimit(limit + PAGE)}>
+                  <button type="button" className="btn ghost" onClick={() => setLimit(limit + PAGE)}>
                     Show older
                   </button>
                 )}

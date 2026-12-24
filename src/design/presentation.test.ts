@@ -22,17 +22,13 @@ const EXCEPTIONS: { path: RegExp; rules: "all" | string[]; why: string }[] = [
     rules: "all",
     why: "the token file is where the raw values are written",
   },
+  { path: /^theme-kit\//, rules: "all", why: "the shared look and controls, copied as they are" },
   {
     path: /^agent-kit\//,
     rules: "all",
     why: "the shared library's Models page is styled only through its --ak variables",
   },
   { path: /\.test\.tsx?$/, rules: "all", why: "tests show nothing to the user" },
-  {
-    path: /^features\/settings\/SettingsDialog\.tsx$/,
-    rules: ["colour"],
-    why: "the default values of the two adjustable colours are data for the colour inputs",
-  },
 ];
 
 interface Finding {
@@ -52,21 +48,31 @@ const only = (value: string, allowed: RegExp) => allowed.test(value.replace(/\s*
 const leftOfDistance = (value: string) =>
   value
     .replace(/!important/, "")
-    .replace(/var\(--(?:sp-[1-8]|edge|gap-p|gap-h|gap-h-small|overlay-top|tail|tail-source)\)/g, "")
+    .replace(/var\(--(?:ui-space-\w+|app-(?:space-4xl|edge|gap-[a-z-]+|palette-top|note-tail))\)/g, "")
     .replace(/var\(--depth(?:, 0)?\)/g, "")
     .replace(/calc|auto|inherit|(?<![\w.])-?[01](?![\w.%])|[()*+/\s-]/g, "");
 
 /** What each property may hold. A property not listed is checked for colours only. */
 const RULES: [property: RegExp, rule: string, ok: (value: string) => boolean][] = [
-  [/^font-size$/, "size", (v) => only(v, /^(var\(--fs-[\w-]+\)|inherit)$/)],
+  [/^font-size$/, "size", (v) => only(v, /^(var\(--(ui|app)-text-[\w-]+\)|inherit)$/)],
   [/^font$/, "size", (v) => only(v, /^inherit$/)],
-  [/^line-height$/, "size", (v) => only(v, /^(var\(--lh-[\w-]+\)|inherit)$/)],
-  [/^font-weight$/, "weight", (v) => only(v, /^(var\(--fw-(regular|medium|semibold)\)|inherit)$/)],
-  [/^font-family$/, "family", (v) => only(v, /^(var\(--ff-ui\)|var\(--mono\)|inherit)$/)],
-  [/^letter-spacing$/, "spacing-of-letters", (v) => only(v, /^(var\(--ls-tight\)|inherit)$/)],
+  [/^line-height$/, "size", (v) => only(v, /^(var\(--(ui-line-height|app-line)[\w-]*\)|inherit)$/)],
+  [
+    /^font-weight$/,
+    "weight",
+    (v) => only(v, /^(var\(--(app-weight-regular|ui-weight-(medium|semibold))\)|inherit)$/),
+  ],
+  [/^font-family$/, "family", (v) => only(v, /^(var\(--(ui-font|app-font-mono)\)|inherit)$/)],
+  [/^letter-spacing$/, "spacing-of-letters", (v) => only(v, /^(var\(--app-tracking-heading\)|inherit)$/)],
   [/^text-transform$/, "capitals", (v) => only(v, /^(none|inherit)$/)],
   [/^(padding|margin)(-[a-z-]+)?$|^(row-|column-)?gap$/, "distance", (v) => leftOfDistance(v) === ""],
-  [/^border(-[a-z]+)*-radius$/, "radius", (v) => only(v, /^((var\(--radius[\w-]*\)|0|50%|inherit)\s*)+$/)],
+  [
+    /^border(-[a-z]+)*-radius$/,
+    "radius",
+    (v) => only(v, /^((var\(--(ui|t|app)-[a-z-]*radius[a-z-]*\)|0|50%|inherit)\s*)+$/),
+  ],
+  // Durations follow the Animations setting; only a wait may be nothing.
+  [/^(transition|animation)(-duration|-delay)?$/, "duration", (v) => !/(?<![\w.])(?!0s)[\d.]+m?s\b/.test(v)],
 ];
 
 /** Replaces comments with blanks, keeping the line numbers. */
@@ -184,6 +190,17 @@ describe("presentation system", () => {
     expect(files).toContain("app/App.tsx");
   });
 
+  it("the app's rules are in its layer, so the kit and the owner's own rules keep their place", () => {
+    // Against styles that are added outside every layer: CodeMirror's and the Models page's.
+    const outside = ["design/index.css", "features/models/models.css", "features/notes/editor/editor.css"];
+    const loose = files
+      .filter((f) => f.endsWith(".css") && !/^(agent|theme)-kit\//.test(f) && !outside.includes(f))
+      .filter(
+        (f) => !/^\s*(@layer (base|app) \{[\s\S]*?\n\}\s*)+$/.test(read(f).replace(/\/\*[\s\S]*?\*\//g, "")),
+      );
+    expect(loose).toEqual([]);
+  });
+
   it("style sheets and components keep to the tokens", () => {
     const findings = files.flatMap((path) =>
       check(path, read(path)).map((f) => `${path}:${f.line} [${f.rule}] ${f.text}`),
@@ -215,36 +232,54 @@ describe("presentation system", () => {
     defined.add("--depth");
     defined.add("--md-input-lines"); // set per input from its maxLines
     defined.add("--card-color"); // set per card from the board's own colour
+    // The look's own, made by theme-kit from the settings.
+    const kit = ["render", "resolve"]
+      .map((f) => readFileSync(join(SRC, `../src-tauri/crates/theme_kit/src/${f}.rs`), "utf8"))
+      .join("\n");
+    for (const m of kit.matchAll(/--(t-[\w-]+)|"([a-z][a-z0-9-]*)"/g))
+      defined.add(`--${m[1] ?? `t-${m[2]}`}`);
     const missing = files
-      .filter((f) => f.endsWith(".css") && !f.startsWith("agent-kit/"))
+      .filter((f) => f.endsWith(".css") && !/^(agent|theme)-kit\//.test(f))
       .flatMap((f) => [...read(f).matchAll(/var\((--[\w-]+)/g)].map((m) => `${f}: ${m[1]}`))
       .filter((use) => !defined.has(use.split(": ")[1]));
     expect(missing).toEqual([]);
   });
 
-  it("has exactly the sizes and three weights of the design", () => {
-    const tokens = read(TOKENS);
-    const values = (prefix: string) =>
-      [...tokens.matchAll(new RegExp(`--${prefix}-[\\w-]+:\\s*([^;]+);`, "g"))].map((m) => m[1]);
-    expect([...new Set(values("fs"))].sort()).toEqual(
-      ["12px", "13px", "14px", "15px", "16px", "17px", "19px", "21px", "23px", "26px"].sort(),
-    );
-    expect(values("fw")).toEqual(["400", "500", "600"]);
+  it("has exactly the sizes of note text the design names", () => {
+    const sizes = [
+      ...read(TOKENS).matchAll(/--app-text-[\w-]+: calc\((\d+)px \* var\(--ui-text-scale\)\);/g),
+    ];
+    expect([...new Set(sizes.map((m) => Number(m[1])))].sort()).toEqual([16, 17, 19, 21, 23, 26]);
+  });
+
+  it("gives every colour of its own a value for light surfaces", () => {
+    const blocks = read(TOKENS)
+      .split(/^ {2}(?=:root)/m)
+      .slice(1);
+    const names = (block: string) =>
+      [...block.matchAll(/(--app-[\w-]+):[^;]*#[0-9a-f]{6}/g)].map((m) => m[1]);
+    const [dark, light] = [names(blocks[1]), names(blocks[2])];
+    expect(blocks[2]).toMatch(/^:root\[data-theme="light"\]/);
+    expect(light).toEqual(dark);
   });
 
   it("finds what is outside the system", () => {
     const rules = (path: string, source: string) => check(path, source).map((f) => f.rule);
     expect(rules("x.css", "a { font-size: 12.5px; }")).toEqual(["size"]);
-    expect(rules("x.css", "a { font: 12px var(--mono) }")).toEqual(["size"]);
+    expect(rules("x.css", "a { font: 12px var(--app-font-mono) }")).toEqual(["size"]);
     expect(rules("x.css", "a { font-weight: 650; }")).toEqual(["weight"]);
     expect(rules("x.css", "a:hover { color: #fff; }")).toEqual(["colour"]);
     expect(rules("x.css", "a { border: 1px solid white }")).toEqual(["colour"]);
-    expect(rules("x.css", "a { gap: 7px; padding: var(--sp-3) 5px; }")).toEqual(["distance", "distance"]);
-    expect(rules("x.css", "a { margin-top: calc(-1 * var(--sp-2)); padding: 0 auto; }")).toEqual([]);
+    expect(rules("x.css", "a { gap: 7px; padding: var(--ui-space-sm) 5px; }")).toEqual([
+      "distance",
+      "distance",
+    ]);
+    expect(rules("x.css", "a { margin-top: calc(-1 * var(--ui-space-2xs)); padding: 0 auto; }")).toEqual([]);
     expect(rules("x.css", "a { text-transform: uppercase; border-radius: 8px; }")).toEqual([
       "capitals",
       "radius",
     ]);
+    expect(rules("x.css", "a { transition: color 140ms; }")).toEqual(["duration"]);
     expect(rules("x.tsx", 'const s = { color: "#d7e3dc" };')).toContain("colour");
     expect(rules("x.tsx", "<div style={{ paddingLeft: 8 + depth }} />")).toEqual(["distance"]);
     expect(rules("x.tsx", "<div style={{ width: 130 }} />")).toEqual(["distance"]);

@@ -1,194 +1,191 @@
 /* A page's details line and the sections of its kind. */
-.details {
-  margin-bottom: var(--sp-5);
-}
-.details-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2) var(--sp-5);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-}
-.detail {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-}
-.detail-name,
-.detail-empty,
-.page-faint {
-  color: var(--faint);
-}
-.detail-value,
-.detail-select {
-  min-height: var(--h-row);
-  padding: 0 var(--sp-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  background-color: transparent;
-}
-.detail-value:hover,
-.detail-select:hover {
-  background-color: var(--hover);
-}
-.detail-select option {
-  background: var(--menu-fill);
-}
-.detail-input {
-  display: inline-flex;
-  min-width: 120px;
-}
-.detail-sources {
-  flex-wrap: wrap;
-  min-width: 0;
-}
-/* A source keeps its passages beside it when the line wraps. */
-.detail-source {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-1);
-  min-width: 0;
-}
-.passage {
-  color: var(--accent);
-}
-.details-tail {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-5);
-  min-width: 0;
-}
-.details-tail .detail {
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.details-toggle {
-  color: var(--faint);
-  flex: none;
-}
-.details-more {
-  margin-top: var(--sp-3);
-  padding: var(--sp-3) 0;
-  border-block: 1px solid var(--line-soft);
-}
-.details-place {
-  margin-top: var(--sp-3);
-  color: var(--faint);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-}
+@layer app {
+  .details {
+    margin-bottom: var(--ui-space-xl);
+  }
+  .details-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2xs) var(--ui-space-xl);
+    font-size: var(--ui-text-base);
+    line-height: var(--app-line-base);
+  }
+  .detail {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+  }
+  .detail-name,
+  .detail-empty,
+  .page-faint {
+    color: var(--t-text-3);
+  }
+  .detail-value {
+    min-height: var(--app-row-height);
+    padding: 0 var(--ui-space-2xs);
+    border: var(--ui-border-width) solid transparent;
+    border-radius: var(--ui-row-radius);
+    background-color: transparent;
+  }
+  .detail-value:hover {
+    background-color: var(--t-raised);
+  }
+  .detail-input {
+    display: inline-flex;
+    min-width: 120px;
+  }
+  .detail-sources {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  /* A source keeps its passages beside it when the line wraps. */
+  .detail-source {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-3xs);
+    min-width: 0;
+  }
+  .passage {
+    color: var(--t-accent-text);
+  }
+  .details-tail {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-xl);
+    min-width: 0;
+  }
+  .details-tail .detail {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .details-toggle {
+    color: var(--t-text-3);
+    flex: none;
+  }
+  .details-more {
+    margin-top: var(--ui-space-sm);
+    padding: var(--ui-space-sm) 0;
+    border-block: var(--ui-border-width) solid var(--t-line);
+  }
+  .details-place {
+    margin-top: var(--ui-space-sm);
+    color: var(--t-text-3);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+  }
 
-.page-section {
-  margin-bottom: var(--sp-6);
-}
-.page-section-title,
-.tie-group-title {
-  margin-bottom: var(--sp-2);
-  color: var(--muted);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-}
-/* A section reads a step above the relations inside it. */
-.page-section-title {
-  font-size: var(--fs-ui-s);
-  line-height: var(--lh-ui-s);
-}
-.tie-group {
-  margin-bottom: var(--sp-4);
-}
-.tie-group-title {
-  color: var(--faint);
-}
-.page-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2) var(--sp-4);
-  min-height: var(--h-control);
-  margin: 0 calc(-1 * var(--sp-3));
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--radius-xs);
-}
-.page-row:hover {
-  background: var(--hover);
-}
-.page-row-main {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-.page-row.titled .page-row-name {
-  font-weight: var(--fw-medium);
-}
-/* The strength stands beside the name, as in a review. */
-.tie .page-row-facts {
-  margin-left: 0;
-}
-.page-row-facts {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-left: auto;
-}
-.tie-context {
-  margin: 0 0 var(--sp-3) var(--sp-5);
-  color: var(--muted);
-}
-.page-muted {
-  color: var(--muted);
-}
-.page-action {
-  margin-top: var(--sp-3);
-}
-/* A text button starts on the pane's edge like the text around it. */
-.page-action.quiet-button,
-.details-tail > .details-toggle:first-child {
-  margin-left: calc(-1 * var(--sp-3));
-}
-.page-connect-button {
-  width: auto;
-  padding: 0 var(--sp-3);
-}
-.library-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-left: calc(-1 * var(--sp-3));
-}
-.learned-entry {
-  margin-bottom: var(--sp-4);
-}
-.learned-entry a {
-  color: var(--accent);
-  text-decoration: none;
-}
+  .page-section {
+    margin-bottom: var(--ui-space-2xl);
+  }
+  .page-section-title,
+  .tie-group-title {
+    margin-bottom: var(--ui-space-2xs);
+    color: var(--t-text-2);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+  }
+  /* A section reads a step above the relations inside it. */
+  .page-section-title {
+    font-size: var(--ui-text-md);
+    line-height: var(--app-line-md);
+  }
+  .tie-group {
+    margin-bottom: var(--ui-space-lg);
+  }
+  .tie-group-title {
+    color: var(--t-text-3);
+  }
+  .page-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2xs) var(--ui-space-lg);
+    min-height: var(--ui-control-height);
+    margin: 0 calc(-1 * var(--ui-space-sm));
+    padding: var(--ui-space-3xs) var(--ui-space-sm);
+    border-radius: var(--ui-row-radius);
+  }
+  .page-row:hover {
+    background: var(--t-raised);
+  }
+  .page-row-main {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+  .page-row.titled .page-row-name {
+    font-weight: var(--ui-weight-medium);
+  }
+  /* The strength stands beside the name, as in a review. */
+  .tie .page-row-facts {
+    margin-left: 0;
+  }
+  .page-row-facts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    margin-left: auto;
+  }
+  .tie-context {
+    margin: 0 0 var(--ui-space-sm) var(--ui-space-xl);
+    color: var(--t-text-2);
+  }
+  .page-muted {
+    color: var(--t-text-2);
+  }
+  .page-action {
+    margin-top: var(--ui-space-sm);
+  }
+  /* A text button starts on the pane's edge like the text around it. */
+  .page-action.btn.ghost,
+  .details-tail > .details-toggle:first-child {
+    margin-left: calc(-1 * var(--ui-space-sm));
+  }
+  .page-connect-button {
+    width: auto;
+    padding: 0 var(--ui-space-sm);
+  }
+  .library-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    margin-left: calc(-1 * var(--ui-space-sm));
+  }
+  .learned-entry {
+    margin-bottom: var(--ui-space-lg);
+  }
+  .learned-entry a {
+    color: var(--t-accent-text);
+    text-decoration: none;
+  }
 
-/* Put on a board */
-.board-choices {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--sp-1);
-}
-.board-choices button {
-  width: 100%;
-  justify-content: flex-start;
-}
-.board-new {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--sp-3);
-}
-.board-new .field {
-  flex: 1;
+  /* Put on a board */
+  .board-choices {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--ui-space-3xs);
+  }
+  .board-choices button {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .board-new {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--ui-space-sm);
+  }
+  .board-new .field {
+    flex: 1;
+  }
 }

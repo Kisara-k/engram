@@ -39,16 +39,16 @@ export function Location() {
   return (
     <div className="settings-group">
       <h3>Location</h3>
-      <div className="row wrap">
-        <span className="grow location-path muted">{root}</span>
+      <div className="row">
+        <span className="grow location-path secondary">{root}</span>
         <button
           type="button"
-          className="quiet-button small"
+          className="btn ghost small"
           onClick={() => void revealItemInDir(root).catch(useStore.getState().fail)}
         >
           <FolderOpen aria-hidden /> Show in folder
         </button>
-        <button type="button" className="quiet-button small" disabled={moving} onClick={() => void start()}>
+        <button type="button" className="btn ghost small" disabled={moving} onClick={() => void start()}>
           <FolderInput aria-hidden /> Move
         </button>
       </div>

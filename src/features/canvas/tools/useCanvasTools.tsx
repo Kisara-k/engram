@@ -400,7 +400,8 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
 
   const onContextMenu = (event: MouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
-    if (target.closest("textarea, input, .canvas-menu, .canvas-bar, .canvas-banner, .scrim")) return;
+    if (target.closest("textarea, input, .canvas-menu, .canvas-bar, .canvas-banner, .dialog-backdrop"))
+      return;
     event.preventDefault();
     const card = target.closest(".react-flow__node")?.getAttribute("data-id");
     const line = target.closest(".react-flow__edge")?.getAttribute("data-id");
@@ -476,7 +477,7 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
   ) => (
     <button
       type="button"
-      className="icon-button"
+      className="btn ghost icon"
       title={options.keys ? `${name} (${options.keys})` : name}
       aria-label={name}
       aria-pressed={options.pressed}
@@ -580,7 +581,7 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
           <span>{problem}</span>
           <button
             type="button"
-            className="icon-button"
+            className="btn ghost icon"
             aria-label="Dismiss"
             onClick={() => {
               setProblem(null);

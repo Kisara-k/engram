@@ -5,10 +5,7 @@
 import { Pencil, Pin, Trash2 } from "lucide-react";
 import { type ReactNode, StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "../tokens.css";
-import "../base.css";
-import "../controls.css";
-import "../shell.css";
+import "../index.css";
 import "./harness.css";
 import {
   Chip,
@@ -38,7 +35,7 @@ function forceStates() {
             .replace(/:focus-visible/g, "[data-force-focus]")
             .replace(/:focus-within/g, "[data-force-within]")
             .replace(/:hover/g, "[data-force-hover]")
-            .replace(/(\.menu button):focus/g, "$1[data-force-focus]");
+            .replace(/(\.menu-item):focus/g, "$1[data-force-focus]");
           return selector === rule.selectorText ? "" : `${selector}{${rule.style.cssText}}`;
         }
         return "";
@@ -179,7 +176,7 @@ function Gallery() {
         <Section title="Kind, importance and strength">
           <div className="cell">
             <small>kind chips</small>
-            <div className="row wrap">
+            <div className="row">
               {KINDS.map((kind) => (
                 <KindChip key={kind} kind={kind} />
               ))}
@@ -187,7 +184,7 @@ function Gallery() {
           </div>
           <div className="cell">
             <small>kind dots</small>
-            <div className="row">
+            <div className="line">
               {[...KINDS, "missing"].map((kind) => (
                 <KindDot key={kind} kind={kind} />
               ))}
@@ -199,7 +196,7 @@ function Gallery() {
           </div>
           <div className="cell">
             <small>strong, medium, weak</small>
-            <div className="row">
+            <div className="line">
               <StrengthBars strength="strong" />
               <StrengthBars strength="medium" />
               <StrengthBars strength="weak" />
@@ -209,7 +206,7 @@ function Gallery() {
         <Section title="Icon button">
           {(["rest", "hover", "focus", "disabled", "selected"] as const).map((state) => (
             <Cell key={state} state={state}>
-              <div className="row">
+              <div className="line">
                 <IconButton
                   label="Pin"
                   icon={<Pin aria-hidden />}
@@ -256,7 +253,7 @@ function Gallery() {
             <small>at a point</small>
             <button
               type="button"
-              className="soft-button small"
+              className="btn small"
               onClick={(e) => {
                 e.currentTarget.focus();
                 setMenu(true);
@@ -272,13 +269,13 @@ function Gallery() {
         <Section title="Side panel and peek">
           <div className="demo-panes grow">
             <SidePanel title="Connections" onClose={noop}>
-              <p className="muted">A panel beside the view, with its own scrolling.</p>
+              <p className="secondary">A panel beside the view, with its own scrolling.</p>
             </SidePanel>
             <div className="stack grow">
-              <button type="button" className="soft-button small" onClick={() => setPeek(true)}>
+              <button type="button" className="btn small" onClick={() => setPeek(true)}>
                 Open the peek
               </button>
-              <p className="muted">
+              <p className="secondary">
                 The view under the peek. Its text goes on behind the panel so the fill can be judged.
               </p>
             </div>
@@ -291,21 +288,21 @@ function Gallery() {
         </Section>
         <Section title="Empty state">
           <Cell state="rest">
-            <div className="demo-box card">
+            <div className="demo-box card inset">
               <EmptyState action={{ ...ACTION, primary: true }}>
                 Sources you add, and the ideas in them, appear here.
               </EmptyState>
             </div>
           </Cell>
           <Cell state="focus">
-            <div className="demo-box card">
+            <div className="demo-box card inset">
               <EmptyState action={{ label: "New note", onClick: noop }}>
                 Notes you write appear here.
               </EmptyState>
             </div>
           </Cell>
           <Cell state="disabled">
-            <div className="demo-box card">
+            <div className="demo-box card inset">
               <EmptyState action={{ ...ACTION, primary: true, disabled: true }}>
                 Sources you add appear here.
               </EmptyState>
@@ -316,7 +313,7 @@ function Gallery() {
           {(["rows", "text", "cards"] as const).map((shape) => (
             <div key={shape} className="cell">
               <small>{shape}</small>
-              <div className="demo-box card">
+              <div className="demo-box card inset">
                 <LoadingRows shape={shape} rows={shape === "cards" ? 2 : 4} />
               </div>
             </div>
@@ -325,7 +322,7 @@ function Gallery() {
         <Section title="Error">
           {(["rest", "hover", "focus"] as const).map((state) => (
             <Cell key={state} state={state}>
-              <div className="demo-box card">
+              <div className="demo-box card inset">
                 <ErrorState
                   title="This note could not be opened."
                   reason="Another program is using the file."

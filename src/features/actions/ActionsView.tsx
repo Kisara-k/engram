@@ -2,7 +2,10 @@
 import { useState } from "react";
 import type { EntryQuery, EvidenceKind, StepOrigin, StepState } from "../../core/api";
 import { useStore } from "../../core/store";
+import { optionsOf, wordsOf } from "../../design/options";
 import { EmptyState, LoadingRows } from "../../design/ui";
+import { Combobox, Select } from "../../theme-kit/ui/Combobox";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { EvidenceRow, KINDS, ORIGINS, STATES, StepRow } from "./EntryRows";
 import { useEntries } from "./IdeaEntries";
 
@@ -13,6 +16,21 @@ const SHOWN: Record<string, StepState[]> = {
   dropped: ["dropped"],
   all: [],
 };
+
+const LISTS = [
+  { value: "steps", label: "Action steps" },
+  { value: "evidence", label: "Evidence" },
+] as const;
+const { planned, done, dropped } = STATES;
+const STATE_OPTIONS = optionsOf({
+  open: "Planned and suggested",
+  planned,
+  done,
+  dropped,
+  all: "Every state",
+});
+const ORIGIN_OPTIONS = [{ value: "", label: "From anyone" }, ...optionsOf(ORIGINS)];
+const KIND_OPTIONS = [{ value: "", label: "Every kind" }, ...optionsOf(KINDS)];
 
 export function ActionsView(props: { topic?: string }) {
   const tags = useStore((s) => s.listing.tags);
@@ -37,73 +55,33 @@ export function ActionsView(props: { topic?: string }) {
               <h2>{what === "steps" ? "Action steps" : "Evidence"}</h2>
             </div>
             <div className="action-filters">
-              <div className="segmented" role="group" aria-label="What to list">
-                <button type="button" aria-pressed={what === "steps"} onClick={() => setWhat("steps")}>
-                  Action steps
-                </button>
-                <button type="button" aria-pressed={what === "evidence"} onClick={() => setWhat("evidence")}>
-                  Evidence
-                </button>
-              </div>
-              <select
-                className="review-select"
+              <ToggleBar aria-label="What to list" options={LISTS} value={what} onChange={setWhat} />
+              <Combobox
                 aria-label="Topic"
                 value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-              >
-                <option value="">All topics</option>
-                {tags
-                  .filter((t) => t.tag !== "source")
-                  .map((t) => (
-                    <option key={t.tag} value={t.tag}>
-                      {t.tag}
-                    </option>
-                  ))}
-              </select>
+                onChange={setTopic}
+                options={[
+                  { value: "", label: "All topics" },
+                  ...wordsOf(tags.map((t) => t.tag).filter((t) => t !== "source")),
+                ]}
+              />
               {what === "steps" ? (
                 <>
-                  <select
-                    className="review-select"
-                    aria-label="State"
-                    value={shown}
-                    onChange={(e) => setShown(e.target.value)}
-                  >
-                    <option value="open">Planned and suggested</option>
-                    {(["planned", "done", "dropped"] as const).map((state) => (
-                      <option key={state} value={state}>
-                        {STATES[state]}
-                      </option>
-                    ))}
-                    <option value="all">Every state</option>
-                  </select>
-                  <select
-                    className="review-select"
+                  <Select aria-label="State" value={shown} onChange={setShown} options={STATE_OPTIONS} />
+                  <Select
                     aria-label="Origin"
                     value={origin}
-                    onChange={(e) => setOrigin(e.target.value as StepOrigin | "")}
-                  >
-                    <option value="">From anyone</option>
-                    {Object.entries(ORIGINS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => setOrigin(value as StepOrigin | "")}
+                    options={ORIGIN_OPTIONS}
+                  />
                 </>
               ) : (
-                <select
-                  className="review-select"
+                <Select
                   aria-label="Kind"
                   value={kind}
-                  onChange={(e) => setKind(e.target.value as EvidenceKind | "")}
-                >
-                  <option value="">Every kind</option>
-                  {Object.entries(KINDS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => setKind(value as EvidenceKind | "")}
+                  options={KIND_OPTIONS}
+                />
               )}
             </div>
             {entries === null ? (

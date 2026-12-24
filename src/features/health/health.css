@@ -1,20 +1,22 @@
 /* A link inside a sentence of a finding. */
-.list-row .health-inline {
-  display: inline;
-  color: var(--accent);
-}
-.tidy-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  padding: var(--sp-3) 0;
-}
-.tidy-what {
-  flex: 1 1 20rem;
-  min-width: 0;
-}
-.tidy-what p {
-  margin: var(--sp-1) 0 0;
+@layer app {
+  .list-row .health-inline {
+    display: inline;
+    color: var(--t-accent-text);
+  }
+  .tidy-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-sm) 0;
+  }
+  .tidy-what {
+    flex: 1 1 20rem;
+    min-width: 0;
+  }
+  .tidy-what p {
+    margin: var(--ui-space-3xs) 0 0;
+  }
 }

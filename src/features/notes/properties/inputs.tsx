@@ -5,6 +5,8 @@ import type { PropType, PropValue } from "../../../core/api";
 import { Pencil } from "lucide-react";
 import { useStore } from "../../../core/store";
 import { Chip, IconButton, Pill } from "../../../design/ui";
+import { DateField } from "../../../theme-kit/ui/DateField";
+import { TimeField } from "../../../theme-kit/ui/TimeField";
 
 export interface InputProps {
   value: PropValue | null;
@@ -37,7 +39,7 @@ function written(text: string, time: boolean): string {
 /** A single-line field that commits once, when it is left or on Enter. */
 function Field(
   props: InputProps & {
-    type: "text" | "number" | "date" | "datetime-local";
+    decimal?: boolean;
     parse: (text: string) => PropValue | null;
   },
 ) {
@@ -67,8 +69,8 @@ function Field(
   };
   return (
     <input
-      className="prop-input"
-      type={props.type}
+      className="input quiet"
+      inputMode={props.decimal ? "decimal" : undefined}
       aria-label={props.label}
       value={text}
       placeholder="Empty"
@@ -106,16 +108,16 @@ export function TextInput(props: InputProps) {
         setEditing(false);
         props.onDone?.();
       }}
-      type="text"
       parse={(value) => ({ type: "text", value })}
     />
   );
 }
 
+/** Any number; the kit's number field takes whole ones only and cannot be empty. */
 export const NumberInput = (props: InputProps) => (
   <Field
     {...props}
-    type="number"
+    decimal
     parse={(text) => {
       if (text.trim() === "") return { type: "text", value: "" };
       const value = Number(text);
@@ -124,7 +126,69 @@ export const NumberInput = (props: InputProps) => (
   />
 );
 
-/** A date reads as words until it is chosen; then it is the system's own picker. */
+/** The kit's date field, and its time field beside it; reports once, when both are left. */
+function DateEditor(props: InputProps & { time: boolean }) {
+  const stored = asText(props.value);
+  const box = useRef<HTMLSpanElement>(null);
+  const [day = "", hour = ""] = stored.split("T");
+  const [shown, setShown] = useState({ day, time: hour.slice(0, 5) });
+  // The fields report while they are being left, before the state is drawn again.
+  const latest = useRef(shown);
+  const kept = useRef(shown);
+  const change = (part: Partial<typeof shown>) => {
+    latest.current = { ...latest.current, ...part };
+    setShown(latest.current);
+  };
+  useEffect(() => {
+    if (props.autoFocus) box.current?.querySelector("input")?.focus();
+  }, [props.autoFocus]);
+
+  const leave = (keep: boolean) => {
+    if (!keep) change(kept.current);
+    const now = latest.current;
+    if (now.day !== kept.current.day || now.time !== kept.current.time) {
+      kept.current = now;
+      const value = now.day && props.time ? `${now.day}T${now.time || "00:00"}` : now.day;
+      props.onCommit({ type: value ? (props.time ? "datetime" : "date") : "text", value });
+    }
+    props.onDone?.();
+  };
+  return (
+    <span
+      ref={box}
+      className="prop-dates"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) leave(true);
+      }}
+      onKeyDown={(e) => {
+        const target = e.target as HTMLInputElement;
+        // The calendar has its own keys.
+        if (target.closest("[popover]")) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          leave(false);
+        } else if (e.key === "Enter" && target.tagName === "INPUT") {
+          // After the field has said whether it is a date.
+          window.setTimeout(() => {
+            if (!box.current?.querySelector('[aria-invalid="true"]')) leave(true);
+          });
+        }
+      }}
+    >
+      <DateField label={props.label} value={shown.day} onChange={(next) => change({ day: next })} />
+      {props.time && (
+        <TimeField
+          aria-label={`Time of ${props.label}`}
+          value={shown.time}
+          onChange={(next) => change({ time: next })}
+        />
+      )}
+    </span>
+  );
+}
+
+/** A date reads as words until it is chosen. */
 function Dated(props: InputProps & { time: boolean }) {
   const [editing, setEditing] = useState(false);
   const stored = asText(props.value);
@@ -135,17 +199,14 @@ function Dated(props: InputProps & { time: boolean }) {
         {written(stored, props.time)}
       </button>
     );
-  const type = props.time ? "datetime" : "date";
   return (
-    <Field
+    <DateEditor
       {...props}
       autoFocus={props.autoFocus || editing}
       onDone={() => {
         setEditing(false);
         props.onDone?.();
       }}
-      type={props.time ? "datetime-local" : "date"}
-      parse={(value) => ({ type: value ? type : "text", value })}
     />
   );
 }
@@ -205,7 +266,7 @@ function Values(props: InputProps & { type: "list" | "tags" }) {
         );
       })}
       <input
-        className="prop-input prop-add-value"
+        className="input quiet prop-add-value"
         aria-label={`Add to ${label}`}
         value={text}
         placeholder={items.length === 0 ? "Empty" : "Add"}

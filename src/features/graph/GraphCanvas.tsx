@@ -24,27 +24,42 @@ type SimLink = SimulationLinkDatum<SimNode> & { source: SimNode; target: SimNode
 /** A stronger connection is a heavier line; a plain link is the lightest. */
 const WEIGHT = { weak: 1, medium: 2, strong: 3 };
 
-/** The canvas draws with the same tokens as the style sheets. */
-function palette(el: Element): Record<string, string> {
-  const css = getComputedStyle(el);
-  const read = (name: string) => css.getPropertyValue(name).trim();
-  return {
-    idea: read("--kind-idea"),
-    source: read("--kind-source"),
-    "source-text": read("--kind-source"),
-    concept: read("--kind-concept"),
-    question: read("--kind-question"),
-    journal: read("--kind-journal"),
-    note: read("--kind-note"),
-    missing: read("--kind-missing"),
-    text: read("--text"),
-    muted: read("--muted"),
-    accent: read("--accent"),
-    edge: read("--graph-edge"),
-    halo: read("--graph-halo"),
-    labelSize: read("--fs-ui-xs"),
-    labelFont: read("--ff-ui"),
-  };
+const COLOURS = {
+  idea: "--app-kind-idea",
+  source: "--app-kind-source",
+  "source-text": "--app-kind-source",
+  concept: "--app-kind-concept",
+  question: "--app-kind-question",
+  journal: "--app-kind-journal",
+  note: "--app-kind-note",
+  missing: "--app-kind-missing",
+  text: "--t-text",
+  muted: "--t-text-2",
+  accent: "--t-accent-text",
+  edge: "--t-text",
+  halo: "--t-panel-solid",
+};
+
+/** The canvas draws with the same tokens as the style sheets, worked out by the browser. */
+function palette(el: HTMLElement): Record<string, string> {
+  const probe = el.ownerDocument.createElement("span");
+  el.parentElement?.append(probe);
+  const out: Record<string, string> = {};
+  for (const [name, token] of Object.entries(COLOURS)) {
+    probe.style.color = `var(${token})`;
+    out[name] = getComputedStyle(probe).color;
+  }
+  probe.remove();
+  const { fontSize, fontFamily } = getComputedStyle(el);
+  return { ...out, labelSize: fontSize, labelFont: fontFamily };
+}
+
+/** Calls back when the look changes: theme-kit replaces its style sheet or marks the page. */
+function onLook(changed: () => void) {
+  const watch = new MutationObserver(changed);
+  watch.observe(document.head, { childList: true });
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
+  return () => watch.disconnect();
 }
 
 interface Box {
@@ -86,7 +101,7 @@ export function GraphCanvas(props: {
     const ctx = el.getContext("2d");
     if (!ctx) return;
     const compact = !!props.compact;
-    const colors = palette(el);
+    let colors = palette(el);
     const nodes: SimNode[] = props.graph.nodes.map((n, i) => {
       const known = positions.current.get(n.id);
       const angle = i * 2.399963;
@@ -283,6 +298,11 @@ export function GraphCanvas(props: {
     if (fresh) sim.alpha(0.12).restart();
     for (const n of nodes) positions.current.set(n.id, { x: n.x!, y: n.y! });
 
+    const stopLook = onLook(() => {
+      colors = palette(el);
+      schedule();
+    });
+
     const toWorld = (e: MouseEvent) => {
       const rect = el.getBoundingClientRect();
       return { x: (e.clientX - rect.left - view.x) / view.k, y: (e.clientY - rect.top - view.y) / view.k };
@@ -382,6 +402,7 @@ export function GraphCanvas(props: {
     return () => {
       sim.stop();
       observer.disconnect();
+      stopLook();
       el.removeEventListener("pointerdown", touch);
       el.removeEventListener("wheel", touch);
       cancelAnimationFrame(frame);

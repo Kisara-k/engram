@@ -1,0 +1,12 @@
+/* Every shared style sheet, in the order that decides which rule wins. `base` holds what the kit and
+   the app both start from; a feature's own sheet is in `app` and comes later. Only what stands
+   against styles a library adds at run time is outside the layers (editor.css, models.css). */
+@layer base, ui-kit, app, theme, user;
+@import "@xyflow/react/dist/base.css" layer(base);
+@import "../theme-kit/ui/tokens.css";
+@import "../theme-kit/ui/ui-kit.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./controls.css";
+@import "./shell.css";
+@import "./content.css";

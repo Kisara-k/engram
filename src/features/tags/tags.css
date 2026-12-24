@@ -1,60 +1,59 @@
-.topic-title {
-  min-width: 0;
-}
-.topic-parents {
-  display: flex;
-  gap: var(--sp-2);
-}
-.topic-parents button {
-  padding: 0;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  color: var(--faint);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-}
-.topic-parents button:hover {
-  color: var(--text);
-}
-.nested-topics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  padding: 0 var(--edge) var(--sp-3);
-}
-.topic-tree {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--sp-3) var(--edge) var(--edge);
-}
-.topic-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: var(--h-control);
-  padding-left: calc(var(--depth, 0) * var(--sp-6));
-  padding-right: var(--sp-2);
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-.topic-row:hover {
-  background: var(--hover);
-}
-.topic-twist {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  color: var(--faint);
-}
-.topic-twist svg {
-  width: 14px;
-  height: 14px;
-}
-.topic-twist.open svg {
-  transform: rotate(90deg);
-}
-.error-text {
-  color: var(--danger);
+@layer app {
+  .topic-title {
+    min-width: 0;
+  }
+  .topic-parents {
+    display: flex;
+    gap: var(--ui-space-2xs);
+  }
+  .topic-parents button {
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    color: var(--t-text-3);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+  }
+  .topic-parents button:hover {
+    color: var(--t-text);
+  }
+  .nested-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2xs);
+    padding: 0 var(--app-edge) var(--ui-space-sm);
+  }
+  .topic-tree {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--ui-space-sm) var(--app-edge) var(--app-edge);
+  }
+  .topic-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-height: var(--ui-control-height);
+    padding-left: calc(var(--depth, 0) * var(--ui-space-2xl));
+    padding-right: var(--ui-space-2xs);
+    border-radius: var(--t-radius-sm);
+    cursor: pointer;
+  }
+  .topic-row:hover {
+    background: var(--t-raised);
+  }
+  .topic-twist {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    color: var(--t-text-3);
+  }
+  .topic-twist svg {
+    width: 14px;
+    height: 14px;
+  }
+  .topic-twist.open svg {
+    transform: rotate(90deg);
+  }
 }

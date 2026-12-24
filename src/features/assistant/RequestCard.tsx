@@ -55,32 +55,27 @@ function QuestionForm(props: { id: number; question: Question }) {
         <Markdown text={question.text} from="Questions/answer.md" embedded />
       </div>
       {question.kind === "approval" ? (
-        <div className="row">
-          <button type="button" className="primary-button" onClick={() => answer("yes")}>
+        <div className="line">
+          <button type="button" className="btn primary" onClick={() => answer("yes")}>
             Yes
           </button>
-          <button type="button" className="soft-button" onClick={() => answer("no")}>
+          <button type="button" className="btn" onClick={() => answer("no")}>
             No
           </button>
         </div>
       ) : (
         <>
           {question.options.length > 0 && (
-            <div className="row wrap">
+            <div className="row">
               {question.options.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className="soft-button small"
-                  onClick={() => answer(option)}
-                >
+                <button key={option} type="button" className="btn small" onClick={() => answer(option)}>
                   {option}
                 </button>
               ))}
             </div>
           )}
           <form
-            className="row"
+            className="line"
             onSubmit={(e) => {
               e.preventDefault();
               if (text.trim()) answer(text);
@@ -93,7 +88,7 @@ function QuestionForm(props: { id: number; question: Question }) {
               onChange={setText}
               onSubmit={answer}
             />
-            <button type="submit" className="primary-button" disabled={!text.trim()}>
+            <button type="submit" className="btn primary" disabled={!text.trim()}>
               Answer
             </button>
           </form>
@@ -134,7 +129,7 @@ function AnswerBlock(props: { request: AssistantRequest }) {
       <div className="reader">
         <Markdown text={request.answer ?? ""} from="Questions/answer.md" />
       </div>
-      <div className="row wrap">
+      <div className="row">
         {used.map((note) => (
           <button
             key={note.path}
@@ -149,11 +144,11 @@ function AnswerBlock(props: { request: AssistantRequest }) {
         {used.length === 0 && <span className="hint">No note was used for this answer.</span>}
         <span className="grow" />
         {saved ? (
-          <button type="button" className="quiet-button small" onClick={() => void open(saved)}>
+          <button type="button" className="btn ghost small" onClick={() => void open(saved)}>
             Open saved note
           </button>
         ) : (
-          <button type="button" className="quiet-button small" onClick={() => void save()}>
+          <button type="button" className="btn ghost small" onClick={() => void save()}>
             <FilePlus2 aria-hidden /> Save as note
           </button>
         )}
@@ -183,10 +178,10 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
     <article className={`card assistant-request ${state}`} aria-label={request.text}>
       {request.origin === "franziska" ? (
         <>
-          <p className="muted">Through Franziska</p>
+          <p className="secondary">Through Franziska</p>
           <div className="assistant-asked">{asked(ownWords(request))}</div>
           <details>
-            <summary className="muted">What Franziska handed over</summary>
+            <summary className="secondary">What Franziska handed over</summary>
             <div className="assistant-handed">{asked(request.text)}</div>
           </details>
         </>
@@ -194,16 +189,16 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
         <div className="assistant-asked">{asked(request.text)}</div>
       )}
       {request.files.length > 0 && (
-        <div className="row wrap">
+        <div className="row">
           {request.files.map((path) => (
-            <span key={path} className="chip" title={path}>
+            <span key={path} className="badge" title={path}>
               <KindDot kind="source" /> {fileName(path).replace(/\.(md|txt)$/i, "")}
             </span>
           ))}
         </div>
       )}
-      <div className="row wrap assistant-state">
-        <span className="row" role="status">
+      <div className="row assistant-state">
+        <span className="line" role="status">
           {ICONS[state]} {stateText(request)}
         </span>
         <span className="count">{when(request.created)}</span>
@@ -211,7 +206,7 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
         {state === "needs_review" && (
           <button
             type="button"
-            className="primary-button small"
+            className="btn primary small"
             onClick={() => void useStore.getState().openReview(id)}
           >
             Review
@@ -220,25 +215,21 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
         {stoppable && (
           <button
             type="button"
-            className="quiet-button small"
+            className="btn ghost small"
             onClick={() => void act(() => api.requestCancel(id))}
           >
             <CircleStop aria-hidden /> Stop
           </button>
         )}
         {retry && (
-          <button
-            type="button"
-            className="soft-button small"
-            onClick={() => void act(() => api.requestRetry(id))}
-          >
+          <button type="button" className="btn small" onClick={() => void act(() => api.requestRetry(id))}>
             Try again
           </button>
         )}
         {earlier && (
           <button
             type="button"
-            className="quiet-button small"
+            className="btn ghost small"
             aria-expanded={opened}
             onClick={() => setOpened(!opened)}
           >
@@ -255,15 +246,15 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
       {details && answered && <AnswerBlock request={request} />}
       {details && state === "done" && !answered && <p>{request.summary}</p>}
       {details && (state === "needs_review" || (state === "cancelled" && request.review_ref)) && (
-        <p className="muted">{request.summary}</p>
+        <p className="secondary">{request.summary}</p>
       )}
       {details && request.changes > 0 && (
-        <div className="row wrap">
-          <span className="muted">{changesText(request)}</span>
+        <div className="row">
+          <span className="secondary">{changesText(request)}</span>
           <span className="grow" />
           <button
             type="button"
-            className="quiet-button small"
+            className="btn ghost small"
             onClick={() => void useStore.getState().showChanges(request.history_ids)}
           >
             Show changes

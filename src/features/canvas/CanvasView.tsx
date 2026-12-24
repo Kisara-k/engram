@@ -1,6 +1,5 @@
 // A canvas file as a board. The shell mounts it and wires `load` and `save` to the engine.
 import { ReactFlowProvider } from "@xyflow/react";
-import "@xyflow/react/dist/base.css";
 import "./canvas.css";
 import { CanvasSurface, type CanvasViewProps } from "./surface/CanvasSurface";
 

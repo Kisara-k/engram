@@ -1,720 +1,493 @@
 /* Controls and small pieces used by more than one area. */
-
-/* Buttons */
-.soft-button,
-.primary-button,
-.quiet-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-3);
-  min-height: var(--h-control);
-  padding: 0 var(--sp-4);
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  white-space: nowrap;
-  font-size: var(--fs-ui-s);
-  flex: none;
-}
-.soft-button {
-  background: var(--hover);
-}
-.soft-button:not(:disabled):hover {
-  background: var(--pressed);
-}
-.soft-button:not(:disabled):active {
-  background: color-mix(in srgb, var(--accent-fill) 80%, var(--pressed));
-}
-.soft-button[aria-pressed="true"] {
-  background: var(--accent-tint);
-}
-.primary-button {
-  background: var(--accent-fill);
-  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
-  font-weight: var(--fw-medium);
-}
-.primary-button:not(:disabled):hover {
-  background: var(--primary-hover);
-}
-.primary-button:not(:disabled):active {
-  background: var(--primary-pressed);
-}
-.quiet-button {
-  background: transparent;
-  color: var(--muted);
-  padding: 0 var(--sp-3);
-}
-.quiet-button:not(:disabled):hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.quiet-button:not(:disabled):active {
-  background: var(--pressed);
-}
-.quiet-button.danger:not(:disabled):hover {
-  color: var(--danger);
-}
-.small {
-  min-height: var(--h-row);
-  padding: 0 var(--sp-3);
-  gap: var(--sp-2);
-}
-.icon-button {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--h-row);
-  height: var(--h-row);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--muted);
-}
-.icon-button:not(:disabled):hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.icon-button:not(:disabled):active {
-  background: var(--pressed);
-}
-.icon-button[aria-pressed="true"] {
-  background: var(--accent-tint);
-  color: var(--accent);
-}
-.icon-button.tiny {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-xs);
-}
-svg.lucide {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  stroke-width: 2;
-}
-.tiny svg.lucide,
-.small svg.lucide {
-  width: 14px;
-  height: 14px;
-}
-.spin {
-  animation: spin 900ms linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@layer app {
+  .btn.ghost.danger:not(:hover, :focus-visible) {
+    color: var(--t-text-2);
   }
-}
-.segmented {
-  display: flex;
-  padding: var(--sp-1);
-  border-radius: var(--radius-s);
-  background: var(--control);
-}
-.segmented button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  height: 24px;
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--muted);
-}
-.segmented button:hover {
-  color: var(--text);
-}
-.segmented button[aria-pressed="true"] {
-  background: var(--pressed);
-  color: var(--text);
-  font-weight: var(--fw-medium);
-}
+  .btn:not(.primary)[aria-pressed="true"] {
+    background: var(--t-accent-subtle);
+    color: var(--t-accent-text);
+  }
+  .spin {
+    animation: spin var(--ui-duration-loop) linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 
-/* Fields */
-.field {
-  display: grid;
-  gap: var(--sp-2);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  color: var(--muted);
-  min-width: 0;
-}
-.input,
-.field input:not([type="checkbox"]):not([type="color"]),
-.field select,
-.field textarea,
-textarea.input {
-  width: 100%;
-  min-height: var(--h-control);
-  padding: 0 var(--sp-3);
-  border-radius: var(--radius-s);
-  background: var(--well);
-  border: 1px solid var(--line);
-  color: var(--text);
-  font-size: var(--fs-ui-s);
-  line-height: var(--lh-ui-s);
-}
-textarea.input,
-.field textarea {
-  padding: var(--sp-3);
-  resize: vertical;
-  min-height: 64px;
-}
-.input:hover,
-.field input:hover,
-.field select:hover,
-.field textarea:hover {
-  border-color: var(--line-strong);
-}
-.input::placeholder,
-textarea::placeholder {
-  color: var(--faint);
-}
-.field select {
-  appearance: none;
-  padding-right: var(--sp-7);
-  background-image: var(--select-arrow);
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-}
-.field option {
-  background: var(--menu-fill);
-}
-.field input[type="color"] {
-  width: 44px;
-  height: var(--h-control);
-  padding: var(--sp-1);
-  border-radius: var(--radius-xs);
-  background: var(--well);
-  border: 1px solid var(--line);
-}
-.check-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: var(--h-row);
-  color: var(--text);
-  cursor: pointer;
-}
-.check-row input {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  flex: none;
-}
+  /* Fields */
+  :not(label).field {
+    display: grid;
+    gap: var(--ui-space-2xs);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    color: var(--t-text-2);
+    min-width: 0;
+  }
+  textarea.input {
+    height: auto;
+    min-height: 64px;
+    padding: var(--ui-space-sm) var(--ui-space-md);
+    line-height: var(--app-line-md);
+    resize: vertical;
+  }
 
-/* Marks and metadata */
-.kbd {
-  font-family: var(--mono);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  color: var(--muted);
-  padding: 0 var(--sp-2);
-  border-radius: var(--radius-xs);
-  background: var(--control);
-  border: 1px solid var(--line-soft);
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--radius-pill);
-  background: var(--control);
-  border: 1px solid var(--line-soft);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  color: var(--muted);
-  white-space: nowrap;
-}
-button.chip:where(:not(:disabled)):hover {
-  background: var(--hover);
-  color: var(--text);
-}
-button.chip[aria-pressed="true"] {
-  background: var(--accent-tint);
-  border-color: transparent;
-  color: var(--text);
-  font-weight: var(--fw-medium);
-}
-/* A tag or alias: accent text on the accent tint, no visible border. */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--accent-tint);
-  color: var(--accent);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  white-space: nowrap;
-}
-.pill.note {
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-}
-button.pill:where(:not(:disabled)):hover,
-.pill.removable:has(button.mark-label:not(:disabled):hover) {
-  background: color-mix(in srgb, var(--accent-choice) 22%, transparent);
-}
-/* A pill that is switched on: the text turns to --text, the tint deepens. */
-button.pill[aria-pressed="true"],
-.pill.selected {
-  background: color-mix(in srgb, var(--accent-choice) 28%, transparent);
-  color: var(--text);
-}
-.chip.selected {
-  background: var(--accent-tint);
-  border-color: transparent;
-  color: var(--text);
-}
-.chip.removable:has(button.mark-label:not(:disabled):hover) {
-  background: var(--hover);
-  color: var(--text);
-}
-/* With a remove button: the label and the button share the pill's shape. */
-.chip.removable,
-.pill.removable {
-  padding-right: var(--sp-1);
-  gap: var(--sp-1);
-}
-.mark-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-button.mark-label {
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-}
-button.mark-label[aria-pressed="true"] {
-  font-weight: var(--fw-medium);
-}
-.mark-remove {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-}
-/* Inwards, so the ring does not lie over the label. */
-.mark-remove:focus-visible {
-  outline-offset: -2px;
-}
-.mark-remove:not(:disabled):hover {
-  background: var(--pressed);
-  color: var(--text);
-}
-.mark-remove svg.lucide {
-  width: 12px;
-  height: 12px;
-}
+  /* Marks and metadata */
+  .kbd {
+    font-family: var(--app-font-mono);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    color: var(--t-text-2);
+    padding: 0 var(--ui-space-2xs);
+    border-radius: var(--ui-row-radius);
+    background: var(--ui-hover-bg-soft);
+    border: var(--ui-border-width) solid var(--t-line);
+  }
+  /* A tag or alias: accent text on the accent tint, no visible border. */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+    padding: var(--ui-space-3xs) var(--ui-space-sm);
+    border: var(--ui-border-width) solid transparent;
+    border-radius: var(--ui-pill-radius);
+    background: var(--t-accent-subtle);
+    color: var(--t-accent-text);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    white-space: nowrap;
+  }
+  .pill.note {
+    font-size: var(--ui-text-base);
+    line-height: var(--app-line-base);
+  }
+  button.pill:where(:not(:disabled)):hover,
+  .pill.removable:has(button.mark-label:not(:disabled):hover) {
+    background: color-mix(in srgb, var(--t-accent) 22%, transparent);
+  }
+  /* A pill that is switched on: the text turns to --text, the tint deepens. */
+  button.pill[aria-pressed="true"],
+  .pill.selected {
+    background: color-mix(in srgb, var(--t-accent) 28%, transparent);
+    color: var(--t-text);
+  }
+  .chip.removable:has(button.mark-label:not(:disabled):hover) {
+    background: var(--t-raised);
+    color: var(--t-text);
+  }
+  /* With a remove button: the label and the button share the pill's shape. */
+  .chip.removable,
+  .pill.removable {
+    padding-right: var(--ui-space-3xs);
+    gap: var(--ui-space-3xs);
+  }
+  .mark-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+  }
+  button.mark-label {
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-pill-radius);
+    background: transparent;
+  }
+  button.mark-label[aria-pressed="true"] {
+    font-weight: var(--ui-weight-medium);
+  }
+  .mark-remove {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-pill-radius);
+    background: transparent;
+  }
+  /* Inwards, so the ring does not lie over the label. */
+  .mark-remove:not(:disabled):hover {
+    background: var(--t-raised-hover);
+    color: var(--t-text);
+  }
+  .mark-remove svg.lucide {
+    width: 12px;
+    height: 12px;
+  }
 
-/* The strength of a connection: never the accent. */
-.strength {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: var(--sp-1);
-  flex: none;
-  height: 10px;
-}
-.strength i {
-  width: 3px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--line);
-}
-.strength i:nth-child(2) {
-  height: 8px;
-}
-.strength i:nth-child(3) {
-  height: 10px;
-}
-.strength i.filled {
-  background: var(--muted);
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
+  /* The strength of a connection: never the accent. */
+  .strength {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: var(--ui-space-3xs);
+    flex: none;
+    height: 10px;
+  }
+  .strength i {
+    width: 3px;
+    height: 6px;
+    border-radius: var(--ui-pill-radius);
+    background: var(--t-line);
+  }
+  .strength i:nth-child(2) {
+    height: 8px;
+  }
+  .strength i:nth-child(3) {
+    height: 10px;
+  }
+  .strength i.filled {
+    background: var(--t-text-2);
+  }
 
-/* Secondary controls appear on hover or focus; they keep their place and stay in the Tab order.
+  /* Secondary controls appear on hover or focus; they keep their place and stay in the Tab order.
    The nearest group decides, through the inherited variable. */
-.reveal-group {
-  --reveal: 0;
-}
-.reveal-group:hover,
-.reveal-group:focus-within,
-.reveal-group:has([aria-expanded="true"]) {
-  --reveal: 1;
-}
-.reveal {
-  opacity: var(--reveal, 1);
-}
-/* A disabled control stays hidden too, and is dimmed when shown. */
-.reveal:disabled {
-  opacity: calc(var(--reveal, 1) * 0.42);
-}
-.reveal-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  flex: none;
-}
-/* A control inside a row that clips draws its focus mark inwards. */
-.inset-focus:focus-visible,
-.inset-focus :focus-visible {
-  outline-offset: -2px;
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--kind-note);
-}
-.count {
-  color: var(--faint);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  font-weight: var(--fw-regular);
-  font-variant-numeric: tabular-nums;
-}
-.section-label {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-4) var(--sp-3) var(--sp-2);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  color: var(--muted);
-}
+  .reveal-group {
+    --reveal: 0;
+  }
+  .reveal-group:hover,
+  .reveal-group:focus-within,
+  .reveal-group:has([aria-expanded="true"]) {
+    --reveal: 1;
+  }
+  .reveal {
+    opacity: var(--reveal, 1);
+  }
+  /* A disabled control stays hidden too, and is dimmed when shown. */
+  .reveal:disabled {
+    opacity: calc(var(--reveal, 1) * 0.42);
+  }
+  .reveal-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-3xs);
+    flex: none;
+  }
+  /* A control inside a row that clips draws its focus mark inwards. */
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--app-kind-note);
+  }
+  .count {
+    color: var(--t-text-3);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    font-weight: var(--app-weight-regular);
+    font-variant-numeric: tabular-nums;
+  }
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+    padding: var(--ui-space-lg) var(--ui-space-sm) var(--ui-space-2xs);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    color: var(--t-text-2);
+  }
 
-/* Menus */
-.menu {
-  position: fixed;
-  z-index: 30;
-  min-width: 170px;
-  max-width: 320px;
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-  padding: var(--sp-2);
-  display: grid;
-  gap: var(--sp-1);
-  border-radius: var(--radius-s);
-}
-/* `.glass` is declared later and has the panels' radius. */
-.menu.glass {
-  border-radius: var(--radius-s);
-}
-.menu button {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: var(--h-row);
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  text-align: left;
-}
-.menu button:focus-visible {
-  outline-offset: -2px;
-}
-.menu button:not(:disabled):hover,
-.menu button:focus {
-  background: var(--hover);
-}
-.menu button.danger {
-  color: var(--danger);
-}
+  /* Menus */
+  .menu.placed {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    min-width: 170px;
+    max-width: 320px;
+    overflow-y: auto;
+    position-try-fallbacks: none;
+  }
 
-/* A row of a list to pick from. */
-.menu-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: var(--h-row);
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  text-align: left;
-  min-width: 0;
-}
-.menu-row:hover {
-  background: var(--hover);
-}
-.menu-row:focus-visible {
-  outline-offset: -2px;
-}
+  /* A row of a list to pick from. */
+  .menu-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-height: var(--app-row-height);
+    padding: 0 var(--ui-space-sm);
+    border: 0;
+    border-radius: var(--ui-row-radius);
+    background: transparent;
+    text-align: left;
+    min-width: 0;
+  }
+  .menu-row:hover {
+    background: var(--t-raised);
+  }
 
-/* A side panel and the peek. */
-.ui-side-panel > .panel-head {
-  min-height: var(--h-row);
-  padding-top: var(--sp-2);
-  padding-bottom: var(--sp-2);
-  padding-right: var(--sp-3);
-}
-.ui-side-panel > .panel-head .panel-title {
-  font-weight: var(--fw-regular);
-}
-.ui-side-panel > .panel-body {
-  padding: var(--sp-3) var(--edge) var(--edge);
-}
-.ui-side-panel.overlay {
-  position: absolute;
-  z-index: 10;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(480px, 100%);
-  animation: slide-in 160ms ease-out;
-}
-/* It lies over content, so it is opaque enough to read on. */
-.workspace .ui-side-panel.overlay {
-  background: var(--shell);
-}
-@media (max-width: 899px) {
+  /* A side panel and the peek. */
+  .ui-side-panel > .panel-head {
+    min-height: var(--app-row-height);
+    padding-top: var(--ui-space-2xs);
+    padding-bottom: var(--ui-space-2xs);
+    padding-right: var(--ui-space-sm);
+  }
+  .ui-side-panel > .panel-head .panel-title {
+    font-weight: var(--app-weight-regular);
+  }
+  .ui-side-panel > .panel-body {
+    padding: var(--ui-space-sm) var(--app-edge) var(--app-edge);
+  }
   .ui-side-panel.overlay {
+    position: absolute;
+    z-index: 10;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(480px, 100%);
+    animation: slide-in var(--ui-duration-md) var(--ui-ease);
+  }
+  /* It lies over content, so it is opaque enough to read on. */
+  .ui-side-panel.overlay {
+    background: var(--t-panel-solid);
+  }
+  @media (max-width: 899px) {
+    .ui-side-panel.overlay {
+      width: 100%;
+    }
+  }
+  @keyframes slide-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+
+  /* A titled row with an excerpt: search hits and earlier versions. */
+  .hit {
+    display: grid;
+    gap: var(--ui-space-3xs);
+    width: 100%;
+    padding: var(--ui-space-sm);
+    border: 0;
+    border-radius: var(--ui-row-radius);
+    background: transparent;
+    text-align: left;
+  }
+  .hit:hover,
+  .hit[aria-selected="true"] {
+    background: var(--t-raised);
+  }
+  .hit-title {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+    font-weight: var(--ui-weight-medium);
+  }
+  .hit-snippet {
+    color: var(--t-text-2);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* States and notices */
+  .state {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: var(--ui-space-lg);
+    padding: var(--ui-space-xl) var(--app-edge);
+  }
+  .state p {
+    max-width: 480px;
+  }
+  .error-state {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ui-space-sm);
+  }
+  .error-state > svg.lucide {
+    color: var(--t-danger);
+    margin-top: var(--ui-space-2xs);
+  }
+  .skeleton {
+    display: grid;
+    align-content: start;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-sm) var(--app-edge);
+    animation: pulse var(--ui-duration-loop) ease-in-out infinite alternate;
+  }
+  .skeleton > span {
+    height: var(--ui-space-lg);
+    border-radius: var(--ui-row-radius);
+    background: var(--t-raised);
+    width: 72%;
+  }
+  .skeleton > span:nth-child(3n + 2) {
+    width: 54%;
+  }
+  .skeleton > span:nth-child(3n) {
+    width: 63%;
+  }
+  /* Rows of 28px with the bar in the middle. */
+  .skeleton.rows {
+    gap: var(--ui-space-xl);
+  }
+  .skeleton.text > span {
     width: 100%;
   }
-}
-@keyframes slide-in {
-  from {
+  .skeleton.text > span:last-child {
+    width: 46%;
+  }
+  .skeleton.cards {
+    grid-template-columns: repeat(auto-fill, 240px);
+    gap: var(--ui-space-lg);
+  }
+  .skeleton.cards > span {
+    width: auto;
+    height: 96px;
+    border-radius: var(--t-radius-sm);
+  }
+  @keyframes pulse {
+    to {
+      opacity: 0.45;
+    }
+  }
+  .banner {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    margin: 0 var(--app-edge) var(--ui-space-sm);
+    padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-lg);
+    border-radius: var(--t-radius-sm);
+    background: color-mix(in srgb, var(--t-warning) 14%, transparent);
+    border: var(--ui-border-width) solid color-mix(in srgb, var(--t-warning) 30%, transparent);
+    flex: none;
+  }
+  .banner.error {
+    background: color-mix(in srgb, var(--t-danger) 13%, transparent);
+    border-color: color-mix(in srgb, var(--t-danger) 30%, transparent);
+  }
+  .page-inner > .banner {
+    margin: 0;
+  }
+
+  /* Pages of cards: add a source, review, health, history. */
+  .page {
+    height: 100%;
+    overflow-y: auto;
+    padding: var(--ui-space-xl) var(--app-edge) var(--ui-space-2xl);
+  }
+  /* On the pane's left edge, as every view is. */
+  .page-inner {
+    max-width: 880px;
+    display: grid;
+    /* One column that shrinks: a long option or title must not widen the page. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-lg);
+  }
+  .page-head h2 {
+    font-size: var(--ui-text-lg);
+    line-height: var(--app-line-lg);
+    font-weight: var(--ui-weight-medium);
+  }
+  .page-head p {
+    color: var(--t-text-2);
+    margin-top: var(--ui-space-2xs);
+    max-width: 640px;
+  }
+  .card.inset {
+    display: grid;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-lg);
+    border-radius: var(--t-radius-sm);
+    background: var(--app-card-bg);
+  }
+  .card.inset h3 {
+    font-weight: var(--ui-weight-medium);
+  }
+  .list-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-height: var(--ui-control-height);
+    padding: var(--ui-space-3xs) var(--ui-space-2xs) var(--ui-space-3xs) var(--ui-space-sm);
+    border-radius: var(--ui-row-radius);
+  }
+  .list-row:hover {
+    background: var(--t-raised);
+  }
+  .list-row .link {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .list-row .link:hover {
+    color: var(--t-accent-text);
+  }
+
+  /* The box around a compact Markdown input. */
+  .input-box {
+    padding: var(--ui-space-sm);
+    border-radius: var(--ui-field-radius);
+    background: var(--ui-field-bg);
+    border: var(--ui-border-width) solid var(--ui-field-border-color);
+    min-width: 0;
+  }
+  .input-box:hover {
+    border-color: var(--t-control-border);
+  }
+
+  /* The actions of a long page stay at the foot of it. */
+  .sticky-foot {
+    position: sticky;
+    /* The page's own bottom padding. */
+    bottom: calc(-1 * var(--ui-space-2xl));
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-sm) var(--ui-space-lg);
+    margin: 0 calc(-1 * var(--ui-space-2xs));
+    border-radius: var(--t-radius-sm);
+    z-index: 2;
+  }
+  .sticky-foot .muted {
+    min-width: 0;
+  }
+  /* The kit's card, inside a pane. */
+  .card.inset > .card-head {
+    justify-content: flex-start;
+    margin: 0;
+  }
+  /* A mark that only says something takes no pointer. */
+  .chip.removable {
+    cursor: default;
+  }
+  .field > .input,
+  .field > .combobox {
+    width: 100%;
+  }
+  /* What is typed keeps the weight of all other text. */
+  label.field {
+    font-weight: var(--app-weight-regular);
+  }
+  /* A field or dropdown that shows its box only while it is wanted, for values read more than changed. */
+  :is(.input.quiet, .combobox.quiet .input):not(:hover, :focus, [aria-expanded="true"]) {
+    border-color: transparent;
+    background: transparent;
+  }
+  .combobox.quiet:not(:hover, :focus-within) .combobox-icon {
     opacity: 0;
-    transform: translateX(24px);
   }
-}
-
-/* A titled row with an excerpt: search hits and earlier versions. */
-.hit {
-  display: grid;
-  gap: var(--sp-1);
-  width: 100%;
-  padding: var(--sp-3);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  text-align: left;
-}
-.hit:focus-visible {
-  outline-offset: -2px;
-}
-.hit:hover,
-.hit[aria-selected="true"] {
-  background: var(--hover);
-}
-.hit-title {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  font-weight: var(--fw-medium);
-}
-.hit-snippet {
-  color: var(--muted);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* States and notices */
-.state {
-  display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: var(--sp-4);
-  padding: var(--sp-5) var(--edge);
-}
-.state p {
-  max-width: 480px;
-}
-.error-state {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-3);
-}
-.error-state > svg.lucide {
-  color: var(--danger);
-  margin-top: var(--sp-2);
-}
-.skeleton {
-  display: grid;
-  align-content: start;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--edge);
-  animation: pulse 1400ms ease-in-out infinite alternate;
-}
-.skeleton > span {
-  height: var(--sp-4);
-  border-radius: var(--radius-xs);
-  background: var(--hover);
-  width: 72%;
-}
-.skeleton > span:nth-child(3n + 2) {
-  width: 54%;
-}
-.skeleton > span:nth-child(3n) {
-  width: 63%;
-}
-/* Rows of 28px with the bar in the middle. */
-.skeleton.rows {
-  gap: var(--sp-5);
-}
-.skeleton.text > span {
-  width: 100%;
-}
-.skeleton.text > span:last-child {
-  width: 46%;
-}
-.skeleton.cards {
-  grid-template-columns: repeat(auto-fill, 240px);
-  gap: var(--sp-4);
-}
-.skeleton.cards > span {
-  width: auto;
-  height: 96px;
-  border-radius: var(--radius-s);
-}
-@keyframes pulse {
-  to {
-    opacity: 0.45;
+  /* A field that takes any text shows no arrow of a list. */
+  .combobox.suggest .input {
+    padding-inline-end: var(--ui-space-md);
+    cursor: text;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
+  .combobox.suggest .input::placeholder {
+    color: var(--ui-field-placeholder);
   }
-}
-.banner {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin: 0 var(--edge) var(--sp-3);
-  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
-  border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--warn) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
-  flex: none;
-}
-.banner.error {
-  background: color-mix(in srgb, var(--danger) 13%, transparent);
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
-}
-.page-inner > .banner {
-  margin: 0;
-}
-
-/* Pages of cards: add a source, review, health, history. */
-.page {
-  height: 100%;
-  overflow-y: auto;
-  padding: var(--sp-5) var(--edge) var(--sp-6);
-}
-/* On the pane's left edge, as every view is. */
-.page-inner {
-  max-width: 880px;
-  display: grid;
-  /* One column that shrinks: a long option or title must not widen the page. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-4);
-}
-.page-head h2 {
-  font-size: var(--fs-ui-m);
-  line-height: var(--lh-ui-m);
-  font-weight: var(--fw-medium);
-}
-.page-head p {
-  color: var(--muted);
-  margin-top: var(--sp-2);
-  max-width: 640px;
-}
-.card {
-  background: var(--card);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-s);
-  padding: var(--sp-4);
-  display: grid;
-  gap: var(--sp-3);
-  min-width: 0;
-}
-.card h3 {
-  font-weight: var(--fw-medium);
-}
-.card-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-}
-.list-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: var(--h-control);
-  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3);
-  border-radius: var(--radius-xs);
-}
-.list-row:hover {
-  background: var(--hover);
-}
-.list-row .link {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  text-align: left;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.list-row .link:hover {
-  color: var(--accent);
-}
-.list-row .link:focus-visible {
-  outline-offset: -2px;
-}
-
-/* The box around a compact Markdown input. */
-.input-box {
-  padding: var(--sp-3);
-  border-radius: var(--radius-s);
-  background: var(--well);
-  border: 1px solid var(--line);
-  min-width: 0;
-}
-.input-box:hover {
-  border-color: var(--line-strong);
-}
-
-/* The actions of a long page stay at the foot of it. */
-.sticky-foot {
-  position: sticky;
-  /* The page's own bottom padding. */
-  bottom: calc(-1 * var(--sp-6));
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  margin: 0 calc(-1 * var(--sp-2));
-  border-radius: var(--radius-s);
-  z-index: 2;
-}
-.sticky-foot .muted {
-  min-width: 0;
+  .badge {
+    gap: var(--ui-space-2xs);
+  }
 }

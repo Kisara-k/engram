@@ -41,7 +41,7 @@ export function NotePicker(props: { onPick: (path: string | null) => void }) {
               <span className="ellipsis">{n.name}</span>
             </button>
           ))}
-          {found.length === 0 && <p className="muted">No note has that name.</p>}
+          {found.length === 0 && <p className="secondary">No note has that name.</p>}
         </div>
       </form>
     </Dialog>

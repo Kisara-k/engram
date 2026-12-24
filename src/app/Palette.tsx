@@ -82,8 +82,8 @@ export function Palette() {
   };
 
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="palette glass" role="dialog" aria-modal="true" aria-label="Find or ask">
+    <div className="dialog-backdrop top" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="dialog palette" role="dialog" aria-modal="true" aria-label="Find or ask">
         <div className="palette-input">
           <Search aria-hidden />
           <input

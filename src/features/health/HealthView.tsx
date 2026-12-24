@@ -14,7 +14,7 @@ const LIMIT = 40;
 function Group(props: { title: string; count: number; hint: string; children: ReactNode }) {
   if (props.count === 0) return null;
   return (
-    <div className="card">
+    <div className="card inset">
       <div className="card-head">
         <h3 className="grow">
           {props.title} <span className="count">{props.count.toLocaleString()}</span>
@@ -107,11 +107,11 @@ export function HealthView() {
               <h2>Health</h2>
               <p>What your second brain holds, and the loose ends worth tidying so ideas stay connected.</p>
             </div>
-            <p className="muted">{totals(health.stats)}</p>
+            <p className="secondary">{totals(health.stats)}</p>
             <Tidy />
 
             {clean && (
-              <div className="card">
+              <div className="card inset">
                 <EmptyState>
                   Nothing needs attention: every link leads somewhere and every note is connected.
                 </EmptyState>
@@ -148,7 +148,7 @@ export function HealthView() {
                     </span>
                     <button
                       type="button"
-                      className="quiet-button small"
+                      className="btn ghost small"
                       onClick={() => void openTarget(u.target, sources[0]?.path ?? "")}
                     >
                       <FilePlus2 aria-hidden /> Create

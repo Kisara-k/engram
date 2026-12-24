@@ -28,7 +28,7 @@ export function Value({ column, value }: { column: string; value: PropValue | nu
   if (value.type === "date" || value.type === "datetime") return <>{formatDate(value.value)}</>;
   if (value.type === "tags")
     return (
-      <span className="row wrap">
+      <span className="row">
         {value.value.map((tag) => (
           <Pill key={tag} onClick={() => void useStore.getState().go({ at: "topic", topic: tag })}>
             #{tag}
@@ -38,7 +38,7 @@ export function Value({ column, value }: { column: string; value: PropValue | nu
     );
   if (value.type === "list")
     return (
-      <span className="row wrap">
+      <span className="row">
         {value.value.map((item) => (
           <Text key={item} text={item} />
         ))}

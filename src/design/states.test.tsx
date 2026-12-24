@@ -18,11 +18,11 @@ describe("EmptyState", () => {
       </EmptyState>,
     );
     expect(screen.getByText("Sources you add appear here.")).toBeTruthy();
-    expect(button("Add a source").className).toBe("primary-button");
+    expect(button("Add a source").className).toBe("btn primary");
     fireEvent.click(button("Add a source"));
     expect(onClick).toHaveBeenCalledTimes(1);
     shown.rerender(<EmptyState action={{ label: "New note", onClick, disabled: true }}>None.</EmptyState>);
-    expect(button("New note").className).toBe("soft-button");
+    expect(button("New note").className).toBe("btn");
     expect(button("New note").disabled).toBe(true);
     shown.rerender(<EmptyState>None.</EmptyState>);
     expect(screen.queryByRole("button")).toBeNull();

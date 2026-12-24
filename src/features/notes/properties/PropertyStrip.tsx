@@ -1,8 +1,11 @@
 // Every frontmatter property of a note, one row each, changed in place.
 import { Plus, TriangleAlert, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type NoteDoc, type PropertyInfo, type PropType, type PropValue } from "../../../core/api";
+import { optionsOf } from "../../../design/options";
+import { SuggestInput } from "../../../design/SuggestInput";
 import { IconButton, RevealGroup } from "../../../design/ui";
+import { Select } from "../../../theme-kit/ui/Combobox";
 import { PropInput, TYPE_LABEL } from "./inputs";
 import { trySetProperty } from "./set";
 import "./properties.css";
@@ -22,7 +25,6 @@ function AddProperty(props: { path: string; taken: string[] }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<PropType>("text");
   const [known, setKnown] = useState<PropertyInfo[]>([]);
-  const list = useId();
 
   useEffect(() => {
     if (open) void api.propertiesCatalogue().then(setKnown, () => setKnown([]));
@@ -30,7 +32,7 @@ function AddProperty(props: { path: string; taken: string[] }) {
 
   if (!open)
     return (
-      <button type="button" className="quiet-button small reveal prop-add" onClick={() => setOpen(true)}>
+      <button type="button" className="btn ghost small reveal prop-add" onClick={() => setOpen(true)}>
         <Plus aria-hidden /> Add property
       </button>
     );
@@ -60,43 +62,25 @@ function AddProperty(props: { path: string; taken: string[] }) {
         }
       }}
     >
-      <input
-        className="input"
+      <SuggestInput
         aria-label="Property name"
         placeholder="Name"
-        list={list}
+        suggestions={known.map((p) => p.key).filter((key) => !props.taken.includes(key))}
         autoFocus
         value={name}
-        onChange={(e) => {
-          setName(e.target.value);
-          const same = known.find((p) => p.key === e.target.value);
+        onChange={(next) => {
+          setName(next);
+          const same = known.find((p) => p.key === next);
           if (same) setType(same.type);
         }}
       />
-      <datalist id={list}>
-        {known
-          .filter((p) => !props.taken.includes(p.key))
-          .map((p) => (
-            <option key={p.key} value={p.key} />
-          ))}
-      </datalist>
-      <select
-        className="input"
+      <Select
         aria-label="Type"
         value={type}
-        onChange={(e) => setType(e.target.value as PropType)}
-      >
-        {Object.entries(TYPE_LABEL).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <button
-        type="submit"
-        className="soft-button"
-        disabled={!name.trim() || props.taken.includes(name.trim())}
-      >
+        onChange={(next) => setType(next as PropType)}
+        options={optionsOf(TYPE_LABEL)}
+      />
+      <button type="submit" className="btn" disabled={!name.trim() || props.taken.includes(name.trim())}>
         Add
       </button>
     </form>

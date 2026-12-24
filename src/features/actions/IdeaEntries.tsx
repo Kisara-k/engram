@@ -57,7 +57,7 @@ export function IdeaEntries(props: { path: string }) {
           </ul>
         )}
         <input
-          className="entry-input page-action"
+          className="input entry-input page-action"
           aria-label="Add an action step"
           placeholder="Add a step of your own"
           value={adding}

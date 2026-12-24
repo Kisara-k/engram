@@ -10,6 +10,7 @@ import { ConflictDialog } from "../history/ConflictDialog";
 import { useUndoRequests } from "../history/useUndoRequests";
 import { RenameDialog } from "./RenameDialog";
 import { type TopicSort, TopicTree } from "./TopicTree";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import "./tags.css";
 
 function find(nodes: TagNode[], tag: string): TagNode | null {
@@ -23,6 +24,11 @@ function find(nodes: TagNode[], tag: string): TagNode | null {
 }
 
 const openTopic = (topic: string) => void useStore.getState().go({ at: "topic", topic });
+
+const SORTS = [
+  { value: "name", label: "By name" },
+  { value: "count", label: "By count" },
+] as const;
 
 export function TagsPane(props: { topic?: string }) {
   const { topic } = props;
@@ -96,7 +102,7 @@ export function TagsPane(props: { topic?: string }) {
           {node && (
             <button
               type="button"
-              className="quiet-button"
+              className="btn ghost"
               onClick={() => void useStore.getState().go({ at: "actions", topic: node.tag })}
             >
               Action steps
@@ -105,26 +111,19 @@ export function TagsPane(props: { topic?: string }) {
           {node && (
             <button
               type="button"
-              className="quiet-button"
+              className="btn ghost"
               onClick={() => void useStore.getState().go({ at: "briefing", topic: node.tag })}
             >
               Briefing
             </button>
           )}
           {node && (
-            <button type="button" className="quiet-button" onClick={() => setRenaming(node)}>
+            <button type="button" className="btn ghost" onClick={() => setRenaming(node)}>
               Rename
             </button>
           )}
           {!topic && !!tree?.length && (
-            <div className="segmented" role="group" aria-label="Sort topics">
-              <button type="button" aria-pressed={sort === "name"} onClick={() => setSort("name")}>
-                By name
-              </button>
-              <button type="button" aria-pressed={sort === "count"} onClick={() => setSort("count")}>
-                By count
-              </button>
-            </div>
+            <ToggleBar aria-label="Sort topics" options={SORTS} value={sort} onChange={setSort} />
           )}
         </header>
         {topic ? (

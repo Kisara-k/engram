@@ -6,12 +6,20 @@ import { api, type Graph, type GraphNode, type TagNode } from "../../core/api";
 import { errorMessage } from "../../core/api/app";
 import { KIND_LABEL, kindColor, lastItem, useStore } from "../../core/store";
 import { localGraph, titleOf } from "../../core/text";
+import { wordsOf } from "../../design/options";
 import { EmptyState, ErrorState, LoadingRows } from "../../design/ui";
+import { Combobox } from "../../theme-kit/ui/Combobox";
+import { Slider } from "../../theme-kit/ui/Slider";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { GraphCanvas } from "./GraphCanvas";
 import { Groups } from "./Groups";
 import "./graph.css";
 
 const LEGEND = ["idea", "source", "concept", "question", "journal", "note"];
+const SCOPES = [
+  { value: "all", label: "Everything" },
+  { value: "local", label: "Around last note" },
+] as const;
 /** The open panel and its margins (graph.css). */
 const PANEL_WIDTH = 294;
 
@@ -24,7 +32,6 @@ const under = (node: GraphNode, topic: string) => {
 export function GraphView() {
   const revision = useStore((s) => s.revision);
   const current = useStore(lastItem);
-  const currentName = useStore((s) => s.listing.notes.find((n) => n.path === lastItem(s))?.name);
   const { open, openTarget } = useStore.getState();
 
   const [graph, setGraph] = useState<Graph | null>(null);
@@ -148,7 +155,7 @@ export function GraphView() {
         />
         <button
           type="button"
-          className="soft-button graph-toggle glass"
+          className="btn graph-toggle glass"
           aria-expanded={panel}
           aria-controls="graph-controls"
           onClick={() => setOpen(!panel)}
@@ -156,17 +163,15 @@ export function GraphView() {
           <SlidersHorizontal aria-hidden /> Filters and colours
         </button>
         <div className="graph-controls glass" id="graph-controls" hidden={!panel}>
-          <label className="field">
-            Topic
-            <select value={topic} onChange={(e) => setTopic(e.target.value)}>
-              <option value="">All topics</option>
-              {topics.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="field">
+            <span>Topic</span>
+            <Combobox
+              aria-label="Topic"
+              value={topic}
+              onChange={setTopic}
+              options={[{ value: "", label: "All topics" }, ...wordsOf(topics)]}
+            />
+          </div>
           <input
             className="input"
             placeholder="Find in graph"
@@ -174,31 +179,12 @@ export function GraphView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <div className="segmented" role="group" aria-label="Scope">
-            <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>
-              Everything
-            </button>
-            <button
-              type="button"
-              aria-pressed={scope === "local"}
-              disabled={!current}
-              title={currentName ? `Notes near "${currentName}"` : "Open a note first"}
-              onClick={() => setScope("local")}
-            >
-              Around last note
-            </button>
-          </div>
-          {scope === "local" && (
-            <label className="field">
-              Distance: {depth} {depth === 1 ? "link" : "links"}
-              <input
-                type="range"
-                min={1}
-                max={4}
-                value={depth}
-                onChange={(e) => setDepth(Number(e.target.value))}
-              />
-            </label>
+          {current && <ToggleBar aria-label="Scope" options={SCOPES} value={scope} onChange={setScope} />}
+          {current && scope === "local" && (
+            <div className="field">
+              <span>Distance in links</span>
+              <Slider aria-label="Distance in links" min={1} max={4} value={depth} onChange={setDepth} />
+            </div>
           )}
           <div className="legend" role="group" aria-label="Kinds shown">
             {LEGEND.map((kind) => (
@@ -209,15 +195,15 @@ export function GraphView() {
               </button>
             ))}
           </div>
-          <label className="check-row">
+          <label className="check">
             <input type="checkbox" checked={showMissing} onChange={(e) => setShowMissing(e.target.checked)} />
             Linked but not written
           </label>
-          <label className="check-row">
+          <label className="check">
             <input type="checkbox" checked={!off.has("source-text")} onChange={() => toggle("source-text")} />
             Source texts
           </label>
-          <label className="check-row">
+          <label className="check">
             <input type="checkbox" checked={hideLoose} onChange={(e) => setHideLoose(e.target.checked)} />
             Hide what is not connected
           </label>

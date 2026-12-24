@@ -11,15 +11,16 @@ import { Markdown } from "../../design/Markdown";
 import { ConfirmDialog, ErrorState, IconButton, KindDot, LoadingRows } from "../../design/ui";
 import { EarlierVersions } from "../history/EarlierVersions";
 import { type EditorMode, NoteEditor, type NoteEditorHandle } from "./editor";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import "./notes.css";
 
 type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type NoteMode = EditorMode | "read";
 
-const MODES: { mode: NoteMode; label: string; title: string }[] = [
-  { mode: "live", label: "Write", title: "Live preview" },
-  { mode: "source", label: "Source", title: "Markdown as typed" },
-  { mode: "read", label: "Read", title: "Reading" },
+const MODES: { value: NoteMode; label: string }[] = [
+  { value: "live", label: "Write" },
+  { value: "source", label: "Source" },
+  { value: "read", label: "Read" },
 ];
 
 /** `Journal/2026-10-14.md` reads as its date written out. */
@@ -293,7 +294,7 @@ export function NoteSurface(props: {
       if (peek ? !box.current?.contains(at) : at?.closest(".ui-side-panel")) return;
       if (e.key.toLowerCase() === "e") {
         e.preventDefault();
-        setMode((m) => MODES[(MODES.findIndex((o) => o.mode === m) + 1) % MODES.length].mode);
+        setMode((m) => MODES[(MODES.findIndex((o) => o.value === m) + 1) % MODES.length].value);
       } else if (e.key.toLowerCase() === "s") {
         e.preventDefault();
         void save();
@@ -397,19 +398,9 @@ export function NoteSurface(props: {
           )}
           {state === "dirty" && "Edited"}
         </span>
-        <div className="segmented" role="group" aria-label="View">
-          {MODES.map((o) => (
-            <button
-              key={o.mode}
-              type="button"
-              aria-pressed={mode === o.mode}
-              title={`${o.title} (Ctrl+E)`}
-              onClick={() => setMode(o.mode)}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
+        <span title="Next view (Ctrl+E)">
+          <ToggleBar aria-label="View" options={MODES} value={mode} onChange={setMode} />
+        </span>
         <IconButton
           label="Earlier versions"
           icon={<History aria-hidden />}
@@ -437,7 +428,7 @@ export function NoteSurface(props: {
             <>
               <button
                 type="button"
-                className="soft-button small"
+                className="btn small"
                 onClick={() => {
                   live.current.dirty = false;
                   void load();
@@ -445,12 +436,12 @@ export function NoteSurface(props: {
               >
                 Load the version on disk
               </button>
-              <button type="button" className="soft-button small" onClick={() => void save(true)}>
+              <button type="button" className="btn small" onClick={() => void save(true)}>
                 Keep mine
               </button>
             </>
           ) : (
-            <button type="button" className="soft-button small" onClick={() => void save()}>
+            <button type="button" className="btn small" onClick={() => void save()}>
               Try again
             </button>
           )}
@@ -497,7 +488,7 @@ export function NoteSurface(props: {
         {mode === "read" && (
           <div className="reader">
             {read.trim() === "" ? (
-              <p className="muted">This note is empty. Press Ctrl+E to write.</p>
+              <p className="secondary">This note is empty. Press Ctrl+E to write.</p>
             ) : (
               <Markdown
                 text={read}

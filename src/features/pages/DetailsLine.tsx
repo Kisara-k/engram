@@ -3,7 +3,9 @@
 import { type ReactNode, useState } from "react";
 import type { NoteDoc, PageContext, PropType, PropValue } from "../../core/api";
 import { useStore } from "../../core/store";
+import { optionsOf } from "../../design/options";
 import { Chip, Pill } from "../../design/ui";
+import { Select } from "../../theme-kit/ui/Combobox";
 import { PropInput } from "../notes/properties/inputs";
 import { PropertyStrip } from "../notes/properties/PropertyStrip";
 import { trySetProperty } from "../notes/properties/set";
@@ -50,28 +52,27 @@ function Detail(props: { doc: NoteDoc; name: string; label: string; type: PropTy
   );
 }
 
+const IMPORTANCE = [{ value: "", label: "Not set" }, ...optionsOf({ high: "High", low: "Low" })];
+
 function Importance(props: { doc: NoteDoc }) {
   const stored = value(props.doc, "importance");
   const now = stored && typeof stored.value === "string" ? stored.value.toLowerCase() : "";
   return (
     <span className="detail">
       <span className="detail-name">Importance</span>
-      <select
-        className="detail-select"
+      <Select
+        className="quiet"
         aria-label="Importance"
         value={now}
-        onChange={(e) =>
+        onChange={(chosen) =>
           void trySetProperty(
             props.doc.meta.path,
             "importance",
-            e.target.value ? { type: "text", value: e.target.value } : null,
+            chosen ? { type: "text", value: chosen } : null,
           )
         }
-      >
-        <option value="">Not set</option>
-        <option value="high">High</option>
-        <option value="low">Low</option>
-      </select>
+        options={IMPORTANCE}
+      />
     </span>
   );
 }
@@ -108,7 +109,7 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
                     <button
                       key={`${p.path}${p.anchor}`}
                       type="button"
-                      className="quiet-button small passage"
+                      className="btn ghost small passage"
                       title={`Read the passage in ${source.name}`}
                       onClick={() => void openItem(p.path!, { anchor: p.anchor })}
                     >
@@ -151,7 +152,7 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
           {last}
           <button
             type="button"
-            className="quiet-button small details-toggle"
+            className="btn ghost small details-toggle"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >

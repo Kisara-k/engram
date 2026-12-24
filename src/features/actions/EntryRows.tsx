@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { api, type Entry, type StepOrigin, type StepState } from "../../core/api";
 import { useStore } from "../../core/store";
+import { optionsOf } from "../../design/options";
 import { Chip } from "../../design/ui";
+import { Select } from "../../theme-kit/ui/Combobox";
 import "./actions.css";
 
 export const STATES: Record<StepState, string> = {
@@ -48,7 +50,7 @@ function Where(props: { entry: Entry; idea?: boolean }) {
       {passage?.path && (
         <button
           type="button"
-          className="quiet-button small passage"
+          className="btn ghost small passage"
           onClick={() => void open(passage.path!, { anchor: passage.anchor })}
         >
           {passage.label && passage.label !== "passage" ? passage.label : "passage"}
@@ -69,28 +71,25 @@ async function change(entry: Entry, to: { state?: StepState; text?: string }) {
   }
 }
 
+const STATE_OPTIONS = optionsOf(STATES);
+
 export function StepRow(props: { entry: Entry; idea?: boolean }) {
   const { entry, idea } = props;
   const [editing, setEditing] = useState(false);
   const finished = entry.state === "done" || entry.state === "dropped";
   return (
     <li className={finished ? "entry finished" : "entry"}>
-      <select
-        className="review-select entry-state"
+      <Select
+        className="entry-state"
         aria-label={`State of: ${entry.text}`}
         value={entry.state ?? "suggested"}
-        onChange={(e) => void change(entry, { state: e.target.value as StepState })}
-      >
-        {Object.entries(STATES).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
+        onChange={(state) => void change(entry, { state: state as StepState })}
+        options={STATE_OPTIONS}
+      />
       <div className="entry-body">
         {editing ? (
           <input
-            className="entry-input"
+            className="input entry-input"
             aria-label="Words of the step"
             autoFocus
             defaultValue={entry.text}
@@ -115,7 +114,7 @@ export function StepRow(props: { entry: Entry; idea?: boolean }) {
           </button>
         )}
         <div className="entry-facts">
-          {entry.origin && <span className="muted">{ORIGINS[entry.origin]}</span>}
+          {entry.origin && <span className="secondary">{ORIGINS[entry.origin]}</span>}
           <Where entry={entry} idea={idea} />
           {idea && entry.reasons.length > 0 && <span className="entry-why">{entry.reasons.join(", ")}</span>}
         </div>
@@ -128,7 +127,7 @@ export function EvidenceRow(props: { entry: Entry; idea?: boolean }) {
   const { entry, idea } = props;
   return (
     <li className="entry">
-      <span className="entry-kind muted">{entry.kind ? KINDS[entry.kind] : "Evidence"}</span>
+      <span className="entry-kind secondary">{entry.kind ? KINDS[entry.kind] : "Evidence"}</span>
       <div className="entry-body">
         <span>{entry.text}</span>
         <div className="entry-facts">

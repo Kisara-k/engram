@@ -1,9 +1,10 @@
 // The shell: window chrome, the rail, the routed view, overlays and global shortcuts.
-import { type CSSProperties, useEffect } from "react";
+import { useEffect } from "react";
 import { api, events, subscribe } from "../core/api";
 import { useStore } from "../core/store";
 import { LinkPreviewCard } from "../design/LinkPreviewCard";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
+import { Tooltips } from "../theme-kit/ui/Tooltips";
 import { FirstRun } from "./FirstRun";
 import { NewNote } from "./NewNote";
 import { Palette } from "./Palette";
@@ -93,13 +94,8 @@ export function App() {
     };
   }, []);
 
-  const look = info?.settings.appearance;
-  const style = look
-    ? ({ "--base-tint": look.base_tint, "--accent-choice": look.accent } as CSSProperties)
-    : undefined;
-
   return (
-    <div className="workspace" style={style} data-solid={look?.solid ? "true" : undefined}>
+    <div className="workspace">
       <TopBar />
       {!booted || !info ? (
         <div className="main single" />
@@ -116,6 +112,7 @@ export function App() {
       {info && settingsOpen && <SettingsDialog />}
       <LinkPreviewCard />
       <Toasts />
+      <Tooltips />
     </div>
   );
 }

@@ -135,7 +135,7 @@ function Embed(props: { inner: string }) {
     <span className={`${md.embed} embed-note`}>
       <button
         type="button"
-        className="quiet-button small embed-name"
+        className="btn ghost small embed-name"
         onClick={() => void useStore.getState().openTarget(named, outer.from)}
       >
         {wikilinkLabel({ ...link, alias: null })}

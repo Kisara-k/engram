@@ -44,12 +44,12 @@ export function EarlierVersions(props: { path: string; current: string; onClose:
       onClose={onClose}
       foot={
         <>
-          <button type="button" className="quiet-button" onClick={onClose}>
+          <button type="button" className="btn ghost" onClick={onClose}>
             Close
           </button>
           <button
             type="button"
-            className="primary-button"
+            className="btn primary"
             disabled={!version || version.content === null || version.content === current}
             onClick={() => void restore()}
           >
@@ -59,7 +59,7 @@ export function EarlierVersions(props: { path: string; current: string; onClose:
       }
     >
       {versions.length === 0 ? (
-        <p className="muted">No earlier versions of this note are recorded yet.</p>
+        <p className="secondary">No earlier versions of this note are recorded yet.</p>
       ) : (
         <div className="history-versions">
           <div className="history-list" role="group" aria-label="Versions">

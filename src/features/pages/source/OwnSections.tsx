@@ -36,7 +36,7 @@ export function OwnSections(props: { path: string; page: PageContext | null }) {
       )}
       <button
         type="button"
-        className="quiet-button small page-action"
+        className="btn ghost small page-action"
         disabled={busy}
         onClick={() => void extract()}
       >

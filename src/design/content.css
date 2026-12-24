@@ -1,315 +1,319 @@
 /* Note text as it is read: reading view and the Assistant's answers. */
-.reader {
-  max-width: calc(var(--measure) + 2 * var(--edge));
-  margin: 0 auto;
-  padding: var(--sp-2) var(--edge) var(--tail);
-  font-size: var(--fs-text);
-  line-height: var(--lh-text);
-  overflow-wrap: anywhere;
-}
-.reader p,
-.reader ul,
-.reader ol,
-.reader blockquote,
-.reader pre,
-.reader table {
-  margin: 0 0 var(--gap-p);
-}
-.reader h1,
-.reader h2,
-.reader h3,
-.reader h4,
-.reader h5,
-.reader h6 {
-  margin: var(--gap-h) 0 var(--sp-3);
-  line-height: var(--lh-head);
-  font-weight: var(--fw-semibold);
-}
-.reader h1 {
-  font-size: var(--fs-h1);
-  letter-spacing: var(--ls-tight);
-}
-.reader h2 {
-  font-size: var(--fs-h2);
-  letter-spacing: var(--ls-tight);
-}
-.reader h3 {
-  font-size: var(--fs-h3);
-}
-.reader h4,
-.reader h5,
-.reader h6 {
-  margin-top: var(--gap-h-small);
-  font-weight: var(--fw-medium);
-}
-.reader h4 {
-  font-size: var(--fs-h4);
-}
-.reader h5 {
-  font-size: var(--fs-h5);
-}
-.reader h6 {
-  font-size: var(--fs-h6);
-}
-.reader .md-read > *:first-child {
-  margin-top: 0;
-}
-.reader .md-read > *:last-child {
-  margin-bottom: 0;
-}
-.reader em {
-  font-style: italic;
-  /* The UI face has no italic of its own, and base.css turns synthesis off. */
-  font-synthesis: style;
-}
-.reader strong {
-  font-weight: var(--fw-semibold);
-}
-.reader ul,
-.reader ol {
-  padding-left: var(--sp-6);
-}
-.reader li {
-  margin: var(--sp-1) 0;
-}
-.reader li::marker {
-  color: var(--faint);
-}
-.reader blockquote {
-  padding: var(--sp-1) 0 var(--sp-1) var(--sp-4);
-  border-left: 3px solid color-mix(in srgb, var(--accent-choice) 55%, transparent);
-  color: var(--muted);
-}
-.reader code {
-  font-family: var(--mono);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--radius-xs);
-  background: var(--code-bg);
-}
-.reader pre {
-  padding: var(--sp-4);
-  border-radius: var(--radius-s);
-  background: var(--code-bg);
-  border: 1px solid var(--line-soft);
-  overflow-x: auto;
-}
-.reader pre code {
-  padding: 0;
-  background: none;
-}
-.reader hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: var(--sp-5) 0;
-}
-.reader a {
-  color: var(--accent);
-  text-decoration: none;
-}
-.reader a:hover {
-  text-decoration: underline;
-}
-/* A link is plain accent text, as in live preview; only a tag is a pill. */
-.reader a.md-wikilink.md-unresolved {
-  color: var(--muted);
-  border-bottom: 1px dashed var(--faint);
-}
-.reader a.md-tag {
-  background: var(--accent-tint);
-  border-radius: var(--radius-pill);
-  padding: var(--sp-1) var(--sp-3);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-}
-.reader mark {
-  padding: 0;
-}
-.reader table {
-  border-collapse: collapse;
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-  display: block;
-  overflow-x: auto;
-}
-.reader th,
-.reader td {
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--line);
-  text-align: left;
-}
-.reader th {
-  background: var(--control);
-}
-.reader input[type="checkbox"] {
-  margin-right: var(--sp-2);
-}
-.reader img {
-  max-width: 100%;
-  border-radius: var(--radius-s);
-}
+@layer app {
+  .reader {
+    max-width: calc(var(--app-measure) + 2 * var(--app-edge));
+    margin: 0 auto;
+    padding: var(--ui-space-2xs) var(--app-edge) var(--app-note-tail);
+    font-size: var(--app-text-note);
+    line-height: var(--app-line-note);
+    overflow-wrap: anywhere;
+  }
+  .reader p,
+  .reader ul,
+  .reader ol,
+  .reader blockquote,
+  .reader pre,
+  .reader table {
+    margin: 0 0 var(--app-gap-paragraph);
+  }
+  .reader h1,
+  .reader h2,
+  .reader h3,
+  .reader h4,
+  .reader h5,
+  .reader h6 {
+    margin: var(--app-gap-heading) 0 var(--ui-space-sm);
+    line-height: var(--app-line-heading);
+    font-weight: var(--ui-weight-semibold);
+  }
+  .reader h1 {
+    font-size: var(--app-text-h1);
+    letter-spacing: var(--app-tracking-heading);
+  }
+  .reader h2 {
+    font-size: var(--app-text-h2);
+    letter-spacing: var(--app-tracking-heading);
+  }
+  .reader h3 {
+    font-size: var(--app-text-h3);
+  }
+  .reader h4,
+  .reader h5,
+  .reader h6 {
+    margin-top: var(--app-gap-heading-small);
+    font-weight: var(--ui-weight-medium);
+  }
+  .reader h4 {
+    font-size: var(--app-text-h4);
+  }
+  .reader h5 {
+    font-size: var(--app-text-h5);
+  }
+  .reader h6 {
+    font-size: var(--app-text-h6);
+  }
+  .reader .md-read > *:first-child {
+    margin-top: 0;
+  }
+  .reader .md-read > *:last-child {
+    margin-bottom: 0;
+  }
+  .reader em {
+    font-style: italic;
+    /* The UI face has no italic of its own, and base.css turns synthesis off. */
+    font-synthesis: style;
+  }
+  .reader strong {
+    font-weight: var(--ui-weight-semibold);
+  }
+  .reader ul,
+  .reader ol {
+    padding-left: var(--ui-space-2xl);
+  }
+  .reader li {
+    margin: var(--ui-space-3xs) 0;
+  }
+  .reader li::marker {
+    color: var(--t-text-3);
+  }
+  .reader blockquote {
+    padding: var(--ui-space-3xs) 0 var(--ui-space-3xs) var(--ui-space-lg);
+    border-left: 3px solid color-mix(in srgb, var(--t-accent) 55%, transparent);
+    color: var(--t-text-2);
+  }
+  .reader code {
+    font-family: var(--app-font-mono);
+    font-size: var(--ui-text-base);
+    line-height: var(--app-line-base);
+    padding: var(--ui-space-3xs) var(--ui-space-2xs);
+    border-radius: var(--app-radius-inline);
+    background: var(--t-input);
+  }
+  .reader pre {
+    padding: var(--ui-space-lg);
+    border-radius: var(--t-radius-sm);
+    background: var(--t-input);
+    border: var(--ui-border-width) solid var(--t-line);
+    overflow-x: auto;
+  }
+  .reader pre code {
+    padding: 0;
+    background: none;
+  }
+  .reader hr {
+    border: 0;
+    border-top: var(--ui-border-width) solid var(--t-line);
+    margin: var(--ui-space-xl) 0;
+  }
+  .reader a {
+    color: var(--t-accent-text);
+    text-decoration: none;
+  }
+  .reader a:hover {
+    text-decoration: underline;
+  }
+  /* A link is plain accent text, as in live preview; only a tag is a pill. */
+  .reader a.md-wikilink.md-unresolved {
+    color: var(--t-text-2);
+    border-bottom: var(--ui-border-width) dashed var(--t-text-3);
+  }
+  .reader a.md-tag {
+    background: var(--t-accent-subtle);
+    border-radius: var(--ui-pill-radius);
+    padding: var(--ui-space-3xs) var(--ui-space-sm);
+    font-size: var(--ui-text-base);
+    line-height: var(--app-line-base);
+  }
+  .reader mark {
+    padding: 0;
+  }
+  .reader table {
+    border-collapse: collapse;
+    font-size: var(--ui-text-base);
+    line-height: var(--app-line-base);
+    display: block;
+    overflow-x: auto;
+  }
+  .reader th,
+  .reader td {
+    padding: var(--ui-space-2xs) var(--ui-space-sm);
+    border: var(--ui-border-width) solid var(--t-line);
+    text-align: left;
+  }
+  .reader th {
+    background: var(--ui-hover-bg-soft);
+  }
+  .reader input[type="checkbox"] {
+    margin-right: var(--ui-space-2xs);
+  }
+  .reader img {
+    max-width: 100%;
+    border-radius: var(--t-radius-sm);
+  }
 
-/* A short text inside a card or a preview. */
-.reader.compact {
-  max-width: none;
-  margin: 0;
-  padding: 0;
-}
-.reader li.task-list-item {
-  list-style: none;
-  margin-left: calc(-1 * var(--sp-6));
-}
-.reader li.task-list-item input {
-  margin-right: var(--sp-3);
-}
-.reader .md-image {
-  vertical-align: middle;
-}
-.reader .md-math-block {
-  display: block;
-  margin: 0 0 var(--gap-p);
-  overflow-x: auto;
-}
-.reader section.footnotes {
-  margin-top: var(--sp-7);
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--line-soft);
-  color: var(--muted);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-}
-.reader section.footnotes h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.reader sup {
-  font-size: var(--fs-meta);
-}
-.embed-note {
-  display: block;
-  padding-left: var(--sp-4);
-  margin-bottom: var(--gap-p);
-  border-left: 1px solid var(--line);
-}
-.reader .md-read.embedded {
-  display: block;
-}
-.embed-name {
-  margin-left: calc(-1 * var(--sp-3));
-}
-div.md-embed {
-  margin-bottom: var(--gap-p);
-}
-.md-embed-notice {
-  color: var(--faint);
-  font-size: var(--fs-meta);
-  line-height: var(--lh-meta);
-}
-.link-preview {
-  position: fixed;
-  width: 360px;
-  max-height: 320px;
-  overflow: auto;
-  padding: var(--sp-4);
-  font-size: var(--fs-ui-s);
-}
-.link-preview .reader {
-  font-size: var(--fs-meta);
-}
+  /* A short text inside a card or a preview. */
+  .reader.compact {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .reader li.task-list-item {
+    list-style: none;
+    margin-left: calc(-1 * var(--ui-space-2xl));
+  }
+  .reader li.task-list-item input {
+    margin-right: var(--ui-space-sm);
+  }
+  .reader .md-image {
+    vertical-align: middle;
+  }
+  .reader .md-math-block {
+    display: block;
+    margin: 0 0 var(--app-gap-paragraph);
+    overflow-x: auto;
+  }
+  .reader section.footnotes {
+    margin-top: var(--ui-space-3xl);
+    padding-top: var(--ui-space-sm);
+    border-top: var(--ui-border-width) solid var(--t-line);
+    color: var(--t-text-2);
+    font-size: var(--ui-text-base);
+    line-height: var(--app-line-base);
+  }
+  .reader section.footnotes h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .reader sup {
+    font-size: var(--ui-text-base);
+  }
+  .embed-note {
+    display: block;
+    padding-left: var(--ui-space-lg);
+    margin-bottom: var(--app-gap-paragraph);
+    border-left: var(--ui-border-width) solid var(--t-line);
+  }
+  .reader .md-read.embedded {
+    display: block;
+  }
+  .embed-name {
+    margin-left: calc(-1 * var(--ui-space-sm));
+  }
+  div.md-embed {
+    margin-bottom: var(--app-gap-paragraph);
+  }
+  .md-embed-notice {
+    color: var(--t-text-3);
+    font-size: var(--ui-text-base);
+    line-height: var(--app-line-base);
+  }
+  .link-preview {
+    position: fixed;
+    z-index: var(--ui-layer-float);
+    inset: auto;
+    width: 360px;
+    max-height: 320px;
+    overflow: auto;
+    padding: var(--ui-space-lg);
+    font-size: var(--ui-text-md);
+  }
+  .link-preview .reader {
+    font-size: var(--ui-text-base);
+  }
 
-/* Callouts, in reading and live preview: a bar, an icon and a faint tint of the type's colour. */
-.md-callout {
-  --callout: var(--callout-note);
-  margin: 0 0 var(--gap-p);
-  padding: var(--sp-3) var(--sp-4);
-  border-left: 3px solid var(--callout);
-  border-radius: var(--radius-xs);
-  background: color-mix(in srgb, var(--callout) 6%, transparent);
-}
-.md-callout-title {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  font-weight: var(--fw-medium);
-}
-summary.md-callout-title {
-  cursor: pointer;
-}
-summary.md-callout-title::after {
-  content: "\203A";
-  color: var(--faint);
-}
-details[open] > summary.md-callout-title::after {
-  transform: rotate(90deg);
-}
-.md-callout-icon {
-  display: inline-flex;
-  color: var(--callout);
-}
-.md-callout-body {
-  margin-top: var(--sp-2);
-}
-.reader .md-callout-body > :last-child {
-  margin-bottom: 0;
-}
-[data-callout="info"] {
-  --callout: var(--callout-info);
-}
-[data-callout="abstract"],
-[data-callout="tip"] {
-  --callout: var(--callout-tip);
-}
-[data-callout="todo"] {
-  --callout: var(--callout-info);
-}
-[data-callout="success"] {
-  --callout: var(--callout-success);
-}
-[data-callout="question"] {
-  --callout: var(--callout-question);
-}
-[data-callout="warning"] {
-  --callout: var(--callout-warning);
-}
-[data-callout="danger"],
-[data-callout="failure"] {
-  --callout: var(--callout-danger);
-}
-[data-callout="bug"] {
-  --callout: var(--callout-bug);
-}
-[data-callout="example"] {
-  --callout: var(--callout-example);
-}
-[data-callout="quote"] {
-  --callout: var(--callout-quote);
-}
+  /* Callouts, in reading and live preview: a bar, an icon and a faint tint of the type's colour. */
+  .md-callout {
+    --callout: var(--app-callout-note);
+    margin: 0 0 var(--app-gap-paragraph);
+    padding: var(--ui-space-sm) var(--ui-space-lg);
+    border-left: 3px solid var(--callout);
+    border-radius: var(--ui-row-radius);
+    background: color-mix(in srgb, var(--callout) 6%, transparent);
+  }
+  .md-callout-title {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    font-weight: var(--ui-weight-medium);
+  }
+  summary.md-callout-title {
+    cursor: pointer;
+  }
+  summary.md-callout-title::after {
+    content: "\203A";
+    color: var(--t-text-3);
+  }
+  details[open] > summary.md-callout-title::after {
+    transform: rotate(90deg);
+  }
+  .md-callout-icon {
+    display: inline-flex;
+    color: var(--callout);
+  }
+  .md-callout-body {
+    margin-top: var(--ui-space-2xs);
+  }
+  .reader .md-callout-body > :last-child {
+    margin-bottom: 0;
+  }
+  [data-callout="info"] {
+    --callout: var(--app-callout-info);
+  }
+  [data-callout="abstract"],
+  [data-callout="tip"] {
+    --callout: var(--app-callout-tip);
+  }
+  [data-callout="todo"] {
+    --callout: var(--app-callout-info);
+  }
+  [data-callout="success"] {
+    --callout: var(--app-callout-success);
+  }
+  [data-callout="question"] {
+    --callout: var(--app-callout-question);
+  }
+  [data-callout="warning"] {
+    --callout: var(--app-callout-warning);
+  }
+  [data-callout="danger"],
+  [data-callout="failure"] {
+    --callout: var(--app-callout-danger);
+  }
+  [data-callout="bug"] {
+    --callout: var(--app-callout-bug);
+  }
+  [data-callout="example"] {
+    --callout: var(--app-callout-example);
+  }
+  [data-callout="quote"] {
+    --callout: var(--app-callout-quote);
+  }
 
-/* Code colouring, in reading and live preview. */
-:is(.md-code-block, .md-code-line) .tok-keyword,
-:is(.md-code-block, .md-code-line) .tok-atom,
-:is(.md-code-block, .md-code-line) .tok-bool {
-  color: var(--code-keyword);
-}
-:is(.md-code-block, .md-code-line) .tok-string,
-:is(.md-code-block, .md-code-line) .tok-string2 {
-  color: var(--code-string);
-}
-:is(.md-code-block, .md-code-line) .tok-number,
-:is(.md-code-block, .md-code-line) .tok-literal {
-  color: var(--code-number);
-}
-:is(.md-code-block, .md-code-line) .tok-comment {
-  color: var(--code-comment);
-}
-:is(.md-code-block, .md-code-line) .tok-typeName,
-:is(.md-code-block, .md-code-line) .tok-className,
-:is(.md-code-block, .md-code-line) .tok-propertyName,
-:is(.md-code-block, .md-code-line) .tok-definition,
-:is(.md-code-block, .md-code-line) .tok-variableName2 {
-  color: var(--code-name);
+  /* Code colouring, in reading and live preview. */
+  :is(.md-code-block, .md-code-line) .tok-keyword,
+  :is(.md-code-block, .md-code-line) .tok-atom,
+  :is(.md-code-block, .md-code-line) .tok-bool {
+    color: var(--app-code-keyword);
+  }
+  :is(.md-code-block, .md-code-line) .tok-string,
+  :is(.md-code-block, .md-code-line) .tok-string2 {
+    color: var(--app-code-string);
+  }
+  :is(.md-code-block, .md-code-line) .tok-number,
+  :is(.md-code-block, .md-code-line) .tok-literal {
+    color: var(--app-code-number);
+  }
+  :is(.md-code-block, .md-code-line) .tok-comment {
+    color: var(--t-text-3);
+  }
+  :is(.md-code-block, .md-code-line) .tok-typeName,
+  :is(.md-code-block, .md-code-line) .tok-className,
+  :is(.md-code-block, .md-code-line) .tok-propertyName,
+  :is(.md-code-block, .md-code-line) .tok-definition,
+  :is(.md-code-block, .md-code-line) .tok-variableName2 {
+    color: var(--app-code-name);
+  }
 }

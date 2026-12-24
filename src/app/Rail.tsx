@@ -69,6 +69,8 @@ export function railEntry(place: Place, kindOf: (path: string) => string): strin
 
 export function Rail() {
   const current = useStore((s) => railEntry(s.place, (path) => kindAt(s.listing, path)));
+  // Icons alone need their name on hover.
+  const narrow = useStore((s) => s.narrow);
   const { go, set } = useStore.getState();
 
   const row = (label: string, icon: ReactNode, on: boolean, run: () => void, className = "rail-row") => (
@@ -76,7 +78,7 @@ export function Rail() {
       key={label}
       type="button"
       className={className}
-      title={label}
+      title={narrow ? label : undefined}
       aria-label={label}
       aria-current={on ? "page" : undefined}
       onClick={run}
@@ -94,7 +96,7 @@ export function Rail() {
         <BookPlus aria-hidden />,
         current === "Add a source",
         () => void go({ at: "add_source" }),
-        "soft-button rail-add",
+        "btn rail-add",
       )}
       <div className="rail-group">{MAIN.map(entry)}</div>
       <div className="rail-group rail-apart">

@@ -15,6 +15,7 @@ export interface GraphGroup {
   value: string;
   color: string;
 }
+/** What the Assistant and Franziska see of the look; the window reads theme-kit's own state. */
 export interface Appearance {
   base_tint: string;
   accent: string;
@@ -27,8 +28,7 @@ export interface SettingsChange {
 }
 
 export const settingsApi = {
-  settingsSet: (patch: Partial<Pick<Settings, "appearance" | "graph_groups">>) =>
-    invoke<AppInfo>("settings_set", { patch }),
+  settingsSet: (patch: Partial<Pick<Settings, "graph_groups">>) => invoke<AppInfo>("settings_set", { patch }),
   /** Why Franziska cannot reach Engram although she is allowed to (`link`). */
   franziskaStatus: () => invoke<string | null>("franziska_status"),
   franziskaAccessSet: (allowed: boolean) => invoke<AppInfo>("franziska_access_set", { allowed }),

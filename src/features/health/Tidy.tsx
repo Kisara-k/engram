@@ -28,20 +28,20 @@ function Proposal(props: { children: ReactNode; action: string; apply: UpkeepAct
     <div className="tidy-row">
       <div className="tidy-what">{props.children}</div>
       {done === null ? (
-        <div className="row">
-          <button type="button" className="soft-button small" disabled={busy} onClick={() => void accept()}>
+        <div className="line">
+          <button type="button" className="btn small" disabled={busy} onClick={() => void accept()}>
             {props.action}
           </button>
-          <button type="button" className="quiet-button small" onClick={() => setDone("left")}>
+          <button type="button" className="btn ghost small" onClick={() => setDone("left")}>
             Leave as it is
           </button>
         </div>
       ) : (
-        <div className="row">
-          <span className="muted" role="status">
+        <div className="line">
+          <span className="secondary" role="status">
             Done
           </span>
-          <button type="button" className="quiet-button small" onClick={() => void showChanges([done])}>
+          <button type="button" className="btn ghost small" onClick={() => void showChanges([done])}>
             Show and undo
           </button>
         </div>
@@ -73,10 +73,10 @@ export function Tidy() {
   const nothing = found && found.ideas.length + found.topics.length + found.steps.length === 0;
 
   return (
-    <div className="card">
+    <div className="card inset">
       <div className="card-head">
         <h3 className="grow">Tidy up</h3>
-        <button type="button" className="soft-button small" disabled={busy} onClick={() => void look()}>
+        <button type="button" className="btn small" disabled={busy} onClick={() => void look()}>
           {busy ? <LoaderCircle className="spin" aria-hidden /> : <Sparkles aria-hidden />}
           {found ? "Look again" : "Look for doubles"}
         </button>
@@ -86,15 +86,15 @@ export function Tidy() {
         you accept it.
       </p>
       {found?.said && <p className="hint">{found.said}</p>}
-      {nothing && <p className="muted">Nothing to tidy.</p>}
+      {nothing && <p className="secondary">Nothing to tidy.</p>}
       {found?.ideas.map((pair) => (
         <Proposal
           key={`${pair.keep.path}>${pair.other.path}`}
           action="Join"
           apply={{ do: "join_ideas", keep: pair.keep.path, other: pair.other.path }}
         >
-          <div className="row wrap">
-            {idea(pair.other)} <span className="muted">into</span> {idea(pair.keep)}
+          <div className="row">
+            {idea(pair.other)} <span className="secondary">into</span> {idea(pair.keep)}
           </div>
           <p className="hint">{pair.reason}</p>
         </Proposal>
@@ -106,7 +106,7 @@ export function Tidy() {
           apply={{ do: "merge_topics", from: pair.from, to: pair.to }}
         >
           <div>
-            Topic {pair.from} <span className="muted">into</span> {pair.to}
+            Topic {pair.from} <span className="secondary">into</span> {pair.to}
           </div>
           <p className="hint">{pair.reason}</p>
         </Proposal>
@@ -118,7 +118,7 @@ export function Tidy() {
           apply={{ do: "drop_step", path: step.path, line: step.line, written: step.written }}
         >
           <div>{step.text}</div>
-          <div className="row wrap">{idea(step.idea)}</div>
+          <div className="row">{idea(step.idea)}</div>
         </Proposal>
       ))}
     </div>

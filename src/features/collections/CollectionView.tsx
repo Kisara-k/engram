@@ -179,7 +179,7 @@ export function CollectionView(props: {
           </h2>
           <span className="grow" />
           {total > 0 && (
-            <button type="button" className="quiet-button" onClick={content.action.onClick}>
+            <button type="button" className="btn ghost" onClick={content.action.onClick}>
               {content.action.label}
             </button>
           )}

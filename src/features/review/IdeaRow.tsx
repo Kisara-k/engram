@@ -2,7 +2,11 @@
 import { memo, useState } from "react";
 import type { IdeaPatch, ReviewCite, ReviewIdea, ReviewStep, Strength } from "../../core/api";
 import { Markdown } from "../../design/Markdown";
+import { optionsOf } from "../../design/options";
+import { SuggestInput } from "../../design/SuggestInput";
 import { StrengthBars } from "../../design/ui";
+import { Select } from "../../theme-kit/ui/Combobox";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { KINDS, ORIGINS, STATES } from "../actions/EntryRows";
 import { noteName, placeFrom, placeValue, RELATION } from "./text";
 
@@ -44,7 +48,29 @@ const names = (text: string) =>
     .map((n) => n.trim())
     .filter(Boolean);
 
-const RELATIONS = Object.keys(RELATION) as (keyof typeof RELATION)[];
+const RELATIONS = optionsOf(RELATION);
+const STRENGTHS = optionsOf({ strong: "Strong", medium: "Medium", weak: "Weak" });
+const IMPORTANCE = [
+  { value: "high", label: "High" },
+  { value: "low", label: "Low" },
+] as const;
+
+/** The topic as it is typed, reported when the field is left. */
+function TopicField(props: { topic: string; topics: string[]; onCommit: (topic: string) => void }) {
+  const [draft, setDraft] = useState(props.topic);
+  return (
+    <SuggestInput
+      className="review-topic-field"
+      aria-label="Topic"
+      placeholder="None"
+      suggestions={props.topics}
+      value={draft}
+      onChange={setDraft}
+      onBlur={() => draft !== props.topic && props.onCommit(draft)}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
+  );
+}
 
 const lines = (text: string) =>
   text
@@ -89,9 +115,10 @@ export const IdeaRow = memo(function IdeaRow(props: {
   idea: ReviewIdea;
   /** The topic is one no note has yet. */
   newTopic: boolean;
+  topics: string[];
   onChange: (patch: IdeaPatch) => void;
 }) {
-  const { idea, newTopic, onChange } = props;
+  const { idea, newTopic, topics, onChange } = props;
   const { id } = idea;
   const known = idea.place.kind === "covered" ? noteName(idea.place.note) : null;
   const off = !idea.ticked;
@@ -121,7 +148,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
           )}
           <button
             type="button"
-            className="quiet-button small"
+            className="btn ghost small"
             aria-expanded={opened}
             aria-label={`${opened ? "Close" : "Edit"}: ${idea.title}`}
             onClick={() => setOpened(!opened)}
@@ -129,64 +156,45 @@ export const IdeaRow = memo(function IdeaRow(props: {
             {opened ? "Done" : "Edit"}
           </button>
         </div>
-        <div className="row wrap">
-          <div className="segmented" role="group" aria-label="Importance">
-            {(["high", "low"] as const).map((level) => (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={idea.importance === level}
-                onClick={() => onChange({ id, importance: level })}
-              >
-                {level === "high" ? "High" : "Low"}
-              </button>
-            ))}
-          </div>
-          <select
-            className="review-select"
+        <div className="row">
+          <ToggleBar
+            aria-label="Importance"
+            options={IMPORTANCE}
+            value={idea.importance ?? undefined}
+            onChange={(importance) => onChange({ id, importance })}
+          />
+          <Select
             aria-label="Place"
             value={placeValue(idea.place)}
-            onChange={(e) => onChange({ id, place: placeFrom(e.target.value) })}
-          >
-            <option value="new">New note</option>
-            {idea.candidates.map((path) => (
-              <option key={`a${path}`} value={`add_to:${path}`}>
-                Add to {noteName(path)}
-              </option>
-            ))}
-            {idea.candidates.map((path) => (
-              <option key={`c${path}`} value={`covered:${path}`}>
-                Already in {noteName(path)}
-              </option>
-            ))}
-          </select>
+            onChange={(place) => onChange({ id, place: placeFrom(place) })}
+            options={[
+              { value: "new", label: "New note" },
+              ...idea.candidates.map((path) => ({
+                value: `add_to:${path}`,
+                label: `Add to ${noteName(path)}`,
+              })),
+              ...idea.candidates.map((path) => ({
+                value: `covered:${path}`,
+                label: `Already in ${noteName(path)}`,
+              })),
+            ]}
+          />
         </div>
         {idea.stance && <p className="review-reason">{STANCES[idea.stance]}</p>}
         {known && <p className="review-reason">{known} already says this. It gains this source.</p>}
         {idea.place.kind === "new" && (
-          <div className="row wrap review-topic">
-            <label className="row">
-              <span className="review-label">Topic</span>
-              <input
-                key={idea.topic}
-                className="review-select"
-                size={Math.max(20, idea.topic.length + 2)}
-                list="review-topics"
-                defaultValue={idea.topic}
-                placeholder="None"
-                spellCheck={false}
-                onBlur={(e) => e.target.value !== idea.topic && onChange({ id, topic: e.target.value })}
-                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-              />
-            </label>
+          <div className="row review-topic">
+            <span className="review-label">Topic</span>
+            <TopicField
+              key={idea.topic}
+              topic={idea.topic}
+              topics={topics}
+              onCommit={(topic) => onChange({ id, topic })}
+            />
             {newTopic && (
               <>
                 <span className="review-reason grow">New topic. {idea.topic_reason}</span>
-                <button
-                  type="button"
-                  className="quiet-button small"
-                  onClick={() => onChange({ id, topic: "" })}
-                >
+                <button type="button" className="btn ghost small" onClick={() => onChange({ id, topic: "" })}>
                   Leave it out
                 </button>
               </>
@@ -214,7 +222,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
                     <li key={step.text}>
                       {step.text}
                       {(step.state || step.origin) && (
-                        <span className="muted">
+                        <span className="secondary">
                           {" "}
                           (
                           {[step.state && STATES[step.state], step.origin && ORIGINS[step.origin]]
@@ -234,8 +242,8 @@ export const IdeaRow = memo(function IdeaRow(props: {
                 <ul>
                   {idea.evidence.map((cite) => (
                     <li key={citeLine(cite)}>
-                      <span className="muted">{KINDS[cite.kind]}:</span> {cite.text}
-                      {cite.passage === null && <span className="muted"> (no passage found)</span>}
+                      <span className="secondary">{KINDS[cite.kind]}:</span> {cite.text}
+                      {cite.passage === null && <span className="secondary"> (no passage found)</span>}
                     </li>
                   ))}
                 </ul>
@@ -247,7 +255,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
                   .filter((l) => l.ticked)
                   .map((link) => (
                     <li key={link.note}>
-                      <span className="muted">{RELATION[link.relation]}</span> {noteName(link.note)}
+                      <span className="secondary">{RELATION[link.relation]}</span> {noteName(link.note)}
                       <StrengthBars strength={link.strength} />
                     </li>
                   ))}
@@ -309,7 +317,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
                 <span className="review-label">{label}</span>
                 <Field
                   line
-                  className="review-select"
+                  className="input"
                   label={label}
                   value={value.join(", ")}
                   onCommit={(text) => onChange({ id, [key]: names(text) })}
@@ -332,29 +340,22 @@ export const IdeaRow = memo(function IdeaRow(props: {
           <p className="review-reason">Not found word for word in the source, so no passage is linked.</p>
         )}
         {opened && idea.candidates.some((c) => !idea.links.some((l) => l.note === c)) && (
-          <select
-            className="review-select"
+          <Select
             aria-label="Add a link"
             value=""
-            onChange={(e) =>
+            onChange={(note) =>
               onChange({
                 id,
-                links: [
-                  ...idea.links,
-                  { note: e.target.value, relation: "supports", strength: "medium", ticked: true },
-                ],
+                links: [...idea.links, { note, relation: "supports", strength: "medium", ticked: true }],
               })
             }
-          >
-            <option value="">Add a link to…</option>
-            {idea.candidates
-              .filter((c) => !idea.links.some((l) => l.note === c))
-              .map((c) => (
-                <option key={c} value={c}>
-                  {noteName(c)}
-                </option>
-              ))}
-          </select>
+            options={[
+              { value: "", label: "Add a link to…" },
+              ...idea.candidates
+                .filter((c) => !idea.links.some((l) => l.note === c))
+                .map((c) => ({ value: c, label: noteName(c) })),
+            ]}
+          />
         )}
         {opened && idea.links.length > 0 && (
           <ul className="review-links" aria-label="Links">
@@ -372,28 +373,18 @@ export const IdeaRow = memo(function IdeaRow(props: {
                     />
                     <span>{name}</span>
                   </label>
-                  <select
-                    className="review-select"
+                  <Select
                     aria-label={`Relation to ${name}`}
                     value={link.relation}
-                    onChange={(e) => change({ relation: e.target.value as typeof link.relation })}
-                  >
-                    {RELATIONS.map((relation) => (
-                      <option key={relation} value={relation}>
-                        {RELATION[relation]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="review-select"
+                    onChange={(relation) => change({ relation: relation as typeof link.relation })}
+                    options={RELATIONS}
+                  />
+                  <Select
                     aria-label={`Strength of the link to ${name}`}
                     value={link.strength}
-                    onChange={(e) => change({ strength: e.target.value as Strength })}
-                  >
-                    <option value="strong">Strong</option>
-                    <option value="medium">Medium</option>
-                    <option value="weak">Weak</option>
-                  </select>
+                    onChange={(strength) => change({ strength: strength as Strength })}
+                    options={STRENGTHS}
+                  />
                 </li>
               );
             })}

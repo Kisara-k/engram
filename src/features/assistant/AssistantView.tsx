@@ -77,7 +77,7 @@ export function AssistantView() {
               />
               <button
                 type="button"
-                className="icon-button"
+                className="btn ghost icon"
                 aria-label="Send"
                 title="Send (Enter)"
                 disabled={!draft.trim() || !ready}
@@ -88,9 +88,9 @@ export function AssistantView() {
             </div>
             <AttachedFiles />
             {problem ? (
-              <div className="row wrap">
+              <div className="row">
                 <span role="status">{problem}</span>
-                <button type="button" className="soft-button small" onClick={openModels}>
+                <button type="button" className="btn small" onClick={openModels}>
                   Open Settings on Models
                 </button>
               </div>
@@ -103,12 +103,12 @@ export function AssistantView() {
           <div className="assistant-inner">
             {requests?.length === 0 && (
               <div className="state">
-                <p className="muted">
+                <p className="secondary">
                   No requests yet. Answers name the notes they used, and what gets done is listed here with an
                   Undo.
                 </p>
                 {ready && (
-                  <div className="row wrap">
+                  <div className="row">
                     {STARTERS.map((q) => (
                       <button key={q} type="button" className="chip" onClick={() => void send(q)}>
                         {q}
@@ -122,7 +122,7 @@ export function AssistantView() {
               <RequestCard key={request.id} request={request} newest={at === 0} />
             ))}
             {requests && requests.length >= limit && (
-              <button type="button" className="quiet-button" onClick={showOlder}>
+              <button type="button" className="btn ghost" onClick={showOlder}>
                 Show older
               </button>
             )}

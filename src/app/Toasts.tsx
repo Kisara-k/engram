@@ -1,26 +1,54 @@
-// Transient messages, bottom right. Errors stay longer and can be dismissed.
-import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+// Transient messages, bottom right, in the kit's look. The app's own come first; they may carry an
+// action, which the kit's messages (used by its settings panel) do not.
+import { AlertTriangle, Check, Info, X } from "lucide-react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { useStore } from "../core/store";
+import { currentToasts, dismissToast, subscribeToasts, type ToastKind } from "../theme-kit/ui/toast";
+
+const ICONS = { success: Check, info: Info, error: AlertTriangle };
+
+function Message(props: {
+  text: string;
+  kind: ToastKind;
+  leaving?: boolean;
+  onDismiss: () => void;
+  children?: ReactNode;
+}) {
+  const Icon = ICONS[props.kind];
+  return (
+    <div
+      className="toast"
+      data-kind={props.kind}
+      data-leaving={props.leaving || undefined}
+      role={props.kind === "error" ? "alert" : "status"}
+    >
+      <Icon className="toast-icon" aria-hidden />
+      <span className="toast-text">{props.text}</span>
+      {props.children}
+      <button type="button" className="btn ghost icon small" aria-label="Dismiss" onClick={props.onDismiss}>
+        <X aria-hidden />
+      </button>
+    </div>
+  );
+}
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
   const dismiss = useStore((s) => s.dismiss);
+  const kit = useSyncExternalStore(subscribeToasts, currentToasts);
   return (
-    <div className="toasts" aria-live="polite">
+    <div className="toasts" role="region" aria-label="Notifications">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast glass ${t.tone}`} role={t.tone === "error" ? "alert" : "status"}>
-          {t.tone === "error" ? (
-            <CircleAlert aria-hidden />
-          ) : t.tone === "ok" ? (
-            <CircleCheck aria-hidden />
-          ) : (
-            <Info aria-hidden />
-          )}
-          <span className="grow">{t.text}</span>
+        <Message
+          key={t.id}
+          text={t.text}
+          kind={t.tone === "ok" ? "success" : t.tone}
+          onDismiss={() => dismiss(t.id)}
+        >
           {t.action && (
             <button
               type="button"
-              className="soft-button small"
+              className="btn small"
               onClick={() => {
                 dismiss(t.id);
                 t.action?.run();
@@ -29,15 +57,16 @@ export function Toasts() {
               {t.action.label}
             </button>
           )}
-          <button
-            type="button"
-            className="icon-button tiny"
-            aria-label="Dismiss"
-            onClick={() => dismiss(t.id)}
-          >
-            <X aria-hidden />
-          </button>
-        </div>
+        </Message>
+      ))}
+      {kit.map((t) => (
+        <Message
+          key={`kit${t.id}`}
+          text={t.text}
+          kind={t.kind}
+          leaving={t.leaving}
+          onDismiss={() => dismissToast(t.id)}
+        />
       ))}
     </div>
   );

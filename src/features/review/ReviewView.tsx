@@ -26,7 +26,7 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
   const undone = request !== null && request.changes > 0 && request.undone >= request.changes;
   const notes = [...report.new_notes, ...report.added_to];
   return (
-    <div className="card">
+    <div className="card inset">
       <div className="card-head">
         <Check aria-hidden className="review-saved-mark" />
         <p className="grow" role="status">
@@ -42,16 +42,16 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
           ))}
         </div>
       )}
-      <div className="row wrap">
+      <div className="row">
         {!undone && (
-          <button type="button" className="primary-button small" onClick={() => void open(report.source)}>
+          <button type="button" className="btn primary small" onClick={() => void open(report.source)}>
             Open the source note
           </button>
         )}
         {request && request.history_ids.length > 0 && (
           <button
             type="button"
-            className="quiet-button small"
+            className="btn ghost small"
             onClick={() => void showChanges(request.history_ids)}
           >
             Show changes
@@ -75,6 +75,7 @@ export function ReviewView() {
   const { go, fail, refresh } = useStore.getState();
 
   const tags = useStore((s) => s.listing.tags);
+  const topicNames = useMemo(() => tags.map((t) => t.tag).filter((t) => t !== "source"), [tags]);
   const topics = useMemo(() => new Set(tags.map((t) => t.tag.toLowerCase())), [tags]);
 
   const load = useCallback(async () => {
@@ -159,12 +160,8 @@ export function ReviewView() {
       <section className="panel glass review" aria-label="Review">
         <div className="page">
           <div className="page-inner">
-            <div className="row">
-              <button
-                type="button"
-                className="quiet-button small"
-                onClick={() => void go({ at: "assistant" })}
-              >
+            <div className="line">
+              <button type="button" className="btn ghost small" onClick={() => void go({ at: "assistant" })}>
                 <ArrowLeft aria-hidden /> Back to requests
               </button>
             </div>
@@ -175,7 +172,7 @@ export function ReviewView() {
               </div>
             )}
             {!review && !error && (
-              <p className="muted row" role="status">
+              <p className="secondary line" role="status">
                 <LoaderCircle className="spin" aria-hidden /> Opening the review
               </p>
             )}
@@ -191,18 +188,18 @@ export function ReviewView() {
                   <Saved review={review} request={request} reload={() => void load()} />
                 )}
                 {review.status === "discarded" && (
-                  <div className="card">
+                  <div className="card inset">
                     <p role="status">Discarded. Nothing was added.</p>
                   </div>
                 )}
                 {waiting && (
                   <>
-                    <details className="card" open={review.sections.length === 1}>
+                    <details className="card inset" open={review.sections.length === 1}>
                       <summary>Summary of the source</summary>
                       {review.sections.map((section) => (
                         <div key={section.title}>
                           {review.sections.length > 1 && <h3>{section.title}</h3>}
-                          <p className="muted">{section.summary}</p>
+                          <p className="secondary">{section.summary}</p>
                         </div>
                       ))}
                     </details>
@@ -216,14 +213,7 @@ export function ReviewView() {
                           </span>
                         </div>
                       ))}
-                    {review.notice && <p className="muted">{review.notice}</p>}
-                    <datalist id="review-topics">
-                      {tags
-                        .filter((t) => t.tag !== "source")
-                        .map((t) => (
-                          <option key={t.tag} value={t.tag} />
-                        ))}
-                    </datalist>
+                    {review.notice && <p className="secondary">{review.notice}</p>}
                     {ideas.map((idea, at) => (
                       <Fragment key={idea.id}>
                         {at === 0 && high > 0 && <h3 className="section-label">High importance ({high})</h3>}
@@ -233,6 +223,7 @@ export function ReviewView() {
                         <IdeaRow
                           idea={idea}
                           newTopic={idea.topic !== "" && !topics.has(idea.topic)}
+                          topics={topicNames}
                           onChange={change}
                         />
                       </Fragment>
@@ -253,23 +244,23 @@ export function ReviewView() {
                       </>
                     )}
                     <div className="sticky-foot glass">
-                      <span className="grow muted" role="status">
+                      <span className="grow secondary" role="status">
                         {picked} of {review.ideas.length} ideas ticked
                       </span>
                       <button
                         type="button"
-                        className="quiet-button"
+                        className="btn ghost"
                         disabled={busy}
                         onClick={() => void finish(() => api.reviewDiscard(review.id))}
                       >
                         Discard
                       </button>
-                      <button type="button" className="quiet-button" disabled={busy} onClick={tickAll}>
+                      <button type="button" className="btn ghost" disabled={busy} onClick={tickAll}>
                         Tick all
                       </button>
                       <button
                         type="button"
-                        className="primary-button"
+                        className="btn primary"
                         disabled={busy || picked + asked === 0}
                         onClick={() => void finish(() => api.reviewApply(review.id))}
                       >

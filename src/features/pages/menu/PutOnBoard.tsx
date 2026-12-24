@@ -51,7 +51,7 @@ function BoardChooser(props: { path: string; onClose: () => void }) {
             <li key={board.path}>
               <button
                 type="button"
-                className="quiet-button"
+                className="btn ghost"
                 disabled={busy}
                 onClick={() =>
                   void run(async () => ({
@@ -81,13 +81,14 @@ function BoardChooser(props: { path: string; onClose: () => void }) {
         <label className="field">
           New board
           <input
+            className="input"
             value={name}
             placeholder="Name"
             spellCheck={false}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <button type="submit" className="soft-button" disabled={busy || !name.trim()}>
+        <button type="submit" className="btn" disabled={busy || !name.trim()}>
           Create
         </button>
       </form>

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
 import tour from "../../../../../scripts/sample-vault/Markdown tour.md?raw";
 import { useStore } from "../../../../core/store";
-import "../../../../design/app.css";
+import "../../../../design/index.css";
 import { type EditorMode, MarkdownInput, NoteEditor, type NoteEditorHandle } from "../index.ts";
 
 const files = Object.keys(import.meta.glob("../../../../../scripts/sample-vault/**/*.md"));
@@ -65,15 +65,15 @@ function Harness() {
   return (
     <div className="workspace harness">
       <div className="harness-bar">
-        <button type="button" className="soft-button small" onClick={() => setMode("live")}>
+        <button type="button" className="btn small" onClick={() => setMode("live")}>
           Live preview
         </button>
-        <button type="button" className="soft-button small" onClick={() => setMode("source")}>
+        <button type="button" className="btn small" onClick={() => setMode("source")}>
           Source
         </button>
         <button
           type="button"
-          className="soft-button small"
+          className="btn small"
           onClick={() => {
             const next = text.current.replace("type: note", "type: idea") + "\nAdded from outside.\n";
             editor.current?.applyText(next, `v${++version.current}`);

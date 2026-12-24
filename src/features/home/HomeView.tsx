@@ -95,12 +95,12 @@ export function HomeView() {
           ) : (
             <span className="home-title-link">{entry.title}</span>
           )}
-          <span className="muted">{learnedParts(entry)}</span>
+          <span className="secondary">{learnedParts(entry)}</span>
         </div>
         <span className="faint">{when(new Date(entry.when).toISOString())}</span>
         <button
           type="button"
-          className={`quiet-button small${i === 0 ? "" : " reveal"}`}
+          className={`btn ghost small${i === 0 ? "" : " reveal"}`}
           disabled={undo.busy}
           aria-label={`Undo ${entry.source?.name ?? entry.title}`}
           onClick={() => void undo.undo([entry.request])}
@@ -116,7 +116,7 @@ export function HomeView() {
       <section className="panel glass home" aria-label="Home">
         <div className="home-column">
           <header>
-            <p className="muted">{today}</p>
+            <p className="secondary">{today}</p>
             <h2 className="home-title">Home</h2>
           </header>
           {error ? (
@@ -136,14 +136,14 @@ export function HomeView() {
                       <span className="home-main">
                         <span className="home-title-link">{item.title}</span>
                         {item.ideas !== null && (
-                          <span className="muted">
+                          <span className="secondary">
                             {item.ideas} {item.ideas === 1 ? "idea" : "ideas"} to review
                           </span>
                         )}
                       </span>
                       <button
                         type="button"
-                        className={i === 0 ? "primary-button small" : "soft-button small"}
+                        className={i === 0 ? "btn primary small" : "btn small"}
                         onClick={() => {
                           const { openReview, go } = useStore.getState();
                           if (item.review !== null) void openReview(item.review);
@@ -179,7 +179,7 @@ export function HomeView() {
                       <button type="button" className="home-row home-link" onClick={() => open(idea.path)}>
                         <KindDot kind={idea.kind} />
                         <span>{idea.name}</span>
-                        {idea.source && <span className="muted">{idea.source.name}</span>}
+                        {idea.source && <span className="secondary">{idea.source.name}</span>}
                       </button>
                     </li>
                   ))}

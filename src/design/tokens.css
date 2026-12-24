@@ -1,164 +1,126 @@
-/* The values of the presentation system (docs/DESIGN.md says what each is for). This is the only
-   style sheet that may hold a raw colour or a raw type size; `presentation.test.ts` checks it. */
+/* What Engram needs beside theme-kit's own values (docs/DESIGN.md says what each is for). Colours,
+   corners and borders the owner sets in Settings arrive as --t-*, the shared controls' values as
+   --ui-*. This is the only style sheet of the app that may hold a raw colour or a raw type size;
+   `presentation.test.ts` checks it. */
+@layer app {
+  :root {
+    --app-font-mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
 
-/* Type, space and shape. */
-:root {
-  --ff-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+    /* Note text; the interface uses the kit's sizes. */
+    --app-text-note: calc(16px * var(--ui-text-scale));
+    --app-text-h6: calc(16px * var(--ui-text-scale));
+    --app-text-h5: calc(17px * var(--ui-text-scale));
+    --app-text-h4: calc(19px * var(--ui-text-scale));
+    --app-text-h3: calc(21px * var(--ui-text-scale));
+    --app-text-h2: calc(23px * var(--ui-text-scale));
+    --app-text-h1: calc(26px * var(--ui-text-scale));
+    --app-tracking-heading: -0.01em;
+    --app-weight-regular: 400;
 
-  --fs-ui-xs: 12px;
-  --lh-ui-xs: 16px;
-  --fs-ui-s: 13px;
-  --lh-ui-s: 20px;
-  --fs-ui-m: 15px;
-  --lh-ui-m: 22px;
-  --fs-meta: 14px;
-  --lh-meta: 20px;
-  --fs-text: 16px;
-  --lh-text: 1.5;
-  /* Live preview: a blank line is the 1em between paragraphs. */
-  --lh-blank: 1;
-  --fs-h6: 16px;
-  --fs-h5: 17px;
-  --fs-h4: 19px;
-  --fs-h3: 21px;
-  --fs-h2: 23px;
-  --fs-h1: 26px;
-  --lh-head: 1.25;
-  --ls-tight: -0.01em;
+    /* Lines, each with the size of the same name. */
+    --app-line-sm: calc(16px * var(--ui-text-scale));
+    --app-line-md: calc(20px * var(--ui-text-scale));
+    --app-line-base: calc(20px * var(--ui-text-scale));
+    --app-line-lg: calc(22px * var(--ui-text-scale));
+    --app-line-note: 1.5;
+    /* Live preview: a blank line is the 1em between paragraphs. */
+    --app-line-blank: 1;
+    --app-line-heading: 1.25;
 
-  --fw-regular: 400;
-  --fw-medium: 500;
-  --fw-semibold: 600;
+    --app-space-4xl: calc(24 * var(--ui-space-unit));
+    --app-edge: var(--ui-space-xl);
+    /* Note text: between paragraphs, above a heading, above h4 to h6. */
+    --app-gap-paragraph: 1em;
+    --app-gap-heading: calc(2 * var(--app-text-note));
+    --app-gap-heading-small: calc(1.25 * var(--app-text-note));
+    --app-measure: 700px;
+    /* How far below the top of the window the quick switcher opens. */
+    --app-palette-top: 12vh;
+    /* Empty room below a note, so its last line can be scrolled up. */
+    --app-note-tail: 30vh;
 
-  --sp-1: 2px;
-  --sp-2: 4px;
-  --sp-3: 8px;
-  --sp-4: 12px;
-  --sp-5: 16px;
-  --sp-6: 24px;
-  --sp-7: 32px;
-  --sp-8: 48px;
-  --edge: 16px;
-  /* Note text: between paragraphs, above a heading, above h4 to h6. */
-  --gap-p: 1em;
-  --gap-h: calc(2 * var(--fs-text));
-  --gap-h-small: calc(1.25 * var(--fs-text));
-  --measure: 700px;
-  /* How far below the top of the window the quick switcher opens. */
-  --overlay-top: 12vh;
-  /* Empty room below a note, so its last line can be scrolled up. */
-  --tail: 30vh;
-  --tail-source: 40vh;
+    --app-row-height: var(--ui-menu-item-height);
+    /* A mark or a piece of code inside a line of text. */
+    --app-radius-inline: min(var(--ui-row-radius), 5px);
 
-  --h-row: 28px;
-  --h-control: 32px;
-  --h-input: 40px;
+    /* A card inside a pane: see-through, so that controls on it still stand out. */
+    --app-card-bg: var(--ui-hover-bg-soft);
+    --app-accent-line: color-mix(in srgb, var(--t-accent-text) 35%, transparent);
+    --app-selection: color-mix(in srgb, var(--t-accent) 28%, transparent);
+    --app-window-close: #c94a5c;
+    --app-on-window-close: #ffffff;
+  }
 
-  --radius: 17px;
-  --radius-s: 10px;
-  --radius-xs: 6px;
-  --radius-pill: 999px;
-}
+  /* Colours that carry a meaning of their own, readable on dark surfaces. */
+  :root {
+    --app-highlight: color-mix(in srgb, #f2c078 28%, transparent);
 
-/* Theme: dark. A light theme would be a second block like this one. The two adjustable colours are
-   set on `.workspace` from Settings, so every derived colour is declared there too. */
-:root,
-.workspace {
-  color-scheme: dark;
+    --app-kind-idea: var(--t-accent);
+    --app-kind-source: #f2c078;
+    --app-kind-concept: #b9adff;
+    --app-kind-question: #f5a3c0;
+    --app-kind-board: #86d9d4;
+    --app-kind-journal: #8ccaf5;
+    --app-kind-note: #a3aca7;
+    --app-kind-missing: #737d77;
 
-  --base-tint: #1e3a30;
-  --accent-choice: #5fd3a8;
-  --surface-tint: color-mix(in srgb, var(--base-tint) 20%, #111412);
+    --app-callout-note: #8ccaf5;
+    --app-callout-info: #8ccaf5;
+    --app-callout-tip: #86d9d4;
+    --app-callout-success: #8fd6a0;
+    --app-callout-question: #f5d08a;
+    --app-callout-warning: #f0a86b;
+    --app-callout-danger: #f28d98;
+    --app-callout-bug: #f28d98;
+    --app-callout-example: #b9adff;
+    --app-callout-quote: #a3aca7;
 
-  --accent: color-mix(in srgb, var(--accent-choice) 40%, white);
-  --accent-tint: color-mix(in srgb, var(--accent-choice) 12%, transparent);
-  --accent-fill: color-mix(in srgb, var(--accent-choice) 32%, #141c18);
-  --accent-line: color-mix(in srgb, var(--accent) 35%, transparent);
-  --primary-hover: color-mix(in srgb, var(--accent-fill) 84%, white);
-  --primary-pressed: color-mix(in srgb, var(--accent-fill) 74%, white);
+    --app-canvas-1: #f28d98;
+    --app-canvas-2: #f0a86b;
+    --app-canvas-3: #f5d974;
+    --app-canvas-4: #8fd6a0;
+    --app-canvas-5: #86d9d4;
+    --app-canvas-6: #b9adff;
 
-  --text: #f3f6f4;
-  --muted: #b4bcb7;
-  --faint: #929b96;
+    --app-code-keyword: #c9b6f2;
+    --app-code-string: #b8d9a8;
+    --app-code-number: #f2c9a0;
+    --app-code-name: #a6cdea;
+  }
 
-  --line: #ffffff22;
-  --line-soft: #ffffff12;
-  --line-strong: #ffffff33;
-  --control: #ffffff0a;
-  --hover: #ffffff14;
-  --pressed: #ffffff23;
+  /* The same, readable on light surfaces. */
+  :root[data-theme="light"] {
+    --app-highlight: color-mix(in srgb, #f2b01e 38%, transparent);
 
-  --backdrop: #131514;
-  --shell: color-mix(in srgb, var(--surface-tint) 62%, #131614);
-  --glass-fill: color-mix(in srgb, var(--shell) 78%, transparent);
-  --card: color-mix(in srgb, var(--surface-tint) 24%, #171a18);
-  --well: color-mix(in srgb, var(--surface-tint) 27%, #0f1110);
-  --menu-fill: #1f2421;
-  --tooltip-fill: color-mix(in srgb, #1b211e 94%, transparent);
-  --scrim: #0000008c;
+    --app-kind-source: #a86a10;
+    --app-kind-concept: #6a55d0;
+    --app-kind-question: #c23a76;
+    --app-kind-board: #12807a;
+    --app-kind-journal: #2272b8;
+    --app-kind-note: #66736c;
+    --app-kind-missing: #8a958f;
 
-  --shadow: 0 12px 40px #0707113d;
-  --popup-shadow: 0 10px 30px #0000005c;
-  --sheen: inset 0 1px #ffffff09;
-  --thumb: #ffffff1c;
-  --selection: color-mix(in srgb, var(--accent-choice) 28%, transparent);
-  --highlight: color-mix(in srgb, #f2c078 28%, transparent);
+    --app-callout-note: #2272b8;
+    --app-callout-info: #2272b8;
+    --app-callout-tip: #12807a;
+    --app-callout-success: #2e8044;
+    --app-callout-question: #8f6a00;
+    --app-callout-warning: #b35a12;
+    --app-callout-danger: #c23b4a;
+    --app-callout-bug: #c23b4a;
+    --app-callout-example: #6a55d0;
+    --app-callout-quote: #66736c;
 
-  --brand-from: color-mix(in srgb, var(--accent-choice) 25%, #2b302d);
-  --brand-to: #1c211e;
-  --brand-sheen: inset 0 1px #ffffff34;
-  --window-close: #c94a5c;
-  --on-window-close: #ffffff;
+    --app-canvas-1: #c23b4a;
+    --app-canvas-2: #b35a12;
+    --app-canvas-3: #8f7600;
+    --app-canvas-4: #2e8044;
+    --app-canvas-5: #12807a;
+    --app-canvas-6: #6a55d0;
 
-  --graph-edge: #ffffff;
-  --graph-halo: #101312;
-  /* The chevron of a select; the stroke is --muted, which a data address cannot reference. */
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23b4bcb7' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-
-  --code-bg: var(--well);
-  --code-text: #d7e3dc;
-  --code-keyword: #c9b6f2;
-  --code-string: #b8d9a8;
-  --code-number: #f2c9a0;
-  --code-comment: var(--faint);
-  --code-name: #a6cdea;
-
-  --danger: #ffb9c6;
-  --warn: #f5d08a;
-  --ok: var(--accent);
-
-  --kind-idea: var(--accent-choice);
-  --kind-source: #f2c078;
-  --kind-concept: #b9adff;
-  --kind-question: #f5a3c0;
-  --kind-board: #86d9d4;
-  --kind-journal: #8ccaf5;
-  --kind-note: #a3aca7;
-  --kind-missing: #737d77;
-
-  --callout-note: #8ccaf5;
-  --callout-info: #8ccaf5;
-  --callout-tip: #86d9d4;
-  --callout-success: #8fd6a0;
-  --callout-question: #f5d08a;
-  --callout-warning: #f0a86b;
-  --callout-danger: #f28d98;
-  --callout-bug: #f28d98;
-  --callout-example: #b9adff;
-  --callout-quote: #a3aca7;
-
-  --canvas-1: #f28d98;
-  --canvas-2: #f0a86b;
-  --canvas-3: #f5d974;
-  --canvas-4: #8fd6a0;
-  --canvas-5: #86d9d4;
-  --canvas-6: #b9adff;
-}
-
-@supports (color: hsl(from red h min(s, 45) clamp(9, l, 21))) {
-  :root,
-  .workspace {
-    --surface-tint: hsl(from var(--base-tint) h min(s, 45) clamp(9, l, 21));
+    --app-code-keyword: #6b46c1;
+    --app-code-string: #2f6f2a;
+    --app-code-number: #9a5200;
+    --app-code-name: #1d62a0;
   }
 }

@@ -110,7 +110,7 @@ export function Menu(props: MenuProps) {
   return (
     <div
       ref={box}
-      className="canvas-menu glass nodrag nopan nowheel"
+      className="popover menu canvas-menu nodrag nopan nowheel"
       role="menu"
       aria-label={under?.label ?? props.label}
       style={{ left: at.x, top: at.y }}
@@ -118,7 +118,7 @@ export function Menu(props: MenuProps) {
       onContextMenu={(e) => e.preventDefault()}
     >
       {stack.length > 0 && (
-        <button type="button" role="menuitem" tabIndex={-1} className="canvas-menu-back" onClick={back}>
+        <button type="button" role="menuitem" tabIndex={-1} className="menu-item" onClick={back}>
           <ChevronLeft aria-hidden />
           <span>{under.label}</span>
         </button>
@@ -134,6 +134,7 @@ export function Menu(props: MenuProps) {
             aria-checked={toggles ? item.checked : undefined}
             aria-haspopup={item.more ? "menu" : undefined}
             tabIndex={-1}
+            className="menu-item"
             disabled={item.disabled}
             onClick={() => void choose(item)}
             onPointerEnter={(e) => e.currentTarget.focus({ preventScroll: true })}

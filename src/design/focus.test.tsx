@@ -9,9 +9,9 @@ const sheet = (name: string) =>
 
 describe("focus mark", () => {
   it("is on every control and never taken away by the shared controls", () => {
-    expect(sheet("base.css")).toContain(
-      ":focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: 2px;\n}",
-    );
+    // The kit draws it; nothing the shared sheets say may stand against it.
+    expect(sheet("../theme-kit/ui/ui-kit.css")).toContain(":focus-visible { outline: var(--ui-focus-line);");
+    expect(sheet("base.css")).not.toMatch(/outline/);
     expect(sheet("controls.css")).not.toMatch(/outline:\s*(none|0)/);
   });
 });
@@ -19,7 +19,7 @@ describe("focus mark", () => {
 describe("hover reveal", () => {
   it("hides by opacity only, so nothing moves and Tab still reaches it", () => {
     const css = sheet("controls.css");
-    expect(css).toContain(".reveal {\n  opacity: var(--reveal, 1);\n}");
+    expect(css).toMatch(/\.reveal \{\s*opacity: var\(--reveal, 1\);\s*\}/);
     expect(css).toMatch(/\.reveal-group:focus-within,[^{]*\{\n\s*--reveal: 1;/);
   });
 });

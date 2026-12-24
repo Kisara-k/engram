@@ -1,6 +1,6 @@
-/* The Models page is the shared library's: it is styled through its --ak variables. The few rules
-   below bring it in line with docs/DESIGN.md: the task table first (it is what the page is for),
-   flat parts, soft buttons and no bold labels. */
+/* The Models page is the shared library's. Its own sheet is outside every layer, so these rules are
+   too: they give its plain controls the values of theme-kit's, through its --ak variables where it
+   has one, and put the task table first (it is what the page is for). */
 .dialog:has(.models-panel) {
   width: min(900px, calc(100vw - 40px));
 }
@@ -9,51 +9,123 @@
 }
 .models-panel {
   --ak-bg: transparent;
-  --ak-surface: var(--well);
-  --ak-border: var(--line-soft);
-  --ak-text: var(--text);
-  --ak-muted: var(--muted);
-  --ak-accent: var(--accent);
-  --ak-danger: var(--danger);
-  --ak-radius: var(--radius-s);
-  --ak-gap: var(--sp-3);
+  --ak-surface: var(--ui-field-bg);
+  --ak-border: var(--ui-panel-border-color);
+  --ak-text: var(--t-text);
+  --ak-muted: var(--t-text-2);
+  --ak-accent: var(--t-accent-text);
+  --ak-danger: var(--t-danger);
+  --ak-radius: var(--t-radius-sm);
+  --ak-gap: var(--ui-space-sm);
   min-width: 0;
 }
 .models-panel h2 {
-  font-size: var(--fs-ui-m);
-  line-height: var(--lh-ui-m);
-  font-weight: var(--fw-medium);
+  font-size: var(--ui-text-lg);
+  line-height: var(--app-line-lg);
+  font-weight: var(--ui-weight-medium);
 }
 .models-panel h3,
 .models-panel .ak-models caption {
-  font-weight: var(--fw-medium);
+  font-weight: var(--ui-weight-medium);
 }
 .models-panel .ak-models thead th {
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  font-weight: var(--fw-regular);
-}
-.models-panel option {
-  background: var(--menu-fill);
-}
-.models-panel button:not([aria-disabled="true"]):hover {
-  background: var(--pressed);
-}
-.models-panel button[type="submit"]:not([aria-disabled="true"]) {
-  background: var(--accent-fill);
+  font-size: var(--ui-text-sm);
+  line-height: var(--app-line-sm);
+  font-weight: var(--app-weight-regular);
 }
 .models-panel .ak-part[aria-label="Tasks"] {
   order: -1;
 }
 .models-panel strong,
 .models-panel b {
-  font-weight: var(--fw-regular);
+  font-weight: var(--app-weight-regular);
 }
 .models-panel .ak-provider,
 .models-panel .ak-setup {
   background: transparent;
 }
+
+/* Buttons */
 .models-panel button {
-  background: var(--control);
+  min-height: var(--ui-control-height);
+  padding: 0 var(--ui-space-lg);
+  background: var(--ui-button-bg);
+  border: var(--ui-border-width) solid var(--ui-button-border-color);
+  border-radius: var(--ui-button-radius);
+  font-weight: var(--ui-weight-medium);
+}
+.models-panel button:not([aria-disabled="true"]):hover {
+  background: var(--ui-button-bg-hover);
+}
+.models-panel button[aria-disabled="true"] {
+  opacity: var(--ui-disabled-opacity);
+}
+.models-panel button[type="submit"]:not([aria-disabled="true"]) {
+  background: var(--ui-button-primary-bg);
+  color: var(--ui-button-primary-text);
+}
+.models-panel button[type="submit"]:not([aria-disabled="true"]):hover {
+  background: var(--ui-button-primary-bg-hover);
+}
+.models-panel button[aria-pressed="true"] {
+  background: var(--t-accent-subtle);
   border-color: transparent;
+  box-shadow: none;
+}
+
+/* Fields */
+.models-panel :is(input:not([type="checkbox"], [type="radio"]), select) {
+  height: var(--ui-control-height);
+  padding: 0 var(--ui-space-md);
+  background: var(--ui-field-bg);
+  border: var(--ui-border-width) solid var(--ui-field-border-color);
+  border-radius: var(--ui-field-radius);
+}
+.models-panel .ak-models :focus-visible {
+  outline: var(--ui-focus-line);
+  outline-offset: calc(-1 * var(--ui-focus-width));
+}
+
+/* The page's own dropdowns are the browser's; drawn here as the kit's list. */
+.models-panel select {
+  appearance: base-select;
+  align-items: center;
+}
+.models-panel select::picker-icon {
+  content: "";
+  width: var(--ui-icon-sm);
+  height: var(--ui-icon-sm);
+  margin-left: auto;
+  background: var(--t-text-3);
+  mask: var(--ui-icon-chevron) center / contain no-repeat;
+}
+.models-panel select::picker(select) {
+  appearance: base-select;
+  max-height: var(--ui-menu-max-height);
+  margin-block: var(--ui-space-2xs);
+  padding: var(--ui-space-2xs);
+  background: var(--ui-popover-bg-solid);
+  color: var(--t-text-2);
+  border: var(--ui-border-width) solid var(--ui-popover-border-color);
+  border-radius: var(--ui-popover-radius);
+  box-shadow: var(--ui-popover-shadow);
+}
+.models-panel option {
+  min-height: var(--ui-menu-item-height);
+  padding: 0 var(--ui-space-sm);
+  border-radius: var(--ui-menu-item-radius);
+}
+.models-panel option:is(:hover, :focus-visible) {
+  background: var(--ui-menu-item-bg-hover);
+  color: var(--t-text);
+  outline: none;
+}
+.models-panel option:checked {
+  color: var(--t-text);
+  font-weight: var(--ui-weight-medium);
+}
+.models-panel option::checkmark {
+  order: 1;
+  margin-left: auto;
+  color: var(--ui-menu-item-text-selected);
 }

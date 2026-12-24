@@ -2,7 +2,7 @@
 // shows in the Assistant with its progress and, unless told otherwise, a review.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { BookOpenText, FileUp, LoaderCircle, Sparkles, TriangleAlert, X } from "lucide-react";
+import { BookOpenText, FileUp, LoaderCircle, Sparkles, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { api, type SourceKind, type SourcePreview } from "../../core/api";
@@ -11,6 +11,9 @@ import { loadRequests } from "../assistant/state";
 import { MarkdownInput } from "../notes/editor";
 import { ADD_SOURCE, ASSISTANT, openModels, useTaskProblem } from "../models/state";
 import { EXTENSIONS, fileName } from "./files";
+import { optionsOf } from "../../design/options";
+import { Chip } from "../../design/ui";
+import { Select } from "../../theme-kit/ui/Combobox";
 import "./ingest.css";
 
 const INSTRUCTION =
@@ -151,7 +154,7 @@ export function AddSourceView() {
               <div className="banner" role="status">
                 <TriangleAlert aria-hidden />
                 <span className="grow">{problem}</span>
-                <button type="button" className="soft-button small" onClick={openModels}>
+                <button type="button" className="btn small" onClick={openModels}>
                   Open Settings on Models
                 </button>
               </div>
@@ -160,30 +163,26 @@ export function AddSourceView() {
             <div className={`drop ${over ? "over" : ""}`}>
               <FileUp aria-hidden />
               {draft.file ? (
-                <span className="chip" title={draft.file}>
+                <Chip
+                  title={draft.file}
+                  removeLabel="Remove the file"
+                  onRemove={() => patch({ file: null, skipped: [] })}
+                >
                   <BookOpenText aria-hidden /> {fileName(draft.file)}
-                  <button
-                    type="button"
-                    className="icon-button tiny"
-                    aria-label="Remove the file"
-                    onClick={() => patch({ file: null, skipped: [] })}
-                  >
-                    <X aria-hidden />
-                  </button>
-                </span>
+                </Chip>
               ) : (
                 <div>
                   <b>Drop a file here</b>
                   <div className="hint">EPUB, PDF, Markdown, text, HTML, or subtitles (SRT, VTT)</div>
                 </div>
               )}
-              <button type="button" className="soft-button" onClick={() => void choose()}>
+              <button type="button" className="btn" onClick={() => void choose()}>
                 {draft.file ? "Choose another file" : "Choose a file"}
               </button>
             </div>
 
             {
-              <div className="card">
+              <div className="card inset">
                 <h3>{draft.file ? "Text of this file, if you have it" : "Or paste text"}</h3>
                 {draft.file && (
                   <p className="hint">The text is read and linked to; the file is kept as its original.</p>
@@ -191,6 +190,7 @@ export function AddSourceView() {
                 <label className="field">
                   Title
                   <input
+                    className="input"
                     value={draft.title}
                     onChange={(e) => patch({ title: e.target.value })}
                     placeholder="For example: Deep Work, chapter 1"
@@ -215,7 +215,7 @@ export function AddSourceView() {
               </div>
             }
 
-            <div className="card">
+            <div className="card inset">
               <div className="field">
                 <span>What should Engram do with it?</span>
                 <MarkdownInput
@@ -227,37 +227,37 @@ export function AddSourceView() {
                   onSubmit={() => ready && !busy && void submit()}
                 />
               </div>
-              <label className="field source-kind">
-                Kind of source
-                <select
-                  className="review-select"
+              <div className="field source-kind">
+                <span>Kind of source</span>
+                <Select
+                  aria-label="Kind of source"
                   value={draft.kind}
-                  onChange={(e) => patch({ kind: e.target.value as Draft["kind"] })}
-                >
-                  <option value="">
-                    {preview ? `Told from the source: ${KINDS[preview.kind]}` : "Told from the source"}
-                  </option>
-                  {Object.entries(KINDS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(kind) => patch({ kind: kind as Draft["kind"] })}
+                  options={[
+                    {
+                      value: "",
+                      label: preview
+                        ? `Told from the source: ${KINDS[preview.kind]}`
+                        : "Told from the source",
+                    },
+                    ...optionsOf(KINDS),
+                  ]}
+                />
+              </div>
             </div>
 
             {titles.length > 1 && (
-              <details className="card">
+              <details className="card inset">
                 <summary>
                   Sections to read: {chosen.length} of {titles.length}
                 </summary>
-                <div className="row">
-                  <button type="button" className="quiet-button small" onClick={() => patch({ skipped: [] })}>
+                <div className="line">
+                  <button type="button" className="btn ghost small" onClick={() => patch({ skipped: [] })}>
                     All
                   </button>
                   <button
                     type="button"
-                    className="quiet-button small"
+                    className="btn ghost small"
                     onClick={() => patch({ skipped: titles })}
                   >
                     None
@@ -293,7 +293,7 @@ export function AddSourceView() {
               </span>
               <button
                 type="button"
-                className="primary-button"
+                className="btn primary"
                 disabled={!ready || busy}
                 onClick={() => void submit()}
               >

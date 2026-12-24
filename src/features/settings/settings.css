@@ -1,28 +1,39 @@
 /* The general part of Settings. */
-.settings-parts {
-  justify-self: start;
-}
-.settings-group {
-  display: grid;
-  gap: var(--sp-3);
-}
-.settings-group + .settings-group {
-  padding-top: var(--sp-4);
-  border-top: 1px solid var(--line-soft);
-}
-.settings-group h3 {
-  font-weight: var(--fw-medium);
-}
-.settings-look {
-  gap: var(--sp-5);
-}
-.move-progress {
-  width: 100%;
-  accent-color: var(--accent);
-}
-/* The whole path: its end is the part that matters. */
-.location-path {
-  flex-basis: 100%;
-  overflow-wrap: anywhere;
-  user-select: text;
+@layer app {
+  .settings-group {
+    display: grid;
+    gap: var(--ui-space-sm);
+  }
+  .settings-group + .settings-group {
+    padding-top: var(--ui-space-lg);
+    border-top: var(--ui-border-width) solid var(--t-line);
+  }
+  .settings-group h3 {
+    font-weight: var(--ui-weight-medium);
+  }
+  /* The whole path: its end is the part that matters. */
+  .location-path {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  /* The kit has no progress bar. */
+  .move-progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: var(--ui-slider-track-height);
+    margin-bottom: var(--ui-space-2xs);
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--ui-pill-radius);
+    background: var(--ui-line-color);
+  }
+  .move-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .move-progress::-webkit-progress-value {
+    background: var(--t-accent);
+    transition: width var(--ui-duration-lg) var(--ui-ease);
+  }
 }

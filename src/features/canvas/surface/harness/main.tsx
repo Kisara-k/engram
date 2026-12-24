@@ -6,9 +6,7 @@ import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import image from "../../../../../scripts/sample-vault/Attachments/landscape.png";
 import sample from "../../../../../scripts/sample-vault/Map.canvas?raw";
-import "../../../../design/tokens.css";
-import "../../../../design/base.css";
-import "../../../../design/controls.css";
+import "../../../../design/index.css";
 import { Dialog } from "../../../../design/ui";
 import { CanvasView, type CanvasHandle } from "../../CanvasView";
 import { serializeCanvas, type CanvasNode } from "../../model";
@@ -111,7 +109,7 @@ function Harness() {
       <div className="harness-bar">
         <button
           type="button"
-          className="quiet-button"
+          className="btn ghost"
           onClick={() => {
             disk.text = disk.text.replace("Basics", "Changed outside");
             setRevision((r) => r + 1);
@@ -119,7 +117,7 @@ function Harness() {
         >
           Change the file outside
         </button>
-        <button type="button" className="quiet-button" onClick={() => setRevision((r) => r + 1)}>
+        <button type="button" className="btn ghost" onClick={() => setRevision((r) => r + 1)}>
           Report a change
         </button>
         <label>
@@ -127,7 +125,7 @@ function Harness() {
         </label>
         <button
           type="button"
-          className="quiet-button"
+          className="btn ghost"
           onClick={() =>
             void canvas.current?.flush().then(
               () => setLog("flushed"),
@@ -137,7 +135,7 @@ function Harness() {
         >
           Flush
         </button>
-        <button type="button" className="quiet-button" onClick={() => setMounted(!mounted)}>
+        <button type="button" className="btn ghost" onClick={() => setMounted(!mounted)}>
           Close or reopen
         </button>
         <span className="hint">{log}</span>
@@ -167,7 +165,7 @@ function Harness() {
             <button
               key={choice}
               type="button"
-              className="quiet-button"
+              className="btn ghost"
               data-autofocus={i === 0 || undefined}
               onClick={() => picking.done(choice)}
             >

@@ -1,8 +1,12 @@
 // One quiet toolbar: layout, sort, filter, group and columns, with the active conditions as chips.
-import { ArrowUpDown, Columns3, LayoutGrid, ListFilter, Rows3, Table2 } from "lucide-react";
+import { ArrowUpDown, Columns3, ListFilter, Rows3 } from "lucide-react";
 import { useId, useState } from "react";
 import type { Column, Condition, PropertyInfo } from "../../core/api";
+import { optionsOf } from "../../design/options";
 import { Chip, Dialog, Menu } from "../../design/ui";
+import { Combobox, Select } from "../../theme-kit/ui/Combobox";
+import { DateField } from "../../theme-kit/ui/DateField";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { formatDate } from "./cells/Value";
 import {
   type Arrangement,
@@ -69,6 +73,11 @@ function conditionText(condition: Condition, fields: Field[]): string {
   return `${name} ${OP_LABEL[condition.op]}${shown}`;
 }
 
+const LAYOUTS = [
+  { value: "table", label: "Table" },
+  { value: "cards", label: "Cards" },
+] as const;
+
 export function Toolbar(props: {
   fields: Field[];
   shown: string[];
@@ -93,22 +102,12 @@ export function Toolbar(props: {
         </Chip>
       ))}
       <span className="grow" />
-      <div className="segmented" role="group" aria-label="Layout">
-        <button
-          type="button"
-          aria-pressed={layout === "table"}
-          onClick={() => onArrange({ layout: "table" })}
-        >
-          <Table2 aria-hidden /> Table
-        </button>
-        <button
-          type="button"
-          aria-pressed={layout === "cards"}
-          onClick={() => onArrange({ layout: "cards" })}
-        >
-          <LayoutGrid aria-hidden /> Cards
-        </button>
-      </div>
+      <ToggleBar
+        aria-label="Layout"
+        options={LAYOUTS}
+        value={layout}
+        onChange={(next) => onArrange({ layout: next })}
+      />
       <Menu
         label={sort ? `Sort: ${labelOf(sort.property)}, ${way(sort.direction)}` : "Sort"}
         icon={<ArrowUpDown aria-hidden />}
@@ -128,7 +127,7 @@ export function Toolbar(props: {
       />
       <button
         type="button"
-        className="icon-button"
+        className="btn ghost icon"
         aria-label="Add a filter"
         title="Add a filter"
         onClick={() => setFiltering(true)}
@@ -174,6 +173,8 @@ export function Toolbar(props: {
   );
 }
 
+const YES_NO = optionsOf({ true: "Yes", false: "No" });
+
 function FilterDialog(props: {
   fields: Field[];
   onAdd: (condition: Condition) => void;
@@ -196,10 +197,10 @@ function FilterDialog(props: {
       onClose={props.onClose}
       foot={
         <>
-          <button type="button" className="quiet-button" onClick={props.onClose}>
+          <button type="button" className="btn ghost" onClick={props.onClose}>
             Cancel
           </button>
-          <button type="submit" form={form} className="primary-button" disabled={!ready}>
+          <button type="submit" form={form} className="btn primary" disabled={!ready}>
             Add filter
           </button>
         </>
@@ -215,49 +216,46 @@ function FilterDialog(props: {
           props.onClose();
         }}
       >
-        <label className="field">
-          Property
-          <select
+        <div className="field">
+          <span>Property</span>
+          <Combobox
+            aria-label="Property"
             value={id}
-            onChange={(e) => {
-              setId(e.target.value);
+            onChange={(next) => {
+              setId(next);
               setText("");
             }}
-          >
-            {props.fields.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Condition
-          <select value={op} onChange={(e) => setOp(e.target.value as Op)}>
-            {ops.map((o) => (
-              <option key={o} value={o}>
-                {OP_LABEL[o]}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={props.fields.map((f) => ({ value: f.id, label: f.label }))}
+          />
+        </div>
+        <div className="field">
+          <span>Condition</span>
+          <Select
+            aria-label="Condition"
+            value={op}
+            onChange={(next) => setOp(next as Op)}
+            options={ops.map((o) => ({ value: o, label: OP_LABEL[o] }))}
+          />
+        </div>
         {needsValue(op) && (
-          <label className="field">
-            Value
+          <div className="field">
+            <span>Value</span>
             {type === "checkbox" ? (
-              <select value={text} onChange={(e) => setText(e.target.value)}>
-                <option value="true">Yes</option>
-                <option value="false">No</option>
-              </select>
+              <Select aria-label="Value" value={text} onChange={setText} options={YES_NO} />
+            ) : type === "date" || type === "datetime" ? (
+              <DateField label="Value" value={text} onChange={setText} />
             ) : (
               <input
-                type={type === "number" ? "number" : type === "date" || type === "datetime" ? "date" : "text"}
+                className="input"
+                aria-label="Value"
+                // The kit's number field takes whole numbers only.
+                inputMode={type === "number" ? "decimal" : undefined}
                 value={text}
                 spellCheck={false}
                 onChange={(e) => setText(e.target.value)}
               />
             )}
-          </label>
+          </div>
         )}
       </form>
     </Dialog>

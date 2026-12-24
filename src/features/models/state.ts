@@ -8,7 +8,8 @@ import { useStore } from "../../core/store";
 export const ASSISTANT = "engram.assistant";
 export const ADD_SOURCE = "engram.add_source";
 
-export const useSettingsPart = create<{ part: "general" | "models" }>(() => ({ part: "general" }));
+export type SettingsPart = "general" | "appearance" | "models";
+export const useSettingsPart = create<{ part: SettingsPart }>(() => ({ part: "general" }));
 
 export function openModels() {
   useSettingsPart.setState({ part: "models" });

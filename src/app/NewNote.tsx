@@ -23,10 +23,10 @@ export function NewNote() {
       narrow
       foot={
         <>
-          <button type="button" className="quiet-button" onClick={close}>
+          <button type="button" className="btn ghost" onClick={close}>
             Cancel
           </button>
-          <button type="submit" form={form} className="primary-button" disabled={!name.trim()}>
+          <button type="submit" form={form} className="btn primary" disabled={!name.trim()}>
             Create
           </button>
         </>
@@ -41,7 +41,12 @@ export function NewNote() {
       >
         <label className="field">
           Name
-          <input value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} />
+          <input
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            spellCheck={false}
+          />
         </label>
       </form>
     </Dialog>

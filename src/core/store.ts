@@ -397,22 +397,22 @@ export function kindAt(listing: Listing, path: string): Kind | "source-text" {
 export function kindColor(kind: string): string {
   switch (kind) {
     case "idea":
-      return "var(--kind-idea)";
+      return "var(--app-kind-idea)";
     case "source":
     case "source-text":
-      return "var(--kind-source)";
+      return "var(--app-kind-source)";
     case "concept":
-      return "var(--kind-concept)";
+      return "var(--app-kind-concept)";
     case "question":
-      return "var(--kind-question)";
+      return "var(--app-kind-question)";
     case "journal":
-      return "var(--kind-journal)";
+      return "var(--app-kind-journal)";
     case "board":
-      return "var(--kind-board)";
+      return "var(--app-kind-board)";
     case "missing":
-      return "var(--kind-missing)";
+      return "var(--app-kind-missing)";
     default:
-      return "var(--kind-note)";
+      return "var(--app-kind-note)";
   }
 }
 

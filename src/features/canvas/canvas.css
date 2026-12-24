@@ -1,460 +1,432 @@
 /* Canvas cards, connections and controls. Tokens and roles: docs/DESIGN.md. */
-.canvas-surface {
-  /* The six JSON Canvas presets. The theme's --canvas-N wins when the token file has it. */
-  --canvas-preset-1: var(--canvas-1, #fb7f86);
-  --canvas-preset-2: var(--canvas-2, #f0a870);
-  --canvas-preset-3: var(--canvas-3, #e8d37a);
-  --canvas-preset-4: var(--canvas-4, #7fd49a);
-  --canvas-preset-5: var(--canvas-5, #6fd0d8);
-  --canvas-preset-6: var(--canvas-6, #b79cf0);
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  color: var(--text);
-  outline: none;
-}
-.canvas-surface .react-flow {
-  --xy-background-color: transparent;
-  --xy-edge-stroke-width: 1.5;
-  --xy-selection-background-color: var(--accent-tint);
-  --xy-selection-border: 1px solid var(--accent);
-  --xy-attribution-background-color: transparent;
-}
-.canvas-surface .react-flow__node {
-  border-radius: var(--radius-s);
-}
-/* xyflow's base styles draw a border around its own "group" type; ours draws itself. */
-.canvas-surface .react-flow__node-group,
-.canvas-surface .react-flow__node-group.selected,
-.canvas-surface .react-flow__node-group:focus-visible {
-  border: 0;
-}
-.canvas-surface .react-flow__node:focus-visible,
-.canvas-surface .react-flow__edge:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.canvas-surface .react-flow__edge.selected {
-  --xy-edge-stroke-width: 3;
-  --xy-edge-stroke-selected: var(--accent);
-}
-.canvas-surface .react-flow__edge-text {
-  fill: var(--text);
-  font-size: var(--fs-ui-xs);
-}
-.canvas-surface .react-flow__edge-textbg {
-  fill: var(--card);
-}
+@layer app {
+  .canvas-surface {
+    /* The six JSON Canvas presets. */
+    --canvas-preset-1: var(--app-canvas-1);
+    --canvas-preset-2: var(--app-canvas-2);
+    --canvas-preset-3: var(--app-canvas-3);
+    --canvas-preset-4: var(--app-canvas-4);
+    --canvas-preset-5: var(--app-canvas-5);
+    --canvas-preset-6: var(--app-canvas-6);
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    color: var(--t-text);
+    outline: none;
+  }
+  .canvas-surface .react-flow {
+    /* xyflow's own follows the system, not the app. */
+    color-scheme: inherit;
+    --xy-background-color: transparent;
+    --xy-edge-stroke-width: 1.5;
+    --xy-selection-background-color: var(--t-accent-subtle);
+    --xy-selection-border: var(--ui-border-width) solid var(--t-accent-text);
+    --xy-attribution-background-color: transparent;
+  }
+  .canvas-surface .react-flow__node {
+    border-radius: var(--t-radius-sm);
+  }
+  /* xyflow's base styles draw a border around its own "group" type; ours draws itself. */
+  .canvas-surface .react-flow__node-group,
+  .canvas-surface .react-flow__node-group.selected,
+  .canvas-surface .react-flow__node-group:focus-visible {
+    border: 0;
+  }
+  .canvas-surface .react-flow__node:focus-visible,
+  .canvas-surface .react-flow__edge:focus-visible {
+    outline: var(--ui-focus-line);
+    outline-offset: calc(-1 * var(--ui-focus-width));
+  }
+  .canvas-surface .react-flow__edge.selected {
+    --xy-edge-stroke-width: 3;
+    --xy-edge-stroke-selected: var(--t-accent-text);
+  }
+  .canvas-surface .react-flow__edge-text {
+    fill: var(--t-text);
+    font-size: var(--ui-text-sm);
+  }
+  .canvas-surface .react-flow__edge-textbg {
+    fill: var(--t-overlay-solid);
+  }
 
-.canvas-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  width: 100%;
-  height: 100%;
-  padding: var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--card);
-}
-.canvas-card.colored {
-  border-color: var(--card-color);
-  background: color-mix(in srgb, var(--card-color) 10%, var(--card));
-}
-.react-flow__node.selected > .canvas-card {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  background: color-mix(in srgb, var(--accent-choice) 14%, var(--card));
-}
-.canvas-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-text);
-  line-height: var(--lh-text);
-}
-/* The reading styles, sized by the card. */
-.canvas-body .reader {
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  font-size: inherit;
-  line-height: inherit;
-}
-/* Focusable only by a click, for the wheel and arrow keys; the card carries the focus mark. */
-.canvas-body:focus-visible {
-  outline: none;
-}
-.canvas-title {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-width: 0;
-  font-size: var(--fs-ui-s);
-  font-weight: var(--fw-medium);
-}
-.canvas-title span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.canvas-title svg {
-  flex: none;
-  width: var(--sp-5);
-  height: var(--sp-5);
-  color: var(--muted);
-}
-.canvas-meta {
-  color: var(--muted);
-  font-size: var(--fs-ui-xs);
-}
-.canvas-file .canvas-body {
-  color: var(--muted);
-  font-size: var(--fs-ui-s);
-}
-.canvas-faint {
-  color: var(--faint);
-}
-.canvas-card.canvas-image {
-  padding: 0;
-  overflow: visible;
-}
-.canvas-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: var(--radius-s);
-}
-.canvas-url {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-size: var(--fs-ui-s);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.canvas-editor {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  overflow: auto;
-  cursor: text;
-}
-/* The card is the column and the frame: the editor adds neither. */
-.canvas-editor .md-editor .cm-content {
-  padding: 0;
-  max-width: none;
-}
+  .canvas-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-2xs);
+    width: 100%;
+    height: 100%;
+    padding: var(--ui-space-lg);
+    border: var(--ui-border-width) solid var(--ui-panel-border-color);
+    border-radius: var(--t-radius-sm);
+    background: var(--t-overlay-solid);
+  }
+  .canvas-card.colored {
+    border-color: var(--card-color);
+    background: color-mix(in srgb, var(--card-color) 10%, var(--t-overlay-solid));
+  }
+  .react-flow__node.selected > .canvas-card {
+    outline: var(--ui-focus-line);
+    outline-offset: calc(-1 * var(--ui-focus-width));
+    background: color-mix(in srgb, var(--t-accent) 14%, var(--t-overlay-solid));
+  }
+  .canvas-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    font-size: var(--app-text-note);
+    line-height: var(--app-line-note);
+  }
+  /* The reading styles, sized by the card. */
+  .canvas-body .reader {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  /* Focusable only by a click, for the wheel and arrow keys; the card carries the focus mark. */
+  .canvas-body:focus-visible {
+    outline: none;
+  }
+  .canvas-title {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+    font-size: var(--ui-text-md);
+    font-weight: var(--ui-weight-medium);
+  }
+  .canvas-title span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .canvas-title svg {
+    flex: none;
+    width: var(--ui-space-xl);
+    height: var(--ui-space-xl);
+    color: var(--t-text-2);
+  }
+  .canvas-meta {
+    color: var(--t-text-2);
+    font-size: var(--ui-text-sm);
+  }
+  .canvas-file .canvas-body {
+    color: var(--t-text-2);
+    font-size: var(--ui-text-md);
+  }
+  .canvas-faint {
+    color: var(--t-text-3);
+  }
+  .canvas-card.canvas-image {
+    padding: 0;
+    overflow: visible;
+  }
+  .canvas-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: var(--t-radius-sm);
+  }
+  .canvas-url {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--t-accent-text);
+    font-size: var(--ui-text-md);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .canvas-editor {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    overflow: auto;
+    cursor: text;
+  }
+  /* The card is the column and the frame: the editor adds neither. */
+  .canvas-editor .md-editor .cm-content {
+    padding: 0;
+    max-width: none;
+  }
 
-.canvas-card.canvas-group {
-  position: relative;
-  padding: 0;
-  background: color-mix(in srgb, var(--card-color, var(--text)) 5%, transparent);
-  pointer-events: none;
-}
-.canvas-group-label {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + var(--sp-2));
-  max-width: 100%;
-  padding: var(--sp-1) var(--sp-3);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  border-radius: var(--radius-xs);
-  background: color-mix(in srgb, var(--card-color, var(--text)) 16%, var(--card));
-  font-size: var(--fs-ui-m);
-  font-weight: var(--fw-medium);
-  pointer-events: all;
-}
-.canvas-grip {
-  position: absolute;
-  pointer-events: all;
-}
-.canvas-grip.top,
-.canvas-grip.bottom {
-  left: 0;
-  right: 0;
-  height: var(--sp-4);
-}
-.canvas-grip.left,
-.canvas-grip.right {
-  top: 0;
-  bottom: 0;
-  width: var(--sp-4);
-}
-.canvas-grip.top {
-  top: 0;
-}
-.canvas-grip.bottom {
-  bottom: 0;
-}
-.canvas-grip.left {
-  left: 0;
-}
-.canvas-grip.right {
-  right: 0;
-}
+  .canvas-card.canvas-group {
+    position: relative;
+    padding: 0;
+    background: color-mix(in srgb, var(--card-color, var(--t-text)) 5%, transparent);
+    pointer-events: none;
+  }
+  .canvas-group-label {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + var(--ui-space-2xs));
+    max-width: 100%;
+    padding: var(--ui-space-3xs) var(--ui-space-sm);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    border-radius: var(--ui-row-radius);
+    background: color-mix(in srgb, var(--card-color, var(--t-text)) 16%, var(--t-overlay-solid));
+    font-size: var(--ui-text-lg);
+    font-weight: var(--ui-weight-medium);
+    pointer-events: all;
+  }
+  .canvas-grip {
+    position: absolute;
+    pointer-events: all;
+  }
+  .canvas-grip.top,
+  .canvas-grip.bottom {
+    left: 0;
+    right: 0;
+    height: var(--ui-space-lg);
+  }
+  .canvas-grip.left,
+  .canvas-grip.right {
+    top: 0;
+    bottom: 0;
+    width: var(--ui-space-lg);
+  }
+  .canvas-grip.top {
+    top: 0;
+  }
+  .canvas-grip.bottom {
+    bottom: 0;
+  }
+  .canvas-grip.left {
+    left: 0;
+  }
+  .canvas-grip.right {
+    right: 0;
+  }
 
-/* Connection points and resize handles appear on hover and selection. */
-.canvas-surface .react-flow__handle {
-  width: var(--sp-4);
-  height: var(--sp-4);
-  border: 1px solid var(--accent);
-  border-radius: 50%;
-  background: var(--card);
-  opacity: 0;
-  pointer-events: all;
-}
-.canvas-surface .react-flow__node:hover .react-flow__handle,
-.canvas-surface .react-flow__node.selected .react-flow__handle,
-.canvas-surface .react-flow__handle.connectingfrom,
-.canvas-surface .react-flow__handle.connectingto {
-  opacity: 1;
-}
-.canvas-surface.locked .react-flow__handle {
-  visibility: hidden;
-}
-.canvas-surface .react-flow__resize-control {
-  border-color: transparent;
-  pointer-events: all;
-}
-.canvas-surface .react-flow__resize-control.handle {
-  width: var(--sp-3);
-  height: var(--sp-3);
-  border: 1px solid var(--accent);
-  background: var(--card);
-}
-
-.canvas-guide {
-  position: absolute;
-  background: var(--accent);
-  pointer-events: none;
-}
-.canvas-guide.x {
-  width: 1px;
-}
-.canvas-guide.y {
-  height: 1px;
-}
-.canvas-label-input {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-xs);
-  background: var(--well);
-  color: var(--text);
-  font-size: var(--fs-ui-s);
-  pointer-events: all;
-}
-
-input.canvas-group-label {
-  border: 1px solid var(--accent);
-  color: var(--text);
-  font-family: inherit;
-  outline: none;
-}
-
-/* The toolbar: quiet at the bottom centre, full strength under the pointer or the keyboard. */
-.canvas-bar {
-  position: absolute;
-  z-index: 5;
-  bottom: var(--sp-4);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  padding: var(--sp-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-s);
-  background: var(--card);
-}
-.canvas-bar .icon-button {
-  width: calc(var(--sp-6) + var(--sp-2));
-  height: calc(var(--sp-6) + var(--sp-2));
-  color: var(--faint);
-}
-.canvas-bar:hover .icon-button,
-.canvas-bar:focus-within .icon-button {
-  color: var(--muted);
-}
-.canvas-bar .icon-button:not(:disabled):hover {
-  color: var(--text);
-}
-/* A switch that is on is shown by its fill; the accent stays for the selection on the board. */
-.canvas-bar .icon-button[aria-pressed="true"] {
-  background: var(--control);
-  color: var(--text);
-}
-.canvas-bar-gap {
-  align-self: stretch;
-  width: 1px;
-  margin: var(--sp-2) var(--sp-2);
-  background: var(--line-soft);
-}
-
-/* The glass of the app's menus, at a control's radius. */
-.canvas-surface .canvas-menu {
-  position: absolute;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  min-width: calc(var(--sp-8) * 4);
-  max-width: calc(var(--sp-8) * 7);
-  max-height: calc(100% - var(--sp-5));
-  overflow-y: auto;
-  padding: var(--sp-2);
-  border-radius: var(--radius-s);
-  font-size: var(--fs-ui-s);
-}
-.canvas-menu button {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--sp-3);
-  height: calc(var(--sp-6) + var(--sp-2));
-  padding: 0 var(--sp-3);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  text-align: left;
-}
-.canvas-menu button span:not(.canvas-swatch) {
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.canvas-menu button:focus-visible {
-  outline-offset: -2px;
-}
-.canvas-menu button:not(:disabled):hover,
-.canvas-menu button:focus {
-  background: var(--hover);
-}
-.canvas-menu button:disabled {
-  color: var(--faint);
-}
-.canvas-menu kbd {
-  color: var(--faint);
-  font: inherit;
-  font-size: var(--fs-ui-xs);
-}
-.canvas-menu svg {
-  color: var(--muted);
-}
-.canvas-menu hr {
-  width: 100%;
-  margin: var(--sp-2) 0;
-  border: 0;
-  border-top: 1px solid var(--line-soft);
-}
-/* No rule at the top or bottom, and never two together. */
-.canvas-menu hr:first-child,
-.canvas-menu hr:last-child,
-.canvas-menu hr + hr {
-  display: none;
-}
-.canvas-menu-back,
-.canvas-menu-heading {
-  color: var(--muted);
-}
-.canvas-swatch {
-  flex: none;
-  width: var(--sp-4);
-  height: var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: 50%;
-}
-
-.canvas-notice {
-  position: absolute;
-  z-index: 6;
-  top: var(--sp-4);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  max-width: calc(100% - var(--sp-7));
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--card);
-  font-size: var(--fs-ui-s);
-  white-space: nowrap;
-}
-.canvas-notice span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.canvas-banner {
-  position: absolute;
-  z-index: 5;
-  left: var(--sp-5);
-  right: var(--sp-5);
-  bottom: calc(var(--sp-8) + var(--sp-5));
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--card);
-  font-size: var(--fs-ui-s);
-}
-.canvas-banner svg {
-  width: var(--sp-5);
-  height: var(--sp-5);
-  color: var(--danger);
-}
-.canvas-empty {
-  position: absolute;
-  z-index: 4;
-  inset: 0;
-  pointer-events: none;
-}
-.canvas-empty button {
-  pointer-events: all;
-}
-.canvas-skeleton {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--sp-6);
-  padding: var(--sp-8);
-  /* Shown only if loading takes a moment, so a fast load does not flash. */
-  opacity: 0;
-  animation: canvas-appear 0s 150ms forwards;
-}
-.canvas-skeleton span {
-  width: 30%;
-  height: 30%;
-  border-radius: var(--radius-s);
-  background: var(--control);
-}
-@keyframes canvas-appear {
-  to {
+  /* Connection points and resize handles appear on hover and selection. */
+  .canvas-surface .react-flow__handle {
+    width: var(--ui-space-lg);
+    height: var(--ui-space-lg);
+    border: var(--ui-border-width) solid var(--t-accent-text);
+    border-radius: 50%;
+    background: var(--t-overlay-solid);
+    opacity: 0;
+    pointer-events: all;
+  }
+  .canvas-surface .react-flow__node:hover .react-flow__handle,
+  .canvas-surface .react-flow__node.selected .react-flow__handle,
+  .canvas-surface .react-flow__handle.connectingfrom,
+  .canvas-surface .react-flow__handle.connectingto {
     opacity: 1;
   }
-}
+  .canvas-surface.locked .react-flow__handle {
+    visibility: hidden;
+  }
+  .canvas-surface .react-flow__resize-control {
+    border-color: transparent;
+    pointer-events: all;
+  }
+  .canvas-surface .react-flow__resize-control.handle {
+    width: var(--ui-space-sm);
+    height: var(--ui-space-sm);
+    border: var(--ui-border-width) solid var(--t-accent-text);
+    background: var(--t-overlay-solid);
+  }
 
-.canvas-link-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-.canvas-link-form button {
-  align-self: flex-end;
-}
-/* A note's headings stay under the card's title. */
-.canvas-file .canvas-body .reader :is(h1, h2, h3) {
-  font-size: inherit;
+  .canvas-guide {
+    position: absolute;
+    background: var(--t-accent-text);
+    pointer-events: none;
+  }
+  .canvas-guide.x {
+    width: 1px;
+  }
+  .canvas-guide.y {
+    height: 1px;
+  }
+  .canvas-label-input {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: var(--ui-space-2xs) var(--ui-space-sm);
+    border: var(--ui-border-width) solid var(--t-accent-text);
+    border-radius: var(--ui-row-radius);
+    background: var(--t-input);
+    color: var(--t-text);
+    font-size: var(--ui-text-md);
+    pointer-events: all;
+  }
+
+  input.canvas-group-label {
+    border: var(--ui-border-width) solid var(--t-accent-text);
+    color: var(--t-text);
+    font-family: inherit;
+    outline: none;
+  }
+
+  /* The toolbar: quiet at the bottom centre, full strength under the pointer or the keyboard. */
+  .canvas-bar {
+    position: absolute;
+    z-index: 5;
+    bottom: var(--ui-space-lg);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-3xs);
+    padding: var(--ui-space-2xs);
+    border: var(--ui-border-width) solid var(--ui-panel-border-color);
+    border-radius: var(--t-radius-sm);
+    background: var(--t-overlay-solid);
+  }
+  .canvas-bar:hover .btn,
+  .canvas-bar:focus-within .btn {
+    color: var(--t-text-2);
+  }
+  .canvas-bar .btn:not(:disabled):hover {
+    color: var(--t-text);
+  }
+  /* A switch that is on is shown by its fill; the accent stays for the selection on the board. */
+  .canvas-bar .btn[aria-pressed="true"] {
+    background: var(--t-raised-hover);
+    color: var(--t-text);
+  }
+  .canvas-bar-gap {
+    align-self: stretch;
+    width: 1px;
+    margin: var(--ui-space-2xs) var(--ui-space-2xs);
+    background: var(--t-line);
+  }
+
+  /* The glass of the app's menus, at a control's radius. */
+  .canvas-surface .canvas-menu {
+    position: absolute;
+    z-index: 10;
+    inset: auto;
+    flex-wrap: nowrap;
+    min-width: calc(var(--app-space-4xl) * 4);
+    max-width: calc(var(--app-space-4xl) * 7);
+    max-height: calc(100% - var(--ui-space-xl));
+    overflow-y: auto;
+    position-try-fallbacks: none;
+  }
+  .canvas-menu .menu-item span:not(.canvas-swatch) {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .canvas-menu button:disabled {
+    opacity: var(--ui-disabled-opacity);
+    pointer-events: none;
+  }
+  .canvas-menu kbd {
+    color: var(--t-text-3);
+    font: inherit;
+    font-size: var(--ui-text-sm);
+  }
+  .canvas-menu hr {
+    width: 100%;
+    margin: var(--ui-space-2xs) 0;
+    border: 0;
+    border-top: var(--ui-border-width) solid var(--t-line);
+  }
+  /* No rule at the top or bottom, and never two together. */
+  .canvas-menu hr:first-child,
+  .canvas-menu hr:last-child,
+  .canvas-menu hr + hr {
+    display: none;
+  }
+  .canvas-swatch {
+    flex: none;
+    width: var(--ui-space-lg);
+    height: var(--ui-space-lg);
+    border: var(--ui-border-width) solid var(--ui-panel-border-color);
+    border-radius: 50%;
+  }
+
+  .canvas-notice {
+    position: absolute;
+    z-index: 6;
+    top: var(--ui-space-lg);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    max-width: calc(100% - var(--ui-space-3xl));
+    padding: var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-lg);
+    border: var(--ui-border-width) solid var(--ui-panel-border-color);
+    border-radius: var(--t-radius-sm);
+    background: var(--t-overlay-solid);
+    font-size: var(--ui-text-md);
+    white-space: nowrap;
+  }
+  .canvas-notice span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .canvas-banner {
+    position: absolute;
+    z-index: 5;
+    left: var(--ui-space-xl);
+    right: var(--ui-space-xl);
+    bottom: calc(var(--app-space-4xl) + var(--ui-space-xl));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-lg);
+    border: var(--ui-border-width) solid var(--ui-panel-border-color);
+    border-radius: var(--t-radius-sm);
+    background: var(--t-overlay-solid);
+    font-size: var(--ui-text-md);
+  }
+  .canvas-banner svg {
+    width: var(--ui-space-xl);
+    height: var(--ui-space-xl);
+    color: var(--t-danger);
+  }
+  .canvas-empty {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    pointer-events: none;
+  }
+  .canvas-empty button {
+    pointer-events: all;
+  }
+  .canvas-skeleton {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ui-space-2xl);
+    padding: var(--app-space-4xl);
+    /* Shown only if loading takes a moment, so a fast load does not flash. */
+    opacity: 0;
+    animation: canvas-appear 0s var(--ui-duration) forwards;
+  }
+  .canvas-skeleton span {
+    width: 30%;
+    height: 30%;
+    border-radius: var(--t-radius-sm);
+    background: var(--ui-hover-bg-soft);
+  }
+  @keyframes canvas-appear {
+    to {
+      opacity: 1;
+    }
+  }
+
+  .canvas-link-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-lg);
+  }
+  .canvas-link-form button {
+    align-self: flex-end;
+  }
+  /* A note's headings stay under the card's title. */
+  .canvas-file .canvas-body .reader :is(h1, h2, h3) {
+    font-size: inherit;
+  }
 }

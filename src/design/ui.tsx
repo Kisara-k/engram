@@ -20,13 +20,13 @@ import { splitMarks } from "../core/text";
 export type Kind = "source" | "idea" | "concept" | "question" | "journal" | "note" | "board";
 
 const KINDS: Record<Kind, { label: string; color: string }> = {
-  source: { label: "Source", color: "var(--kind-source)" },
-  idea: { label: "Idea", color: "var(--kind-idea)" },
-  concept: { label: "Concept", color: "var(--kind-concept)" },
-  question: { label: "Question", color: "var(--kind-question)" },
-  journal: { label: "Journal", color: "var(--kind-journal)" },
-  note: { label: "Note", color: "var(--kind-note)" },
-  board: { label: "Board", color: "var(--kind-board)" },
+  source: { label: "Source", color: "var(--app-kind-source)" },
+  idea: { label: "Idea", color: "var(--app-kind-idea)" },
+  concept: { label: "Concept", color: "var(--app-kind-concept)" },
+  question: { label: "Question", color: "var(--app-kind-question)" },
+  journal: { label: "Journal", color: "var(--app-kind-journal)" },
+  note: { label: "Note", color: "var(--app-kind-note)" },
+  board: { label: "Board", color: "var(--app-kind-board)" },
 };
 const isKind = (kind: string): kind is Kind => kind in KINDS;
 
@@ -75,7 +75,7 @@ function Mark({ base, ...props }: MarkProps & { base: string }) {
         {children}
       </span>
     );
-  if (!onRemove) return label(base);
+  if (!onRemove) return label(base === "chip" && !onClick ? "badge" : base);
   const name =
     props.removeLabel ?? `Remove ${typeof children === "string" ? children : (title ?? "this item")}`;
   return (
@@ -125,7 +125,7 @@ export function KindChip(props: Omit<MarkProps, "children"> & { kind: Kind }) {
 export function ImportanceChip(props: { importance: "high" | "low" | null | undefined }) {
   if (props.importance !== "high") return null;
   return (
-    <span className="chip">
+    <span className="badge">
       High<span className="sr-only"> importance</span>
     </span>
   );
@@ -164,7 +164,7 @@ export function IconButton({
       type="button"
       title={label}
       {...button}
-      className={["icon-button", tiny && "tiny", className].filter(Boolean).join(" ")}
+      className={["btn ghost icon", tiny && "small", className].filter(Boolean).join(" ")}
       aria-label={label}
       aria-pressed={pressed}
     >
@@ -246,7 +246,9 @@ export function MenuList(props: {
   const items = () => [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
   useLayoutEffect(() => {
     const menu = box.current!;
-    const { width, height } = menu.getBoundingClientRect();
+    // In the top layer, over dialogs and panels alike.
+    menu.showPopover?.();
+    const { offsetWidth: width, offsetHeight: height } = menu;
     setPlace({
       left: Math.max(8, Math.min(at.x, window.innerWidth - 8 - width)),
       ...menuRows(
@@ -302,7 +304,8 @@ export function MenuList(props: {
   return createPortal(
     <div
       ref={box}
-      className="menu glass"
+      popover="manual"
+      className="popover menu placed"
       role="menu"
       aria-label={props.label}
       tabIndex={-1}
@@ -317,7 +320,7 @@ export function MenuList(props: {
           role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
           aria-checked={item.checked}
           tabIndex={-1}
-          className={item.danger ? "danger" : undefined}
+          className={item.danger ? "menu-item danger" : "menu-item"}
           disabled={item.disabled}
           onPointerMove={(e) => e.currentTarget.focus()}
           onClick={() => {
@@ -452,12 +455,9 @@ function ActionButton(props: { action: StateAction; className: string }) {
 export function EmptyState(props: { children: ReactNode; action?: StateAction & { primary?: boolean } }) {
   return (
     <div className="state">
-      <p className="muted">{props.children}</p>
+      <p className="secondary">{props.children}</p>
       {props.action && (
-        <ActionButton
-          action={props.action}
-          className={props.action.primary ? "primary-button" : "soft-button"}
-        />
+        <ActionButton action={props.action} className={props.action.primary ? "btn primary" : "btn"} />
       )}
     </div>
   );
@@ -491,10 +491,10 @@ export function ErrorState(props: {
       <AlertCircle aria-hidden />
       <div className="stack">
         <p>{props.title}</p>
-        {props.reason && <p className="muted">{props.reason}</p>}
-        <div className="row wrap">
+        {props.reason && <p className="secondary">{props.reason}</p>}
+        <div className="row">
           {props.actions.map((action) => (
-            <ActionButton key={action.label} action={action} className="soft-button" />
+            <ActionButton key={action.label} action={action} className="btn" />
           ))}
         </div>
       </div>
@@ -510,7 +510,7 @@ export function Highlight(props: { snippet: string }) {
   );
 }
 
-/** A modal dialog: Escape and the scrim close it, focus moves in and returns to the opener. */
+/** A modal dialog: Escape and a press beside it close it, focus moves in and returns to the opener. */
 export function Dialog(props: {
   title: string;
   onClose: () => void;
@@ -522,20 +522,23 @@ export function Dialog(props: {
   const { onClose } = props;
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    const first = box.current?.querySelector<HTMLElement>(
-      "[data-autofocus], input, textarea, select, button.primary-button",
-    );
+    const marked = box.current?.querySelector<HTMLElement>("[data-autofocus]");
+    // A marked group hands it to its chosen button.
+    const first =
+      marked?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      marked ??
+      box.current?.querySelector<HTMLElement>("input, textarea, .input, button.primary");
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
-      // A menu opened from the dialog handles its own keys.
-      if ((e.target as Element).closest?.('[role="menu"]')) return;
+      // A menu, list or picker opened from the dialog handles its own keys.
+      if ((e.target as Element).closest?.('[popover], [role="combobox"][aria-expanded="true"]')) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();
       }
       if (e.key === "Tab" && box.current) {
         const items = [
-          ...box.current.querySelectorAll<HTMLElement>("button, input, textarea, select, a[href]"),
+          ...box.current.querySelectorAll<HTMLElement>("button, input, textarea, a[href]"),
         ].filter((el) => !el.hasAttribute("disabled"));
         if (items.length === 0) return;
         const [head, tail] = [items[0], items[items.length - 1]];
@@ -554,25 +557,27 @@ export function Dialog(props: {
       opener?.focus?.();
     };
   }, [onClose]);
-  return (
-    <div className="scrim center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  // On the page itself: inside a panel with a blurred background it would cover only that panel.
+  return createPortal(
+    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={box}
-        className={`dialog glass ${props.narrow ? "narrow" : ""}`}
+        className={`dialog framed${props.narrow ? " narrow" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={props.title}
       >
         <div className="dialog-head">
           <h2>{props.title}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="btn ghost icon" aria-label="Close" onClick={onClose}>
             <X aria-hidden />
           </button>
         </div>
         <div className="dialog-body">{props.children}</div>
         {props.foot && <div className="dialog-foot">{props.foot}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -600,10 +605,10 @@ export function PromptDialog(props: {
       narrow
       foot={
         <>
-          <button type="button" className="quiet-button" onClick={props.onClose}>
+          <button type="button" className="btn ghost" onClick={props.onClose}>
             Cancel
           </button>
-          <button type="submit" form={form} className="primary-button" disabled={!value.trim()}>
+          <button type="submit" form={form} className="btn primary" disabled={!value.trim()}>
             {props.action}
           </button>
         </>
@@ -619,6 +624,7 @@ export function PromptDialog(props: {
         <label className="field">
           {props.label}
           <input
+            className="input"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onFocus={(e) => e.target.select()}
@@ -645,12 +651,12 @@ export function ConfirmDialog(props: {
       narrow
       foot={
         <>
-          <button type="button" className="quiet-button" onClick={props.onClose}>
+          <button type="button" className="btn ghost" onClick={props.onClose}>
             Cancel
           </button>
           <button
             type="button"
-            className="primary-button"
+            className="btn primary"
             data-autofocus
             onClick={async () => {
               await props.onConfirm();
@@ -662,7 +668,7 @@ export function ConfirmDialog(props: {
         </>
       }
     >
-      <p className="muted">{props.children}</p>
+      <p className="secondary">{props.children}</p>
     </Dialog>
   );
 }

@@ -63,13 +63,13 @@ export function IdeaRow(props: { idea: IdeaRef; source?: boolean }) {
   return (
     <ItemRow item={idea} titled>
       <span className="page-row-facts">
-        {idea.importance === "high" && <span className="chip">High</span>}
+        {idea.importance === "high" && <span className="badge">High</span>}
         {idea.topics.map((t) => (
           <Pill key={t} onClick={() => void useStore.getState().go({ at: "topic", topic: t })}>
             #{t}
           </Pill>
         ))}
-        {props.source && idea.source && <span className="page-muted">{idea.source.name}</span>}
+        {props.source && idea.source && <span className="page-secondary">{idea.source.name}</span>}
         {idea.connections > 0 && (
           <span className="page-faint">
             {idea.connections} {idea.connections === 1 ? "connection" : "connections"}
@@ -131,7 +131,7 @@ function Suggest(props: { path: string }) {
           controls={
             <button
               type="button"
-              className="quiet-button small"
+              className="btn ghost small"
               onClick={() => void connect(props.path, s.name, "Supports")}
             >
               Connect
@@ -141,13 +141,8 @@ function Suggest(props: { path: string }) {
           <span className="tie-context">{s.reason}</span>
         </ItemRow>
       ))}
-      {found?.length === 0 && <p className="page-muted">No convincing connection was found.</p>}
-      <button
-        type="button"
-        className="soft-button small page-action"
-        disabled={busy}
-        onClick={() => void run()}
-      >
+      {found?.length === 0 && <p className="page-secondary">No convincing connection was found.</p>}
+      <button type="button" className="btn small page-action" disabled={busy} onClick={() => void run()}>
         <Sparkles aria-hidden /> {busy ? "Thinking" : "Suggest connections"}
       </button>
     </>
@@ -164,7 +159,7 @@ export function IdeaSections(props: { page: PageContext }) {
       <Section title="Connections">
         {ties.length === 0 ? (
           <>
-            <p className="page-muted">Not connected to anything yet.</p>
+            <p className="page-secondary">Not connected to anything yet.</p>
             <Suggest path={path} />
           </>
         ) : (
@@ -207,7 +202,7 @@ export function ConceptSections(props: { page: PageContext }) {
   return (
     <>
       <Section title="Ideas that share it">
-        {ideas.length === 0 && <p className="page-muted">No idea names this concept yet.</p>}
+        {ideas.length === 0 && <p className="page-secondary">No idea names this concept yet.</p>}
         {ideas.length > 8
           ? [...bySource].map(([source, list]) => (
               <div key={source} className="tie-group">
@@ -237,7 +232,7 @@ export function QuestionSections(props: { page: PageContext; answered: boolean }
       <div className="page-section">
         <button
           type="button"
-          className="primary-button page-action"
+          className="btn primary page-action"
           onClick={() => void useStore.getState().ask(page.item.name)}
         >
           Ask Engram
@@ -247,7 +242,7 @@ export function QuestionSections(props: { page: PageContext; answered: boolean }
   if (page.used.length === 0) return null;
   return (
     <Section title="Notes used">
-      <div className="row wrap">
+      <div className="row">
         {page.used.map((n) => (
           <Chip key={n.path} kind={n.kind} onClick={() => void useStore.getState().open(n.path)}>
             {n.name}

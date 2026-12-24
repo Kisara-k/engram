@@ -136,7 +136,7 @@ export function toFlowEdges(
     if (!from || !to) return [];
     const sides = edgeSides(from, to, edge.fromSide, edge.toSide);
     const own = cssColor(edge.color);
-    const color = own ?? "var(--faint)";
+    const color = own ?? "var(--t-text-3)";
     const marker = { type: MarkerType.ArrowClosed, color };
     return [
       {
@@ -152,7 +152,7 @@ export function toFlowEdges(
         ariaLabel: `Connection${edge.label ? `: ${edge.label}` : ""}`,
         style: {
           "--xy-edge-stroke": color,
-          "--xy-edge-stroke-selected": own ?? "var(--accent)",
+          "--xy-edge-stroke-selected": own ?? "var(--t-accent-text)",
         } as Record<string, string>,
       },
     ];

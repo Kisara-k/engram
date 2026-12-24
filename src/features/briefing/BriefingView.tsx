@@ -54,7 +54,7 @@ function Shown(props: { briefing: Briefing }) {
                   {found.important && <ImportanceChip importance="high" />}
                   <Refs items={found.sources} kind="source" />
                 </div>
-                <p className="muted">{found.line}</p>
+                <p className="secondary">{found.line}</p>
               </li>
             ))}
           </ul>
@@ -67,7 +67,7 @@ function Shown(props: { briefing: Briefing }) {
       {b.questions.length > 0 && (
         <section>
           <h3 className="section-label">Open questions</h3>
-          <div className="row wrap">
+          <div className="row">
             <Refs items={b.questions} kind="question" />
           </div>
         </section>
@@ -77,9 +77,9 @@ function Shown(props: { briefing: Briefing }) {
           <h3 className="section-label">Contradictions</h3>
           <ul className="brief-ideas">
             {b.contradictions.map((c) => (
-              <li key={`${c.from.path}>${c.to.path}`} className="row wrap">
+              <li key={`${c.from.path}>${c.to.path}`} className="row">
                 <Refs items={[c.from]} kind="idea" />
-                <span className="muted">contradicts</span>
+                <span className="secondary">contradicts</span>
                 <Refs items={[c.to]} kind="idea" />
                 <Refs items={c.sources} kind="source" />
               </li>
@@ -115,7 +115,7 @@ function Shown(props: { briefing: Briefing }) {
                 >
                   {hit.name}
                 </button>
-                <p className="muted">{plain(hit.snippet)}</p>
+                <p className="secondary">{plain(hit.snippet)}</p>
               </li>
             ))}
           </ul>
@@ -174,12 +174,12 @@ export function BriefingView(props: { topic?: string; question?: string }) {
                 actions={[{ label: "Try again", onClick: () => void load() }]}
               />
             ) : !briefing ? (
-              <p className="muted row" role="status">
+              <p className="secondary line" role="status">
                 <LoaderCircle className="spin" aria-hidden />
                 {topic ? "Putting it together" : "Looking through your ideas"}
               </p>
             ) : nothing ? (
-              <p className="muted">Nothing in your second brain is about this yet.</p>
+              <p className="secondary">Nothing in your second brain is about this yet.</p>
             ) : (
               <Shown briefing={briefing} />
             )}

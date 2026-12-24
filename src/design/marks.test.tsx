@@ -68,7 +68,9 @@ describe("Pill and Chip", () => {
         Deep Work
       </Chip>,
     );
-    expect(shown.container.querySelector<HTMLElement>(".dot")?.style.background).toBe("var(--kind-source)");
+    expect(shown.container.querySelector<HTMLElement>(".dot")?.style.background).toBe(
+      "var(--app-kind-source)",
+    );
     expect(button("Remove Deep Work")).toBeTruthy();
   });
 });
@@ -87,7 +89,7 @@ describe("KindChip", () => {
     for (const [kind, label] of kinds) {
       const shown = render(<KindChip kind={kind} />);
       const dot = shown.container.querySelector<HTMLElement>(".dot")!;
-      expect(dot.style.background).toBe(`var(--kind-${kind})`);
+      expect(dot.style.background).toBe(`var(--app-kind-${kind})`);
       expect(dot.getAttribute("aria-hidden")).toBe("true");
       expect(shown.container.textContent).toBe(label);
       cleanup();
@@ -134,7 +136,7 @@ describe("IconButton", () => {
     pin.focus();
     expect(document.activeElement).toBe(pin);
     shown.rerender(<IconButton label="Pin" icon="p" tiny disabled onClick={onClick} />);
-    expect(pin.className).toBe("icon-button tiny");
+    expect(pin.className).toBe("btn ghost icon small");
     expect(pin.hasAttribute("aria-pressed")).toBe(false);
     fireEvent.click(pin);
     expect(onClick).not.toHaveBeenCalled();

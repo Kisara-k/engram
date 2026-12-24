@@ -37,7 +37,7 @@ export function LinkPreviewCard() {
   const below = preview.bottom + HEIGHT + 12 < window.innerHeight;
   return (
     <div
-      className="link-preview menu glass"
+      className="link-preview popover"
       role="tooltip"
       style={{
         left: Math.max(8, Math.min(preview.left, window.innerWidth - WIDTH - 8)),

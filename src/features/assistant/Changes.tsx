@@ -9,7 +9,7 @@ export function UndoRequest(props: { request: AssistantRequest; onDone: () => vo
     <>
       <button
         type="button"
-        className="soft-button small"
+        className="btn small"
         disabled={busy}
         onClick={() => void undo(props.request.history_ids)}
       >

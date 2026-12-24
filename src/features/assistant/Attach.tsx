@@ -1,10 +1,10 @@
 // Attaching a source to an instruction: a file, or text pasted into a dialog.
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { ClipboardPaste, Paperclip, X } from "lucide-react";
+import { ClipboardPaste, Paperclip } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../core/api";
 import { useStore } from "../../core/store";
-import { Dialog } from "../../design/ui";
+import { Chip, Dialog } from "../../design/ui";
 import { MarkdownInput } from "../notes/editor";
 import { EXTENSIONS, fileName } from "../ingest/files";
 import { useAssistant } from "./state";
@@ -35,7 +35,7 @@ export function AttachButtons() {
     <>
       <button
         type="button"
-        className="icon-button"
+        className="btn ghost icon"
         aria-label="Attach a file"
         title="Attach a file"
         onClick={() => void choose()}
@@ -44,7 +44,7 @@ export function AttachButtons() {
       </button>
       <button
         type="button"
-        className="icon-button"
+        className="btn ghost icon"
         aria-label="Attach pasted text"
         title="Attach pasted text"
         onClick={() => setPasting(true)}
@@ -57,12 +57,12 @@ export function AttachButtons() {
           onClose={() => setPasting(false)}
           foot={
             <>
-              <button type="button" className="quiet-button" onClick={() => setPasting(false)}>
+              <button type="button" className="btn ghost" onClick={() => setPasting(false)}>
                 Cancel
               </button>
               <button
                 type="button"
-                className="primary-button"
+                className="btn primary"
                 disabled={!text.trim()}
                 onClick={() => void attach()}
               >
@@ -73,7 +73,12 @@ export function AttachButtons() {
         >
           <label className="field">
             Title
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional" />
+            <input
+              className="input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Optional"
+            />
           </label>
           <div className="field">
             <span>Text</span>
@@ -98,19 +103,16 @@ export function AttachedFiles() {
   const files = useAssistant((s) => s.files);
   if (files.length === 0) return null;
   return (
-    <div className="row wrap" aria-label="Attached">
+    <div className="row" aria-label="Attached">
       {files.map((path) => (
-        <span key={path} className="chip" title={path}>
+        <Chip
+          key={path}
+          title={path}
+          removeLabel={`Remove ${fileName(path)}`}
+          onRemove={() => useAssistant.setState((s) => ({ files: s.files.filter((f) => f !== path) }))}
+        >
           {fileName(path)}
-          <button
-            type="button"
-            className="icon-button tiny"
-            aria-label={`Remove ${fileName(path)}`}
-            onClick={() => useAssistant.setState((s) => ({ files: s.files.filter((f) => f !== path) }))}
-          >
-            <X aria-hidden />
-          </button>
-        </span>
+        </Chip>
       ))}
     </div>
   );

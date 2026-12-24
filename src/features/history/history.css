@@ -1,75 +1,77 @@
 /* History: activity rows, earlier versions and the two sides of a conflict. */
-.history-what {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.history-title .link {
-  display: inline;
-  color: var(--accent);
-}
-.history-row.undone .history-title {
-  color: var(--faint);
-  text-decoration: line-through;
-}
-.history-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.history-toggle .chevron {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
-.history-toggle[aria-expanded="true"] .chevron {
-  transform: rotate(90deg);
-}
-.history-changes {
-  padding-left: var(--sp-6);
-}
-.history-versions {
-  display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  gap: var(--sp-3);
-}
-.history-list {
-  max-height: 52vh;
-  overflow: auto;
-}
-.history-list .hit[aria-pressed="true"] {
-  background: var(--accent-tint);
-}
-.history-sides {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-3);
-}
-.history-sides h3 {
-  font-weight: var(--fw-medium);
-}
-.history-text {
-  max-height: 52vh;
-  overflow: auto;
-  margin: 0;
-  padding: var(--sp-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--well);
-  font-family: var(--mono);
-  font-size: var(--fs-ui-xs);
-  line-height: var(--lh-ui-xs);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-/* A single change lines up with the groups, which have a chevron before their words. */
-:not(.history-changes) > .history-row > .history-what {
-  padding-left: calc(var(--sp-5) + var(--sp-1));
+@layer app {
+  .history-what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .history-title .link {
+    display: inline;
+    color: var(--t-accent-text);
+  }
+  .history-row.undone .history-title {
+    color: var(--t-text-3);
+    text-decoration: line-through;
+  }
+  .history-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .history-toggle .chevron {
+    flex: none;
+    width: 14px;
+    height: 14px;
+  }
+  .history-toggle[aria-expanded="true"] .chevron {
+    transform: rotate(90deg);
+  }
+  .history-changes {
+    padding-left: var(--ui-space-2xl);
+  }
+  .history-versions {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: var(--ui-space-sm);
+  }
+  .history-list {
+    max-height: 52vh;
+    overflow: auto;
+  }
+  .history-list .hit[aria-pressed="true"] {
+    background: var(--t-accent-subtle);
+  }
+  .history-sides {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ui-space-sm);
+  }
+  .history-sides h3 {
+    font-weight: var(--ui-weight-medium);
+  }
+  .history-text {
+    max-height: 52vh;
+    overflow: auto;
+    margin: 0;
+    padding: var(--ui-space-sm);
+    border: var(--ui-border-width) solid var(--ui-panel-border-color);
+    border-radius: var(--t-radius-sm);
+    background: var(--t-input);
+    font-family: var(--app-font-mono);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* A single change lines up with the groups, which have a chevron before their words. */
+  :not(.history-changes) > .history-row > .history-what {
+    padding-left: calc(var(--ui-space-xl) + var(--ui-space-3xs));
+  }
 }

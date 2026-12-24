@@ -37,7 +37,7 @@ export function Picture(props: { src: string; from: string; alt: string; size: I
   if (web && !asked) {
     const host = URL.canParse(src) ? new URL(src).host : "the web";
     return (
-      <button type="button" className="soft-button small" onClick={() => setAsked(true)}>
+      <button type="button" className="btn small" onClick={() => setAsked(true)}>
         Show image from {host}
       </button>
     );

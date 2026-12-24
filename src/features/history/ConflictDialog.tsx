@@ -15,15 +15,15 @@ export function ConflictDialog(props: {
       onClose={props.onClose}
       foot={
         <>
-          <button type="button" className="quiet-button" onClick={props.onClose}>
+          <button type="button" className="btn ghost" onClick={props.onClose}>
             Decide later
           </button>
-          <button type="button" className="soft-button" onClick={() => props.onKeep("wanted")}>
+          <button type="button" className="btn" onClick={() => props.onKeep("wanted")}>
             Use the earlier text
           </button>
           <button
             type="button"
-            className="primary-button"
+            className="btn primary"
             data-autofocus
             onClick={() => props.onKeep("current")}
           >
@@ -32,7 +32,7 @@ export function ConflictDialog(props: {
         </>
       }
     >
-      <p className="muted">
+      <p className="secondary">
         Undoing would overwrite a later edit of {conflict.target.id}. Nothing there has been changed.
       </p>
       <div className="history-sides">

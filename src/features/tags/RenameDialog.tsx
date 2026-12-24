@@ -43,15 +43,10 @@ export function RenameDialog(props: {
       onClose={props.onClose}
       foot={
         <>
-          <button type="button" className="quiet-button" onClick={props.onClose}>
+          <button type="button" className="btn ghost" onClick={props.onClose}>
             Cancel
           </button>
-          <button
-            type="submit"
-            form={form}
-            className="primary-button"
-            disabled={!to || to === node.tag || busy}
-          >
+          <button type="submit" form={form} className="btn primary" disabled={!to || to === node.tag || busy}>
             {merge ? "Merge" : "Rename"}
           </button>
         </>
@@ -67,9 +62,14 @@ export function RenameDialog(props: {
       >
         <label className="field">
           New name
-          <input value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} />
+          <input
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            spellCheck={false}
+          />
         </label>
-        <p className="muted">
+        <p className="secondary">
           {notes(node.count)} will change
           {node.children.length > 0 ? ", with the topics nested below this one" : ""}.
           {merge ? ` #${to} already exists, so the two become one topic.` : ""}
