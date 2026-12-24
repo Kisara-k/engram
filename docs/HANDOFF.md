@@ -1,7 +1,7 @@
 ---
 updated: 2026-12-24
 branch: main
-history: [2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+history: [2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
 plan: docs/plans/m6-knowledge-from-sources.md
 ---
 
@@ -87,7 +87,6 @@ quality risks of M5 (details in the plan, "Open questions and risks"):
   treat them as unresolved.
 - Ctrl+A: bars, headings and buttons are no longer selectable and a board takes the key for its
   cards; elsewhere with no field focused it still selects the page's text, as in a web page.
-- The Models task table is first only on screen; keyboard focus follows the library's order.
 - An ingested source note repeats its title as its first heading under the page title.
 - Collection arrangements and recent items live in webview storage, outside History.
 - Folder renames rewrite no links (reachable only by the Assistant and Franziska).

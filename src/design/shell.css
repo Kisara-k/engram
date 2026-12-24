@@ -371,8 +371,6 @@
     padding: var(--ui-space-lg) var(--ui-space-lg) var(--ui-space-sm) var(--app-edge);
   }
   .dialog .dialog-head h2 {
-    font-size: var(--ui-text-lg);
-    line-height: var(--app-line-lg);
     font-weight: var(--ui-weight-medium);
     flex: 1;
     margin: 0;

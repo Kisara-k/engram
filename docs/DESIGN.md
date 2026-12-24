@@ -39,7 +39,8 @@ Two families: UI and note text in Segoe UI Variable Text; code and source mode i
 |---|---|---|
 | `--ui-text-sm` | 12px / 16px | Metadata, counts, timestamps, column headers, section labels of side panels, keyboard hints |
 | `--ui-text-md` | 13px / 20px | The default for the UI: rows, rail and tree items, buttons, fields, menus, table cells, card text in lists |
-| `--ui-text-lg` | 15px / 22px | View titles, dialog titles, the instruction box, the "Find or ask" input |
+| `--ui-text-lg` | 15px / 22px | View titles, the instruction box, the "Find or ask" input |
+| `--ui-text-xl` | 17px / 20px | Dialog titles, as the kit draws them |
 | `--ui-text-base` | 14px / 20px | Inside note text only: the details line and property strip, tag pills, footnotes, captions, code (0.875 of the text size) |
 | `--app-text-note` | 16px / 1.5 | Note text in live preview and reading mode, text cards on a canvas, the Assistant's answers |
 | `--app-text-h6` to `--app-text-h1` | 16, 17, 19, 21, 23, 26px / 1.25 | Headings in note text (Obsidian's ratios 1, 1.076, 1.188, 1.318, 1.462, 1.618 of 16px). `--app-text-h1` is also the note title; `--app-text-h2` the first-run heading and the heading of Home |
@@ -76,7 +77,7 @@ Steps: `--ui-space-3xs` 2px, `2xs` 4px, `xs` 6px, `sm` 8px, `md` 10px, `lg` 12px
 - Control heights: 28px (rows, small buttons), 32px (buttons, fields), 40px (the instruction
   box and the "Find or ask" input).
 - Corners follow Settings: `--ui-panel-radius` panels, `--ui-popover-radius` dialogs and menus,
-  `--ui-field-radius` fields, `--ui-button-radius` buttons, `--t-radius-sm` cards, `--ui-row-radius`
+  `--ui-field-radius` fields, `--ui-button-radius` buttons, `--t-radius-sm` cards of a grid or a board, `--ui-row-radius`
   rows, `--app-radius-inline` code and marks in text, `--ui-pill-radius` pills.
 
 ## Colour roles
@@ -120,10 +121,11 @@ sheet names a duration of its own: `--ui-duration*` is nothing while animations 
 ## Cascade
 `src/design/index.css` sets the order `base, ui-kit, app, theme, user`. Every rule of the app is in
 `base` (resets the kit may override) or `app`. Outside the layers, because the styles they answer are
-too: the CodeMirror rules at the end of `editor.css`, and `features/models/models.css`.
+too: the CodeMirror rules at the end of `editor.css`.
 
 ## Components
-The kit's controls are used as they are: `Select`, `Combobox`, `ToggleBar`, `NumberField`, `Slider`,
+The kit's values and classes are used as they are: no `--ui-*` or `--t-*` token gets a value for the whole
+app, and no rule restyles a kit class everywhere (history: `2026-12-24-library-values`). Controls: `Select`, `Combobox`, `ToggleBar`, `NumberField`, `Slider`,
 `DateField`, `TimeField`, the colour picker, checkbox, switch, tooltips and toasts. Nothing drawn by
 the browser is left. Engram's own, where the kit has no counterpart, on the kit's tokens: `Menu`
 (anchored) and the board's menu at a point, `Dialog`, `SuggestInput` (free text with known words to
@@ -343,7 +345,7 @@ not text, it is focal by size and position.
 | Health | Fixing what is broken | The findings, grouped; each fix action on its row | Totals |
 | History | Seeing and undoing what changed | The newest requests; Undo visible on the newest and on hover for the rest | Who, when (`--ui-text-sm`, muted) |
 | Settings | Changing one setting | The fields in one column | Explanations in `--t-text-2` under each field; the location with "Show in folder" and "Move" as quiet buttons |
-| Models | Seeing what each task runs on | The task-to-preset table | Preset editing until opened |
+| Models | Choosing what each task runs on | The library's page, the same in every app | |
 | Find or ask | Getting to an item by name, or asking | The input and the first result (tinted) | Kind headings, sources of ideas in `--t-text-3`, hints |
 | Rail | Moving between the parts of the second brain | The current entry (tinted, medium) | Every other entry (`--t-text-2`) |
 
@@ -351,8 +353,8 @@ not text, it is focal by size and position.
 - Mechanical (SPEC AC31, `pnpm test presentation`): sizes, weights and durations only through the tokens above, every
   rule inside its layer,
   no colour value outside the token file, no size, weight or colour literal in component code, no em
-  dash and never the word "vault" in text the app shows. The shared Models page (`src/agent-kit/`) is styled only through its
-  `--ak` variables, which map to these tokens, and is outside the check.
+  dash and never the word "vault" in text the app shows. The shared Models page (`src/agent-kit/`) is a copy with
+  its own style and is outside the check; `features/models/models.css` says only where it sits.
 - By review (SPEC AC38): an independent reviewer compares screenshots of every view and state with
   this document, above all the focal-element table and the left edges.
 

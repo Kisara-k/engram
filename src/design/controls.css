@@ -1,8 +1,6 @@
 /* Controls and small pieces used by more than one area. */
 @layer app {
-  .btn.ghost.danger:not(:hover, :focus-visible) {
-    color: var(--t-text-2);
-  }
+  /* The kit draws no button that is switched on. */
   .btn:not(.primary)[aria-pressed="true"] {
     background: var(--t-accent-subtle);
     color: var(--t-accent-text);
@@ -63,10 +61,6 @@
   button.pill[aria-pressed="true"],
   .pill.selected {
     background: color-mix(in srgb, var(--t-accent) 28%, transparent);
-    color: var(--t-text);
-  }
-  .chip.removable:has(button.mark-label:not(:disabled):hover) {
-    background: var(--t-raised);
     color: var(--t-text);
   }
   /* With a remove button: the label and the button share the pill's shape. */
@@ -384,12 +378,10 @@
     margin-top: var(--ui-space-2xs);
     max-width: 640px;
   }
+  /* The kit's card with its parts in a column. */
   .card.inset {
     display: grid;
     gap: var(--ui-space-sm);
-    padding: var(--ui-space-lg);
-    border-radius: var(--t-radius-sm);
-    background: var(--app-card-bg);
   }
   .card.inset h3 {
     font-weight: var(--ui-weight-medium);
@@ -447,7 +439,6 @@
   .sticky-foot .muted {
     min-width: 0;
   }
-  /* The kit's card, inside a pane. */
   .card.inset > .card-head {
     justify-content: flex-start;
     margin: 0;
@@ -476,7 +467,7 @@
   .combobox.suggest .input::placeholder {
     color: var(--ui-field-placeholder);
   }
-  .badge {
-    gap: var(--ui-space-2xs);
+  .badge > .dot {
+    margin-right: var(--ui-space-2xs);
   }
 }
