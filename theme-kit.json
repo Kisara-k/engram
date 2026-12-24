@@ -1,0 +1,12 @@
+{
+  "app": "studio.engram.desktop",
+  "defaults": {
+    "mode": "dark",
+    "accent": "#5fd3a8",
+    "surface": "#1e3a30",
+    "radius": 17,
+    "field_corners": 10,
+    "panel_border": 36,
+    "button_border": 0
+  }
+}
