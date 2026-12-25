@@ -20,15 +20,8 @@ use std::sync::{Arc, Mutex};
 /// versions of the note, not activity.
 pub const FOUND: &str = "Text before the change";
 
-/// Who asked for a write.
-#[allow(dead_code)] // The assistant and the connection construct the other two.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Origin {
-    /// The user, by hand, in Engram's own window.
-    User,
-    AppAi,
-    Franziska,
-}
+/// Who asked for a write. `User` is the user, by hand, in Engram's own window.
+pub use agent_kit::history::Origin;
 
 #[derive(Debug, Clone)]
 pub struct ChangeCtx {
@@ -103,14 +96,6 @@ impl From<history::Error> for AppError {
             _ => e.kind(),
         };
         AppError::new(kind, e.to_string())
-    }
-}
-
-fn journal_origin(origin: Origin) -> history::Origin {
-    match origin {
-        Origin::User => history::Origin::User,
-        Origin::AppAi => history::Origin::AppAi,
-        Origin::Franziska => history::Origin::Franziska,
     }
 }
 
@@ -256,7 +241,8 @@ impl JournalLog {
         if let Some(journal) = &*guard {
             return Ok(journal.clone());
         }
-        let journal = Arc::new(Journal::open(&self.config_dir.join("history.db"))?);
+        let journal = Journal::open(&self.config_dir.join("history.db"))?;
+        let journal = Arc::new(journal);
         Ok(guard.insert(journal).clone())
     }
 
@@ -266,7 +252,7 @@ impl JournalLog {
 
     /// Starts the request that groups one action on the vault.
     pub fn begin_request(&self, origin: Origin, text: &str) -> Result<i64> {
-        Ok(self.vault()?.begin_request(journal_origin(origin), text)?.0)
+        Ok(self.vault()?.begin_request(origin, text)?.0)
     }
 
     /// Closes a request; a failure here must not fail the action whose changes are already made.
@@ -320,7 +306,7 @@ impl ChangeLog for JournalLog {
         let local = |id: Option<i64>| id.filter(|id| is_app(*id) == app).map(i64::abs);
         let id = journal.record(NewChange {
             request: local(ctx.request).map(RequestId),
-            origin: journal_origin(ctx.origin),
+            origin: ctx.origin,
             target: Target::new(change.kind.clone(), change.id.clone()),
             before: change.before.clone(),
             after: change.after.clone(),
@@ -348,7 +334,7 @@ impl ChangeLog for JournalLog {
         self.known.lock().unwrap().clear();
         let id = self.vault()?.record_move(
             ctx.request.filter(|id| !is_app(*id)).map(RequestId),
-            journal_origin(ctx.origin),
+            ctx.origin,
             &Target::new(kind, from),
             &Target::new(kind, to),
             &ctx.label,

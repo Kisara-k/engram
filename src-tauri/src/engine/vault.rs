@@ -1120,7 +1120,7 @@ mod location_tests {
         let new = dir.path().join("new");
         engine.brain_move(&user(), text(&new).into()).await.unwrap();
         let other = ChangeCtx {
-            origin: crate::changes::Origin::Franziska,
+            origin: crate::changes::Origin::Agent(agent_kit::AgentName::new("Helper")),
             ..user()
         };
         let row = moves(&engine)[0].id.0;

@@ -36,7 +36,7 @@ impl Engine {
     }
 }
 
-/// A property value as a model or Franziska writes it: the JSON value alone, its type read from
+/// A property value as a model or a connected agent writes it: the JSON value alone, its type read from
 /// it. `null` means remove.
 pub fn plain_value(key: &str, value: &serde_json::Value) -> Result<Option<PropValue>> {
     use serde_json::Value;

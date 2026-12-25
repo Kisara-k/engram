@@ -13,7 +13,7 @@ use tauri::State;
 pub enum Who {
     User,
     Assistant,
-    Franziska,
+    Agent,
 }
 
 #[derive(Debug, Clone, Serialize)]

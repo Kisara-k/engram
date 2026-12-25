@@ -54,17 +54,9 @@ impl State {
     }
 }
 
-/// Who handed the request over.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Requester {
-    /// The user, in Engram's instruction box.
-    #[default]
-    User,
-    /// Franziska, in the user's name; the connection for her comes next.
-    #[allow(dead_code)]
-    Franziska,
-}
+/// Who handed the request over: the user, in Engram's instruction box, or a connected agent, in the
+/// user's name.
+pub use crate::changes::Origin as Requester;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

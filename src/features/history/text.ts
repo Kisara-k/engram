@@ -1,11 +1,12 @@
 // How history rows read: who, when, and what they touched.
 import type { ChangeOrigin, ChangeRow, Learned } from "../../core/api";
 
-export const WHO: Record<ChangeOrigin, string> = {
-  user: "You",
-  app_ai: "Engram's AI",
-  franziska: "Franziska",
-};
+/** Who made a change; a connected agent by its name. */
+export function who(origin: ChangeOrigin): string {
+  if (origin === "user") return "You";
+  if (origin === "app_ai") return "Engram's AI";
+  return origin.slice("agent:".length) || "An agent";
+}
 
 const SETTINGS: Record<string, string> = {
   appearance: "Appearance",

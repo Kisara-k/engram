@@ -160,9 +160,9 @@ start; the registration file `<shared>/apps/<name>.json` tells her where (`name`
 | `request` | Hands an instruction to the Assistant with the owner's own words; with a `request_id` a follow-up, with `resume` continues a stopped one. Files are copied into the config folder. |
 | `progress` | State, summary, last lines, answer, review id; long poll up to 25 seconds; answers a question; cancels. An approval is never answered here. |
 | `open` | Brings the window forward and shows an item, a request, a review, Settings or History. |
-| `settings` | Lists settings (the location and the access switch read only); sets appearance, each as one History request by Franziska. |
+| `settings` | Lists settings (the location and the access switch read only); sets appearance, each as one History request with the agent's name as origin. |
 | `history` | Lists requests and single changes; `undo_change`, `undo_some`, `undo_request`. An undo that would change the access switch is refused. |
-| `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `set_action_step`, `extract_from_note`, `join_ideas`, `rename_topic`, written with origin Franziska. |
+| `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `set_action_step`, `extract_from_note`, `join_ideas`, `rename_topic`, written with the agent's name as origin. |
 
 Nothing in `link` calls a model. Review `skip` from a caller counts only when the owner's words came
 with it.

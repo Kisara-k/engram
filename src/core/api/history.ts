@@ -2,7 +2,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type ChangeOrigin = "user" | "app_ai" | "franziska";
+export type ChangeOrigin = "user" | "app_ai" | AgentOrigin;
+/** A connected agent, by the name it gave; `agent` when it gave none. */
+export type AgentOrigin = "agent" | `agent:${string}`;
 export interface ChangeTarget {
   kind: string;
   id: string;

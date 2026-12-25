@@ -1479,8 +1479,8 @@ pub async fn run(
         id,
         vault: request.vault.clone(),
         origin: match request.origin {
-            Requester::User => Origin::AppAi,
-            Requester::Franziska => Origin::Franziska,
+            Requester::User | Requester::AppAi => Origin::AppAi,
+            agent @ Requester::Agent(_) => agent,
         },
         stop: cancel.child_token(),
         halt: Mutex::default(),

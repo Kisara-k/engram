@@ -4,7 +4,7 @@ import { api, type NoteVersion } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Dialog } from "../../design/ui";
 import { takeBack } from "./actions";
-import { when, WHO } from "./text";
+import { when, who } from "./text";
 import "./history.css";
 
 export function EarlierVersions(props: { path: string; current: string; onClose: () => void }) {
@@ -74,7 +74,7 @@ export function EarlierVersions(props: { path: string; current: string; onClose:
               >
                 <span className="hit-title">{when(v.at)}</span>
                 <span className="hit-snippet">
-                  {v.found ? "As it was before a change" : `${WHO[v.origin]}: ${v.label}`}
+                  {v.found ? "As it was before a change" : `${who(v.origin)}: ${v.label}`}
                   {v.content === current && " (as it is now)"}
                 </span>
               </button>

@@ -6,6 +6,7 @@ use crate::ai::model::{Reply, Scripted, Turn};
 use crate::changes::JournalLog;
 use crate::engine::EventSink;
 use crate::requests::{Requester, Review};
+use agent_kit::AgentName;
 use agent_kit::connect::{AppClient, Registration};
 use serde_json::{Value, json};
 use std::fs;
@@ -91,7 +92,7 @@ impl Fixture {
     async fn client(&self) -> AppClient {
         self.link.sync().await;
         assert_eq!(self.link.failure(), None);
-        AppClient::connect(&self.registration().unwrap())
+        AppClient::connect(&self.registration().unwrap(), "Helper")
             .await
             .unwrap()
     }
@@ -250,12 +251,12 @@ async fn connect_reads_hands_over_a_request_and_undoes_it() {
     assert_eq!(done["changes"], 1);
     assert!(f.read("Spacing.md").contains("Added by request."));
     let saved = f.engine.request_get(1).unwrap();
-    assert_eq!(saved.origin, Requester::Franziska);
+    assert_eq!(saved.origin, Requester::Agent(AgentName::new("Helper")));
     assert_eq!(saved.user_words, "add a line to spacing");
     assert!(saved.files[0].starts_with(f.config.path().to_str().unwrap()));
 
     let entries = ok(&client, "history", json!({ "op": "list" })).await;
-    assert_eq!(entries["items"][0]["origin"], "franziska");
+    assert_eq!(entries["items"][0]["origin"], "agent:Helper");
     assert_eq!(entries["items"][0]["request"], id);
     let changes = ok(
         &client,
@@ -380,7 +381,7 @@ async fn connect_follows_up_and_runs_a_workflow() {
     .await["request_id"]
         .clone();
     assert_eq!(settled(&client, &asked).await["summary"], "First.");
-    // Nothing of hers passes for the owner's words.
+    // Nothing of its own passes for the owner's words.
     assert_eq!(f.engine.request_get(1).unwrap().user_words, "");
 
     let again = ok(
@@ -431,7 +432,7 @@ async fn connect_changes_a_setting_and_keeps_secrets_and_the_switch_out_of_reach
     assert_eq!(changed["after"], "#ff0000");
     assert_eq!(f.engine.settings().unwrap().appearance.accent, "#ff0000");
     let entries = ok(&client, "history", json!({ "op": "list" })).await;
-    assert_eq!(entries["items"][0]["origin"], "franziska");
+    assert_eq!(entries["items"][0]["origin"], "agent:Helper");
     ok(
         &client,
         "history",
@@ -449,7 +450,7 @@ async fn connect_changes_a_setting_and_keeps_secrets_and_the_switch_out_of_reach
     }
     assert!(f.engine.settings().unwrap().franziska_access);
 
-    // The owner turns it off and on; neither change is hers to undo.
+    // The owner turns it off and on; neither change is its own to undo.
     let owner = ChangeCtx::user("Change settings");
     f.engine.franziska_access_set(&owner, false).unwrap();
     f.engine.franziska_access_set(&owner, true).unwrap();
@@ -501,7 +502,11 @@ async fn connect_needs_the_token_and_the_switch() {
         ..registration.clone()
     };
     assert_eq!(
-        AppClient::connect(&wrong).await.err().unwrap().kind(),
+        AppClient::connect(&wrong, "Helper")
+            .await
+            .err()
+            .unwrap()
+            .kind(),
         "unauthorized"
     );
     let http = reqwest::Client::builder().no_proxy().build().unwrap();
@@ -511,7 +516,7 @@ async fn connect_needs_the_token_and_the_switch() {
 
     f.engine.franziska_access_set(&owner, false).unwrap();
     f.link.sync().await;
-    // Nothing is left to find, so Franziska does not try to start an Engram that is closed to her.
+    // Nothing is left to find, so a connected agent does not try to start an Engram that is closed to it.
     assert_eq!(f.registration(), None);
     assert!(!apps.is_running(&registration).await);
     assert!(http.post(&url).body("{}").send().await.is_err());
@@ -526,7 +531,7 @@ async fn connect_needs_the_token_and_the_switch() {
 }
 
 #[tokio::test]
-async fn connect_actions_write_as_franziska() {
+async fn connect_actions_write_as_the_agent() {
     let f = Fixture::new(vec![]).await;
     let client = f.client().await;
     let action = |name: &str, args: Value| json!({ "name": name, "args": args });
@@ -559,7 +564,7 @@ async fn connect_actions_write_as_franziska() {
     for target in ["Spacing.md", daily, "Idea.md"] {
         assert!(
             rows.iter().any(|r| r.target.id == target
-                && r.origin == agent_kit::history::Origin::Franziska),
+                && r.origin == agent_kit::history::Origin::Agent(AgentName::new("Helper"))),
             "{target}: {rows:?}"
         );
     }
@@ -576,7 +581,7 @@ async fn connect_actions_write_as_franziska() {
                 .is_some_and(|t| t.ends_with("Spacing.md"))
         })
         .unwrap_or_else(|| panic!("{listed}"));
-    assert_eq!(appended["origin"], "franziska");
+    assert_eq!(appended["origin"], "agent:Helper");
     ok(
         &client,
         "history",

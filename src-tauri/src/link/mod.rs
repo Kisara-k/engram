@@ -1,4 +1,4 @@
-//! The connection for Franziska: serves the nine functions of `agent-kit`'s `connect` on
+//! The connection for agents: serves the nine functions of `agent-kit`'s `connect` on
 //! 127.0.0.1 while the owner allows it, and says how a launch treats the window.
 
 mod functions;
@@ -95,7 +95,7 @@ impl Link {
             }
         };
         if let Err(message) = &outcome {
-            eprintln!("The connection for Franziska did not start: {message}");
+            eprintln!("The connection for agents did not start: {message}");
         }
         *self.failure.lock().unwrap() = outcome.err();
     }
@@ -114,7 +114,7 @@ impl Link {
 
     /// Removes the registration (`<shared>/apps/<name>.json`, as the library documents it). A
     /// stopped server leaves it behind so that a closed Engram can be started; with the switch off
-    /// Franziska must find nothing, or she would try to start an Engram that will not answer her.
+    /// A connected agent must find nothing, or it would try to start an Engram that will not answer it.
     fn unregister(&self) {
         if let Some(shared) = &self.shared {
             let _ = std::fs::remove_file(shared.join("apps").join(format!("{}.json", self.name)));
@@ -136,7 +136,7 @@ impl Link {
     }
 }
 
-/// Why Franziska cannot reach Engram although she is allowed to; `None` when all is well.
+/// Why a connected agent cannot reach Engram although it is allowed to; `None` when all is well.
 #[tauri::command]
 pub async fn franziska_status(link: State<'_, Arc<Link>>) -> Result<Option<String>> {
     link.sync().await;

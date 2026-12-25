@@ -5,7 +5,7 @@
 use super::items::merged_canvas;
 use super::settings::as_object;
 use super::{Engine, SettingsChanged};
-use crate::changes::{ChangeCtx, FOUND, JournalLog, Origin, is_app};
+use crate::changes::{ChangeCtx, FOUND, JournalLog, is_app};
 use crate::error::{AppError, Result};
 use crate::look;
 use crate::notes::Workspace;
@@ -42,14 +42,6 @@ pub struct NoteVersion {
     pub erased: bool,
     /// The text was found on disk before a change: who wrote it is not known.
     pub found: bool,
-}
-
-fn journal_origin(origin: Origin) -> history::Origin {
-    match origin {
-        Origin::User => history::Origin::User,
-        Origin::AppAi => history::Origin::AppAi,
-        Origin::Franziska => history::Origin::Franziska,
-    }
 }
 
 /// An app journal row as callers see it, with negative ids.
@@ -377,7 +369,7 @@ impl Engine {
     }
 
     pub fn history_undo_change(&self, ctx: &ChangeCtx, id: i64) -> Result<UndoOutcome> {
-        let origin = journal_origin(ctx.origin);
+        let origin = ctx.origin;
         let change = ChangeId(id.abs());
         if is_app(id) {
             self.on_settings(origin, |j, a| j.undo_change(change, origin, a))
@@ -388,7 +380,7 @@ impl Engine {
     }
 
     pub fn history_undo_request(&self, ctx: &ChangeCtx, id: i64) -> Result<UndoOutcome> {
-        let origin = journal_origin(ctx.origin);
+        let origin = ctx.origin;
         let request = RequestId(id.abs());
         if is_app(id) {
             self.on_settings(origin, |j, a| j.undo_request(request, origin, a))
@@ -400,7 +392,7 @@ impl Engine {
 
     /// Undoes several changes; settings and vault changes each as their own request.
     pub fn history_undo_some(&self, ctx: &ChangeCtx, ids: &[i64]) -> Result<UndoOutcome> {
-        let origin = journal_origin(ctx.origin);
+        let origin = ctx.origin;
         let of = |app: bool| -> Vec<ChangeId> {
             ids.iter()
                 .filter(|id| is_app(**id) == app)
@@ -430,7 +422,7 @@ impl Engine {
 
     /// Brings an earlier text of a note back, as a new change.
     pub fn history_restore(&self, ctx: &ChangeCtx, path: &str, change: i64) -> Result<UndoOutcome> {
-        let origin = journal_origin(ctx.origin);
+        let origin = ctx.origin;
         let target = Target::new("note", path);
         self.on_vault(|j, a| j.restore(&target, ChangeId(change), origin, a))
     }
@@ -442,7 +434,7 @@ impl Engine {
         mut conflict: Conflict,
         keep_current: bool,
     ) -> Result<()> {
-        let origin = journal_origin(ctx.origin);
+        let origin = ctx.origin;
         let app = is_app(conflict.change.0);
         conflict.change.0 = conflict.change.0.abs();
         let keep = if keep_current {
@@ -475,6 +467,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::changes::Origin;
     use crate::engine::{EventSink, SettingsPatch};
     use std::fs;
     use std::path::PathBuf;

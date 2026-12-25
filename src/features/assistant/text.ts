@@ -34,7 +34,7 @@ export function isAnswer(request: AssistantRequest): boolean {
   return request.state === "done" && request.changes === 0 && Boolean(request.answer);
 }
 
-/** What the owner said, in their own words, cut to a readable length. Franziska hands over her
+/** What the owner said, in their own words, cut to a readable length. A connected agent hands over its
  * wording as the request's text and the owner's message beside it. */
 export function ownWords(request: Pick<AssistantRequest, "text" | "user_words">, max = 400): string {
   const said = request.user_words.trim() || request.text.trim();

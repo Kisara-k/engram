@@ -1,5 +1,5 @@
 //! The nine functions, each an operation on the engine. Nothing here calls a model: what needs one
-//! becomes a request to Engram's Assistant. What Franziska sends is only ever the text of such a
+//! becomes a request to Engram's Assistant. What a connected agent sends is only ever the text of such a
 //! request or the argument of one of the few actions below.
 
 use super::ShowWindow;
@@ -12,6 +12,7 @@ use crate::engine::{EntryQuery, What};
 use crate::error::{AppError, Result};
 use crate::index::{MARK_CLOSE, MARK_OPEN};
 use crate::requests::{NewRequest, Options, QuestionKind, RequestView, Requester, Review, State};
+use agent_kit::connect::caller;
 use agent_kit::connect::protocol::{
     self, ActionArgs, AnswerArg, HistoryArgs, OpenArgs, ProgressArgs, ReadArgs, RequestArgs,
     SettingsArgs, WorkflowArgs,
@@ -39,7 +40,7 @@ const MAX_WAIT_MS: u64 = 25_000;
 const POLL: Duration = Duration::from_millis(100);
 const PROGRESS_LINES: usize = 10;
 
-/// The settings Franziska sees, as (key, type, description, whether she may change it).
+/// The settings a connected agent sees, as (key, type, description, whether it may change it).
 const SETTINGS: [(&str, &str, &str, bool); 5] = [
     (
         "appearance.accent",
@@ -502,9 +503,9 @@ impl Functions {
         let files = self.engine.keep_request_files(&handover.files)?;
         let view = self.engine.request_submit(NewRequest {
             text: handover.text,
-            // Always given: without it the engine would take her wording for the owner's.
+            // Always given: without it the engine would take its wording for the owner's.
             user_words: Some(handover.user_words),
-            origin: Requester::Franziska,
+            origin: Requester::Agent(caller()),
             files,
             options,
         })?;
@@ -899,7 +900,7 @@ impl Functions {
                 }
                 let change = self
                     .engine
-                    .settings_set_for_franziska(&format!("Changed the setting {key}"), patch)?;
+                    .settings_set_for_agent(&format!("Changed the setting {key}"), patch)?;
                 let after = self
                     .settings_info()?
                     .into_iter()
@@ -988,7 +989,7 @@ impl Functions {
         page(items, limit, cursor)
     }
 
-    /// Franziska never undoes a change of the switch that lets her in.
+    /// A connected agent never undoes a change of the switch that lets it in.
     fn guard_access(&self, entries: &[i64], changes: &[i64]) -> Result<()> {
         let rows = self.engine.history_changes(&HistoryQuery::default())?;
         let touches = rows.iter().any(|row| {
@@ -1007,7 +1008,7 @@ impl Functions {
 
     fn history(&self, args: HistoryArgs) -> Result<Value> {
         let ctx = ChangeCtx {
-            origin: Origin::Franziska,
+            origin: Origin::Agent(caller()),
             ..ChangeCtx::user("Undo")
         };
         let change = |id: &str| {
@@ -1067,7 +1068,7 @@ impl Functions {
     fn action(&self, args: ActionArgs) -> Result<Value> {
         let given = args.args;
         let ctx = |label: &str| ChangeCtx {
-            origin: Origin::Franziska,
+            origin: Origin::Agent(caller()),
             ..ChangeCtx::user(label)
         };
         match args.name.as_str() {
@@ -1110,7 +1111,7 @@ impl Functions {
                 let view = self.engine.request_submit(NewRequest {
                     text: words.clone(),
                     user_words: Some(words),
-                    origin: Requester::Franziska,
+                    origin: Requester::Agent(caller()),
                     options: Options {
                         note: Some(path),
                         ..Options::default()

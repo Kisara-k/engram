@@ -16,7 +16,7 @@ import { titleOf } from "../../core/text";
 import { MarkdownInput } from "../notes/editor";
 import { Markdown } from "../../design/Markdown";
 import { KindDot } from "../../design/ui";
-import { when } from "../history/text";
+import { when, who } from "../history/text";
 import { fileName } from "../ingest/files";
 import { UndoRequest } from "./Changes";
 import { loadRequests } from "./state";
@@ -173,12 +173,12 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
 
   return (
     <article className={`card assistant-request ${state}`} aria-label={request.text}>
-      {request.origin === "franziska" ? (
+      {request.origin !== "user" ? (
         <>
-          <p className="secondary">Through Franziska</p>
+          <p className="secondary">Through {who(request.origin)}</p>
           <div className="assistant-asked">{asked(ownWords(request))}</div>
           <details>
-            <summary className="secondary">What Franziska handed over</summary>
+            <summary className="secondary">What {who(request.origin)} handed over</summary>
             <div className="assistant-handed">{asked(request.text)}</div>
           </details>
         </>

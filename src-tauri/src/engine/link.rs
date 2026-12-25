@@ -1,12 +1,13 @@
-//! What the connection for Franziska needs from the engine beyond what the UI's commands use:
-//! follow-ups, her settings changes as one history request, copies of the files she hands over,
+//! What the connection for agents needs from the engine beyond what the UI's commands use:
+//! follow-ups, its settings changes as one history request, copies of the files it hands over,
 //! the switch that allows the connection, and the place where saved reviews will be read.
 
 use super::{Engine, SettingsPatch};
 use crate::changes::{ChangeCtx, Origin};
 use crate::error::{AppError, Result};
 use crate::requests::{NewRequest, Options, RequestView, Requester, Review, State};
-use agent_kit::history::{self, RequestId, RequestState};
+use agent_kit::connect::caller;
+use agent_kit::history::{RequestId, RequestState};
 use serde_json::Value;
 use std::path::Path;
 
@@ -18,28 +19,24 @@ impl Engine {
         self.inner.workspace.lock().unwrap().is_some()
     }
 
-    /// Turns the connection for Franziska on or off. Only Engram's own window does this.
+    /// Turns the connection for agents on or off. Only Engram's own window does this.
     pub fn franziska_access_set(&self, ctx: &ChangeCtx, allowed: bool) -> Result<()> {
         self.update_settings(ctx, |s| s.franziska_access = allowed)
     }
 
-    /// Changes settings for Franziska as one history request, and returns the id of the change;
+    /// Changes settings for a connected agent as one history request, and returns the id of the change;
     /// `None` when nothing differed.
-    pub fn settings_set_for_franziska(
-        &self,
-        text: &str,
-        patch: SettingsPatch,
-    ) -> Result<Option<i64>> {
+    pub fn settings_set_for_agent(&self, text: &str, patch: SettingsPatch) -> Result<Option<i64>> {
         let journal = self
             .inner
             .log
             .history()
             .ok_or_else(|| AppError::new("history", "No history is kept."))?
             .app()?;
-        let id = journal.begin_request(history::Origin::Franziska, text)?.0;
+        let id = journal.begin_request(Origin::Agent(caller()), text)?.0;
         let ctx = ChangeCtx {
             request: Some(-id),
-            origin: Origin::Franziska,
+            origin: Origin::Agent(caller()),
             label: "Change settings".into(),
             depends_on: None,
         };
@@ -143,7 +140,7 @@ impl Engine {
                 earlier.text
             ),
             user_words: Some(user_words.to_string()),
-            origin: Requester::Franziska,
+            origin: Requester::Agent(caller()),
             files,
             options,
         })

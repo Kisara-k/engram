@@ -67,7 +67,7 @@ export interface Learned {
   request: number;
   title: string;
   when: number;
-  who: "user" | "assistant" | "franziska";
+  who: "user" | "assistant" | "agent";
   source: ItemRef | null;
   new_ideas: number;
   added_to: ItemRef[];

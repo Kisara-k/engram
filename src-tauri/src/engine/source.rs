@@ -298,8 +298,8 @@ impl Notes for VaultNotes<'_> {
 
 fn origin_of(request: &Request) -> Origin {
     match request.origin {
-        Requester::User => Origin::AppAi,
-        Requester::Franziska => Origin::Franziska,
+        Requester::User | Requester::AppAi => Origin::AppAi,
+        agent @ Requester::Agent(_) => agent,
     }
 }
 

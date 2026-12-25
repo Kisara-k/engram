@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AppError } from "./app";
+import type { AgentOrigin } from "./history";
 
 export type RequestState =
   "waiting" | "running" | "needs_answer" | "needs_review" | "done" | "failed" | "cancelled";
@@ -27,7 +28,7 @@ export interface AssistantRequest {
   id: number;
   text: string;
   user_words: string;
-  origin: "user" | "franziska";
+  origin: "user" | AgentOrigin;
   files: string[];
   options: { review: "auto" | "ask" | "skip"; preset: string | null };
   state: RequestState;

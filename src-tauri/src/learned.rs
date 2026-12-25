@@ -127,8 +127,8 @@ impl Tally {
                 .unwrap_or_default(),
             who: match request.origin {
                 Origin::User => Who::User,
-                Origin::Franziska => Who::Franziska,
-                Origin::AppAi | Origin::Agent => Who::Assistant,
+                Origin::Agent(_) => Who::Agent,
+                Origin::AppAi => Who::Assistant,
             },
             source: self.source,
             new_ideas: self.ideas,

@@ -22,7 +22,7 @@ use crate::markdown::PropValue;
 use crate::notes::{NoteDoc, RenameReport, Workspace};
 use crate::requests::{Failure, NewRequest, Request, RequestView, State, Store, now};
 use crate::vault;
-use agent_kit::history::{self, RequestId, RequestState};
+use agent_kit::history::{RequestId, RequestState};
 use serde_json::json;
 use std::path::Path;
 use std::sync::{Arc, Weak};
@@ -34,14 +34,6 @@ const IDLE_CHECK: Duration = Duration::from_secs(1);
 
 /// The kind of the error an operation gives when another vault is open by now.
 pub const VAULT_GONE: &str = "vault_gone";
-
-fn journal_origin(origin: Origin) -> history::Origin {
-    match origin {
-        Origin::User => history::Origin::User,
-        Origin::AppAi => history::Origin::AppAi,
-        Origin::Franziska => history::Origin::Franziska,
-    }
-}
 
 fn same_vault(ws: &Workspace, vault: &str) -> Result<()> {
     if ws
@@ -372,7 +364,7 @@ impl Scoped<'_> {
         };
         self.read_with(|_| {
             let journal = journals.journal(settings)?;
-            let id = journal.begin_request(journal_origin(origin), text)?.0;
+            let id = journal.begin_request(origin, text)?.0;
             Ok(Some(if settings { -id } else { id }))
         })
     }

@@ -16,7 +16,7 @@ import { useStore } from "../../core/store";
 import { ConfirmDialog, EmptyState, ErrorState, LoadingRows, RevealGroup } from "../../design/ui";
 import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
-import { describe, describeRow, rowsOf, shortName, subject, when, WHO } from "./text";
+import { describe, describeRow, rowsOf, shortName, subject, when, who } from "./text";
 import "./history.css";
 
 const PAGE = 100;
@@ -168,7 +168,7 @@ export function HistoryView() {
             )}
           </span>
           <span className="count">
-            {WHO[row.origin]}, {when(row.at)}
+            {who(row.origin)}, {when(row.at)}
             {undone && ", undone"}
             {row.erased && ", erased"}
           </span>
@@ -234,7 +234,7 @@ export function HistoryView() {
             <span className="history-what">
               <span className="history-title">{title}</span>
               <span className="count">
-                {WHO[request.origin]}, {when(request.at)}, {request.changes}{" "}
+                {who(request.origin)}, {when(request.at)}, {request.changes}{" "}
                 {request.changes === 1 ? "change" : "changes"}
                 {undone ? ", undone" : request.undone > 0 && ", partly undone"}
               </span>
