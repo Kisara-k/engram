@@ -316,7 +316,9 @@ over the content.
   is the kind's name at `--ui-text-lg` with the count in faint beside it. Empty: one sentence and the
   action that makes the first item ("Add a source"; for Ideas the same; "New note"; "New board").
 - **Board.** The canvas edge to edge, its name in the pane's header. Cards that show an item carry
-  the kind dot before the title; a double click opens the item in the peek.
+  the kind dot before the title; a double click opens the item in the peek. A new card takes the
+  nearest free place in view, clear of the other cards and the toolbar; with no room left there, the
+  board moves to it.
 
 ## What each view is for
 The focal element is the only thing in the view that may use semibold or the accent fill; when it is

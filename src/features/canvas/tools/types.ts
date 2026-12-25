@@ -1,5 +1,5 @@
 // What the tools need from the canvas surface, and what the shell hands in from outside it.
-import type { CanvasDoc } from "../model";
+import type { CanvasDoc, Rect } from "../model";
 
 /** Wired by the shell. An action whose source is missing is not offered. */
 export interface CanvasSources {
@@ -44,12 +44,14 @@ export interface CanvasApi {
   select(nodes: Iterable<string>, edges?: Iterable<string>): void;
   /** Opens the text of a card, the name of a group or the label of a connection. */
   editText(id: string): void;
-  /** The middle of what is on screen, and a screen point, in board coordinates. */
-  centre(): Point;
+  /** What can be seen of the board, clear of the toolbar, and a screen point, in board coordinates. */
+  view(): Rect;
   toBoard(clientX: number, clientY: number): Point;
   /** Puts the keyboard on a card, or on the board. */
   focus(card?: string): void;
   fit(ids?: ReadonlySet<string>): void;
+  /** Moves the board, at the same zoom, until `rect` is in the middle. */
+  show(rect: Rect): void;
   undo(): void;
   redo(): void;
   remove(): void;

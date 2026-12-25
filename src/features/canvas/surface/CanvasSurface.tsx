@@ -104,8 +104,9 @@ const MULTI_SELECT_KEYS = ["Shift", "Control", "Meta"];
 // nothing can be selected).
 const DRAG_TO_PAN = [1];
 const DRAG_TO_PAN_LOCKED = [0, 1];
-// Room around what is fitted, more at the bottom so no card lands under the toolbar.
-const FIT_PADDING = { x: `${GRID * 2}px`, top: `${GRID * 2}px`, bottom: `${GRID * 4}px` } as const;
+// Room around what is fitted or added, more at the bottom so no card lands under the toolbar.
+const ROOM = { x: GRID * 2, top: GRID * 2, bottom: GRID * 4 };
+const FIT_PADDING = { x: `${ROOM.x}px`, top: `${ROOM.top}px`, bottom: `${ROOM.bottom}px` } as const;
 const FIT_ON_OPEN = { padding: FIT_PADDING, maxZoom: 1 };
 const notToItself = (c: { source: string; target: string }) => c.source !== c.target;
 
@@ -449,9 +450,11 @@ export function CanvasSurface(props: CanvasViewProps) {
     edit: (next, label) => session.edit(next, label),
     select: (cards, lines = []) => setSelection({ nodes: new Set(cards), edges: new Set(lines) }),
     editText,
-    centre: () => {
+    view: () => {
       const box = wrapper.current!.getBoundingClientRect();
-      return flow.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      const from = flow.screenToFlowPosition({ x: box.left + ROOM.x, y: box.top + ROOM.top });
+      const to = flow.screenToFlowPosition({ x: box.right - ROOM.x, y: box.bottom - ROOM.bottom });
+      return { ...from, width: to.x - from.x, height: to.y - from.y };
     },
     toBoard: (x, y) => flow.screenToFlowPosition({ x, y }),
     focus: (id) => {
@@ -459,6 +462,8 @@ export function CanvasSurface(props: CanvasViewProps) {
       else wrapper.current?.focus({ preventScroll: true });
     },
     fit,
+    show: (rect) =>
+      void flow.setCenter(rect.x + rect.width / 2, rect.y + rect.height / 2, { zoom: flow.getZoom() }),
     undo: () => stepHistory("undo"),
     redo: () => stepHistory("redo"),
     remove: removeSelected,

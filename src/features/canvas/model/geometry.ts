@@ -1,5 +1,6 @@
 // Rectangles and group membership. JSON Canvas stores no membership: a card belongs to a group
 // when the group's rectangle holds all of it.
+import { GRID } from "./snap";
 import type { CanvasDoc, CanvasNode, Rect } from "./types";
 
 export const rectOf = (node: Rect): Rect => ({
@@ -29,32 +30,75 @@ const area = (r: Rect) => r.width * r.height;
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
+const up = (value: number) => Math.ceil(value / GRID) * GRID;
+const down = (value: number) => Math.floor(value / GRID) * GRID;
+
 /**
- * The free place nearest to `rect`: itself when no card is under it, else the closest step of its
- * own size (and a gap) beside it where none is. Groups are areas, not cards: they are not in the way.
+ * Where a new card of `size` wanted around `at` goes: on the grid, a step clear of every card, as near
+ * as can be. It stays inside `view`, what can be seen of the board, unless there is no room in it.
+ * Groups are areas, not cards: they are not in the way.
  */
-export function freeSpot(nodes: CanvasNode[], rect: Rect, gap: number): Rect {
-  const cards = nodes.filter((n) => n.type !== "group");
-  const free = (r: Rect) => !cards.some((c) => overlaps(r, c));
-  if (free(rect)) return rect;
-  const step = { x: rect.width + gap, y: rect.height + gap };
-  for (let ring = 1; ring <= cards.length + 1; ring++) {
-    const cells: [number, number][] = [];
-    for (let i = -ring; i <= ring; i++)
-      for (let j = -ring; j <= ring; j++) if (Math.max(Math.abs(i), Math.abs(j)) === ring) cells.push([i, j]);
-    // Nearest first; at the same distance to the right before below, then left, then above.
-    cells.sort(
-      (a, b) =>
-        Math.hypot(a[0] * step.x, a[1] * step.y) - Math.hypot(b[0] * step.x, b[1] * step.y) ||
-        b[0] - a[0] ||
-        b[1] - a[1],
+export function placeCard(
+  nodes: CanvasNode[],
+  size: { width: number; height: number },
+  at: { x: number; y: number },
+  view?: Rect,
+): Rect {
+  const { width, height } = size;
+  // Each card with the step around it, out to the grid.
+  const taken = nodes
+    .filter((n) => n.type !== "group")
+    .map((n) => {
+      const [x, y] = [down(n.x - GRID), down(n.y - GRID)];
+      return { x, y, width: up(n.x + n.width + GRID) - x, height: up(n.y + n.height + GRID) - y };
+    });
+  const wanted = {
+    x: Math.round((at.x - width / 2) / GRID) * GRID,
+    y: Math.round((at.y - height / 2) / GRID) * GRID,
+  };
+
+  const nearest = (area: Rect | null): Rect | null => {
+    const [left, top] = area ? [up(area.x), up(area.y)] : [-Infinity, -Infinity];
+    const right = area ? down(area.x + area.width - width) : Infinity;
+    const bottom = area ? down(area.y + area.height - height) : Infinity;
+    if (right < left || bottom < top) return null;
+    const start = {
+      x: Math.min(Math.max(wanted.x, left), right),
+      y: Math.min(Math.max(wanted.y, top), bottom),
+    };
+    // The nearest free place is where it is wanted or against a card, along each axis.
+    const steps = (from: number, low: number, high: number, sides: number[]) =>
+      [...new Set([from, ...sides])]
+        .filter((v) => v >= low && v <= high)
+        .sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || b - a);
+    const xs = steps(
+      start.x,
+      left,
+      right,
+      taken.flatMap((t) => [t.x + t.width, down(t.x - width)]),
     );
-    for (const [i, j] of cells) {
-      const moved = { ...rect, x: rect.x + i * step.x, y: rect.y + j * step.y };
-      if (free(moved)) return moved;
+    const ys = steps(
+      start.y,
+      top,
+      bottom,
+      taken.flatMap((t) => [t.y + t.height, down(t.y - height)]),
+    );
+    let best: Rect | null = null;
+    let distance = Infinity;
+    for (const x of xs) {
+      if (Math.abs(x - start.x) >= distance) break;
+      for (const y of ys) {
+        const away = Math.hypot(x - start.x, y - start.y);
+        if (away >= distance) break;
+        const spot = { x, y, width, height };
+        if (taken.some((t) => overlaps(spot, t))) continue;
+        best = spot;
+        distance = away;
+      }
     }
-  }
-  return rect;
+    return best;
+  };
+  return (view && nearest(view)) ?? nearest(null)!;
 }
 
 /** The cards and smaller groups lying wholly inside the group. */

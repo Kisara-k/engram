@@ -31,6 +31,7 @@ import {
   align,
   arrange,
   changeLabel,
+  contains,
   createId,
   distribute,
   groupAround,
@@ -105,19 +106,26 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
 
   const layable = act.outermost(doc, selection.nodes).size > 1;
 
+  const centre = (): Point => {
+    const view = latest.current.view();
+    return { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+  };
+
   const apply = (next: CanvasDoc, label: string) => latest.current.edit(next, label);
 
   const insert = (kind: keyof typeof act.SIZES, at: Point, fields: Partial<CanvasNode>, label: string) => {
     const now = latest.current;
     if (now.locked) return null;
     const board = now.current();
-    const card = act.placed(board, kind, at, fields, createId());
+    const view = now.view();
+    const card = act.placed(board, kind, at, fields, createId(), view);
     apply(act.addCard(board, card), label);
+    if (kind !== "group" && !contains(view, card)) now.show(card);
     now.select([card.id]);
     return card.id;
   };
 
-  const addText = (at = api.centre()) => {
+  const addText = (at = centre()) => {
     const id = insert("text", at, { text: "" }, "Add card");
     if (id) latest.current.editText(id);
   };
@@ -141,7 +149,7 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
     latest.current.focus(id ?? undefined);
   };
 
-  const askLink = (at = api.centre()) => {
+  const askLink = (at = centre()) => {
     if (locked) return;
     setProblem(null);
     setLinkAt(at);
@@ -158,7 +166,7 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
     if (id) requestAnimationFrame(() => latest.current.focus(id));
   };
 
-  const group = (at = api.centre()) => {
+  const group = (at = centre()) => {
     if (locked) return;
     if (cards.length === 0) {
       const id = insert("group", at, {}, "Add group");
@@ -455,9 +463,9 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
     } else {
       const key = event.key.toLowerCase();
       if (key === "t") addText();
-      else if (key === "n" && sources.pickNote) void addPicked("note", api.centre());
+      else if (key === "n" && sources.pickNote) void addPicked("note", centre());
       else if (key === "l") askLink();
-      else if (key === "i" && sources.pickImage) void addPicked("image", api.centre());
+      else if (key === "i" && sources.pickImage) void addPicked("image", centre());
       else if (key === "g") group();
       else if (key === "c" && some) {
         const box = (target.closest(".react-flow__node") ?? root.current!).getBoundingClientRect();
@@ -493,13 +501,13 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
     <div ref={root} className="canvas-bar" role="toolbar" aria-label="Board tools">
       {tool("Add text card", <Type aria-hidden />, () => addText(), { keys: "T", disabled: locked })}
       {sources.pickNote &&
-        tool("Add note", <FileText aria-hidden />, () => void addPicked("note", api.centre()), {
+        tool("Add note", <FileText aria-hidden />, () => void addPicked("note", centre()), {
           keys: "N",
           disabled: locked,
         })}
       {tool("Add link", <Link2 aria-hidden />, () => askLink(), { keys: "L", disabled: locked })}
       {sources.pickImage &&
-        tool("Add image", <Image aria-hidden />, () => void addPicked("image", api.centre()), {
+        tool("Add image", <Image aria-hidden />, () => void addPicked("image", centre()), {
           keys: "I",
           disabled: locked,
         })}

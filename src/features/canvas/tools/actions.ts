@@ -4,8 +4,8 @@ import {
   addEdge,
   addNodes,
   createId,
-  freeSpot,
   groupMembers,
+  placeCard,
   setColor,
   updateEdge,
   updateNode,
@@ -13,6 +13,7 @@ import {
   type CanvasDoc,
   type CanvasEdge,
   type CanvasNode,
+  type Rect,
 } from "../model";
 import type { Point } from "./types";
 
@@ -26,23 +27,23 @@ export const SIZES = {
 
 const toGrid = (value: number) => Math.round(value / GRID) * GRID;
 
-/** A new card centred on `at`, on the grid, moved to the nearest free place when a card is there. */
+/** A new card around `at`, at the nearest free place of `view`. */
 export function placed(
   doc: CanvasDoc,
   kind: keyof typeof SIZES,
   at: Point,
   fields: Partial<CanvasNode>,
   id: string = createId(),
+  view?: Rect,
 ): CanvasNode {
   const size = SIZES[kind];
-  let spot = { x: toGrid(at.x - size.width / 2), y: toGrid(at.y - size.height / 2), ...size };
-  // A group is drawn around cards, so it stays where it was asked for.
-  if (kind === "group")
-    while (doc.nodes.some((n) => n.x === spot.x && n.y === spot.y))
-      spot = { ...spot, x: spot.x + GRID * 2, y: spot.y + GRID * 2 };
-  else spot = freeSpot(doc.nodes, spot, GRID);
   const type = kind === "note" || kind === "image" ? "file" : kind;
-  return { id, type, ...spot, x: toGrid(spot.x), y: toGrid(spot.y), ...fields };
+  if (type !== "group") return { id, type, ...placeCard(doc.nodes, size, at, view), ...fields };
+  // A group is drawn around cards, so it stays where it was asked for.
+  let spot = { x: toGrid(at.x - size.width / 2), y: toGrid(at.y - size.height / 2), ...size };
+  while (doc.nodes.some((n) => n.x === spot.x && n.y === spot.y))
+    spot = { ...spot, x: spot.x + GRID * 2, y: spot.y + GRID * 2 };
+  return { id, type, ...spot, ...fields };
 }
 
 /** Puts the card on top; a group goes underneath everything. */

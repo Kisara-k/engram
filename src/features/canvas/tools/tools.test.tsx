@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseCanvas, serializeCanvas, type CanvasDoc } from "../model";
+import { contains, parseCanvas, serializeCanvas, type CanvasDoc } from "../model";
 import { directionOf, outermost, placed, reverse, setDirection, webAddress } from "./actions";
 import type { CanvasApi, CanvasSources, Selection } from "./types";
 import { useCanvasTools } from "./useCanvasTools";
@@ -31,7 +31,7 @@ function mount(
   } = {},
 ) {
   const saved: { label: string; doc: CanvasDoc }[] = [];
-  const spies = { undo: vi.fn(), editText: vi.fn(), toggleSnap: vi.fn() };
+  const spies = { undo: vi.fn(), editText: vi.fn(), toggleSnap: vi.fn(), show: vi.fn() };
   let present = start;
 
   function Board() {
@@ -58,7 +58,7 @@ function mount(
         setDoc(next);
       },
       select: (nodes, edges = []) => select({ nodes: new Set(nodes), edges: new Set(edges) }),
-      centre: () => ({ x: 400, y: 400 }),
+      view: () => ({ x: 0, y: 0, width: 1200, height: 1200 }),
       toBoard: () => ({ x: 1000, y: 1000 }),
       focus: () => {},
       fit: () => {},
@@ -118,6 +118,17 @@ describe("adding cards", () => {
     const [first, second, third] = t.saved[2].doc.nodes.slice(-3);
     expect(second.x >= first.x + first.width || second.y >= first.y + first.height).toBe(true);
     expect([third.x, third.y]).toEqual([880, 940]);
+  });
+
+  it("moves the board to a new card only when it had no room in view", () => {
+    const t = mount();
+    while (t.spies.show.mock.calls.length === 0 && t.saved.length < 50) {
+      t.press("t");
+      const inside = contains({ x: 0, y: 0, width: 1200, height: 1200 }, t.newest());
+      expect(t.spies.show.mock.calls.length).toBe(inside ? 0 : 1);
+    }
+    expect(t.saved.length).toBeGreaterThan(5);
+    expect(t.spies.show).toHaveBeenCalledWith(t.newest());
   });
 
   it("adds what the pickers return, and nothing on cancel or failure", async () => {
@@ -342,6 +353,30 @@ describe("pure changes", () => {
     expect(webAddress("example.org:8080/a")).toBe("https://example.org:8080/a");
     for (const bad of ["", "two words", "file:///c:/x", "javascript:alert(1)", "nodot"])
       expect(webAddress(bad)).toBeNull();
+  });
+
+  it("keeps new cards in view, off each other, until there is no room", () => {
+    const view = { x: 0, y: 0, width: 900, height: 600 };
+    let board: CanvasDoc = { nodes: [], edges: [] };
+    const add = (at = { x: 450, y: 300 }) => {
+      const card = placed(board, "note", at, {}, `n${board.nodes.length}`, view);
+      const clash = board.nodes.some(
+        (n) =>
+          card.x < n.x + n.width &&
+          n.x < card.x + card.width &&
+          card.y < n.y + n.height &&
+          n.y < card.y + card.height,
+      );
+      expect(clash).toBe(false);
+      board = { ...board, nodes: [...board.nodes, card] };
+      return card;
+    };
+    for (let i = 0; i < 3; i++) expect(contains(view, add())).toBe(true);
+    // Wanted at the lower edge, where the toolbar is: moved up only as far as needed.
+    board = { nodes: [], edges: [] };
+    expect(add({ x: 450, y: 590 })).toMatchObject({ x: 320, y: 380 });
+    for (let i = 0; i < 9; i++) add();
+    expect(contains(view, add())).toBe(false);
   });
 
   it("puts a new card on the grid", () => {
