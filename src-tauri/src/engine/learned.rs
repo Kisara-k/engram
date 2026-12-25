@@ -323,7 +323,7 @@ mod tests {
 
         f.engine.review_apply(review.id).unwrap();
         f.engine
-            .franziska_access_set(&ChangeCtx::user("Change settings"), false)
+            .agent_access_set(&ChangeCtx::user("Change settings"), false)
             .unwrap();
         let home = f.engine.knowledge_home().unwrap();
         assert!(home.waiting.is_empty());

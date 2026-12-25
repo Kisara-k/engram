@@ -442,30 +442,27 @@ async fn connect_changes_a_setting_and_keeps_secrets_and_the_switch_out_of_reach
     assert_eq!(f.engine.settings().unwrap().appearance.accent, "#5fd3a8");
 
     for (key, value) in [
-        ("franziska_access", json!(false)),
+        ("agent_access", json!(false)),
         ("models", json!("x")),
         ("appearance.accent", json!("red")),
     ] {
         refused(&client, "settings", set(key, value)).await;
     }
-    assert!(f.engine.settings().unwrap().franziska_access);
+    assert!(f.engine.settings().unwrap().agent_access);
 
     // The owner turns it off and on; neither change is its own to undo.
     let owner = ChangeCtx::user("Change settings");
-    f.engine.franziska_access_set(&owner, false).unwrap();
-    f.engine.franziska_access_set(&owner, true).unwrap();
+    f.engine.agent_access_set(&owner, false).unwrap();
+    f.engine.agent_access_set(&owner, true).unwrap();
     let rows = f.engine.history_changes(&Default::default()).unwrap();
-    let switch = rows
-        .iter()
-        .find(|r| r.target.id == "franziska_access")
-        .unwrap();
+    let switch = rows.iter().find(|r| r.target.id == "agent_access").unwrap();
     refused(
         &client,
         "history",
         json!({ "op": "undo_change", "id": switch.id.0.to_string() }),
     )
     .await;
-    assert!(f.engine.settings().unwrap().franziska_access);
+    assert!(f.engine.settings().unwrap().agent_access);
 
     let token = f.registration().unwrap().token.unwrap();
     for (function, args) in [
@@ -485,12 +482,12 @@ async fn connect_changes_a_setting_and_keeps_secrets_and_the_switch_out_of_reach
 async fn connect_needs_the_token_and_the_switch() {
     let f = Fixture::new(vec![]).await;
     let owner = ChangeCtx::user("Change settings");
-    f.engine.franziska_access_set(&owner, false).unwrap();
+    f.engine.agent_access_set(&owner, false).unwrap();
     f.link.sync().await;
     assert_eq!(f.registration(), None);
     assert_eq!(f.link.failure(), None);
 
-    f.engine.franziska_access_set(&owner, true).unwrap();
+    f.engine.agent_access_set(&owner, true).unwrap();
     f.link.sync().await;
     let registration = f.registration().unwrap();
     let port = registration.port.unwrap();
@@ -514,7 +511,7 @@ async fn connect_needs_the_token_and_the_switch() {
     let without = http.post(&url).body("{}").send().await.unwrap();
     assert_eq!(without.status(), 401);
 
-    f.engine.franziska_access_set(&owner, false).unwrap();
+    f.engine.agent_access_set(&owner, false).unwrap();
     f.link.sync().await;
     // Nothing is left to find, so a connected agent does not try to start an Engram that is closed to it.
     assert_eq!(f.registration(), None);
@@ -523,7 +520,7 @@ async fn connect_needs_the_token_and_the_switch() {
 
     // Nothing starts again once the app is exiting.
     // An exit while allowed leaves where Engram is, so that it can be started again.
-    f.engine.franziska_access_set(&owner, true).unwrap();
+    f.engine.agent_access_set(&owner, true).unwrap();
     f.link.sync().await;
     f.link.close().await;
     f.link.sync().await;

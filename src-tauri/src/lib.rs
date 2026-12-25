@@ -150,7 +150,7 @@ pub fn run() {
             // Inside the async runtime, which the runner's task needs.
             tauri::async_runtime::spawn(async move {
                 engine.start_requests();
-                // Franziska's first call should find the last vault open, window or not.
+                // A connected agent's first call should find the last vault open, window or not.
                 let _ = engine.app_start().await;
                 link.sync().await;
             });
@@ -227,8 +227,8 @@ pub fn run() {
             commands::request_answer,
             commands::request_cancel,
             commands::request_retry,
-            link::franziska_status,
-            link::franziska_access_set,
+            link::agent_status,
+            link::agent_access_set,
         ])
         .build(context)
         .expect("error while running tauri application");
@@ -239,7 +239,7 @@ pub fn run() {
     }
     app.run(|app, event| {
         if let RunEvent::Exit = event {
-            // Clears the registration, so Franziska knows Engram is closed.
+            // Clears the registration, so a connected agent knows Engram is closed.
             tauri::async_runtime::block_on(app.state::<Arc<link::Link>>().close());
         }
     });

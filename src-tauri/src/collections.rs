@@ -177,7 +177,7 @@ impl Reader<'_> {
     }
 }
 
-/// A query as a model or Franziska writes it: everything optional, values as plain JSON.
+/// A query as a model or a connected agent writes it: everything optional, values as plain JSON.
 pub fn plain_spec(given: &serde_json::Value) -> Result<CollectionSpec> {
     use serde_json::{Value, json};
     let pick = |value: &Value, otherwise: Value| {

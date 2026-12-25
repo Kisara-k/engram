@@ -9,7 +9,7 @@ use std::path::Path;
 
 const FILE: &str = "settings.json";
 
-/// The part of the look the Assistant and Franziska can change (`look`).
+/// The part of the look the Assistant and a connected agent can change (`look`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Appearance {
@@ -52,8 +52,9 @@ pub struct Settings {
     pub location: Option<String>,
     /// Read from the look's own store each time, never kept in this file.
     pub appearance: Appearance,
-    /// Whether Franziska, the owner's assistant application, can reach Engram.
-    pub franziska_access: bool,
+    /// Whether a connected agent can reach Engram.
+    #[serde(alias = "franziska_access")]
+    pub agent_access: bool,
     pub graph_groups: Vec<GraphGroup>,
 }
 
@@ -62,7 +63,7 @@ impl Default for Settings {
         Settings {
             location: None,
             appearance: Appearance::default(),
-            franziska_access: true,
+            agent_access: true,
             graph_groups: Vec::new(),
         }
     }
@@ -155,11 +156,12 @@ mod tests {
         // Unknown and missing fields are tolerated, so a file from an earlier version still loads.
         std::fs::write(
             dir.path().join("settings.json"),
-            "{\"vault_parent\":\"D:\\\\K\",\"recent_vaults\":[],\"last_vault\":\"D:\\\\K\\\\A\"}",
+            "{\"vault_parent\":\"D:\\\\K\",\"recent_vaults\":[],\"last_vault\":\"D:\\\\K\\\\A\",\"franziska_access\":false}",
         )
         .unwrap();
         let old = Settings::load(dir.path()).unwrap();
         assert_eq!(old.location.as_deref(), Some("D:\\K\\A"));
+        assert!(!old.agent_access);
     }
 
     #[test]

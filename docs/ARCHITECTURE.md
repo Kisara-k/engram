@@ -12,8 +12,8 @@ Outside: its location, a folder of plain Markdown and JSON Canvas files (Obsidia
 may change it at any time); the models the owner chose, reached through the shared `agent-kit`
 library (the Claude Code program, OpenRouter, Ollama); the Windows Credential Manager (provider keys,
 kept by the library); the folder shared between the owner's applications (`%APPDATA%\Agentic`: model
-presets and the registrations of running applications); Franziska, the owner's assistant
-application, which calls Engram over a connection on this computer; and source files the user picks.
+presets and the registrations of running applications); a connected agent, another application
+on this computer, which calls Engram over a connection on this computer; and source files the user picks.
 
 ## Overview
 The files are the only source of truth. The Rust back end reads them into an in-memory index (items,
@@ -25,10 +25,10 @@ Engram-specific file.
 Below every caller sits one `engine`: it holds the open location, the settings, the model seam, the
 change log and the queue of requests, and offers every operation as a plain method. Three callers
 use it and nothing else: the Tauri commands (the UI), the Assistant's tools, and the connection for
-Franziska. Every write to a file or to settings carries a `ChangeCtx` (who asked, for which request)
+a connected agent. Every write to a file or to settings carries a `ChangeCtx` (who asked, for which request)
 and is recorded in a journal outside the location before it is written, so it can be undone.
 
-An instruction typed into the instruction box, added from "Add a source" or handed over by Franziska
+An instruction typed into the instruction box, added from "Add a source" or handed over by a connected agent
 becomes a saved request. Requests run one at a time. The Assistant carries one out with tools over
 the engine; adding a source is one of those tools and ends in a saved review that the owner changes
 and saves. The React front end is a thin client: it calls typed Tauri commands and listens to events
@@ -99,14 +99,14 @@ Nothing is enforced: a file without a `type` is a note.
 | `assets` | The `vault` URI scheme: serves images inside the location to the webview, nothing else. | `src-tauri/src/assets.rs` |
 | `watch` | File watcher on the location; debounced paths go to the engine. | `src-tauri/src/watch.rs` |
 | `changes` | `ChangeCtx`, `Origin`, the `ChangeLog` contract and `JournalLog` over `agent-kit` journals. | `src-tauri/src/changes.rs` |
-| `settings` | The settings file: location (also read from the earlier `last_vault`), the switch for Franziska, graph colour groups. A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
-| `look` | The appearance store (`theme_kit`): takes the look of an earlier `settings.json` over once, and turns the three values the Assistant and Franziska set (`base_tint`, `accent`, `solid`) into changes of it. | `src-tauri/src/look.rs`, `src-tauri/src/commands/theme.rs` |
+| `settings` | The settings file: location (also read from the earlier `last_vault`), the switch for connected agents, graph colour groups. A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
+| `look` | The appearance store (`theme_kit`): takes the look of an earlier `settings.json` over once, and turns the three values the Assistant and a connected agent set (`base_tint`, `accent`, `solid`) into changes of it. | `src-tauri/src/look.rs`, `src-tauri/src/commands/theme.rs` |
 | `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
 | `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
 | `ai::source`, `ai::readers`, `ai::kinds`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; retrieval for answers. | `src-tauri/src/ai/` |
 | `engine` | State and every operation, one file per area (`entries.rs`: the one list of steps and evidence and the change of a step). Emits events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
-| `link` | The connection for Franziska, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
+| `link` | The connection for agents, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
 | `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
 | `agent-kit` (copy) | The shared library 0.1.3: `models`, `history`, `connect`, `tools`, `paths`. Changed only in its own repository and copied in. | `src-tauri/crates/agent-kit`, `src/agent-kit/models` |
 | `theme-kit` (copy) | The shared library 5.0.0: appearance store and stylesheet (Rust), controls and the Appearance panel (React). Changed only in its own repository and copied in with `project_sync.py update-library`. First look: `theme-kit.json`. | `src-tauri/crates/theme_kit`, `src/theme-kit` |
@@ -140,15 +140,15 @@ Nothing is enforced: a file without a `type` is a note.
 | Tauri commands and events | `commands`, `link` | UI core | `src/core/api/` mirrors `src-tauri/src/commands/*.rs` and the handler list in `lib.rs`; serde types in each module | draft |
 | `Model` | `ai::model` | `ai::assistant`, `ai::source`, `ai::ask`, `engine` | trait in `model.rs`; behaviour in the library's `docs/INTERFACES.md` section 2 | draft |
 | `ChangeLog` | `changes` | `notes`, `engine` | trait in `changes.rs`; journal behaviour in INTERFACES.md section 3 | draft |
-| The nine functions | `link` | Franziska | INTERFACES.md section 4.4 (names and arguments frozen); what Engram offers under them is listed by `describe` | frozen by the library |
+| The nine functions | `link` | A connected agent | INTERFACES.md section 4.4 (names and arguments frozen); what Engram offers under them is listed by `describe` | frozen by the library |
 | Models page | `agent-kit` web copy | `features/models` | one command `models_ui(cmd, args)`; INTERFACES.md sections 2.4 and 2.5 | frozen by the library |
 | Look | `theme-kit` web copy, the window | `commands/theme` | one command `theme(op, args)`, event `theme-version`; the stylesheet is put into the page before its first paint | frozen by the library |
 | File conventions | `ai::source`, `ai::ask`, `notes` | user, Obsidian | table above; frontmatter keys `type`, `tags`, `aliases`, `source`, `importance`, `answered`, `author`, `kind`, `created` | draft |
 | Review form | `ai::source` prompts | `ai::source` parser, `features/review` | types in `source.rs` (`Importance`, `Place`, `Relation`, `Strength`, `Review`) | draft |
 
-### The connection for Franziska
+### The connection for agents
 Served on `127.0.0.1` at a random port as MCP over HTTP, behind a bearer token made new at each
-start; the registration file `<shared>/apps/<name>.json` tells her where (`name` is `engram`, or
+start; the registration file `<shared>/apps/<name>.json` tells the agent where (`name` is `engram`, or
 `engram.dev` for the dev profile). What Engram puts under the nine functions
 (`src-tauri/src/link/functions.rs`):
 
@@ -202,14 +202,14 @@ days; only an accepted item writes, as one history request. Joining two ideas is
   written and resolved at query time.
 - **App config folder** (per profile, from Tauri's identifier):
   - `appearance.toml`: the look, theme-kit's file. Presets are shared: `%APPDATA%\Agentic\presets` (dev: `Agentic.dev\presets`).
-  - `settings.json`: location, `franziska_access` (default on), graph colour groups.
+  - `settings.json`: location, `agent_access` (default on), graph colour groups.
   - `history.db`: the journal of settings changes.
   - `vaults/<id>/history.db`: the journal of the location's files; `<id>` is derived from its path
     and moved with it. Full text before and after each change.
   - `requests.db`: requests and reviews, each row naming the location. A request running when the
     app closed goes back in line and does not repeat calls already carried out. A saved answer is
     kept as the history request that made its note; the note itself is read from that journal.
-  - `request-files/`, `attachments/`: files handed over by Franziska and pasted text.
+  - `request-files/`, `attachments/`: files handed over by a connected agent and pasted text.
 - **Webview storage**: collection arrangements and the recently opened items of Find or ask.
 - **Shared folder** (`%APPDATA%\Agentic`, or `AGENTIC_SHARED_DIR`; a dev profile uses
   `%APPDATA%\Agentic.dev`), owned by `agent-kit` and shared with the owner's other applications:
@@ -291,7 +291,7 @@ nothing.
 | D2 | In-memory index (Rust maps plus FTS5) rebuilt on open instead of a persisted index or cache inside the vault | accepted | [2026-12-08-in-memory-index](history/records/2026-12-08-in-memory-index.md) |
 | D3 | AI ingestion produces reviewable proposals applied in a separate step; one OpenAI-compatible provider boundary | superseded by D5 and D6 | [2026-12-08-ai-proposals-one-provider](history/records/2026-12-08-ai-proposals-one-provider.md) |
 | D4 | Relatedness is lexical (BM25 over key terms) plus link and tag overlap; embeddings deferred | accepted | same record as D3 |
-| D5 | Engram's own AI (the Assistant) carries out instructions and changes notes directly; a review only where the result is a set of suggestions; Franziska hands requests to it | accepted | [2026-12-22-assistant-does-the-work](history/records/2026-12-22-assistant-does-the-work.md) |
+| D5 | Engram's own AI (the Assistant) carries out instructions and changes notes directly; a review only where the result is a set of suggestions; a connected agent hands requests to it | accepted | [2026-12-22-assistant-does-the-work](history/records/2026-12-22-assistant-does-the-work.md) |
 | D6 | Models are user presets over Claude, OpenRouter and Ollama in the shared `agent-kit` library; one preset per task | accepted | [2026-12-22-models-are-settings](history/records/2026-12-22-models-are-settings.md) |
 | D7 | Every change is recorded in a journal outside the vault and can be undone | accepted | [2026-12-22-track-and-undo](history/records/2026-12-22-track-and-undo.md) |
 | D8 | One engine below the commands, the Assistant and the connection; one recorded write path | accepted (agent) | [2026-12-22-one-engine-one-write-path](history/records/2026-12-22-one-engine-one-write-path.md) |

@@ -26,7 +26,7 @@ export interface AppInfo {
   proposed_location: string;
 }
 
-/** The Assistant or Franziska asks the window to show something. */
+/** The Assistant or a connected agent asks the window to show something. */
 export interface OpenInApp {
   what: "note" | "history" | "settings" | "request" | "review";
   path: string | null;

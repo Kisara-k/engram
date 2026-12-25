@@ -22,14 +22,14 @@ them or on Engram.
 - **Writing**: live preview Markdown, source and reading modes, typed properties, `[[link]]` and
   `#tag` completion, also in the boxes where you type messages. Ctrl+K finds anything by name, alias
   or text, or asks Engram.
-- **History**: every change to files and settings, by you, the Assistant or Franziska, is recorded
+- **History**: every change to files and settings, by you, the Assistant or a connected agent, is recorded
   outside the folder. Undo one change, several, or everything a request did; restore an earlier
   version; erase a recorded change for good.
 - **Health**: broken links, unconnected notes, empty notes, notes without topics.
 - **Models**: no model is built in. On Settings, Models you define presets (Claude through the
   Claude Code program, OpenRouter or Ollama) and choose which one each AI task runs on; the presets
   are shared with the owner's other applications. Everything that needs no model works without one.
-- **Franziska**: the owner's assistant application can read the second brain, hand requests to Engram's
+- **Connected agents**: another app can read the second brain, hand requests to Engram's
   Assistant, change some settings and undo changes, on this computer only, while the switch in
   Settings allows it. What this exposes is in [docs/security.md](docs/security.md).
 

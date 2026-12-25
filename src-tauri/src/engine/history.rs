@@ -469,6 +469,7 @@ mod tests {
     use super::*;
     use crate::changes::Origin;
     use crate::engine::{EventSink, SettingsPatch};
+    use agent_kit::AgentName;
     use std::fs;
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
@@ -615,7 +616,7 @@ mod tests {
         e.folder_create(&user(), "Box").unwrap();
         e.folder_rename(&user(), "Box", "Crate").unwrap();
         e.folder_delete(&user(), "Crate").unwrap();
-        e.franziska_access_set(&ChangeCtx::user("Change settings"), false)
+        e.agent_access_set(&ChangeCtx::user("Change settings"), false)
             .unwrap();
 
         let rows = f.all();
@@ -633,7 +634,7 @@ mod tests {
             ("Rename note", "note", "A.md"),
             ("Delete note", "note", "New.md"),
             ("Edit", "folder", "Crate"),
-            ("Change settings", "setting", "franziska_access"),
+            ("Change settings", "setting", "agent_access"),
         ] {
             assert!(has(label, kind, id, me), "{label} {kind} {id}: {rows:?}");
         }
@@ -862,10 +863,10 @@ mod tests {
             },
         )
         .unwrap();
-        e.franziska_access_set(&user(), false).unwrap();
+        e.agent_access_set(&user(), false).unwrap();
         let saved = || fs::read_to_string(f.config.path().join("appearance.toml")).unwrap();
         assert!(saved().contains("#ff0000"));
-        assert!(!e.settings().unwrap().franziska_access);
+        assert!(!e.settings().unwrap().agent_access);
         let rows = f.all();
         assert_eq!(rows.len(), 2);
         assert!(rows.iter().all(|r| r.id.0 < 0));
@@ -875,14 +876,31 @@ mod tests {
         let outcome = e.history_undo_some(&user(), &ids).unwrap();
         assert!(outcome.conflicts.is_empty());
         assert!(!saved().contains("#ff0000"));
-        assert!(e.settings().unwrap().franziska_access);
+        assert!(e.settings().unwrap().agent_access);
         assert_eq!(e.settings().unwrap().appearance.accent, "#5fd3a8");
         assert!(f.events.take().iter().any(|(n, _)| n == "settings-changed"));
 
         // Redo through the request that grouped the undo.
         e.history_undo_request(&user(), outcome.request.0).unwrap();
         assert!(saved().contains("#ff0000"));
-        assert!(!e.settings().unwrap().franziska_access);
+        assert!(!e.settings().unwrap().agent_access);
+    }
+
+    #[tokio::test]
+    async fn history_access_recorded_under_its_earlier_name_can_be_undone() {
+        let f = Fixture::new(&[]).await;
+        f.engine.agent_access_set(&user(), false).unwrap();
+        let path = f.config.path().join("history.db");
+        let old = rusqlite::Connection::open(&path).unwrap();
+        old.execute_batch("PRAGMA journal_mode=TRUNCATE; UPDATE changes SET target = 'franziska_access', origin = 'franziska'")
+            .unwrap();
+        let log = JournalLog::new(f.config.path().into());
+        let rows = log.app().unwrap().list(Default::default()).unwrap();
+        assert_eq!(rows[0].target.id, "agent_access");
+        assert_eq!(rows[0].origin, Origin::Agent(AgentName::new("Franziska")));
+        let id = -rows[0].id.0;
+        f.engine.history_undo_change(&user(), id).unwrap();
+        assert!(f.engine.settings().unwrap().agent_access);
     }
 
     #[tokio::test]

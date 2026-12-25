@@ -1,5 +1,5 @@
 //! How the window looks: theme-kit's store, kept in `appearance.toml` beside the settings. The
-//! Assistant and Franziska see three of its settings under the names they had in `settings.json`.
+//! Assistant and a connected agent see three of its settings under the names they had in `settings.json`.
 
 use crate::error::{AppError, Result};
 use crate::settings::{Appearance, Settings};

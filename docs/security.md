@@ -22,8 +22,8 @@ its tools, and for an added source the passages of the source, the list of topic
 sentence of every idea in the second brain (up to 400,000 characters by provider, so that a known idea is
 recognised; a question's briefing and an upkeep proposal send the same list, upkeep also the topics) and the candidate notes it is compared with. The change history is never given to a model as knowledge.
 
-**Franziska.** What she reads through the connection (note text, search results, reviews, requests,
-history rows, earlier versions of notes) is sent on to her own model by her application. Engram
+**A connected agent.** What it reads through the connection (note text, search results, reviews, requests,
+history rows, earlier versions of notes) is sent on to its own model. Engram
 does not see or control which model that is.
 
 ## Keys
@@ -35,22 +35,22 @@ the library through `models_ui` (`set_key`) and learns only whether one is store
 offers no key: no setting is secret and `connect_changes_a_setting_and_keeps_secrets_and_the_switch_out_of_reach`
 checks that neither the token nor a key appears in what the functions return.
 
-## The connection for Franziska
-- Served only while "Franziska can use Engram" (Settings) is on. The switch is **on by default**.
+## The connection for agents
+- Served only while "Connected agents can use Engram" (Settings) is on. The switch is **on by default**.
 - Listens on `127.0.0.1` at a random port. Every call needs `Authorization: Bearer <token>`; the
   token is random and new at each start. `/health` answers without it (name and start time only).
 - The registration file `<shared>/apps/engram.json` (`engram.dev.json` for the dev profile; shared
   folder `%APPDATA%\Agentic`, dev `%APPDATA%\Agentic.dev`) holds the executable path, pid, port and
-  token. On exit the pid, port and token are cleared and the path stays, so that Franziska can start
+  token. On exit the pid, port and token are cleared and the path stays, so that a connected agent can start
   a closed Engram with `--background`. While the switch is off the file is removed and nothing
   listens.
-- Franziska can read everything in the second brain (items, pages, collections, topics, boards,
+- A connected agent can read everything in the second brain (items, pages, collections, topics, boards,
   properties, Home, graph, health, requests, reviews, history, earlier versions), hand over requests,
   run the direct actions (`daily_note`, `journal_add`, `append`, `create_note`, `set_property`,
-  `set_action_step`, `rename_topic`), search the full texts of sources, change appearance and undo changes. She reads the location and the access switch
+  `set_action_step`, `rename_topic`), search the full texts of sources, change appearance and undo changes. It reads the location and the access switch
   and can set neither, undo no change of the switch, and answer no approval: an approval is answered
-  only in Engram's window. She cannot move the second brain.
-- What she sends is only ever the text of a request or the argument of an action. Nothing in `link`
+  only in Engram's window. It cannot move the second brain.
+- What it sends is only ever the text of a request or the argument of an action. Nothing in `link`
   calls a model; a request is carried out by Engram's Assistant under the same guard as one typed in.
 - The owner's own words travel with a request (`user_words`). Engram shows them on the request and
   in the review, and uses them to decide what was named and whether a review may be skipped. Engram
@@ -81,7 +81,7 @@ checks that neither the token nor a key appears in what the functions return.
   rewriting of more than five notes the owner's words did not name in one request, and the deletion
   of a folder with notes they did not name. Deleting moves to `.trash`; the app never deletes a
   note file outright.
-- **Everything is recorded.** Each change by the owner, the Assistant or Franziska is in the history
+- **Everything is recorded.** Each change by the owner, the Assistant or a connected agent is in the history
   with its origin and can be undone.
 - **A review is skipped only by the owner's words.** The model cannot skip one
   (`source_is_added_without_review_only_on_the_users_words`).
@@ -114,13 +114,13 @@ Instructions and sources:
   whether those words asked for it.
 
 The connection:
-- `join_ideas` moves a note to the trash on Franziska's word that the owner accepted the pair;
-  `extract_from_note` sends any note she names to the model. Both are in the history.
+- `join_ideas` moves a note to the trash on a connected agent's word that the owner accepted the pair;
+  `extract_from_note` sends any note it names to the model. Both are in the history.
 - Any program running as this Windows user can read the token from the registration file. With it,
   it can read the whole second brain and submit requests with invented owner words, which the guard and the
   review rule then trust. The switch that allows the connection is on by default.
-- What Franziska reads goes to her own model.
-- An answer to a "choice" question is accepted over the connection, so Franziska's model can make a
+- What a connected agent reads goes to its own model.
+- An answer to a "choice" question is accepted over the connection, so a connected agent's model can make a
   choice the Assistant asked the owner. Only approvals are refused.
 - `open` takes the foreground from whatever the owner is doing.
 

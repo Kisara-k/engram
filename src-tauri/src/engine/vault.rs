@@ -895,7 +895,7 @@ mod location_tests {
         let engine = engine_in(&config, Arc::default());
         let info = engine.app_start().await.unwrap();
         assert_eq!(info.brain.unwrap().root, text(dir.path()));
-        engine.franziska_access_set(&user(), false).unwrap();
+        engine.agent_access_set(&user(), false).unwrap();
         let saved: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(saved["location"], text(dir.path()));
         for dropped in ["recent_vaults", "last_vault", "vault_parent"] {

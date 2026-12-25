@@ -1,4 +1,4 @@
-// Settings: the connection to Franziska, the location of the second brain, how the window looks and
+// Settings: the connection for agents, the location of the second brain, how the window looks and
 // the Models page.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../core/api";
@@ -18,28 +18,28 @@ const PARTS: { value: SettingsPart; label: string }[] = [
 ];
 
 function General() {
-  const allowed = useStore((s) => s.info!.settings.franziska_access);
+  const allowed = useStore((s) => s.info!.settings.agent_access);
   const { setInfo, fail } = useStore.getState();
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
-    api.franziskaStatus().then(setFailure).catch(fail);
+    api.agentStatus().then(setFailure).catch(fail);
   }, [allowed, fail]);
   return (
     <>
       <div className="settings-group">
-        <h3>Franziska</h3>
+        <h3>Connected agents</h3>
         <label className="check">
           <input
             type="checkbox"
             role="switch"
             className="switch"
             checked={allowed}
-            onChange={(e) => void api.franziskaAccessSet(e.target.checked).then(setInfo).catch(fail)}
+            onChange={(e) => void api.agentAccessSet(e.target.checked).then(setInfo).catch(fail)}
           />
-          Franziska can use Engram
+          Connected agents can use Engram
         </label>
         <p className="hint">
-          She can read your notes and ask Engram to make changes. Changes are in History and can be undone.
+          They can read your notes and ask Engram to make changes. Changes are in History and can be undone.
         </p>
         {allowed && failure && (
           <p className="hint" role="alert">

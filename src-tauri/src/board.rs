@@ -1,4 +1,4 @@
-//! A board (JSON Canvas) as plain text, for the Assistant and Franziska: cards, what each group
+//! A board (JSON Canvas) as plain text, for the Assistant and a connected agent: cards, what each group
 //! holds, and the connections.
 
 use crate::error::{AppError, Result};

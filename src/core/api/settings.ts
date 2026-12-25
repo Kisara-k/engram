@@ -1,4 +1,4 @@
-// Settings and the connection to Franziska. Part of the typed client in ./index.ts.
+// Settings and the connection for agents. Part of the typed client in ./index.ts.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AppInfo } from "./app";
@@ -6,7 +6,7 @@ import type { AppInfo } from "./app";
 export interface Settings {
   location: string | null;
   appearance: Appearance;
-  franziska_access: boolean;
+  agent_access: boolean;
   graph_groups: GraphGroup[];
 }
 /** Notes the graph shows in one colour: those with a tag or of a type. */
@@ -15,7 +15,7 @@ export interface GraphGroup {
   value: string;
   color: string;
 }
-/** What the Assistant and Franziska see of the look; the window reads theme-kit's own state. */
+/** What the Assistant and a connected agent see of the look; the window reads theme-kit's own state. */
 export interface Appearance {
   base_tint: string;
   accent: string;
@@ -29,9 +29,9 @@ export interface SettingsChange {
 
 export const settingsApi = {
   settingsSet: (patch: Partial<Pick<Settings, "graph_groups">>) => invoke<AppInfo>("settings_set", { patch }),
-  /** Why Franziska cannot reach Engram although she is allowed to (`link`). */
-  franziskaStatus: () => invoke<string | null>("franziska_status"),
-  franziskaAccessSet: (allowed: boolean) => invoke<AppInfo>("franziska_access_set", { allowed }),
+  /** Why a connected agent cannot reach Engram although it is allowed to (`link`). */
+  agentStatus: () => invoke<string | null>("agent_status"),
+  agentAccessSet: (allowed: boolean) => invoke<AppInfo>("agent_access_set", { allowed }),
 };
 
 export const settingsEvents = {

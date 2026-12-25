@@ -13,7 +13,7 @@ const info = (over: Partial<AppInfo> = {}): AppInfo => ({
   settings: {
     location: null,
     appearance: { base_tint: "", accent: "", solid: false },
-    franziska_access: false,
+    agent_access: false,
     graph_groups: [],
   },
   ai_ready: false,

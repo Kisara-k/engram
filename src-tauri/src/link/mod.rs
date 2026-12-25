@@ -79,7 +79,7 @@ impl Link {
         if server.closed {
             return;
         }
-        let allowed = self.engine.settings().map(|s| s.franziska_access);
+        let allowed = self.engine.settings().map(|s| s.agent_access);
         let outcome = match allowed {
             Ok(true) if server.handle.is_none() => {
                 self.serve().await.map(|h| server.handle = Some(h))
@@ -138,18 +138,18 @@ impl Link {
 
 /// Why a connected agent cannot reach Engram although it is allowed to; `None` when all is well.
 #[tauri::command]
-pub async fn franziska_status(link: State<'_, Arc<Link>>) -> Result<Option<String>> {
+pub async fn agent_status(link: State<'_, Arc<Link>>) -> Result<Option<String>> {
     link.sync().await;
     Ok(link.failure())
 }
 
 #[tauri::command]
-pub async fn franziska_access_set(
+pub async fn agent_access_set(
     engine: State<'_, Engine>,
     link: State<'_, Arc<Link>>,
     allowed: bool,
 ) -> Result<AppInfo> {
-    engine.franziska_access_set(&ChangeCtx::user("Change settings"), allowed)?;
+    engine.agent_access_set(&ChangeCtx::user("Change settings"), allowed)?;
     link.sync().await;
     engine.app_info()
 }

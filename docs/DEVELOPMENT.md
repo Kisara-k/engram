@@ -92,10 +92,10 @@ Do not invent benchmark or load-test requirements the specification does not hav
    Claude returns no list). It runs through the Claude Code program on the owner's subscription and
    needs no key. Never enter a real key for OpenRouter. Tests never need a model: they use the
    scripted one (`ai::model::Scripted`).
-5. With Franziska: the dev build registers as `engram.dev`; she finds it through
-   `%APPDATA%\Agentic.dev\apps\engram.dev.json` while "Franziska can use Engram" (Settings) is on.
+5. With a connected agent: the dev build registers as `engram.dev`; it finds it through
+   `%APPDATA%\Agentic.dev\apps\engram.dev.json` while "Connected agents can use Engram" (Settings) is on.
    Switching it off deletes that file, so nothing is found. Closing Engram's window quits the app
-   and keeps the file, so she can start it again with `--background`. A dev executable started that
+   and keeps the file, so it can start it again with `--background`. A dev executable started that
    way loads its window from Vite: run `pnpm dev` (port 1430) first, or the window is empty;
    everything except the window works without it. Approvals are answered in Engram's window only.
 6. Stop every process you started.
@@ -112,7 +112,7 @@ Scoped Rust checks: `cargo test --manifest-path src-tauri/Cargo.toml <prefix>` w
 name). The documents have no checker of their own (no link or format check in `package.json`).
 
 Not covered by any walk so far: OpenRouter and Ollama, a real key in Credential Manager, the
-release executable started by Franziska, a file path handed over by Franziska instead of pasted
+release executable started by a connected agent, a file path handed over by a connected agent instead of pasted
 text.
 
 Caution found the hard way: WebView2 returns a promise from `scrollIntoView`, so never return its

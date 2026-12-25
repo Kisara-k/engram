@@ -20,6 +20,9 @@ use std::sync::{Arc, Mutex};
 /// versions of the note, not activity.
 pub const FOUND: &str = "Text before the change";
 
+/// What the setting `agent_access` was called before.
+const EARLIER_ACCESS: &str = "franziska_access";
+
 /// Who asked for a write. `User` is the user, by hand, in Engram's own window.
 pub use agent_kit::history::Origin;
 
@@ -242,6 +245,7 @@ impl JournalLog {
             return Ok(journal.clone());
         }
         let journal = Journal::open(&self.config_dir.join("history.db"))?;
+        journal.rename_setting("setting", EARLIER_ACCESS, "agent_access")?;
         let journal = Arc::new(journal);
         Ok(guard.insert(journal).clone())
     }

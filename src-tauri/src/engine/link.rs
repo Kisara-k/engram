@@ -20,8 +20,8 @@ impl Engine {
     }
 
     /// Turns the connection for agents on or off. Only Engram's own window does this.
-    pub fn franziska_access_set(&self, ctx: &ChangeCtx, allowed: bool) -> Result<()> {
-        self.update_settings(ctx, |s| s.franziska_access = allowed)
+    pub fn agent_access_set(&self, ctx: &ChangeCtx, allowed: bool) -> Result<()> {
+        self.update_settings(ctx, |s| s.agent_access = allowed)
     }
 
     /// Changes settings for a connected agent as one history request, and returns the id of the change;

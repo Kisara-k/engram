@@ -67,9 +67,9 @@ const SETTINGS: [(&str, &str, &str, bool); 5] = [
         false,
     ),
     (
-        "franziska_access",
+        "agent_access",
         "boolean",
-        "Whether Franziska can use Engram. Only the owner changes it, in Engram.",
+        "Whether connected agents can use Engram. Only the owner changes it, in Engram.",
         false,
     ),
 ];
@@ -994,13 +994,13 @@ impl Functions {
         let rows = self.engine.history_changes(&HistoryQuery::default())?;
         let touches = rows.iter().any(|row| {
             row.target.kind == "setting"
-                && row.target.id == "franziska_access"
+                && row.target.id == "agent_access"
                 && (changes.contains(&row.id.0)
                     || row.request.is_some_and(|r| entries.contains(&r.0)))
         });
         if touches {
             return Err(AppError::invalid(
-                "Whether Franziska can use Engram is changed by the owner, in Engram.",
+                "Whether connected agents can use Engram is changed by the owner, in Engram.",
             ));
         }
         Ok(())
