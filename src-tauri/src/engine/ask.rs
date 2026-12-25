@@ -59,14 +59,14 @@ impl Engine {
 
     /// Keeps an answer as a question note in `Questions/`, marked answered, as one request in the
     /// history. `used` are the paths of the notes the answer drew on. A note of the same name is
-    /// left alone and the new one gets a number. Returns the new note's path.
-    pub fn save_answer(
+    /// left alone and the new one gets a number. Returns the new note's path and that request.
+    pub(super) fn save_answer(
         &self,
         ctx: &ChangeCtx,
         question: &str,
         answer: &str,
         used: &[String],
-    ) -> Result<String> {
+    ) -> Result<(String, Option<i64>)> {
         if answer.trim().is_empty() {
             return Err(AppError::invalid("There is no answer to save."));
         }
@@ -88,7 +88,7 @@ impl Engine {
                     n += 1;
                 }
                 let text = ask::question_note(question, answer, &links, &notes::today());
-                ws.create(ctx, "Questions", &name, &text)
+                Ok((ws.create(ctx, "Questions", &name, &text)?, ctx.request))
             })
         })
     }
@@ -174,7 +174,7 @@ mod tests {
         let used = ["Habits.md".to_string(), "Gone.md".to_string()];
         assert!(!dirs[1].path().join("Questions").exists());
 
-        let path = engine
+        let (path, _) = engine
             .save_answer(&user, "What do habits need?", " A cue. [[Habits]] ", &used)
             .unwrap();
         assert_eq!(path, "Questions/What do habits need.md");
@@ -197,12 +197,12 @@ mod tests {
         assert_eq!(value("tags"), Some(PropValue::Tags(Vec::new())));
 
         // The same question again keeps the first note; a long one keeps all of its words.
-        let again = engine
+        let (again, _) = engine
             .save_answer(&user, "What do habits need?", "Still a cue.", &[])
             .unwrap();
         assert_eq!(again, "Questions/What do habits need 2.md");
         let long = format!("Why: {}?", "habits ".repeat(20).trim());
-        let kept = engine.save_answer(&user, &long, "Cues.", &[]).unwrap();
+        let (kept, _) = engine.save_answer(&user, &long, "Cues.", &[]).unwrap();
         let text = engine.note_read(&kept).unwrap().content;
         assert!(
             text.contains(&format!("\n> {long}\n\n## Answer\n")),

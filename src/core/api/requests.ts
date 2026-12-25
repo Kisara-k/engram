@@ -34,6 +34,8 @@ export interface AssistantRequest {
   progress: string[];
   steps_done: number;
   answer: string | null;
+  /** The note the answer is saved as, while there is one. */
+  saved_as: string | null;
   notes_used: string[];
   summary: string | null;
   /** The history requests that hold its changes: the settings' and the vault's. */

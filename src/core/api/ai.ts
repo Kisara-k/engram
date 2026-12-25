@@ -137,9 +137,8 @@ export const aiApi = {
   ask: (id: string, question: string, history: [string, string][]) =>
     invoke<Answer>("ask", { id, question, history }),
   askCancel: (id: string) => invoke<void>("ask_cancel", { id }),
-  /** Keeps an answer as a question note with the notes it used. Answers with its path. */
-  answerSave: (question: string, answer: string, used: string[]) =>
-    invoke<string>("answer_save", { question, answer, used }),
+  /** Keeps a request's answer as a question note with the notes it used. Answers with its path. */
+  answerSave: (id: number) => invoke<string>("answer_save", { id }),
   suggest: (path: string) => invoke<Suggestion[]>("suggest_connections", { path }),
   supportedSources: () => invoke<string[]>("supported_sources"),
 };

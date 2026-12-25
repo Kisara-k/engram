@@ -61,7 +61,7 @@ from its folder.
 | `Notes/` | the owner's writing and quick captures | none |
 | `Journal/YYYY-MM-DD.md` | a day's lines | `journal` |
 | `Boards/*.canvas` | JSON Canvas 1.0 boards | - |
-| `log.md` | append-only record of what was added; not shown as an item, in counts or in the graph | none |
+| `log.md` | append-only record of what was added; not an item (`NoteRec::is_item`, sent as `NoteMeta.item`): not offered, counted or in the graph | none |
 | `.trash/` | deleted files | - |
 
 A line under `## Connections` of the form `- Supports|Contradicts|Example of|Applies to: [[X]]
@@ -207,7 +207,8 @@ days; only an accepted item writes, as one history request. Joining two ideas is
   - `vaults/<id>/history.db`: the journal of the location's files; `<id>` is derived from its path
     and moved with it. Full text before and after each change.
   - `requests.db`: requests and reviews, each row naming the location. A request running when the
-    app closed goes back in line and does not repeat calls already carried out.
+    app closed goes back in line and does not repeat calls already carried out. A saved answer is
+    kept as the history request that made its note; the note itself is read from that journal.
   - `request-files/`, `attachments/`: files handed over by Franziska and pasted text.
 - **Webview storage**: collection arrangements and the recently opened items of Find or ask.
 - **Shared folder** (`%APPDATA%\Agentic`, or `AGENTIC_SHARED_DIR`; a dev profile uses

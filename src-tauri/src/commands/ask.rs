@@ -14,15 +14,10 @@ pub async fn ask(
     engine.ask(&id, &question, &history).await
 }
 
-/// Keeps an answer as a question note. `used` are the paths of the notes it drew on.
+/// Keeps the answer of a request as a question note.
 #[tauri::command]
-pub fn answer_save(
-    engine: State<'_, Engine>,
-    question: String,
-    answer: String,
-    used: Vec<String>,
-) -> Result<String> {
-    engine.save_answer(&ChangeCtx::user("Save answer"), &question, &answer, &used)
+pub fn answer_save(engine: State<'_, Engine>, id: i64) -> Result<String> {
+    engine.request_save_answer(&ChangeCtx::user("Save answer"), id)
 }
 
 #[tauri::command]

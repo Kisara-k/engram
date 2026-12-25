@@ -3,6 +3,7 @@
 //! the vault the request was asked in is still the open one. No lock is held across a model call.
 
 use super::UpkeepAction;
+use super::history::HistoryQuery;
 use super::{Engine, Inner};
 use super::{Entry, EntryQuery};
 use crate::ai::{assistant, model};
@@ -455,6 +456,7 @@ impl Engine {
                     kept.push(row.id.0);
                 }
                 RequestView {
+                    saved_as: if here { self.saved_answer(&r) } else { None },
                     question: r.open_question().cloned(),
                     steps_done: r.steps.iter().filter(|s| s.result.is_some()).count(),
                     id: r.id,
@@ -484,6 +486,44 @@ impl Engine {
         self.views(vec![request]).remove(0)
     }
 
+    /// The note a request's answer is saved as; `None` when it was never saved, or the note is gone.
+    fn saved_answer(&self, request: &Request) -> Option<String> {
+        let saved = HistoryQuery {
+            request: Some(request.answer_history_id?),
+            ..HistoryQuery::default()
+        };
+        let rows = self.history_changes(&saved).ok()?;
+        let path = rows
+            .into_iter()
+            .find(|r| r.created && r.undone_by.is_none())?
+            .target
+            .id;
+        self.with_ws(|ws| Ok(ws.index.get(&path).is_some()))
+            .ok()?
+            .then_some(path)
+    }
+
+    /// Saves a request's answer as a question note and remembers that with the request. Answers
+    /// with the note's path, also when the answer is saved already.
+    pub fn request_save_answer(&self, ctx: &ChangeCtx, id: i64) -> Result<String> {
+        let request = self.request_store()?.get(id)?;
+        self.with_ws(|ws| same_vault(ws, &request.vault))?;
+        if let Some(path) = self.saved_answer(&request) {
+            return Ok(path);
+        }
+        let question = match request.user_words.trim() {
+            "" => &request.text,
+            words => words,
+        };
+        let answer = request.answer.as_deref().unwrap_or_default();
+        let (path, saved) = self.save_answer(ctx, question, answer, &request.notes_used)?;
+        self.request_update(id, |r| {
+            r.answer_history_id = saved;
+            Ok(())
+        })?;
+        Ok(path)
+    }
+
     /// Saves a request and puts it in line.
     pub fn request_submit(&self, new: NewRequest) -> Result<RequestView> {
         let text = new.text.trim().to_string();
@@ -508,6 +548,7 @@ impl Engine {
             summary: None,
             history_id: None,
             settings_history_id: None,
+            answer_history_id: None,
             questions: Vec::new(),
             review_ref: None,
             error: None,

@@ -182,6 +182,10 @@ pub struct Request {
     /// The same for settings changes, which have their own history (negative).
     #[serde(default)]
     pub settings_history_id: Option<i64>,
+    /// The history request that saved the answer as a note. The note is read from the history, which
+    /// follows renames and knows what was undone.
+    #[serde(default)]
+    pub answer_history_id: Option<i64>,
     #[serde(default)]
     pub questions: Vec<Question>,
     /// The saved review it waits for.
@@ -220,6 +224,8 @@ pub struct RequestView {
     pub progress: Vec<String>,
     pub steps_done: usize,
     pub answer: Option<String>,
+    /// The note the answer is saved as, while there is one.
+    pub saved_as: Option<String>,
     pub notes_used: Vec<String>,
     pub summary: Option<String>,
     /// The history requests to undo: the settings' and the vault's.

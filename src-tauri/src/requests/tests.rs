@@ -230,6 +230,54 @@ async fn assistant_answers_a_question_and_names_the_notes() {
 }
 
 #[tokio::test]
+async fn assistant_answer_saved_as_a_note_stays_known_while_the_note_exists() {
+    let answered = || {
+        let args = json!({ "summary": "Answered.", "answer": "Sleep keeps it [[Sleep]].",
+                           "notes_used": ["Sleep"] });
+        tools(vec![call("finish", args)], "")
+    };
+    let mut f = Fixture::new(&[("Sleep.md", "Sleep keeps memory.")], vec![answered()]).await;
+    let user = ChangeCtx::user("Save answer");
+    let id = f.submit("What keeps memory?");
+    assert_eq!(f.settled(id).await.saved_as, None);
+    let path = f.engine.request_save_answer(&user, id).unwrap();
+    assert_eq!(path, "Questions/What keeps memory.md");
+    assert!(f.read(&path).unwrap().contains("- [[Sleep]]"));
+    // A second press makes no second note.
+    assert_eq!(f.engine.request_save_answer(&user, id).unwrap(), path);
+    assert_eq!(f.history().len(), 1);
+
+    f.restart(Vec::new()).await;
+    let saved = |f: &Fixture| f.engine.request_get(id).unwrap().saved_as;
+    assert_eq!(saved(&f), Some(path.clone()));
+    // Saving is not a change the request made.
+    assert_eq!(f.engine.request_get(id).unwrap().changes, 0);
+
+    let to = "Questions/Memory.md";
+    f.engine.note_rename(&user, &path, to).unwrap();
+    assert_eq!(saved(&f).as_deref(), Some(to));
+
+    f.engine.note_delete(&user, to).unwrap();
+    assert_eq!(saved(&f), None);
+    let deleted = f.engine.history_changes(&Default::default()).unwrap()[0]
+        .id
+        .0;
+    f.engine.history_undo_change(&user, deleted).unwrap();
+    assert_eq!(saved(&f).as_deref(), Some(to));
+
+    let kept = f
+        .history()
+        .into_iter()
+        .find(|r| r.text.starts_with("Saved"));
+    f.engine
+        .history_undo_request(&user, kept.unwrap().id.0)
+        .unwrap();
+    assert_eq!(saved(&f), None);
+    assert_eq!(f.engine.request_save_answer(&user, id).unwrap(), path);
+    assert_eq!(saved(&f), Some(path));
+}
+
+#[tokio::test]
 async fn assistant_answer_in_plain_text_counts_the_notes_it_read() {
     let f = Fixture::new(
         &[("Sleep.md", "Sleep consolidates memory.")],

@@ -12,13 +12,14 @@ import {
 import { type ReactNode, useState } from "react";
 import { api, type AssistantRequest, type Question, type RequestState } from "../../core/api";
 import { useStore } from "../../core/store";
+import { titleOf } from "../../core/text";
 import { MarkdownInput } from "../notes/editor";
 import { Markdown } from "../../design/Markdown";
 import { KindDot } from "../../design/ui";
 import { when } from "../history/text";
 import { fileName } from "../ingest/files";
 import { UndoRequest } from "./Changes";
-import { loadRequests, useAssistant } from "./state";
+import { loadRequests } from "./state";
 import { changesText, isAnswer, ownWords, stateText } from "./text";
 
 const ICONS: Record<RequestState, ReactNode> = {
@@ -101,23 +102,19 @@ function QuestionForm(props: { id: number; question: Question }) {
 function AnswerBlock(props: { request: AssistantRequest }) {
   const { request } = props;
   const notes = useStore((s) => s.listing.notes);
-  const saved = useAssistant((s) => s.saved[request.id]);
+  const saved = request.saved_as;
   const { open, refresh, toast, fail } = useStore.getState();
   const used = request.notes_used.map((path) => {
     const note = notes.find((n) => n.path === path);
     const name = note?.name ?? path.replace(/^.*\//, "").replace(/\.md$/i, "");
-    return { path, name, kind: note?.kind ?? "note", here: Boolean(note) };
+    const kind = note?.kind ?? "note";
+    return { path, name: titleOf(name, kind), kind, here: Boolean(note) };
   });
 
   const save = async () => {
     try {
-      const path = await api.answerSave(
-        request.user_words.trim() || request.text,
-        request.answer ?? "",
-        request.notes_used,
-      );
-      await refresh();
-      useAssistant.setState((s) => ({ saved: { ...s.saved, [request.id]: path } }));
+      const path = await api.answerSave(request.id);
+      await Promise.all([refresh(), loadRequests()]);
       toast(`Saved in Questions as "${path.replace(/^.*\//, "").replace(/\.md$/i, "")}".`, "ok");
     } catch (e) {
       fail(e);

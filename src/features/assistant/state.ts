@@ -1,4 +1,4 @@
-// What the view keeps while another one shows: the draft, the list and the answers saved as notes.
+// What the view keeps while another one shows: the draft and the list.
 import { create } from "zustand";
 import { api, type AssistantRequest } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -11,8 +11,6 @@ interface AssistantStore {
   files: string[];
   requests: AssistantRequest[] | null;
   limit: number;
-  /** Request id to the note its answer was saved as. */
-  saved: Record<number, string>;
 }
 
 export const useAssistant = create<AssistantStore>(() => ({
@@ -20,7 +18,6 @@ export const useAssistant = create<AssistantStore>(() => ({
   files: [],
   requests: null,
   limit: PAGE,
-  saved: {},
 }));
 
 let latest = 0;
