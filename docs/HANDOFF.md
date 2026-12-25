@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 branch: main
-history: [2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+history: [2026-12-25-saved-answer-in-history, 2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
 plan: docs/plans/m6-knowledge-from-sources.md
 ---
 
@@ -100,7 +100,7 @@ quality risks of M5 (details in the plan, "Open questions and risks"):
 ## Run and verify
 Commands: [../AGENTS.md](../AGENTS.md). Walk steps: "Runtime and UI verification" in
 [DEVELOPMENT.md](DEVELOPMENT.md).
-Last verification, 2026-12-23: `pnpm verify` exit 0 (258 UI tests; 209 Rust tests; 2 benchmarks and 1
+Last verification, 2026-12-25: `pnpm verify` exit 0 (267 UI tests; 215 Rust tests; 2 benchmarks and 1
 live model test ignored). Ticks AC24 to AC31, AC37 and AC42 to AC45 rest on
 their named checks passing, without a clause-by-clause audit of the tests. Benchmarks
 (`cargo test bench_ -- --ignored --nocapture`): 2,000 notes indexed in 1.34 s, search 4.5 ms, a
