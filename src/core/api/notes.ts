@@ -14,6 +14,8 @@ export interface NoteMeta {
   tags: string[];
   aliases: string[];
   excerpt: string;
+  /** One of the user's own. False for what only serves another: a source's text and the ingest log. */
+  item: boolean;
 }
 export interface Listing {
   notes: NoteMeta[];

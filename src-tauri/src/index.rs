@@ -237,6 +237,8 @@ pub struct NoteMeta {
     pub tags: Vec<String>,
     pub aliases: Vec<String>,
     pub excerpt: String,
+    /// `NoteRec::is_item`: offered and listed as one of the user's own.
+    pub item: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -849,6 +851,7 @@ impl Index {
             tags: rec.tags.clone(),
             aliases: rec.aliases.clone(),
             excerpt: rec.excerpt.clone(),
+            item: rec.is_item(),
         }
     }
 
@@ -1391,7 +1394,7 @@ impl Index {
             .filter(|(path, _)| path != rel)
             .filter_map(|(path, (score, reasons))| {
                 let other = self.notes.get(&path)?;
-                if other.kind == "source-text" || other.path == "log.md" {
+                if !other.is_item() {
                     return None;
                 }
                 Some(Related {
@@ -1416,7 +1419,7 @@ impl Index {
         // came with: neither is a connection of the item.
         let mut told = HashSet::new();
         backlinks.retain(|b| {
-            b.kind != "source-text" && b.path != "log.md" && told.insert(b.path.clone())
+            self.notes.get(&b.path).is_some_and(NoteRec::is_item) && told.insert(b.path.clone())
         });
         let outgoing = self.outgoing(rec);
         Some(Connections {
@@ -1519,7 +1522,7 @@ impl Index {
         let mut has_in: HashSet<String> = HashSet::new();
         let mut has_out: HashSet<String> = HashSet::new();
         let mut link_count = 0;
-        for rec in self.notes.values().filter(|r| !r.is_library()) {
+        for rec in self.notes.values().filter(|r| r.is_item()) {
             for (i, link) in rec.links.iter().enumerate() {
                 if is_attachment(&link.target) {
                     continue;
@@ -1542,11 +1545,10 @@ impl Index {
                 }
             }
         }
-        let housekeeping = |rec: &NoteRec| rec.kind == "source-text" || rec.path == "log.md";
         let pick = |test: &dyn Fn(&NoteRec) -> bool| -> Vec<NoteMeta> {
             self.notes
                 .values()
-                .filter(|r| !housekeeping(r) && test(r))
+                .filter(|r| r.is_item() && test(r))
                 .map(Self::meta_of)
                 .collect()
         };
@@ -1565,12 +1567,12 @@ impl Index {
             }),
             unresolved: unresolved.into_values().collect(),
             stats: Stats {
-                notes: self.notes.values().filter(|r| !r.is_library()).count(),
+                notes: self.notes.values().filter(|r| r.is_item()).count(),
                 links: link_count,
                 words: self
                     .notes
                     .values()
-                    .filter(|r| !r.is_library())
+                    .filter(|r| r.is_item())
                     .map(|r| r.words)
                     .sum(),
                 tags: self.tags().len(),
@@ -1859,7 +1861,7 @@ mod tests {
                 "---\ntags: [x]\n---\nNobody links here at all.",
             ),
             ("Blank.md", ""),
-            ("log.md", "# Log"),
+            ("log.md", "Added [[Lonely]] and [[Forgotten]]."),
         ]);
         let h = index.health();
         assert_eq!(h.unresolved.len(), 1);
@@ -1883,7 +1885,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["B.md"]
         );
-        assert_eq!(h.stats.notes, 5);
+        assert_eq!((h.stats.notes, h.stats.links), (4, 2));
     }
 
     #[test]

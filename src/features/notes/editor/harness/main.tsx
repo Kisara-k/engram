@@ -12,7 +12,18 @@ const notes = files.map((file) => {
   const path = file.slice(file.indexOf("sample-vault/") + "sample-vault/".length);
   const name = path.slice(path.lastIndexOf("/") + 1, -3);
   const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-  return { path, name, folder, kind: "note", mtime: 0, words: 0, tags: [], aliases: [], excerpt: "" };
+  return {
+    path,
+    name,
+    folder,
+    kind: "note",
+    mtime: 0,
+    words: 0,
+    tags: [],
+    aliases: [],
+    excerpt: "",
+    item: true,
+  };
 });
 
 function Inputs() {

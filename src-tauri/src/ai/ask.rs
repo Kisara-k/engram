@@ -4,7 +4,7 @@
 use crate::ai::model::{self, Model};
 use crate::ai::source::without_connections_heading;
 use crate::error::{AppError, Result};
-use crate::index::{self, Index};
+use crate::index::{self, Index, NoteRec};
 use crate::markdown;
 use crate::notes::Workspace;
 use crate::vault;
@@ -68,7 +68,7 @@ pub fn retrieve(ws: &Workspace, question: &str, limit: usize) -> Vec<Retrieved> 
     ws.index
         .search_any(&terms, limit * 2)
         .into_iter()
-        .filter(|hit| hit.path != "log.md")
+        .filter(|hit| ws.index.get(&hit.path).is_some_and(NoteRec::is_item))
         .filter_map(|hit| {
             let content = ws.vault.read(&hit.path).ok()?;
             let text = passage(markdown::body(&content), &terms);

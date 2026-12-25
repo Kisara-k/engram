@@ -143,6 +143,7 @@ describe("the note editor in live preview", () => {
               tags: [],
               aliases: [],
               excerpt: "",
+              item: true,
             },
           ],
         },

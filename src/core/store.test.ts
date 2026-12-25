@@ -13,6 +13,7 @@ const note = (path: string) => ({
   tags: [],
   aliases: [],
   excerpt: "",
+  item: true,
 });
 const LISTING: Listing = { notes: [note("A.md"), note("B.md")], folders: [], tags: [], files: [] };
 const item = (path: string) => ({ at: "item" as const, path, anchor: undefined });

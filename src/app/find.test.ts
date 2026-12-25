@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Listing, NoteMeta } from "../core/api";
-import { findRows, plain } from "./find";
+import { titleOf } from "../core/text";
+import { findRows, matchItem, noteItems, plain } from "./find";
 
 const note = (path: string, kind: string, more: Partial<NoteMeta> = {}): NoteMeta => ({
   path,
@@ -12,6 +13,7 @@ const note = (path: string, kind: string, more: Partial<NoteMeta> = {}): NoteMet
   tags: [],
   aliases: [],
   excerpt: "",
+  item: true,
   ...more,
 });
 
@@ -19,8 +21,8 @@ const listing: Listing = {
   notes: [
     note("Ideas/Spacing effect.md", "idea", { aliases: ["Distributed practice"] }),
     note("Sources/Make It Stick.md", "source"),
-    note("Sources/text/Make It Stick.md", "source-text"),
-    note("log.md", "note"),
+    note("Sources/text/Make It Stick.md", "source-text", { item: false }),
+    note("log.md", "note", { item: false }),
     note("Notes/Gardening.md", "note", { mtime: 5 }),
   ],
   folders: [],
@@ -44,6 +46,16 @@ describe("find or ask", () => {
     const memory = findRows("memory", listing, [], []);
     expect(memory.map((r) => r.group)).toEqual(["Topics", "Boards", "", "", ""]);
     expect(memory[0].action).toEqual({ do: "topic", topic: "learning/memory" });
+  });
+
+  it("offers a board's note picker the user's own notes, a journal day by its written date", () => {
+    const day = note("Journal/2026-12-25.md", "journal");
+    const picked = noteItems({ ...listing, notes: [...listing.notes, day] });
+    expect(picked.map((i) => i.name)).toEqual(["Spacing effect", "Make It Stick", "Gardening", "2026-12-25"]);
+    const shown = picked[3].title;
+    expect(shown).toBe(titleOf("2026-12-25", "journal"));
+    expect(matchItem(shown, picked[3])).toEqual({ rank: 0 });
+    expect(matchItem("2026-12", picked[3])).toEqual({ rank: 1 });
   });
 
   it("puts text matches under their kind, without repeats or what only serves another item", () => {

@@ -11,7 +11,7 @@ use crate::ai::source::{
 };
 use crate::changes::{ChangeCtx, Origin};
 use crate::error::{AppError, Result};
-use crate::index::{TagNode, key_terms};
+use crate::index::{NoteRec, TagNode, key_terms};
 use crate::markdown;
 use crate::notes::{self, Workspace};
 use crate::requests::{Failure, Request, Requester, State};
@@ -196,7 +196,7 @@ fn open_in(ws: &Workspace, vault: &str) -> Result<()> {
 
 /// Notes that are only records are neither compared with nor linked.
 fn linkable(ws: &Workspace, path: &str) -> bool {
-    path != "log.md" && ws.index.get(path).is_some_and(|r| r.kind != "source-text")
+    ws.index.get(path).is_some_and(NoteRec::is_item)
 }
 
 fn note_at(ws: &Workspace, path: &str) -> Note {

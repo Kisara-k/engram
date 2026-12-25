@@ -135,6 +135,7 @@ describe("value, focus and names", () => {
             tags: [],
             aliases: [],
             excerpt: "",
+            item: true,
           },
         ],
         tags: [{ tag: "learning", count: 1 }],
@@ -168,6 +169,7 @@ describe("with completion open", () => {
         tags: [],
         aliases: [],
         excerpt: "",
+        item: true,
       },
     ],
   });

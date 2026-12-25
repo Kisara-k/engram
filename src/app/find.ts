@@ -2,7 +2,7 @@
 // alias and text grouped by kind, with topics among them, then places, a new note and the question.
 import type { Listing, SearchHit } from "../core/api";
 import type { Kind } from "../core/api/knowledge";
-import { isBoard, kindAt, type Place } from "../core/store";
+import { isBoard, type Place } from "../core/store";
 import { fuzzyRank, titleOf } from "../core/text";
 
 export type FindAction =
@@ -70,28 +70,68 @@ interface Candidate {
   changed: number;
 }
 
-/** Everything that can be opened by name. A source's text and the ingest log serve other items. */
-function items(listing: Listing) {
-  return [
-    ...listing.notes
-      .filter((n) => n.kind !== "source-text" && n.path !== "log.md")
-      .map((n) => ({ path: n.path, name: n.name, aliases: n.aliases, changed: n.mtime })),
-    ...listing.files
-      .filter((f) => isBoard(f.path))
-      .map((f) => ({ path: f.path, name: f.name, aliases: [] as string[], changed: f.mtime })),
-  ];
+export interface Item {
+  path: string;
+  name: string;
+  /** The name as the app shows it. */
+  title: string;
+  kind: Kind;
+  aliases: string[];
+  changed: number;
 }
 
-const itemRow = (listing: Listing, path: string, name: string): FindRow => {
-  const kind = kindAt(listing, path) as Kind;
-  return {
-    key: path,
-    group: GROUPS[kind] ?? "Notes",
-    label: titleOf(name, kind),
-    kind,
-    action: { do: "open", path },
+/** The user's notes, as they can be picked by name. */
+export const noteItems = (listing: Listing): Item[] =>
+  listing.notes
+    .filter((n) => n.item)
+    .map((n) => ({
+      path: n.path,
+      name: n.name,
+      title: titleOf(n.name, n.kind),
+      kind: n.kind as Kind,
+      aliases: n.aliases,
+      changed: n.mtime,
+    }));
+
+/** Everything that can be opened by name: the notes and the boards. */
+const items = (listing: Listing): Item[] => [
+  ...noteItems(listing),
+  ...listing.files
+    .filter((f) => isBoard(f.path))
+    .map((f) => ({
+      path: f.path,
+      name: f.name,
+      title: f.name,
+      kind: "board" as const,
+      aliases: [],
+      changed: f.mtime,
+    })),
+];
+
+/** How well an item answers to the words typed, lower is better; `hint` names the alias that did. */
+export function matchItem(q: string, item: Item): { rank: number; hint?: string } | null {
+  const byName = fuzzyRank(q, item.name) ?? Infinity;
+  // A written-out date or an alias counts when the words stand in it, not letter by letter.
+  const inside = (text: string) => {
+    const rank = fuzzyRank(q, text) ?? Infinity;
+    return rank < 5 ? rank : Infinity;
   };
-};
+  const own = Math.min(byName, inside(item.title));
+  const alias = item.aliases
+    .map((a) => ({ a, rank: inside(a) }))
+    .sort((a, b) => a.rank - b.rank)
+    .at(0);
+  if (alias && alias.rank < own) return { rank: alias.rank, hint: `also ${alias.a}` };
+  return own === Infinity ? null : { rank: own };
+}
+
+const itemRow = (item: Item): FindRow => ({
+  key: item.path,
+  group: GROUPS[item.kind] ?? "Notes",
+  label: item.title,
+  kind: item.kind,
+  action: { do: "open", path: item.path },
+});
 
 /** An excerpt as words: the marks of the Markdown around them are left out. */
 export const plain = (snippet: string) =>
@@ -138,31 +178,23 @@ export function findRows(
 ): FindRow[] {
   const q = query.trim();
   const all = items(listing);
+  const byPath = new Map(all.map((i) => [i.path, i]));
   if (!q) {
-    const byPath = new Map(all.map((i) => [i.path, i]));
     const opened = recent.flatMap((path) => byPath.get(path) ?? []);
     const shown = (opened.length > 0 ? opened : [...all].sort((a, b) => b.changed - a.changed)).slice(
       0,
       RECENT,
     );
-    return [...shown.map((i) => ({ ...itemRow(listing, i.path, i.name), group: "Recent" })), askRow("")];
+    return [...shown.map((i) => ({ ...itemRow(i), group: "Recent" })), askRow("")];
   }
 
   const found: Candidate[] = [];
   const named = new Set<string>();
   for (const item of all) {
-    const byName = fuzzyRank(q, item.name);
-    // An alias counts when the words stand in it, not letter by letter.
-    const alias = item.aliases
-      .map((a) => ({ a, rank: fuzzyRank(q, a) }))
-      .filter((x): x is { a: string; rank: number } => x.rank !== null && x.rank < 5)
-      .sort((a, b) => a.rank - b.rank)[0];
-    const rank = Math.min(byName ?? Infinity, alias?.rank ?? Infinity);
-    if (rank === Infinity) continue;
+    const match = matchItem(q, item);
+    if (!match) continue;
     named.add(item.path);
-    const row = itemRow(listing, item.path, item.name);
-    if (alias && (byName === null || alias.rank < byName)) row.hint = `also ${alias.a}`;
-    found.push({ row, rank, changed: item.changed });
+    found.push({ row: { ...itemRow(item), hint: match.hint }, rank: match.rank, changed: item.changed });
   }
   for (const { tag, count } of listing.tags) {
     const leaf = tag.slice(tag.lastIndexOf("/") + 1);
@@ -182,10 +214,10 @@ export function findRows(
       changed: count,
     });
   }
-  const openable = new Set(all.map((i) => i.path));
   hits.forEach((hit, i) => {
-    if (named.has(hit.path) || !openable.has(hit.path)) return;
-    const row = { ...itemRow(listing, hit.path, hit.name), snippet: plain(hit.snippet) };
+    const item = byPath.get(hit.path);
+    if (!item || named.has(hit.path)) return;
+    const row = { ...itemRow(item), snippet: plain(hit.snippet) };
     found.push({ row, rank: IN_TEXT + i / 100, changed: 0 });
   });
 

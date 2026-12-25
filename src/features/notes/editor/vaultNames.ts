@@ -10,7 +10,7 @@ export function useVaultNames(): { names: EditorNames; exists: (target: string) 
     () => ({
       names: {
         notes: listing.notes
-          .filter((n) => n.kind !== "source-text")
+          .filter((n) => n.item)
           .map((n) => ({ name: n.name, detail: n.folder || KIND_LABEL[n.kind] || "" })),
         tags: listing.tags.map((tag) => tag.tag),
       },

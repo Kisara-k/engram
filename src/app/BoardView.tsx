@@ -5,6 +5,7 @@ import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../core/api";
 import { kindAt, NOTES_FOLDER, useStore } from "../core/store";
+import { titleOf } from "../core/text";
 import { CanvasView, type CanvasHandle, type NotePreview } from "../features/canvas/CanvasView";
 import { NotePicker } from "./NotePicker";
 
@@ -17,13 +18,14 @@ async function readNote(file: string, subpath?: string): Promise<NotePreview | n
   if (!/\.md$/i.test(file)) return null;
   try {
     const section = await api.section(file, subpath?.replace(/^#/, "") ?? null, EXCERPT);
-    const title = nameOf(file);
+    const name = nameOf(file);
     let excerpt = section.text.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
     // The card's own title already says the name, or the section asked for.
     const heading = /^#+[ \t]+(.*)(\n|$)/.exec(excerpt);
-    if (heading && [title, subpath?.replace(/^#/, "")].includes(heading[1].trim()))
+    if (heading && [name, subpath?.replace(/^#/, "")].includes(heading[1].trim()))
       excerpt = excerpt.slice(heading[0].length).trim();
-    return { title, excerpt, kind: kindAt(useStore.getState().listing, file) };
+    const kind = kindAt(useStore.getState().listing, file);
+    return { title: titleOf(name, kind), excerpt, kind };
   } catch {
     return null;
   }
