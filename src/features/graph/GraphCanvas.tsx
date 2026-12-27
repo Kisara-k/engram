@@ -150,6 +150,8 @@ export function GraphCanvas(props: {
     let height = 0;
     let hovered: SimNode | null = null;
     let frame = 0;
+    // Once the view was moved by hand, it is no longer fitted by itself.
+    let touched = false;
 
     const fit = () => {
       if (nodes.length === 0 || width === 0) return;
@@ -262,17 +264,17 @@ export function GraphCanvas(props: {
     const resize = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
-      const first = width === 0;
       width = rect.width;
       height = rect.height;
       const ratio = window.devicePixelRatio || 1;
       el.width = Math.round(width * ratio);
       el.height = Math.round(height * ratio);
-      if (first) fit();
+      if (!touched) fit();
       schedule();
     };
     const observer = new ResizeObserver(resize);
-    observer.observe(el);
+    // In device pixels, so that a change of zoom counts where the size on the page stays the same.
+    observer.observe(el, { box: "device-pixel-content-box" });
     resize();
 
     sim.on("tick", () => {
@@ -281,7 +283,6 @@ export function GraphCanvas(props: {
     });
     // The nodes still settle after the first fit: fit once more when they rest, unless the view was
     // already moved by hand.
-    let touched = false;
     const touch = () => void (touched = true);
     el.addEventListener("pointerdown", touch);
     el.addEventListener("wheel", touch, { passive: true });
