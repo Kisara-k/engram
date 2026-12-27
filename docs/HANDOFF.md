@@ -41,7 +41,7 @@ The look comes from theme-kit since 2026-12-24
 `design/look-and-feel` (its style sheets are superseded; its graph motion, review editing and Home
 layout are not) and `feat/writing-style` (touches the look little). The owner decides on both.
 
-Density, font, text size and zoom came with theme-kit 5.2.0 on 2026-12-27
+Density, font, text size and zoom came with theme-kit 5.2.2 on 2026-12-27
 ([record](history/records/2026-12-27-density-text-size-and-zoom.md)).
 
 ## Next steps
