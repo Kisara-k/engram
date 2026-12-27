@@ -76,7 +76,7 @@ export function TopBar() {
         >
           {maximized ? <Copy aria-hidden /> : <Square aria-hidden />}
         </button>
-        <button type="button" className="close" aria-label="Close" onClick={() => void win.close()}>
+        <button type="button" aria-label="Close" onClick={() => void win.close()}>
           <X aria-hidden />
         </button>
       </div>

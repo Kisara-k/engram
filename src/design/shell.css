@@ -22,7 +22,7 @@
     align-items: center;
     gap: var(--ui-space-lg);
     min-height: var(--app-topbar-height);
-    padding: var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-lg);
+    padding: var(--ui-space-2xs) var(--ui-space-sm);
     flex: none;
   }
   .topbar-drag {
@@ -88,10 +88,6 @@
   .window-controls button:hover {
     background: var(--t-raised);
     color: var(--t-text);
-  }
-  .window-controls button.close:hover {
-    background: var(--ui-danger-fill);
-    color: var(--ui-on-danger-fill);
   }
   /* Narrow windows, down to the 860px minimum: the top bar keeps its controls on screen. */
   @media (max-width: 1000px) {

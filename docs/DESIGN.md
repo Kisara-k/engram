@@ -99,7 +99,7 @@ Every colour in a style sheet is a token; raw colour values exist only in `src/d
 | Dividers | `--t-line` |
 | Edge of a panel, card or box; of a field; of a button | `--ui-panel-border-color`; `--ui-field-border-color`; `--ui-button-border-color` (each follows its border setting) |
 | Fills of controls and rows | `--t-raised`, `--t-raised-hover`, `--ui-hover-bg-soft`, `--ui-field-bg` |
-| Errors and deleting; needs attention; done or added; neutral news | `--ui-danger`, `--ui-warning`, `--ui-success`, `--ui-info`, each with a `-subtle` fill; `--ui-danger-fill` on the close button. Their values are the first lines of the kit's `tokens.css` |
+| Errors and deleting; needs attention; done or added; neutral news | `--ui-danger`, `--ui-warning`, `--ui-success`, `--ui-info`, each with a `-subtle` fill. Their values are the first lines of the kit's `tokens.css` |
 
 **Engram's own** (`--app-*`), because they carry a meaning that is not the accent's:
 
