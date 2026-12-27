@@ -17,9 +17,7 @@
     gap: var(--ui-space-sm);
   }
   .gallery > section > h2 {
-    font-size: var(--ui-text-lg);
-    line-height: var(--app-line-lg);
-    font-weight: var(--ui-weight-medium);
+    font: var(--ui-title-section);
   }
   .states {
     display: flex;

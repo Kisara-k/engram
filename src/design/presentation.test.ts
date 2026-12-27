@@ -48,21 +48,24 @@ const only = (value: string, allowed: RegExp) => allowed.test(value.replace(/\s*
 const leftOfDistance = (value: string) =>
   value
     .replace(/!important/, "")
-    .replace(/var\(--(?:ui-space-\w+|app-(?:space-4xl|edge|gap-[a-z-]+|palette-top|note-tail))\)/g, "")
+    .replace(
+      /var\(--(?:ui-space-\w+|ui-icon-\w+|app-(?:space-4xl|edge|gap-[a-z-]+|palette-top|note-tail))\)/g,
+      "",
+    )
     .replace(/var\(--depth(?:, 0)?\)/g, "")
     .replace(/calc|auto|inherit|(?<![\w.])-?[01](?![\w.%])|[()*+/\s-]/g, "");
 
 /** What each property may hold. A property not listed is checked for colours only. */
 const RULES: [property: RegExp, rule: string, ok: (value: string) => boolean][] = [
   [/^font-size$/, "size", (v) => only(v, /^(var\(--(ui|app)-text-[\w-]+\)|inherit)$/)],
-  [/^font$/, "size", (v) => only(v, /^inherit$/)],
+  [/^font$/, "size", (v) => only(v, /^(inherit|var\(--ui-title-(page|section|card|group)\))$/)],
   [/^line-height$/, "size", (v) => only(v, /^(var\(--(ui-line-height|app-line)[\w-]*\)|inherit)$/)],
   [
     /^font-weight$/,
     "weight",
     (v) => only(v, /^(var\(--(app-weight-regular|ui-weight-(medium|semibold))\)|inherit)$/),
   ],
-  [/^font-family$/, "family", (v) => only(v, /^(var\(--(ui-font|app-font-mono)\)|inherit)$/)],
+  [/^font-family$/, "family", (v) => only(v, /^(var\(--ui-font(-mono)?\)|inherit)$/)],
   [/^letter-spacing$/, "spacing-of-letters", (v) => only(v, /^(var\(--app-tracking-heading\)|inherit)$/)],
   [/^text-transform$/, "capitals", (v) => only(v, /^(none|inherit)$/)],
   [/^(padding|margin)(-[a-z-]+)?$|^(row-|column-)?gap$/, "distance", (v) => leftOfDistance(v) === ""],
@@ -266,7 +269,7 @@ describe("presentation system", () => {
   it("finds what is outside the system", () => {
     const rules = (path: string, source: string) => check(path, source).map((f) => f.rule);
     expect(rules("x.css", "a { font-size: 12.5px; }")).toEqual(["size"]);
-    expect(rules("x.css", "a { font: 12px var(--app-font-mono) }")).toEqual(["size"]);
+    expect(rules("x.css", "a { font: 12px var(--ui-font-mono) }")).toEqual(["size"]);
     expect(rules("x.css", "a { font-weight: 650; }")).toEqual(["weight"]);
     expect(rules("x.css", "a:hover { color: #fff; }")).toEqual(["colour"]);
     expect(rules("x.css", "a { border: 1px solid white }")).toEqual(["colour"]);

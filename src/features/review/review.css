@@ -33,7 +33,7 @@
     border-radius: var(--ui-row-radius);
     resize: none;
     field-sizing: content;
-    min-height: 40px;
+    min-height: calc(2 * var(--app-line-md));
   }
   .idea-title:hover,
   .idea-body:hover {

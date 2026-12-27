@@ -69,14 +69,14 @@
     color: var(--t-text-3);
   }
   :is(.md-editor, .md-input) .md-code {
-    font-family: var(--app-font-mono);
+    font-family: var(--ui-font-mono);
     font-size: var(--ui-text-base);
     background: var(--t-input);
     border-radius: var(--ui-row-radius);
     padding: var(--ui-space-3xs) var(--ui-space-2xs);
   }
   :is(.md-editor, .md-input) .md-src-code {
-    font-family: var(--app-font-mono);
+    font-family: var(--ui-font-mono);
   }
   :is(.md-editor, .md-input) .md-wikilink *,
   :is(.md-editor, .md-input) .md-link * {
@@ -182,7 +182,7 @@
   padding: 0;
 }
 .md-editor .md-source .cm-scroller {
-  font-family: var(--app-font-mono);
+  font-family: var(--ui-font-mono);
   font-size: var(--ui-text-base);
 }
 .md-input .cm-editor {
@@ -266,7 +266,7 @@
 .md-editor .cm-line.md-code-line {
   padding: 0 var(--ui-space-lg);
   background: var(--t-input);
-  font-family: var(--app-font-mono);
+  font-family: var(--ui-font-mono);
   font-size: var(--ui-text-base);
 }
 .md-editor .cm-line.md-code-line.md-fence {

@@ -68,7 +68,7 @@
   }
   .reader ul,
   .reader ol {
-    padding-left: var(--ui-space-2xl);
+    padding-left: var(--app-gap-list);
   }
   .reader li {
     margin: var(--ui-space-3xs) 0;
@@ -82,7 +82,7 @@
     color: var(--t-text-2);
   }
   .reader code {
-    font-family: var(--app-font-mono);
+    font-family: var(--ui-font-mono);
     font-size: var(--ui-text-base);
     line-height: var(--app-line-base);
     padding: var(--ui-space-3xs) var(--ui-space-2xs);
@@ -159,7 +159,7 @@
   }
   .reader li.task-list-item {
     list-style: none;
-    margin-left: calc(-1 * var(--ui-space-2xl));
+    margin-left: calc(-1 * var(--app-gap-list));
   }
   .reader li.task-list-item input {
     margin-right: var(--ui-space-sm);

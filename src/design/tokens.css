@@ -4,8 +4,6 @@
    `presentation.test.ts` checks it. */
 @layer app {
   :root {
-    --app-font-mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
-
     /* Note text; the interface uses the kit's sizes. */
     --app-text-note: calc(16px * var(--ui-text-scale));
     --app-text-h6: calc(16px * var(--ui-text-scale));
@@ -33,6 +31,8 @@
     --app-gap-paragraph: 1em;
     --app-gap-heading: calc(2 * var(--app-text-note));
     --app-gap-heading-small: calc(1.25 * var(--app-text-note));
+    /* Room for the numbers of a list: it follows the text, not the density. */
+    --app-gap-list: calc(1.5 * var(--app-text-note));
     --app-measure: 700px;
     /* How far below the top of the window the quick switcher opens. */
     --app-palette-top: 12vh;
@@ -40,6 +40,7 @@
     --app-note-tail: 30vh;
 
     --app-row-height: var(--ui-menu-item-height);
+    --app-topbar-height: calc(48px - 8px * var(--ui-compact));
     /* A mark or a piece of code inside a line of text. */
     --app-radius-inline: min(var(--ui-row-radius), 5px);
 

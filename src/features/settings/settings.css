@@ -9,7 +9,7 @@
     border-top: var(--ui-border-width) solid var(--t-line);
   }
   .settings-group h3 {
-    font-weight: var(--ui-weight-medium);
+    font: var(--ui-title-card);
   }
   /* The whole path: its end is the part that matters. */
   .location-path {

@@ -21,7 +21,7 @@
     display: flex;
     align-items: center;
     gap: var(--ui-space-lg);
-    min-height: 48px;
+    min-height: var(--app-topbar-height);
     padding: var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-lg);
     flex: none;
   }
@@ -124,6 +124,7 @@
     overflow-y: auto;
   }
   .rail-add {
+    flex: none;
     justify-content: flex-start;
   }
   .rail-group {
@@ -223,16 +224,9 @@
     flex: none;
     padding: var(--ui-space-xl) var(--app-edge) 0;
   }
-  .view-title {
-    font-size: var(--ui-text-lg);
-    line-height: var(--app-line-lg);
-    font-weight: var(--ui-weight-medium);
-  }
+  .view-title,
   .home-title {
-    font-size: var(--app-text-h2);
-    line-height: var(--app-line-heading);
-    font-weight: var(--ui-weight-medium);
-    letter-spacing: var(--app-tracking-heading);
+    font: var(--ui-title-page);
   }
   .board-head {
     padding-left: var(--app-edge);
@@ -326,7 +320,7 @@
   }
   .palette-hash {
     color: var(--t-text-3);
-    width: var(--ui-space-lg);
+    width: var(--ui-icon-xs);
     text-align: center;
   }
   .palette-item {
@@ -371,7 +365,6 @@
     padding: var(--ui-space-lg) var(--ui-space-lg) var(--ui-space-sm) var(--app-edge);
   }
   .dialog .dialog-head h2 {
-    font-weight: var(--ui-weight-medium);
     flex: 1;
     margin: 0;
   }
@@ -405,14 +398,11 @@
     gap: var(--ui-space-lg);
   }
   .first-card h2 {
-    font-size: var(--app-text-h2);
-    line-height: var(--app-line-heading);
-    font-weight: var(--ui-weight-medium);
-    letter-spacing: var(--app-tracking-heading);
+    font: var(--ui-title-page);
   }
   .first-path {
     color: var(--t-text-2);
-    font-family: var(--app-font-mono);
+    font-family: var(--ui-font-mono);
     overflow-wrap: anywhere;
   }
   .dialog-backdrop.top {

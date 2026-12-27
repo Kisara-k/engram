@@ -32,21 +32,24 @@ Emphasis that is everywhere is no emphasis.
 The window draws its own title bar (no system frame); the top bar is the drag region.
 
 ## Type
-Two families: UI and note text in Segoe UI Variable Text; code and source mode in `--app-font-mono`
-(Cascadia Code). Sizes are tokens; no other size appears in a style sheet or a component.
+Two families: UI and note text in Segoe UI Variable Text; code and source mode in the kit's
+`--ui-font-mono` (Cascadia Mono). The owner can choose another font and text size in Settings, Appearance. Sizes are
+tokens; no other size appears in a style sheet or a component. The sizes below are at text size 100%.
 
 | Token | Size / line height | Used for |
 |---|---|---|
 | `--ui-text-sm` | 12px / 16px | Metadata, counts, timestamps, column headers, section labels of side panels, keyboard hints |
 | `--ui-text-md` | 13px / 20px | The default for the UI: rows, rail and tree items, buttons, fields, menus, table cells, card text in lists |
-| `--ui-text-lg` | 15px / 22px | View titles, the instruction box, the "Find or ask" input |
-| `--ui-text-xl` | 17px / 20px | Dialog titles, as the kit draws them |
+| `--ui-text-lg` | 15px / 22px | The app's name, an idea's title in a review, the instruction box, the "Find or ask" input |
+| `--ui-title-page` | 22px, semibold | The title of a view, Home and first run included |
+| `--ui-title-section` | 17px, semibold | Dialog titles |
+| `--ui-title-card` | 13px, semibold | The title of a card and of a group in Settings |
 | `--ui-text-base` | 14px / 20px | Inside note text only: the details line and property strip, tag pills, footnotes, captions, code (0.875 of the text size) |
 | `--app-text-note` | 16px / 1.5 | Note text in live preview and reading mode, text cards on a canvas, the Assistant's answers |
-| `--app-text-h6` to `--app-text-h1` | 16, 17, 19, 21, 23, 26px / 1.25 | Headings in note text (Obsidian's ratios 1, 1.076, 1.188, 1.318, 1.462, 1.618 of 16px). `--app-text-h1` is also the note title; `--app-text-h2` the first-run heading and the heading of Home |
+| `--app-text-h6` to `--app-text-h1` | 16, 17, 19, 21, 23, 26px / 1.25 | Headings in note text (Obsidian's ratios 1, 1.076, 1.188, 1.318, 1.462, 1.618 of 16px). `--app-text-h1` is also the note title |
 
 Note text sits in a centred column of at most 700px (`--app-measure`), with 1em between paragraphs and
-2em above a heading (1.25em above h4 to h6). Source mode uses `--app-font-mono` at 14px in the same column.
+2em above a heading (1.25em above h4 to h6). Source mode uses `--ui-font-mono` at 14px in the same column.
 Tables, code blocks and canvases embedded in a note may grow to the pane's width and scroll sideways
 inside themselves; they never widen the column.
 
@@ -56,10 +59,10 @@ Three, as tokens. No other weight appears anywhere.
 | Token | Weight | Allowed for |
 |---|---|---|
 | `--app-weight-regular` | 400 | Everything unless named below: note text, every label, row, rail and tree item, button, field, menu item, table cell, column header, pill, count, metadata |
-| `--ui-weight-medium` | 500 | The label of the current item in a navigation (the current rail item, the open topic in the tree, the chosen layout); the label of the primary button; view, dialog and group titles; headings h4 to h6 in note text; the title of an idea or a card where a list is a list of titled things |
-| `--ui-weight-semibold` | 600 | The author's own `**bold**`; headings h1 to h3 and the note title; the one focal element of a view when that element is text (table below) |
+| `--ui-weight-medium` | 500 | The label of the current item in a navigation (the current rail item, the open topic in the tree, the chosen layout); the label of the primary button; the heading of a group in a collection; headings h4 to h6 in note text; the title of an idea or a card where a list is a list of titled things |
+| `--ui-weight-semibold` | 600 | The author's own `**bold**`; headings h1 to h3 and the note title; the titles of views, dialogs and cards, through the kit's title roles; the one focal element of a view when that element is text (table below) |
 
-Never semibold: labels, rows, buttons, tabs, column headers, pills, counts. Hierarchy between UI
+Never semibold: labels (also the quiet label over a list or a side panel), rows, buttons, tabs, column headers, pills, counts. Hierarchy between UI
 elements comes from size, colour role and space, in that order, before weight. Italic is for the
 author's emphasis and for nothing in the UI. No capitals-only labels, no letter-spacing changes
 except -0.01em on `--app-text-h1` and `--app-text-h2`.
@@ -67,6 +70,8 @@ except -0.01em on `--app-text-h1` and `--app-text-h2`.
 ## Space and edges
 Steps: `--ui-space-3xs` 2px, `2xs` 4px, `xs` 6px, `sm` 8px, `md` 10px, `lg` 12px, `xl` 16px, `2xl` 24px,
 `3xl` 32px, and `--app-space-4xl` 48px. No other distance for padding, margin or gap.
+These are the comfortable values; with Density on compact the kit makes each about three quarters. What must not shrink
+with them (icons, list numbers, the board's handles and grips) has a size of its own.
 
 - **One left edge per pane**: text starts `--app-edge` (16px) from the pane's border, in the header, in
   every row and in the empty state alike. Rows that highlight on hover reach 8px from the border and
@@ -74,8 +79,8 @@ Steps: `--ui-space-3xs` 2px, `2xs` 4px, `xs` 6px, `sm` 8px, `md` 10px, `lg` 12px
 - Panes are separated by 12px of backdrop; inside a pane, groups are separated by 24px and items of
   a group by 2 to 8px. Lines between rows are not drawn; `--t-line` separates only a header from
   its body and columns of a table header.
-- Control heights: 28px (rows, small buttons), 32px (buttons, fields), 40px (the instruction
-  box and the "Find or ask" input).
+- Heights: `--app-topbar-height` 48px, `--ui-control-height` 30px (buttons, fields, table rows), `--ui-control-height-sm`
+  26px (small buttons), `--app-row-height` 28px (rows of the rail, menus and properties); compact 40, 26, 22 and 24px.
 - Corners follow Settings: `--ui-panel-radius` panels, `--ui-popover-radius` dialogs and menus,
   `--ui-field-radius` fields, `--ui-button-radius` buttons, `--t-radius-sm` cards of a grid or a board, `--ui-row-radius`
   rows, `--app-radius-inline` code and marks in text, `--ui-pill-radius` pills.
@@ -248,9 +253,9 @@ which shows its empty sentence. The connections panel on the right holds what is
 kinds (linked from, unlinked mentions, outline, on boards); below 1100px it is closed and opens
 over the content.
 
-- **First run.** One glass card, centred. An `--app-text-h2` heading "Where should your second brain
+- **First run.** One glass card, centred. A page title "Where should your second brain
   live?", one sentence (plain Markdown files in one folder, yours to open with any editor), the
-  proposed location as a path in `--app-font-mono` with a quiet "Choose another folder", and the primary
+  proposed location as a path in `--ui-font-mono` with a quiet "Choose another folder", and the primary
   button "Start". Nothing else: no list, no second choice. Error (the folder cannot be written):
   the reason under the path. After it: Home.
 - **Home.** One column, 700px, on the pane's left edge. Top: a line with today's date (muted) and
@@ -313,7 +318,7 @@ over the content.
   (name, author, kind, added, ideas) sorted by date added, newest first; Ideas as a table (name,
   importance, source, topics, added) sorted by importance then date; Notes as a table (name,
   topics, changed) with journal entries under a "Journal" group; Boards as cards. The view's title
-  is the kind's name at `--ui-text-lg` with the count in faint beside it. Empty: one sentence and the
+  is the kind's name with the count in faint beside it. Empty: one sentence and the
   action that makes the first item ("Add a source"; for Ideas the same; "New note"; "New board").
 - **Board.** The canvas edge to edge, its name in the pane's header. Cards that show an item carry
   the kind dot before the title; a double click opens the item in the peek. A new card takes the
@@ -326,7 +331,7 @@ not text, it is focal by size and position.
 
 | View | It is for | Focal element | Recedes |
 |---|---|---|---|
-| First run | Saying where the second brain lives, once | "Start" as the primary button under the `--app-text-h2` heading | The path, "Choose another folder" |
+| First run | Saying where the second brain lives, once | "Start" as the primary button under the page title | The path, "Choose another folder" |
 | Home | Seeing what needs me and what my second brain took in | The first section that has something: "Waiting for you", else "Learned lately" (titles at medium); empty: "Add a source" | Dates, counts, Undo (hover reveal), the capture line |
 | Assistant | Saying what should be done and seeing it done | The instruction box (40px, `--ui-text-lg`), then the newest request | Earlier requests, their details until opened |
 | Sources, Ideas, Notes, Boards (collections) | Finding and comparing the items of a kind | The items; the name column | Title and count, the toolbar, column headers, group counts |
@@ -336,7 +341,7 @@ not text, it is focal by size and position.
 | Concept page | Seeing which ideas meet in a concept | The ideas that share it | Sources of those ideas, related concepts |
 | Question page | Getting or reading an answer | Open: "Ask Engram"; answered: the answer's text | Notes used |
 | Note, journal entry (live preview, reading) | Reading and writing | The text; the title is the only semibold UI text | Mode switch, save state, actions (hover reveal), Details |
-| Note (source mode) | Seeing the exact Markdown | The text in `--app-font-mono` | The same |
+| Note (source mode) | Seeing the exact Markdown | The text in `--ui-font-mono` | The same |
 | Topics | Finding knowledge by topic | The topic tree | Counts in `--t-text-3`, rename and merge (hover reveal), sort |
 | Topic page | Seeing everything about a topic | The items, grouped by kind | Parent path, nested topic chips, toolbar |
 | Connections panel | Seeing what an item touches | The contexts (the sentence around each link) | Section labels (`--ui-text-sm`, muted), counts |
@@ -361,6 +366,6 @@ not text, it is focal by size and position.
   this document, above all the focal-element table and the left edges.
 
 ## Not covered
-No mobile or touch layout. The minimum window is 860x560;
+No mobile or touch layout. The minimum window is 860x560 at zoom 100% (at 150% that leaves 573x373 for the layout);
 at that size the rail shows icons only, and both side panels are closed by default and open over
 the content.

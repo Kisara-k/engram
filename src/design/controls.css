@@ -21,7 +21,7 @@
 
   /* Marks and metadata */
   .kbd {
-    font-family: var(--app-font-mono);
+    font-family: var(--ui-font-mono);
     font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);
     color: var(--t-text-2);
@@ -168,6 +168,11 @@
     font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);
     color: var(--t-text-2);
+  }
+
+  /* On a page and in the graph's panel it starts on the edge of what it heads. */
+  :is(.page-inner, .graph-controls) .section-label {
+    padding-inline: 0;
   }
 
   /* Menus */
@@ -364,9 +369,7 @@
     gap: var(--ui-space-lg);
   }
   .page-head h2 {
-    font-size: var(--ui-text-lg);
-    line-height: var(--app-line-lg);
-    font-weight: var(--ui-weight-medium);
+    font: var(--ui-title-page);
   }
   .page-head p {
     color: var(--t-text-2);
@@ -379,7 +382,7 @@
     gap: var(--ui-space-sm);
   }
   .card.inset h3 {
-    font-weight: var(--ui-weight-medium);
+    font: var(--ui-title-card);
   }
   .list-row {
     display: flex;

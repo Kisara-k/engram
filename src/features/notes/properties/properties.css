@@ -46,8 +46,8 @@
   }
   .prop-broken svg {
     flex: none;
-    width: var(--ui-space-xl);
-    height: var(--ui-space-xl);
+    width: var(--ui-icon-lg);
+    height: var(--ui-icon-lg);
     color: var(--ui-warning);
   }
   .prop-new {

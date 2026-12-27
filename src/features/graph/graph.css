@@ -20,10 +20,11 @@
   }
   .graph-controls {
     position: absolute;
-    top: 56px;
-    left: 12px;
+    /* Below the button that opens it. */
+    top: calc(2 * var(--ui-space-lg) + var(--ui-control-height));
+    left: var(--ui-space-lg);
     width: 270px;
-    max-height: calc(100% - 68px);
+    max-height: calc(100% - 3 * var(--ui-space-lg) - var(--ui-control-height));
     overflow-y: auto;
     padding: var(--ui-space-lg);
     display: grid;
@@ -35,8 +36,8 @@
   }
   .graph-toggle {
     position: absolute;
-    top: 12px;
-    left: 12px;
+    top: var(--ui-space-lg);
+    left: var(--ui-space-lg);
   }
   .group-list {
     display: grid;
@@ -49,8 +50,8 @@
   }
   .graph-info {
     position: absolute;
-    right: 12px;
-    bottom: 12px;
+    right: var(--ui-space-lg);
+    bottom: var(--ui-space-lg);
     padding: var(--ui-space-2xs) var(--ui-space-sm);
     border-radius: var(--t-radius-sm);
     font-size: var(--ui-text-sm);
@@ -59,8 +60,8 @@
   }
   .graph-legend {
     position: absolute;
-    left: 12px;
-    bottom: 12px;
+    left: var(--ui-space-lg);
+    bottom: var(--ui-space-lg);
     display: flex;
     flex-wrap: wrap;
     gap: var(--ui-space-2xs) var(--ui-space-lg);
