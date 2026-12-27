@@ -39,8 +39,10 @@ fn first_style(store: &Store) -> String {
     )
 }
 
-/// The colour behind the page, seen while it loads and while the window is resized.
-fn paint(window: &WebviewWindow, store: &Store) {
+/// What the window itself takes from the look: its zoom, and the colour behind the page, seen while
+/// it loads and while the window is resized.
+fn dress(window: &WebviewWindow, store: &Store) {
+    let _ = window.set_zoom(service::zoom(store));
     let dark = !matches!(window.theme(), Ok(Theme::Light));
     if let Ok(colour) = service::background(store, dark).parse::<Color>() {
         let _ = window.set_background_color(Some(colour));
@@ -54,17 +56,17 @@ pub fn open_window(app: &AppHandle, config: &WindowConfig) -> tauri::Result<()> 
         .visible(false)
         .initialization_script(first_style(&store))
         .build()?;
-    paint(&window, &store);
+    dress(&window, &store);
     if config.visible {
         window.show()?;
         if config.focus {
             window.set_focus()?;
         }
     }
-    let repainted = window.clone();
+    let dressed = window.clone();
     window.on_window_event(move |event| {
         if let tauri::WindowEvent::ThemeChanged(_) = event {
-            paint(&repainted, &repainted.state::<Engine>().look());
+            dress(&dressed, &dressed.state::<Engine>().look());
         }
     });
     Ok(())
@@ -77,7 +79,7 @@ pub fn follow_look(app: &AppHandle) {
     let started = watch::start(vec![store], move |_, version| {
         let _ = handle.emit("theme-version", version);
         if let Some(window) = handle.get_webview_window("main") {
-            paint(&window, &changed);
+            dress(&window, &changed);
         }
     });
     // Without it the window still follows its own changes, and reads the look again when focused.
