@@ -14,7 +14,7 @@ use std::collections::HashSet;
 /// How much of the account Home shows.
 const HOME_LEARNED: usize = 8;
 /// How many ideas Home offers to revisit.
-const HOME_REVISIT: usize = 5;
+const HOME_REVISIT: usize = 3;
 /// The heading of a journal entry that lines are added under, when the entry has it.
 const JOURNAL_HEADING: &str = "Notes";
 
@@ -116,10 +116,13 @@ impl Engine {
         let waiting = self.waiting()?;
         let learned = self.learned(None, HOME_LEARNED)?;
         self.with_ws(|ws| {
+            let offered = self.offered(ws, HOME_REVISIT)?;
             Ok(Home {
                 waiting,
+                trying: offered.trying,
+                ask: offered.ask,
                 learned,
-                revisit: knowledge::revisit(&ws.index, HOME_REVISIT),
+                revisit: offered.revisit,
                 open_questions: knowledge::open_questions(&ws.index),
                 counts: knowledge::counts(&ws.index),
             })
@@ -379,7 +382,7 @@ mod tests {
 
     #[tokio::test]
     async fn learned_home_lists_what_to_revisit_and_the_open_questions() {
-        let idea = "---\ntype: idea\nimportance: high\n---\nx\n";
+        let idea = "---\ntype: idea\ncreated: 1970-01-01\nimportance: high\n---\nx\n";
         let low = "---\ntype: idea\nimportance: low\n---\nx\n";
         let names = ["A", "B", "C", "D", "E", "F"];
         let mut notes: Vec<(String, &str)> = names
@@ -397,9 +400,9 @@ mod tests {
         ));
         let notes: Vec<(&str, &str)> = notes.iter().map(|(p, c)| (p.as_str(), *c)).collect();
         let f = Fixture::new(&notes, Vec::new()).await;
-        // F is the longest unchanged, A the latest.
+        // All unchanged for years, F the longest.
         for (age, name) in names.iter().enumerate() {
-            let at: SystemTime = UNIX_EPOCH + Duration::from_secs(10_000 - age as u64);
+            let at: SystemTime = UNIX_EPOCH + Duration::from_secs(86_400 * (20 - age as u64));
             fs::File::options()
                 .write(true)
                 .open(f.vault.path().join(format!("Ideas/{name}.md")))
@@ -412,8 +415,23 @@ mod tests {
             .await
             .unwrap();
         let home = f.engine.knowledge_home().unwrap();
-        let revisit: Vec<&str> = home.revisit.iter().map(|i| i.item.name.as_str()).collect();
-        assert_eq!(revisit, ["F", "E", "D", "C", "B"]);
+        let offered = || -> Vec<String> {
+            let home = f.engine.knowledge_home().unwrap();
+            home.revisit.into_iter().map(|r| r.idea.item.name).collect()
+        };
+        assert_eq!(offered(), ["F", "E", "D"]);
+        assert_eq!(
+            home.revisit[0].reason,
+            "Marked high, not changed for over a year"
+        );
+        // Opening one, having seen one and declining one each bring another.
+        f.engine.idea_opened("Ideas/F.md").unwrap();
+        f.engine.revisit_answer("Ideas/E.md", None).unwrap();
+        assert_eq!(offered(), ["D", "C", "B"]);
+        f.engine
+            .revisit_answer("Ideas/D.md", Some(knowledge::Why::Dormant))
+            .unwrap();
+        assert_eq!(offered(), ["C", "B", "A"]);
         let open: Vec<&str> = home
             .open_questions
             .iter()
@@ -421,6 +439,92 @@ mod tests {
             .collect();
         assert_eq!(open, ["Open"]);
         assert!(home.learned.is_empty() && home.waiting.is_empty());
+    }
+
+    #[tokio::test]
+    async fn home_shows_what_is_tried_and_keeps_what_came_of_it_as_the_owners() {
+        let note = "---\ntype: idea\n---\nx\n\n## Action steps\n\n- Read in bed (from the source) \
+                    [[S (text)#^p1|passage]]\n- Later\n\n## Connections\n\n- Supports: [[B]] (weak)\n";
+        let f = Fixture::new(&[("Ideas/A.md", note)], Vec::new()).await;
+        let ctx = ChangeCtx::user("Change action step");
+        assert!(f.engine.knowledge_home().unwrap().trying.is_empty());
+        let step = &f.engine.entries(&Default::default()).unwrap()[0];
+        let said = "When I go to bed, I will read";
+        f.engine
+            .step_set(
+                &ctx,
+                &step.path,
+                step.line,
+                &step.written,
+                Some(crate::lines::StepState::Planned),
+                Some(said),
+            )
+            .unwrap();
+        let home = f.engine.knowledge_home().unwrap();
+        assert_eq!(home.trying.len(), 1);
+        let step = &home.trying[0];
+        assert_eq!(step.text, said);
+        assert!(home.ask.is_none(), "not on the day it was planned");
+
+        let outcome = |written: &str| {
+            f.engine.step_outcome(
+                &ChangeCtx::user("Kept what came of a step"),
+                &step.path,
+                step.line,
+                written,
+                false,
+                "Fell asleep",
+            )
+        };
+        assert_eq!(outcome("- Other").unwrap_err().kind, "conflict");
+        outcome(&step.written).unwrap();
+        let after = f.read("Ideas/A.md");
+        let day = notes::today();
+        for part in [
+            "- When I go to bed, I will read (done, from the source) [[S (text)#^p1|passage]]\n- Later\n",
+            &format!(
+                "## Evidence\n\n- My experience: It did not work: {said}. Fell asleep. ({day})\n\n## Connections"
+            ),
+        ] {
+            assert!(after.contains(part), "{part} in {after}");
+        }
+        let home = f.engine.knowledge_home().unwrap();
+        assert!(home.trying.is_empty() && home.ask.is_none());
+
+        // One undo takes both back, and the step stays planned.
+        let changes = f.engine.history_changes(&HistoryQuery::default()).unwrap();
+        f.engine
+            .history_undo_change(&ChangeCtx::user("Undo"), changes[0].id.0)
+            .unwrap();
+        assert!(!f.read("Ideas/A.md").contains("My experience"));
+        assert_eq!(f.engine.knowledge_home().unwrap().trying.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn home_a_plan_is_drafted_by_the_model_and_checked() {
+        let note = "---\ntype: idea\n---\nCues start habits.\n\n## Action steps\n\n- Meditate\n";
+        let reply =
+            |when: &str, then: &str| Ok(Reply::Structured(json!({ "when": when, "then": then })));
+        let f = Fixture::new(
+            &[("Ideas/A.md", note)],
+            vec![
+                reply("When I pour my  coffee,", "I will meditate for a minute."),
+                reply("", "meditate"),
+                Err(AppError::ai("No.")),
+                Err(AppError::ai("No.")),
+            ],
+        )
+        .await;
+        let draft = async || f.engine.step_draft("Ideas/A.md", "Meditate").await.unwrap();
+        let first = draft().await.unwrap();
+        assert_eq!(
+            (first.when.as_str(), first.then.as_str()),
+            ("I pour my coffee", "meditate for a minute")
+        );
+        // Nothing usable and a failing model leave the form to the owner.
+        assert_eq!(draft().await, None);
+        assert_eq!(draft().await, None);
+        assert_eq!(f.read("Ideas/A.md"), note);
     }
 
     #[tokio::test]

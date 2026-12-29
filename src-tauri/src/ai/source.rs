@@ -1020,7 +1020,10 @@ fn read_cites(value: &Value) -> Vec<Cite> {
     let items = value.as_array().into_iter().flatten();
     items
         .filter_map(|item| {
-            let kind = serde_json::from_value(item["kind"].clone()).ok()?;
+            let kind = serde_json::from_value(item["kind"].clone())
+                .ok()
+                // The owner's own experience never comes from a source.
+                .filter(|k| *k != EvidenceKind::Experience)?;
             let text = text_of(&item["text"]);
             (!text.is_empty()).then(|| Cite {
                 kind,

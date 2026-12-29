@@ -1,8 +1,8 @@
 //! What a page and a topic show. The types live in `knowledge`.
 
-pub use crate::knowledge::{IdeaRef, ItemRef, Kind, PageContext, TopicItems};
 #[cfg(test)]
-use crate::knowledge::{Importance, Relation};
+use crate::knowledge::{IdeaRef, Importance, Relation};
+pub use crate::knowledge::{ItemRef, Kind, PageContext, TopicItems};
 
 use crate::engine::Engine;
 use crate::error::Result;
@@ -10,7 +10,9 @@ use tauri::State;
 
 #[tauri::command]
 pub fn knowledge_page(engine: State<'_, Engine>, path: String) -> Result<PageContext> {
-    engine.knowledge_page(&path)
+    let page = engine.knowledge_page(&path)?;
+    engine.idea_opened(&path)?;
+    Ok(page)
 }
 
 #[tauri::command]
