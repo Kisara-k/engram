@@ -43,6 +43,16 @@ export interface SearchHit {
   snippet: string;
   /** The passage of a reading copy the match is in (library search only). */
   block?: string;
+  /** The heading the excerpt stands under. */
+  section?: string;
+  /** The best place the words were found in. */
+  matched: "title" | "alias" | "heading" | "text";
+  /** False when it holds only some of the words. */
+  all_words: boolean;
+  /** Found by words spelled nearly like those typed. */
+  near?: boolean;
+  /** A newer idea took its place (`superseded_by`). */
+  replaced?: boolean;
 }
 export interface GraphNode {
   id: string;
