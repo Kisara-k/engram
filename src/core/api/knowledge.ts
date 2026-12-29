@@ -19,6 +19,14 @@ export interface Tie {
   direction: "out" | "in";
   /** The line, or for "in" the sentence in the other note. */
   context: string;
+  /** Why it holds, as written under the line. */
+  reason?: string;
+  /** Of a contradiction that was settled: when each of the two holds. */
+  both_hold?: string;
+}
+/** An idea in a replacement, with the day it was replaced (YYYY-MM-DD). */
+export interface Replacement extends ItemRef {
+  on: string | null;
 }
 export interface IdeaRef extends ItemRef {
   importance: "high" | "low" | null;
@@ -57,6 +65,10 @@ export interface PageContext {
   /** Of a question: the notes used. */
   used: ItemRef[];
   boards: ItemRef[];
+  /** Of an idea: the one that replaced it. */
+  superseded?: Replacement;
+  /** Of an idea: those it replaced. */
+  replaces?: Replacement[];
 }
 export interface TopicItems {
   kind: Kind;

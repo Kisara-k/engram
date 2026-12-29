@@ -356,20 +356,22 @@ pub struct GraphNode {
     pub missing: bool,
 }
 
-/// One linked pair. Sent as `[source, target, strength]`, so that a reader of the first two
-/// still reads it.
+/// One linked pair. Sent as `[source, target, strength, relation]`, so that a reader of the first
+/// two still reads it.
 #[derive(Debug, Clone, Serialize)]
-#[serde(into = "(String, String, Option<Strength>)")]
+#[serde(into = "(String, String, Option<Strength>, Option<Relation>)")]
 pub struct GraphEdge {
     pub source: String,
     pub target: String,
     /// The strongest connection the source writes to the target.
     pub strength: Option<Strength>,
+    /// What that connection says; `None` for a plain link.
+    pub relation: Option<Relation>,
 }
 
-impl From<GraphEdge> for (String, String, Option<Strength>) {
+impl From<GraphEdge> for (String, String, Option<Strength>, Option<Relation>) {
     fn from(edge: GraphEdge) -> Self {
-        (edge.source, edge.target, edge.strength)
+        (edge.source, edge.target, edge.strength, edge.relation)
     }
 }
 
@@ -786,6 +788,15 @@ impl Index {
     pub fn linked_by(&self, rec: &NoteRec, key: &str) -> Option<&NoteRec> {
         let target = rec.link_prop(key)?;
         self.notes.get(&self.resolve(&target, &rec.path)?)
+    }
+
+    /// The idea that replaced this one, by its `superseded_by: "[[Newer idea]]"`. `None` when it
+    /// still stands, and when the newer one is gone.
+    pub fn superseded(&self, rel: &str) -> Option<ItemRef> {
+        let rec = self.notes.get(rel)?;
+        self.linked_by(rec, "superseded_by")
+            .filter(|newer| newer.path != rec.path)
+            .map(crate::knowledge::item_ref)
     }
 
     /// The sources of a note, each once with the passages its `Source` lines name: the one of its
@@ -1558,18 +1569,19 @@ impl Index {
                 }
                 *degree.entry(rec.path.clone()).or_default() += 1;
                 *degree.entry(target.clone()).or_default() += 1;
-                let strength = self
+                let tie = self
                     .ties_out
                     .get(&rec.path)
                     .into_iter()
                     .flatten()
                     .filter(|(_, to)| *to == target)
-                    .filter_map(|(i, _)| rec.ties[*i].strength)
-                    .min();
+                    .map(|(i, _)| &rec.ties[*i])
+                    .min_by_key(|t| (t.strength.is_none(), t.strength, t.relation));
                 edges.push(GraphEdge {
                     source: rec.path.clone(),
                     target,
-                    strength,
+                    strength: tie.and_then(|t| t.strength),
+                    relation: tie.map(|t| t.relation),
                 });
             }
         }

@@ -30,6 +30,31 @@ pub struct Tie {
     pub direction: TieDirection,
     /// The line, or for `in` the sentence in the other note.
     pub context: String,
+    /// Why it holds, as written under the line in the note that has it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Of a contradiction that was settled: when each of the two holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub both_hold: Option<String>,
+}
+
+/// An idea and its place in a replacement: the newer one, or the one replaced.
+#[derive(Debug, Clone, Serialize)]
+pub struct Replacement {
+    #[serde(flatten)]
+    pub item: ItemRef,
+    /// The day it was replaced, `YYYY-MM-DD`, when the note says so.
+    pub on: Option<String>,
+}
+
+/// The day an idea was replaced.
+pub const SUPERSEDED_ON: &str = "superseded_on";
+
+pub fn superseded_on(rec: &NoteRec) -> Option<String> {
+    match rec.prop(SUPERSEDED_ON)? {
+        PropValue::Date(day) => Some(day.clone()),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -58,6 +83,12 @@ pub struct PageContext {
     /// Of a question: the notes used.
     pub used: Vec<ItemRef>,
     pub boards: Vec<ItemRef>,
+    /// Of an idea: the one that replaced it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub superseded: Option<Replacement>,
+    /// Of an idea: those it replaced.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<Replacement>,
 }
 
 /// One reading copy of a source.
@@ -195,7 +226,10 @@ fn ranked<'a>(
 /// outside its list of connections, else what that note opens with, else the line itself.
 fn sentence(index: &Index, other: &NoteRec, path: &str, line: &str) -> String {
     let prose = other.links.iter().enumerate().find(|(_, link)| {
-        !other.ties.iter().any(|t| t.line == link.line)
+        !other
+            .ties
+            .iter()
+            .any(|t| (t.line..=t.end).contains(&link.line))
             && index.resolve(&link.target, &other.path).as_deref() == Some(path)
     });
     match prose {
@@ -228,6 +262,8 @@ fn ties(index: &Index, path: &str) -> Vec<Tie> {
             } else {
                 t.written.text.clone()
             },
+            reason: t.written.reason.clone(),
+            both_hold: t.written.both_hold.clone(),
         })
         .collect()
 }
@@ -277,10 +313,25 @@ fn related_ideas(index: &Index, path: &str) -> Vec<ItemRef> {
         .into_iter()
         .filter(|r| !r.linked && !tied.contains(r.path.as_str()))
         .filter_map(|r| index.get(&r.path))
-        .filter(|r| r.kind_of().like_idea())
+        .filter(|r| r.kind_of().like_idea() && index.superseded(&r.path).is_none())
         .take(RELATED)
         .map(item_ref)
         .collect()
+}
+
+/// The ideas this one replaced, the last first.
+fn replaced_by(index: &Index, path: &str) -> Vec<Replacement> {
+    let mut found: Vec<Replacement> = index
+        .records()
+        .filter(|r| r.prop("superseded_by").is_some())
+        .filter(|r| index.superseded(&r.path).is_some_and(|n| n.path == path))
+        .map(|r| Replacement {
+            item: item_ref(r),
+            on: superseded_on(r),
+        })
+        .collect();
+    found.sort_by(|a, b| b.on.cmp(&a.on).then(a.item.name.cmp(&b.item.name)));
+    found
 }
 
 /// The sections of the page of a note or a board. `None` when there is neither at the path.
@@ -303,6 +354,8 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
             .iter()
             .map(|p| board_ref(p))
             .collect(),
+        superseded: None,
+        replaces: Vec::new(),
     };
     let Some(rec) = index.get(path) else {
         return Some(page);
@@ -327,6 +380,11 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
                 })
                 .collect();
             page.related = related_ideas(index, path);
+            page.superseded = index.superseded(path).map(|item| Replacement {
+                item,
+                on: superseded_on(rec),
+            });
+            page.replaces = replaced_by(index, path);
         }
         Kind::Concept => {
             let ideas = sharing(index, rec);
@@ -584,7 +642,7 @@ mod tests {
         assert_eq!(strengths, vec![None, Some(Strength::Weak)]);
         assert_eq!(
             serde_json::to_value(&index.graph().edges[1]).unwrap(),
-            serde_json::json!(["A.md", "C.md", "weak"])
+            serde_json::json!(["A.md", "C.md", "weak", "contradicts"])
         );
     }
 

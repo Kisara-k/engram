@@ -16,7 +16,7 @@ use crate::markdown::{self, PropValue, Relation, Strength};
 use crate::notes::{NoteDoc, Workspace};
 use crate::props;
 use crate::vault::stem_of;
-pub use book::Outcome;
+pub use book::Recalled;
 use book::{Book, InMind, Question};
 use chrono::{Days, NaiveDate};
 use serde::Serialize;
@@ -316,7 +316,7 @@ impl Engine {
     }
 
     /// Takes the answer to the question that is up and gives the next one.
-    pub fn remember_answer(&self, path: &str, outcome: Outcome) -> Result<Option<Recall>> {
+    pub fn remember_answer(&self, path: &str, outcome: Recalled) -> Result<Option<Recall>> {
         self.recall(|book| {
             book.answer(path, outcome, today());
             Ok(())

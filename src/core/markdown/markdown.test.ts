@@ -188,6 +188,11 @@ describe("what a page draws itself", () => {
       [1, 2],
       [3, 4],
     ]);
+    const why = "## Connections\n- Supports: [[A]] (weak)\n  As both say.\n  Both hold: at times\n";
+    for (const kind of ["idea", "note", "concept"]) expect(drawnLines(why, kind)).toEqual([[1, 4]]);
+    expect(drawnLines(why.replace("  As", "  - As"), "idea")).toEqual([]);
+    expect(drawnLines("## Connections\n- Source: [[S]]\n  Seen nowhere.\n", "idea")).toEqual([]);
+    expect(drawnLines("## In my words\n\nSo it is.\n\nAnd more.\n## Next\n", "idea")).toEqual([[1, 5]]);
     expect(drawnLines(idea.replace("- Supports", "My own words\n- Supports"), "idea")).toEqual([]);
     expect(drawnLines("Full text: [[T]]\n## Ideas\n- [[A]]\n", "source")).toEqual([
       [1, 1],

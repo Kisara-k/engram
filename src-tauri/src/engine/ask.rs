@@ -1,7 +1,7 @@
-//! Questions answered from the vault, and connection suggestions.
+//! Questions answered from the vault.
 
 use super::Engine;
-use crate::ai::ask::{self, Answer, Suggestion};
+use crate::ai::ask::{self, Answer};
 use crate::ai::model;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
@@ -56,14 +56,6 @@ impl Engine {
             cancel.cancel();
         }
         Ok(())
-    }
-
-    pub async fn suggest_connections(&self, path: &str) -> Result<Vec<Suggestion>> {
-        self.inner.model.available(model::ASSISTANT)?;
-        let style = self.writing_style();
-        let (request, candidates) = self.with_ws(|ws| ask::suggestion_request(ws, path, &style))?;
-        let answered = self.inner.model.answer(model::ASSISTANT, request).await?;
-        Ok(ask::parse_suggestions(&answered.text, &candidates))
     }
 
     /// Keeps an answer as a question note in `Questions/`, marked answered, as one request in the

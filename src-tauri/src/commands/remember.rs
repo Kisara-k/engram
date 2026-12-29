@@ -2,7 +2,7 @@
 //! background, which needs the runtime.
 
 use crate::changes::ChangeCtx;
-use crate::engine::{Engine, Outcome, Recall};
+use crate::engine::{Engine, Recall, Recalled};
 use crate::error::Result;
 use crate::notes::NoteDoc;
 use tauri::State;
@@ -21,7 +21,7 @@ pub async fn remember_next(engine: State<'_, Engine>) -> Result<Option<Recall>> 
 pub async fn remember_answer(
     engine: State<'_, Engine>,
     path: String,
-    outcome: Outcome,
+    outcome: Recalled,
 ) -> Result<Option<Recall>> {
     engine.remember_answer(&path, outcome)
 }

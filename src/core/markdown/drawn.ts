@@ -10,16 +10,29 @@ const TIE = new RegExp(
   "i",
 );
 
+/** The same of what a page without details of its own draws: no source, no concepts. */
+const RELATED = new RegExp(TIE.source.replace("source|concepts|", ""), "i");
+
+/** The words under a connection that say why it holds. */
+const WHY = /^(?: {2}|\t)\s*(?![-*+] |\d+[.)] |[#>|])\S/;
+
 const ITEM = /^[-*] \S.*$/;
+const ANY = /./;
 
 const SECTIONS: Record<string, [heading: string, line: RegExp][]> = {
   source: [["ideas", LISTED]],
   idea: [
+    ["in my words", ANY],
     ["connections", TIE],
     ["action steps", ITEM],
     ["evidence", ITEM],
   ],
-  concept: [["ideas", LISTED]],
+  concept: [
+    ["ideas", LISTED],
+    ["connections", RELATED],
+  ],
+  note: [["connections", RELATED]],
+  journal: [["connections", RELATED]],
   question: [["notes used", LISTED]],
 };
 
@@ -37,9 +50,13 @@ export function drawnLines(text: string, kind: string): [number, number][] {
     if (!section) continue;
     let end = at + 1;
     let last = at;
+    // A source is named without a reason; words under it would go unseen.
+    let tied = false;
     for (; end < lines.length && !/^#{1,6}\s/.test(lines[end]); end++) {
       if (!lines[end].trim()) continue;
-      if (!section[1].test(lines[end].trimEnd())) break;
+      const why = tied && last === end - 1 && WHY.test(lines[end]);
+      if (!why && !section[1].test(lines[end].trimEnd())) break;
+      if (!why) tied = section[0] === "connections" && !/^[-*] source:/i.test(lines[end]);
       last = end;
     }
     if (last > at && (end === lines.length || /^#{1,6}\s/.test(lines[end]))) out.push([at + 1, last + 1]);

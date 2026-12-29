@@ -1,6 +1,7 @@
 // Search, connections, graph, link resolution and health. Part of the typed client in ./index.ts.
 import { invoke } from "@tauri-apps/api/core";
 import type { Strength } from "./ai";
+import type { TieRelation } from "./knowledge";
 import type { NoteMeta } from "./notes";
 
 export interface LinkRef {
@@ -54,8 +55,8 @@ export interface GraphNode {
 }
 export interface Graph {
   nodes: GraphNode[];
-  /** Source, target and the strongest connection the source writes to it. */
-  edges: [string, string, (Strength | null)?][];
+  /** Source, target and the strongest connection the source writes to it, with its relation. */
+  edges: [string, string, (Strength | null)?, (TieRelation | null)?][];
 }
 export interface Health {
   unresolved: { target: string; sources: LinkRef[] }[];

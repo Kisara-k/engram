@@ -94,10 +94,18 @@ pub(super) mod testing {
 
     impl Fixture {
         pub async fn new(notes: &[(&str, &str)]) -> Fixture {
-            Self::with_model(notes, Arc::new(Scripted::default())).await
+            Self::with(notes, |engine| engine).await
         }
 
         pub async fn with_model(notes: &[(&str, &str)], model: Arc<Scripted>) -> Fixture {
+            Self::with(notes, |engine| engine.with_model(model)).await
+        }
+
+        /// With the engine set up further before anything is open, as with a model.
+        pub async fn with(
+            notes: &[(&str, &str)],
+            set_up: impl FnOnce(Engine) -> Engine,
+        ) -> Fixture {
             let vault = tempfile::tempdir().unwrap();
             let config = tempfile::tempdir().unwrap();
             for (path, content) in notes {
@@ -110,8 +118,8 @@ pub(super) mod testing {
                 "engram-property-test",
                 Arc::new(Silent),
                 Arc::new(JournalLog::new(config.path().to_path_buf())),
-            )
-            .with_model(model);
+            );
+            let engine = set_up(engine);
             engine
                 .vault_open(&ctx(), vault.path().to_str().unwrap())
                 .await

@@ -8,6 +8,7 @@ import { BriefingView } from "../features/briefing/BriefingView";
 import { AssistantView } from "../features/assistant/AssistantView";
 import { CollectionView } from "../features/collections/CollectionView";
 import { DecisionsView } from "../features/decide/DecisionsView";
+import { DisagreementsView } from "../features/pages/DisagreementsView";
 import { GraphView } from "../features/graph/GraphView";
 import { HealthView } from "../features/health/HealthView";
 import { HistoryView } from "../features/history/HistoryView";
@@ -55,7 +56,9 @@ function Shown() {
     case "topic":
       return <TagsPane topic={place.topic} />;
     case "graph":
-      return <GraphView />;
+      return <GraphView key={place.around ?? ""} around={place.around} />;
+    case "disagreements":
+      return <DisagreementsView key={place.path ?? ""} path={place.path} />;
     case "history":
       return <HistoryView />;
     case "health":

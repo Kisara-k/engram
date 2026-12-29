@@ -139,11 +139,6 @@ export interface Answer {
   answer: string;
   sources: { path: string; name: string; kind: string }[];
 }
-export interface Suggestion {
-  path: string;
-  name: string;
-  reason: string;
-}
 
 export const aiApi = {
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
@@ -159,7 +154,6 @@ export const aiApi = {
   askCancel: (id: string) => invoke<void>("ask_cancel", { id }),
   /** Keeps a request's answer as a question note with the notes it used. Answers with its path. */
   answerSave: (id: number) => invoke<string>("answer_save", { id }),
-  suggest: (path: string) => invoke<Suggestion[]>("suggest_connections", { path }),
 };
 
 export const aiEvents = {

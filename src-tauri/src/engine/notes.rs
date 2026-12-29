@@ -74,7 +74,9 @@ impl Engine {
         } else {
             format!("Moved {old} to {}", to.trim_end_matches(".md"))
         };
-        self.grouped(ctx, &text, |ctx| self.write(|ws| ws.rename(ctx, from, to)))
+        let report = self.grouped(ctx, &text, |ctx| self.write(|ws| ws.rename(ctx, from, to)))?;
+        self.declined_moved(from, &report.path);
+        Ok(report)
     }
 
     pub fn note_delete(&self, ctx: &ChangeCtx, path: &str) -> Result<String> {

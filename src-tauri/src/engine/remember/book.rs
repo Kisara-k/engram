@@ -18,7 +18,7 @@ const REFUSED: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Outcome {
+pub enum Recalled {
     HadIt,
     NotQuite,
     NotNow,
@@ -199,7 +199,7 @@ impl Book {
 
     /// Takes an answer to the question that is up; one to any other, as a key pressed twice, does
     /// nothing.
-    pub fn answer(&mut self, path: &str, outcome: Outcome, today: NaiveDate) {
+    pub fn answer(&mut self, path: &str, outcome: Recalled, today: NaiveDate) {
         if !self.is_up(path) {
             return;
         }
@@ -209,9 +209,9 @@ impl Book {
             return;
         };
         entry.due = match outcome {
-            Outcome::NotNow => today + NOT_NOW,
+            Recalled::NotNow => today + NOT_NOW,
             _ => {
-                let had_it = outcome == Outcome::HadIt;
+                let had_it = outcome == Recalled::HadIt;
                 let (memory, due) = spacing::after(entry.memory.as_ref(), had_it, today);
                 entry.memory = Some(memory);
                 due
@@ -267,7 +267,7 @@ mod tests {
         // Not on the day it was kept.
         assert_eq!(next(&mut book, &kept, day(0)), None);
         let mut first = Vec::new();
-        for outcome in [Outcome::HadIt, Outcome::NotNow, Outcome::NotQuite] {
+        for outcome in [Recalled::HadIt, Recalled::NotNow, Recalled::NotQuite] {
             let path = next(&mut book, &kept, day(1)).unwrap();
             // It stays up until it is answered.
             assert_eq!(next(&mut book, &kept, day(1)).as_ref(), Some(&path));
@@ -282,7 +282,7 @@ mod tests {
         for name in ["Ideas/D.md", "Ideas/E.md", "Ideas/C.md"] {
             let path = next(&mut book, &kept, day(2)).unwrap();
             assert_eq!(path, name);
-            book.answer(&path, Outcome::HadIt, day(2));
+            book.answer(&path, Recalled::HadIt, day(2));
         }
         assert_eq!(next(&mut book, &kept, day(2)), None);
     }
@@ -311,7 +311,7 @@ mod tests {
         next(&mut book, &kept, day(0));
         let mut order = Vec::new();
         while let Some(path) = next(&mut book, &kept, day(1)) {
-            book.answer(&path, Outcome::HadIt, day(1));
+            book.answer(&path, Recalled::HadIt, day(1));
             order.push(path);
         }
         assert_eq!(order, ["Ideas/A.md", "Ideas/D.md", "Ideas/C.md"]);
@@ -323,7 +323,7 @@ mod tests {
         let mut book = Book::default();
         next(&mut book, &kept, day(0));
         next(&mut book, &kept, day(1)).unwrap();
-        book.answer("Ideas/A.md", Outcome::HadIt, day(1));
+        book.answer("Ideas/A.md", Recalled::HadIt, day(1));
         let held = book.ideas["Ideas/A.md"].clone();
 
         let mut renamed = kept.clone();
@@ -345,7 +345,7 @@ mod tests {
         let mut book = Book::default();
         next(&mut book, &[idea("A", "x")], day(0));
         next(&mut book, &[idea("A", "x")], day(1)).unwrap();
-        book.answer("Ideas/A.md", Outcome::NotQuite, day(1));
+        book.answer("Ideas/A.md", Recalled::NotQuite, day(1));
         book.save(&file).unwrap();
         assert_eq!(Book::load(&file).unwrap(), book);
         std::fs::write(&file, "{").unwrap();

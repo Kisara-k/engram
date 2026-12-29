@@ -120,7 +120,7 @@ async fn without_a_model_plain_questions_do_and_a_bad_one_gives_the_next() {
     assert_eq!(written(&f, ANCHOR).await.text, own.question);
     assert!(e.remember_question(ANCHOR, Some(" ")).await.is_err());
 
-    assert!(e.remember_answer(ANCHOR, Outcome::HadIt).unwrap().is_none());
+    assert!(e.remember_answer(ANCHOR, Recalled::HadIt).unwrap().is_none());
 }
 
 #[tokio::test]
