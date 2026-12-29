@@ -49,11 +49,9 @@ use crate::settings::Settings;
 use crate::watch::VaultWatcher;
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio_util::sync::CancellationToken;
 
 /// The second brain that was asked about is not the one open any more.
 fn open_vault_error() -> AppError {
@@ -89,7 +87,6 @@ struct Inner {
     moving: AtomicBool,
     /// The folder `ENGRAM_LOCATION` names for this run; debug builds only.
     location_override: Option<PathBuf>,
-    asks: Mutex<HashMap<String, CancellationToken>>,
     requests: Queue,
     counter: AtomicU64,
 }
@@ -123,7 +120,6 @@ impl Engine {
                 watcher: Mutex::default(),
                 moving: AtomicBool::new(false),
                 location_override: vault::override_from_env(),
-                asks: Mutex::default(),
                 requests: Queue::default(),
                 counter: AtomicU64::new(1),
             }),

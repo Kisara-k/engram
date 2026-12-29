@@ -188,7 +188,11 @@ fn progress_of(view: &RequestView) -> Result<Value> {
         request_id: view.id.to_string(),
         state,
         summary,
-        result: view.answer.clone(),
+        // What is said above an answer in the window goes with it.
+        result: view.answer.as_ref().map(|answer| match &view.notice {
+            Some(notice) => format!("{notice}\n\n{answer}"),
+            None => answer.clone(),
+        }),
         files: Vec::new(),
         question,
         review_id: view.review_ref.clone(),
@@ -535,13 +539,14 @@ impl Functions {
         } else {
             let options = handover.options();
             let files = self.engine.keep_request_files(&handover.files)?;
-            self.engine.request_follow_up(
-                id,
-                &handover.text,
-                &handover.user_words,
+            let new = NewRequest {
+                text: handover.text,
+                user_words: Some(handover.user_words),
+                origin: Requester::Agent(caller()),
                 files,
                 options,
-            )?
+            };
+            self.engine.request_follow_up(id, new)?
         };
         value(protocol::Accepted {
             request_id: view.id.to_string(),

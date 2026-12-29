@@ -61,6 +61,9 @@ pub struct Briefing {
     pub passages: Vec<SearchHit>,
     /// What the reader should know about how this was put together.
     pub said: Option<String>,
+    /// The ideas only share words with the question.
+    #[serde(skip)]
+    pub loose: bool,
 }
 
 const PICK: &str = r#"You find which of the reader's ideas bear on what they ask, even when none of its words appear in them.
@@ -223,6 +226,7 @@ fn build(ws: &Workspace, title: &str, paths: &[String]) -> Result<Briefing> {
         evidence,
         passages: Vec::new(),
         said: None,
+        loose: false,
     })
 }
 
@@ -337,6 +341,7 @@ impl Engine {
                 }
             }
             // Words only, when the model named nothing.
+            let loose = paths.is_empty();
             if paths.is_empty() {
                 for phrase in &phrases {
                     for hit in index.search_any(&key_terms(phrase), 10) {
@@ -348,6 +353,7 @@ impl Engine {
                 paths.truncate(PICKED);
             }
             let mut briefing = build(ws, &question, &paths)?;
+            briefing.loose = loose;
             if paths.is_empty() {
                 let mut held = HashSet::new();
                 for phrase in &phrases {

@@ -6,6 +6,7 @@ use super::UpkeepAction;
 use super::history::HistoryQuery;
 use super::{Engine, Inner};
 use super::{Entry, EntryQuery};
+use crate::ai::ask::{self, Checked, Kept, Standing};
 use crate::ai::{assistant, model};
 use crate::board;
 use crate::changes::{ChangeCtx, Origin};
@@ -20,7 +21,9 @@ use crate::lines::StepState;
 use crate::markdown;
 use crate::markdown::PropValue;
 use crate::notes::{NoteDoc, RenameReport, Workspace};
-use crate::requests::{Failure, NewRequest, Request, RequestView, Running, State, Store, now};
+use crate::requests::{
+    Failure, NewRequest, Request, RequestView, Review, Running, State, Store, TurnView, now,
+};
 use crate::vault;
 use agent_kit::history::{RequestId, RequestState};
 use serde_json::json;
@@ -154,15 +157,51 @@ impl Scoped<'_> {
         })
     }
 
-    /// Notes matching the words as typed, or any of them when none holds them all.
-    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>> {
+    /// Notes matching the words as typed, or any of them when none holds them all, which the second
+    /// value says. Replaced notes and Engram's own earlier answers come last.
+    pub fn search(&self, query: &str, limit: usize) -> Result<(Vec<(SearchHit, Standing)>, bool)> {
         self.read_with(|ws| {
             let hits = ws.index.search(query, limit);
-            Ok(if hits.is_empty() {
-                ws.index.search_any(&key_terms(query), limit)
-            } else {
-                hits
-            })
+            let loose = hits.is_empty();
+            let hits = match loose {
+                true => ws.index.search_any(&key_terms(query), limit),
+                false => hits,
+            };
+            let mut hits: Vec<(SearchHit, Standing)> = hits
+                .into_iter()
+                .map(|hit| {
+                    let standing = ask::standing(&ws.index, &hit.path);
+                    (hit, standing)
+                })
+                .collect();
+            hits.sort_by_key(|(_, standing)| standing.rank());
+            Ok((hits, loose))
+        })
+    }
+
+    /// How much notes weigh in an answer.
+    pub fn standings(&self, paths: &[String]) -> Result<Vec<Standing>> {
+        self.read_with(|ws| Ok(paths.iter().map(|p| ask::standing(&ws.index, p)).collect()))
+    }
+
+    pub fn check_citations(&self, answer: &str) -> Result<Checked> {
+        self.read_with(|ws| Ok(ask::check_citations(ws, answer)))
+    }
+
+    /// The links that cite passages of the library as an answer writes them.
+    pub fn cites(&self, hits: &[SearchHit]) -> Result<Vec<String>> {
+        self.read_with(|ws| {
+            Ok(hits
+                .iter()
+                .map(|hit| {
+                    let to = ws.index.link_text_for(&hit.path, ask::FROM);
+                    let name = hit.name.trim_end_matches(" (text)");
+                    match &hit.block {
+                        Some(block) => format!("[[{to}#^{block}|{name}]]"),
+                        None => format!("[[{to}|{name}]]"),
+                    }
+                })
+                .collect())
         })
     }
 
@@ -426,6 +465,11 @@ impl Engine {
         Ok(out)
     }
 
+    /// Tells listeners how far the answer of a request is written.
+    pub fn request_writing(&self, id: i64, text: &str) {
+        self.emit("request-writing", json!({ "id": id, "text": text }));
+    }
+
     /// Asks the window to show a note, the history or the settings.
     pub fn open_in_app(&self, what: &str, path: Option<&str>) {
         self.emit("open-in-app", json!({ "what": what, "path": path }));
@@ -436,21 +480,44 @@ impl Engine {
         let open = self.open_vault().unwrap_or_default();
         requests
             .into_iter()
-            .map(|r| {
+            .map(|mut r| {
                 // A vault history id means something only while its vault is open.
                 let here = r.vault.eq_ignore_ascii_case(&open);
-                let history_ids: Vec<i64> = [r.settings_history_id, r.history_id.filter(|_| here)]
-                    .into_iter()
+                let history_ids: Vec<i64> = r
+                    .turns
+                    .iter()
+                    .map(|t| (t.settings_history_id, t.history_id))
+                    .chain([(r.settings_history_id, r.history_id)])
+                    .flat_map(|(settings, notes)| [settings, notes.filter(|_| here)])
                     .flatten()
                     .collect();
+                let saved =
+                    |id: Option<i64>| id.filter(|_| here).and_then(|id| self.saved_answer(id));
                 let (mut changes, mut undone, mut kept) = (0, 0, Vec::new());
                 for row in history.iter().filter(|h| history_ids.contains(&h.id.0)) {
                     changes += row.changes;
                     undone += row.undone;
                     kept.push(row.id.0);
                 }
+                let turns = std::mem::take(&mut r.turns)
+                    .into_iter()
+                    .map(|t| TurnView {
+                        saved_as: saved(t.answer_history_id),
+                        searched: ask::searched(&t.steps),
+                        text: t.text,
+                        user_words: t.user_words,
+                        origin: t.origin,
+                        answer: t.answer,
+                        notice: t.notice,
+                        notes_used: t.notes_used,
+                        replaced: t.replaced,
+                        summary: t.summary,
+                    })
+                    .collect();
                 RequestView {
-                    saved_as: if here { self.saved_answer(&r) } else { None },
+                    saved_as: saved(r.answer_history_id),
+                    searched: ask::searched(&r.steps),
+                    turns,
                     question: r.open_question().cloned(),
                     steps_done: r.steps.iter().filter(|s| s.result.is_some()).count(),
                     id: r.id,
@@ -462,7 +529,9 @@ impl Engine {
                     state: r.state,
                     progress: r.progress,
                     answer: r.answer,
+                    notice: r.notice,
                     notes_used: r.notes_used,
+                    replaced: r.replaced,
                     summary: r.summary,
                     history_ids: kept,
                     changes,
@@ -480,10 +549,11 @@ impl Engine {
         self.views(vec![request]).remove(0)
     }
 
-    /// The note a request's answer is saved as; `None` when it was never saved, or the note is gone.
-    fn saved_answer(&self, request: &Request) -> Option<String> {
+    /// The note an answer is saved as, by the history request that saved it; `None` when the note is
+    /// gone.
+    fn saved_answer(&self, history_id: i64) -> Option<String> {
         let saved = HistoryQuery {
-            request: Some(request.answer_history_id?),
+            request: Some(history_id),
             ..HistoryQuery::default()
         };
         let rows = self.history_changes(&saved).ok()?;
@@ -497,25 +567,114 @@ impl Engine {
             .then_some(path)
     }
 
-    /// Saves a request's answer as a question note and remembers that with the request. Answers
-    /// with the note's path, also when the answer is saved already.
-    pub fn request_save_answer(&self, ctx: &ChangeCtx, id: i64) -> Result<String> {
+    /// Saves an answer of a request as a question note and remembers that with the request: the
+    /// latest answer, or that of an earlier turn. Answers with the note's path, also when the answer
+    /// is saved already.
+    pub fn request_save_answer(
+        &self,
+        ctx: &ChangeCtx,
+        id: i64,
+        turn: Option<usize>,
+    ) -> Result<String> {
         let request = self.request_store()?.get(id)?;
         self.with_ws(|ws| same_vault(ws, &request.vault))?;
-        if let Some(path) = self.saved_answer(&request) {
+        let at = turn.unwrap_or(request.turns.len());
+        let said = |at: usize| match request.turns.get(at) {
+            Some(t) => (&t.text, &t.user_words),
+            None => (&request.text, &request.user_words),
+        };
+        let question = |at: usize| match said(at) {
+            (text, words) if words.trim().is_empty() => text.as_str(),
+            (_, words) => words.as_str(),
+        };
+        let (answer, notice, used, saved) = match request.turns.get(at) {
+            Some(t) => (&t.answer, &t.notice, &t.notes_used, t.answer_history_id),
+            None => (
+                &request.answer,
+                &request.notice,
+                &request.notes_used,
+                request.answer_history_id,
+            ),
+        };
+        if let Some(path) = saved.and_then(|id| self.saved_answer(id)) {
             return Ok(path);
         }
-        let question = match request.user_words.trim() {
-            "" => &request.text,
-            words => words,
+        let kept = Kept {
+            question: question(at),
+            follows: at.checked_sub(1).map(question),
+            answer: answer.as_deref().unwrap_or_default(),
+            notice: notice.as_deref(),
+            used,
         };
-        let answer = request.answer.as_deref().unwrap_or_default();
-        let (path, saved) = self.save_answer(ctx, question, answer, &request.notes_used)?;
+        let (path, saved) = self.save_answer(ctx, &kept)?;
         self.request_update(id, |r| {
-            r.answer_history_id = saved;
+            match r.turns.get_mut(at) {
+                Some(turn) => turn.answer_history_id = saved,
+                None => r.answer_history_id = saved,
+            }
             Ok(())
         })?;
         Ok(path)
+    }
+
+    /// Goes on with an earlier request. One that is answered or done becomes a conversation, a
+    /// waiting, failed or stopped one is extended, and one being carried out is followed by a new
+    /// request that says what it follows.
+    pub fn request_follow_up(&self, id: i64, new: NewRequest) -> Result<RequestView> {
+        let text = new.text.trim().to_string();
+        if text.is_empty() {
+            return Err(AppError::invalid("Say what to add."));
+        }
+        let earlier = self.request_get(id)?;
+        if earlier.state == State::NeedsReview {
+            return Err(AppError::invalid(
+                "This request waits for its review. Open the review in Engram to change or save it.",
+            ));
+        }
+        self.inner.model.available(model::ASSISTANT)?;
+        let user_words = new.user_words.clone().unwrap_or_else(|| text.clone());
+        // A source that was added is finished: more about it is a request of its own.
+        let added = earlier.state == State::Done && self.source_pending(id)?;
+        let (request, extended) = self.request_update(id, |r| {
+            if r.state == State::Running || added {
+                return Ok(false);
+            }
+            r.files.extend(new.files.iter().cloned());
+            if new.options.review != Review::Auto {
+                r.options.review = new.options.review;
+            }
+            if new.options.preset.is_some() {
+                r.options.preset.clone_from(&new.options.preset);
+            }
+            if r.answered() {
+                r.next_turn(text.clone(), user_words.clone(), new.origin);
+                // Whether to review is said anew each time.
+                r.options.review = new.options.review;
+                return Ok(true);
+            }
+            r.text
+                .push_str(&format!("\n\nFollow-up, said after the above: {text}"));
+            r.user_words.push('\n');
+            r.user_words.push_str(&user_words);
+            if matches!(r.state, State::Failed | State::Cancelled) {
+                r.state = State::Waiting;
+                r.clear_outcome();
+            }
+            Ok(true)
+        })?;
+        if extended {
+            self.inner.requests.wake.notify_one();
+            return Ok(self.view(request));
+        }
+        self.request_submit(NewRequest {
+            text: format!(
+                "A follow-up to an earlier request, which is carried out before this one.\n\
+                 The earlier request: {}\n\nThe follow-up: {text}",
+                earlier.text
+            ),
+            user_words: Some(user_words),
+            ..new
+        })
     }
 
     /// Saves a request and puts it in line.
@@ -541,7 +700,9 @@ impl Engine {
             state: State::Waiting,
             progress: Vec::new(),
             answer: None,
+            notice: None,
             notes_used: Vec::new(),
+            replaced: Default::default(),
             summary: None,
             history_id: None,
             settings_history_id: None,
@@ -554,6 +715,7 @@ impl Engine {
             steps: Vec::new(),
             guard: Default::default(),
             pending: None,
+            turns: Vec::new(),
         })?;
         self.emit("requests-changed", json!({ "id": request.id }));
         self.inner.requests.wake.notify_one();
@@ -633,7 +795,7 @@ impl Engine {
                 ));
             }
             r.state = State::Waiting;
-            r.error = None;
+            r.clear_outcome();
             Ok(())
         })?;
         self.inner.requests.wake.notify_one();
