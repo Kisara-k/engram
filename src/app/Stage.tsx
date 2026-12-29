@@ -55,7 +55,7 @@ function Shown() {
     case "topic":
       return <TagsPane topic={place.topic} />;
     case "graph":
-      return <GraphView />;
+      return <GraphView key={place.around ?? ""} around={place.around} />;
     case "history":
       return <HistoryView />;
     case "health":

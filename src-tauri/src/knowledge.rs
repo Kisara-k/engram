@@ -584,7 +584,7 @@ mod tests {
         assert_eq!(strengths, vec![None, Some(Strength::Weak)]);
         assert_eq!(
             serde_json::to_value(&index.graph().edges[1]).unwrap(),
-            serde_json::json!(["A.md", "C.md", "weak"])
+            serde_json::json!(["A.md", "C.md", "weak", "contradicts"])
         );
     }
 

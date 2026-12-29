@@ -6,8 +6,10 @@ import type { Kind } from "./api/knowledge";
 
 /** What the main area shows. */
 export type Place =
-  | { at: "home" | "assistant" | "topics" | "graph" | "history" | "health" | "add_source" }
+  | { at: "home" | "assistant" | "topics" | "history" | "health" | "add_source" }
   | { at: "collection"; kind: Kind }
+  /** The graph; with `around`, only what is near that item. */
+  | { at: "graph"; around?: string }
   /** Action steps and evidence, of everything or of one topic. */
   | { at: "actions"; topic?: string }
   /** What the second brain says about a topic or a question. */
@@ -139,6 +141,7 @@ const samePlace = (a: Place, b: Place) =>
   (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
   (a.at !== "review" || a.id === (b as typeof a).id) &&
   (a.at !== "briefing" || (a.topic === (b as typeof a).topic && a.question === (b as typeof a).question)) &&
+  (a.at !== "graph" || a.around === (b as typeof a).around) &&
   (a.at !== "decisions" ||
     (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
   (a.at !== "item" || a.path === (b as typeof a).path);

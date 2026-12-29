@@ -283,7 +283,9 @@ export function GraphCanvas(props: {
     });
     // The nodes still settle after the first fit: fit once more when they rest, unless the view was
     // already moved by hand.
-    const touch = () => void (touched = true);
+    const touch = (e: Event) => {
+      if (!compact || e.type !== "wheel" || (e as WheelEvent).ctrlKey) touched = true;
+    };
     el.addEventListener("pointerdown", touch);
     el.addEventListener("wheel", touch, { passive: true });
     sim.on("end", () => {
@@ -369,6 +371,8 @@ export function GraphCanvas(props: {
       }
     };
     const onWheel = (e: WheelEvent) => {
+      // The small one lies in a panel that scrolls: only with Ctrl is the wheel its own.
+      if (compact && !e.ctrlKey) return;
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const [mx, my] = [e.clientX - rect.left, e.clientY - rect.top];

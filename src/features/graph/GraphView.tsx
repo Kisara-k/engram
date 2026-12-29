@@ -14,6 +14,7 @@ import { Slider } from "../../theme-kit/ui/Slider";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { GraphCanvas } from "./GraphCanvas";
 import { Groups } from "./Groups";
+import { under, useGroupColour } from "./colour";
 import "./graph.css";
 
 const SCOPES = [
@@ -24,14 +25,11 @@ const SCOPES = [
 const PANEL_WIDTH = 294;
 
 const flatten = (nodes: TagNode[]): string[] => nodes.flatMap((n) => [n.tag, ...flatten(n.children)]);
-const under = (node: GraphNode, topic: string) => {
-  const wanted = topic.toLowerCase();
-  return node.tags.some((t) => t.toLowerCase() === wanted || t.toLowerCase().startsWith(`${wanted}/`));
-};
 
-export function GraphView() {
+export function GraphView(props: { around?: string }) {
   const revision = useStore((s) => s.revision);
-  const current = useStore(lastItem);
+  const last = useStore(lastItem);
+  const current = props.around ?? last;
   const { open, openTarget } = useStore.getState();
 
   const [graph, setGraph] = useState<Graph | null>(null);
@@ -39,7 +37,7 @@ export function GraphView() {
   const [off, setOff] = useState<Set<string>>(new Set(["source-text"]));
   const [showMissing, setShowMissing] = useState(false);
   const [hideLoose, setHideLoose] = useState(false);
-  const [scope, setScope] = useState<"all" | "local">("all");
+  const [scope, setScope] = useState<"all" | "local">(props.around ? "local" : "all");
   const [depth, setDepth] = useState(2);
   const [hover, setHover] = useState<GraphNode | null>(null);
   const [topics, setTopics] = useState<string[]>([]);
@@ -63,13 +61,8 @@ export function GraphView() {
     };
   }, [revision, attempt]);
 
-  const groups = useStore((s) => s.info?.settings.graph_groups);
   const legend = useNoteKinds();
-  const colour = useMemo(
-    () => (node: GraphNode) =>
-      groups?.find((g) => (g.kind === "type" ? node.kind === g.value : under(node, g.value)))?.color,
-    [groups],
-  );
+  const colour = useGroupColour();
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {};

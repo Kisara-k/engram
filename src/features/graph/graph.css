@@ -114,4 +114,38 @@
     flex: 1;
     width: 0;
   }
+
+  /* The nearest neighbours, in the side panel */
+  .local-graph {
+    position: relative;
+    height: 220px;
+    overflow: hidden;
+    border-radius: var(--t-radius-sm);
+  }
+  .local-graph-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .local-graph-fold {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+  .local-graph-fold svg {
+    width: var(--ui-icon-sm);
+    height: var(--ui-icon-sm);
+  }
+  /* Two lines are kept, so that nothing moves when a name is pointed at. */
+  .local-graph-said {
+    min-height: calc(2 * var(--app-line-sm));
+    padding: 0 var(--ui-space-sm);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    color: var(--t-text-2);
+  }
 }
