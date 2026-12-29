@@ -160,6 +160,23 @@
     gap: var(--ui-space-sm);
     margin-left: calc(-1 * var(--ui-space-sm));
   }
+  .read-sections {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .read-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2xs) var(--ui-space-lg);
+    min-height: var(--ui-control-height);
+  }
+  .read-section > :first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .learned-entry {
     margin-bottom: var(--ui-space-lg);
   }
