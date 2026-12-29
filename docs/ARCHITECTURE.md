@@ -100,13 +100,14 @@ Nothing is enforced: a file without a `type` is a note.
 | `assets` | The `vault` URI scheme: serves images inside the location to the webview, nothing else. | `src-tauri/src/assets.rs` |
 | `watch` | File watcher on the location; debounced paths go to the engine. | `src-tauri/src/watch.rs` |
 | `changes` | `ChangeCtx`, `Origin`, the `ChangeLog` contract and `JournalLog` over `agent-kit` journals. | `src-tauri/src/changes.rs` |
-| `settings` | The settings file: location (also read from the earlier `last_vault`), the switch for connected agents, graph colour groups. A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
+| `settings` | The settings file: location (also read from the earlier `last_vault`), the switch for connected agents, graph colour groups, the writing guidelines (null while built in). A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
 | `taxonomy` | The owner's lists: kinds of notes beside the fixed ones, types of source, their defaults and the checks before saving. An own kind is `Kind::Own` in the index and behaves like an idea. | `src-tauri/src/taxonomy.rs` |
 | `look` | The appearance store (`theme_kit`): takes the look of an earlier `settings.json` over once, and turns the three values the Assistant and a connected agent set (`base_tint`, `accent`, `solid`) into changes of it. | `src-tauri/src/look.rs`, `src-tauri/src/commands/theme.rs` |
 | `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
 | `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
 | `ai::source`, `ai::readers`, `ai::plain`, `ai::kinds`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; headings and tables of a copied chat answer back to Markdown, no word changed; retrieval for answers. | `src-tauri/src/ai/` |
+| `ai::writing` | The built-in writing guidelines and `guided`, which appends the ones in use to a system text; `writing_live` is the live writing test. | `src-tauri/src/ai/writing.rs` |
 | `engine` | State and every operation, one file per area (`entries.rs`: the one list of steps and evidence and the change of a step). Emits events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
 | `link` | The connection for agents, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
 | `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
@@ -162,12 +163,18 @@ start; the registration file `<shared>/apps/<name>.json` tells the agent where (
 | `request` | Hands an instruction to the Assistant with the owner's own words; with a `request_id` a follow-up, with `resume` continues a stopped one. Files are copied into the config folder. |
 | `progress` | State, summary, last lines, answer, review id; long poll up to 25 seconds; answers a question; cancels. An approval is never answered here. |
 | `open` | Brings the window forward and shows an item, a request, a review, Settings or History. |
-| `settings` | Lists settings (the location and the access switch read only); sets appearance, each as one History request with the agent's name as origin. |
+| `settings` | Lists settings (the location and the access switch read only); sets appearance and the writing guidelines, each as one History request with the agent's name as origin. |
 | `history` | Lists requests and single changes; `undo_change`, `undo_some`, `undo_request`. An undo that would change the access switch is refused. |
 | `action` | `daily_note`, `journal_add`, `append`, `create_note`, `set_property`, `set_action_step`, `extract_from_note`, `join_ideas`, `rename_topic`, written with the agent's name as origin. |
 
 Nothing in `link` calls a model. Review `skip` from a caller counts only when the owner's words came
 with it.
+
+### Writing style
+Every request whose answer the owner reads gets the guidelines of the `writing_style` setting after
+its system text, read at that moment: extraction, the comparison (its reasons), the Assistant, a
+question, connection suggestions and upkeep. The two requests that answer with names, numbers and
+search words only (the shortlist and a question's briefing) get none. See [WRITING.md](WRITING.md).
 
 ### Adding a source
 The kind (book, article, transcript, conversation, journal, note) is told apart by

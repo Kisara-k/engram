@@ -600,8 +600,10 @@ impl Engine {
                 });
             };
             let lists = self.lists()?;
+            let style = self.writing_style();
             let run = Run {
                 lists: &lists,
+                style: &style,
                 model: model.as_ref(),
                 notes: &notes,
                 preset: request.options.preset.as_deref(),

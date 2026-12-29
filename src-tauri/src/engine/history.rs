@@ -861,6 +861,7 @@ mod tests {
             &user(),
             SettingsPatch {
                 appearance: Some(appearance),
+                ..SettingsPatch::default()
             },
         )
         .unwrap();

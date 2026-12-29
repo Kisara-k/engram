@@ -1,6 +1,7 @@
 //! App settings: a JSON file in the config directory. It holds no key and no model choice; those
 //! are the shared models library's.
 
+use crate::ai::writing;
 use crate::error::{AppError, Result};
 use crate::taxonomy::{self, KindDef, SourceType};
 use crate::vault;
@@ -60,6 +61,18 @@ pub struct Settings {
     /// The kinds of notes beside the ones that are always there (R51).
     pub kinds: Vec<KindDef>,
     pub source_types: Vec<SourceType>,
+    /// The writing guidelines the reader set: `None` means the built-in ones, so that a better
+    /// default reaches them; empty means none.
+    pub writing_style: Option<String>,
+}
+
+impl Settings {
+    /// The guidelines in use.
+    pub fn style(&self) -> &str {
+        self.writing_style
+            .as_deref()
+            .unwrap_or(writing::DEFAULT_STYLE)
+    }
 }
 
 impl Default for Settings {
@@ -71,6 +84,7 @@ impl Default for Settings {
             graph_groups: Vec::new(),
             kinds: taxonomy::default_kinds(),
             source_types: taxonomy::default_source_types(),
+            writing_style: None,
         }
     }
 }

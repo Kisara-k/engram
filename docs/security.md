@@ -21,6 +21,10 @@ What a model receives: the request text, the note text and search results the As
 its tools, and for an added source the passages of the source, the list of topics, the name and first
 sentence of every idea in the second brain (up to 400,000 characters by provider, so that a known idea is
 recognised; a question's briefing and an upkeep proposal send the same list, upkeep also the topics) and the candidate notes it is compared with. The change history is never given to a model as knowledge.
+The writing guidelines go out with each request that writes for the owner, as part of its system
+text, so they carry the weight of an instruction. They are the built-in text or what the owner set;
+the Assistant (when a request asks for it) and Franziska can change them, each change is in History
+and can be undone, and they are limited to 6,000 characters.
 
 **A connected agent.** What it reads through the connection (note text, search results, reviews, requests,
 history rows, earlier versions of notes) is sent on to its own model. Engram

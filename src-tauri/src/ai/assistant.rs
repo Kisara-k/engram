@@ -6,6 +6,7 @@
 use crate::ai::model::{self, Model};
 use crate::ai::readers;
 use crate::ai::source;
+use crate::ai::writing;
 use crate::changes::{ChangeCtx, Origin};
 use crate::collections;
 use crate::engine::gather::{self, Gathered};
@@ -306,7 +307,7 @@ pub fn tools() -> Vec<ToolDef> {
         ),
         tool(
             "get_settings",
-            "Reads the settings that can be changed.",
+            "Reads the settings that can be changed, the writing guidelines among them.",
             json!({}),
             &[],
         ),
@@ -315,7 +316,10 @@ pub fn tools() -> Vec<ToolDef> {
             "Changes settings. Only when the user's request asks for it.",
             json!({ "patch": { "type": "object", "properties": {
                 "appearance": { "type": "object", "properties": {
-                    "base_tint": s(), "accent": s(), "solid": { "type": "boolean" } } } } } }),
+                    "base_tint": s(), "accent": s(), "solid": { "type": "boolean" } } },
+                "writing_style": { "type": "string", "description":
+                    "The whole new text of the writing guidelines all your writing follows. Empty \
+                     for none, \"default\" for the built-in ones." } } } }),
             &["patch"],
         ),
         tool(
@@ -741,6 +745,12 @@ impl Host {
                     }
                     out.appearance = Some(serde_json::from_value(look).map_err(|_| unfit())?);
                 }
+                "writing_style" => {
+                    let text = value
+                        .as_str()
+                        .ok_or_else(|| AppError::invalid("The writing guidelines are a text."))?;
+                    out.writing_style = Some(text.to_string());
+                }
                 other => {
                     return Err(AppError::invalid(format!(
                         "{other} is not a setting that can be changed here."
@@ -755,7 +765,12 @@ impl Host {
 
     fn get_settings(&self) -> Result<String> {
         let settings = self.engine.settings()?;
-        Ok(json!({ "appearance": settings.appearance }).to_string())
+        Ok(json!({
+            "appearance": settings.appearance,
+            "writing_style": settings.style(),
+            "writing_style_is_built_in": settings.writing_style.is_none(),
+        })
+        .to_string())
     }
 
     fn finish(&self, args: &Value) -> Result<String> {
@@ -1554,7 +1569,10 @@ pub async fn run(
         None
     } else {
         let run = RunRequest {
-            system: format!("{SYSTEM}{}", own_lists(&engine.lists()?)),
+            system: writing::guided(
+                &format!("{SYSTEM}{}", own_lists(&engine.lists()?)),
+                &engine.writing_style(),
+            ),
             messages: messages(&request),
             tools: host.clone(),
             web_search: false,

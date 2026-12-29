@@ -193,6 +193,7 @@ against a scripted model. (Added 2026-12-23, as S16.)
 | R49 | P2 | Proposed 2026-12-23. The second brain must stay usable without upkeep. On request the system proposes: ideas that say the same (to join, R44), topics that mean the same (R45), action steps long untouched. Nothing of this runs or changes anything unasked. Refines R15. | S5 |
 | R50 | P1 | Added 2026-12-23. What is extracted from a source has these kinds, each shown apart in the review and on pages: the insight (an idea, R37); the action step (R46); and evidence, a piece of support for one idea that is of its own kind: a study or finding (who, what was found, the year when given), a figure, a case or example, a quotation (with who said it), and a reference (a work or person the source points to). Each piece of evidence belongs to an idea, points to its passage (R43) and stays text in the idea's note. A source's page lists the references it cites. Definitions stay concepts; a question the source raises and leaves open may be proposed as a question note. An idea that gains a source (R44) gains that source's evidence. Evidence can be listed for an idea, a topic and a source, by kind. | S16, S18, S19 |
 | R51 | P1 | Added 2026-12-29. The owner can add and remove kinds of notes and types of source in Settings, each with words that say what to look for or how to read it. Source, idea and concept always stay. When a source is read, the model is told the owner's kinds and types: it extracts entries of those kinds when the source holds them, and recognises those types. |
+| R52 | P1 | Added 2026-12-23. Text the system writes for the owner to read must follow one set of writing guidelines, whichever model writes it: summaries, idea titles and explanations, examples, action steps, evidence wording, reasons, concept definitions, the Assistant's answers and notes, and answers to questions. The owner can change the guidelines, switch them off or restore the built-in ones; a change is recorded, undoable and used by the next request. Quoted words, the names of existing notes, topics, tags and concepts are kept as they are. [WRITING.md](WRITING.md) holds the built-in text. |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -292,6 +293,7 @@ against a scripted model. (Added 2026-12-23, as S16.)
 - [x] AC57 (R49): On the sample folder with two same-meaning topics and two same-meaning ideas, the upkeep proposal lists both pairs; accepting one is recorded and undone; nothing changes without acceptance. (2026-12-23: `cargo test upkeep`, on test notes with a scripted model.)
 - [ ] AC58 (R50): Given a scripted model returning an idea with a study, a figure, a quotation and a reference: the idea's note lists each under its kind with its passage link, the source's page lists the reference, the list of evidence for the topic shows all four by kind, and the note reads as ordinary Markdown in Obsidian.
 - [x] AC59 (R51): Given an own kind "recipe" and an own type "podcast" and a scripted model: both reach the prompt with the owner's words; the recipe is reviewed as one, saved in `Recipes/` with `type: recipe` and listed in its collection; removing the kind leaves the file as it is and shows a plain note; undo brings the kind back. (2026-12-29: `cargo test source_the_owners`; a real run with Claude on a made-up podcast text gave the type and the recipe.)
+- [x] AC60 (R52): With a scripted model, the guidelines are in the request for extraction, the comparison with the notes, the Assistant, a question, connection suggestions and upkeep; empty guidelines add nothing; a changed text is in the next request; restoring and undo give the built-in text back. A live test writes the same inputs with the guidelines off and on and counts the marks of machine writing. (2026-12-23: `cargo test writing` passed; `cargo test live_writing_style -- --ignored` run on Claude Sonnet and Claude Haiku, results in `history/records/2026-12-23-writing-guidelines-research-and-test.md`.)
 - [ ] AC15 (N5): Keyboard walk through quick switcher, note list, editor and dialogs with visible focus. Check: human, with the runtime walk as proxy.
 
 ## Open questions
@@ -323,6 +325,15 @@ against a scripted model. (Added 2026-12-23, as S16.)
   removing a kind keeps its files, own kinds behave like ideas and share one colour.
 - Search by meaning with embeddings stays out of scope; R44 and R48 use the model over a catalogue
   of ideas. Revisit when the catalogue passes about 80,000 tokens or misses are seen in use.
+
+- R51 and AC59 (2026-12-23) come from the owner's words: "Add writing style guidelines. Make it
+  configurable in settings. For example, right now the sentences sound too made up and Claude like
+  garbage. Search the web on the instructions that should be given so the writing is actually like
+  nice to read than human readable, not using made up words or made up sentence construction
+  structure that Claude likes to use. So regardless of what the backbone model is chosen, it should
+  have like, it should take these instructions and have a consistent nice writing style." The list of
+  what counts as written for the owner and what is exempt is the agent's. Providers other than Claude
+  were not tried. The Settings screen for it is not built yet.
 
 ## Changing this specification
 Requirement changes need the user's agreement. Record the reason as a history record and, if an earlier

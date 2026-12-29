@@ -25,6 +25,8 @@ mod tags;
 mod tests;
 mod upkeep;
 mod vault;
+#[cfg(test)]
+mod writing_tests;
 
 pub use briefing::Briefing;
 pub use entries::{Entry, EntryQuery, What};

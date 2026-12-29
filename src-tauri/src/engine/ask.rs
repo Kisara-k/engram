@@ -37,7 +37,16 @@ impl Engine {
         let sink =
             Arc::new(move |text: &str| engine.emit("ask-delta", AskDelta { id: &asked, text }));
         let model = self.inner.model.as_ref();
-        let outcome = ask::answer(model, question, history, sources, sink, cancel).await;
+        let outcome = ask::answer(
+            model,
+            question,
+            history,
+            sources,
+            sink,
+            &self.writing_style(),
+            cancel,
+        )
+        .await;
         self.inner.asks.lock().unwrap().remove(id);
         outcome
     }
@@ -51,7 +60,8 @@ impl Engine {
 
     pub async fn suggest_connections(&self, path: &str) -> Result<Vec<Suggestion>> {
         self.inner.model.available(model::ASSISTANT)?;
-        let (request, candidates) = self.with_ws(|ws| ask::suggestion_request(ws, path))?;
+        let style = self.writing_style();
+        let (request, candidates) = self.with_ws(|ws| ask::suggestion_request(ws, path, &style))?;
         let answered = self.inner.model.answer(model::ASSISTANT, request).await?;
         Ok(ask::parse_suggestions(&answered.text, &candidates))
     }

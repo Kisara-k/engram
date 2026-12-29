@@ -5,6 +5,7 @@
 use crate::ai::kinds::{self, SourceKind, Stance};
 use crate::ai::model::{self, Model};
 use crate::ai::readers::Section;
+use crate::ai::writing;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
 use crate::index::NoteRec;
@@ -451,12 +452,24 @@ impl Doc {
             step.passage = find(step.paragraph, step.quote.as_deref());
         }
         for cite in &mut idea.evidence {
-            // A quotation is its own words.
-            let words = match cite.kind {
-                EvidenceKind::Quote => Some(cite.text.as_str()),
-                _ => cite.quote.as_deref(),
-            };
-            cite.passage = find(cite.paragraph, words);
+            let rests_on = find(cite.paragraph, cite.quote.as_deref());
+            if cite.kind != EvidenceKind::Quote {
+                cite.passage = rests_on;
+                continue;
+            }
+            // A quotation is its own words. A model that describes it instead gets the words it
+            // said it rests on; without those it is no quotation.
+            cite.passage = find(cite.paragraph, Some(&cite.text));
+            if cite.passage.is_some() {
+                continue;
+            }
+            match (rests_on, &cite.quote) {
+                (Some(passage), Some(words)) => {
+                    cite.text = words.clone();
+                    cite.passage = Some(passage);
+                }
+                _ => cite.kind = EvidenceKind::Reference,
+            }
         }
     }
 
@@ -1051,7 +1064,7 @@ Follow the reader's instruction: it says what to extract and what to concentrate
   - "explanation": 2 to 5 sentences in plain words that make sense without the source. Do not write "the author says".
   - "examples": concrete examples of the idea from the passage, when the instruction asks for examples; otherwise empty.
   - "actions": specific action steps or recommendations, when the instruction asks for action steps; otherwise empty. At most 3, each doing something different from the others: never one step in two wordings. Draw a step the passage does not state only when it states none for this idea. Each has "text"; "stated": true when the passage itself says to do it, false when you draw it from what it says; "quote" and "paragraph": the words of the passage it rests on, copied word for word, and their paragraph number, or null.
-  - "evidence": what the passage gives in support of the idea: each has "kind" ("study" for research or an experiment, "figure" for a number or statistic, "quote" for words the passage puts in quotation marks and gives to a named person, "reference" for a book, paper or person the passage points to), "text" (for a quote, the quoted words exactly; otherwise what was found or said, complete enough to be understood on its own), and "quote" and "paragraph" as above. Empty when the passage gives none. Never add evidence the passage does not contain.
+  - "evidence": what the passage gives in support of the idea: each has "kind" ("study" for research or an experiment, "figure" for a number or statistic, "quote" for words the passage puts in quotation marks and gives to a named person, "reference" for a book, paper or person the passage points to), "text" (for a quote, only the words between the quotation marks, copied exactly, with no name and no description; otherwise what was found or said, complete enough to be understood on its own), and "quote" and "paragraph" as above. Empty when the passage gives none. Never add evidence the passage does not contain.
   - "quote": one short sentence copied word for word from a paragraph of the passage that supports the idea, or null.
   - "paragraph": the number in [brackets] before the paragraph the quote is copied from, or null.
   - "topic": the one topic the idea belongs under: the subject it is about, in everyday words someone would use whatever they read it in, never a term one author coined, a title or a name. Take an existing topic when the idea is about that subject, spelled as listed; do not put an idea under a topic only because it came from the same kind of source. Otherwise a new short one: lowercase, words joined with hyphens, written "subject/aspect" so that ideas on different aspects of one subject stay apart.
@@ -1297,6 +1310,8 @@ pub struct Run<'a> {
     pub cancel: &'a CancellationToken,
     /// One short line about what is going on.
     pub progress: &'a (dyn Fn(String) + Send + Sync),
+    /// The writing guidelines for what the reader reads; empty for none.
+    pub style: &'a str,
 }
 
 impl Run<'_> {
@@ -1328,7 +1343,7 @@ impl Run<'_> {
         );
         ask_form(
             self.model,
-            EXTRACT,
+            &writing::guided(EXTRACT, self.style),
             prompt,
             extraction_schema(asked),
             self.preset,
@@ -1762,7 +1777,7 @@ impl Run<'_> {
                 let prompt = judge_prompt(instruction, &batch);
                 let answer = ask_form(
                     self.model,
-                    JUDGE,
+                    &writing::guided(JUDGE, self.style),
                     prompt,
                     judge_schema(),
                     self.preset,
@@ -3290,6 +3305,7 @@ mod tests {
             preset: None,
             cancel: &cancel,
             progress: &|_| {},
+            style: "",
         };
         let review = run
             .review(std::slice::from_ref(&doc), "Key ideas")
@@ -3346,6 +3362,7 @@ mod tests {
             preset: None,
             cancel: &CancellationToken::new(),
             progress: &|_| {},
+            style: "",
         };
         let review = run
             .review(std::slice::from_ref(&doc), "Key ideas")
@@ -3515,6 +3532,46 @@ mod tests {
                 &["- a".into(), "- b".into()]
             ),
             "## Ideas\n- x\n- a\n- b\n\n\n## Next\ny\n"
+        );
+    }
+
+    #[test]
+    fn source_a_quotation_holds_the_sources_words_or_is_not_one() {
+        let doc = Doc::new(
+            "S".into(),
+            None,
+            "text".into(),
+            vec![Section {
+                title: "Part".into(),
+                text: "Ann said: \"Water the roots, not the air.\" Then she left.".into(),
+            }],
+        );
+        let layout = doc.layout();
+        let cite = |text: &str, quote: Option<&str>| json!({ "kind": "quote", "text": text, "quote": quote });
+        let mut idea: ReviewIdea = serde_json::from_value(json!({
+            "id": 1, "section": "Part", "title": "t", "body": "b", "importance": "low",
+            "rank": 1, "reason": "", "place": { "kind": "new" }, "links": [], "ticked": true,
+            "candidates": [], "concepts": [], "tags": [],
+            "evidence": [
+                cite("Water the roots, not the air.", None),
+                cite("Ann's advice on watering.", Some("Water the roots, not the air.")),
+                cite("Ann's advice on watering.", Some("Words that are not there.")),
+            ],
+        }))
+        .unwrap();
+        doc.find_passages(&layout, &mut idea);
+        let got: Vec<(EvidenceKind, &str, bool)> = idea
+            .evidence
+            .iter()
+            .map(|c| (c.kind, c.text.as_str(), c.passage.is_some()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (EvidenceKind::Quote, "Water the roots, not the air.", true),
+                (EvidenceKind::Quote, "Water the roots, not the air.", true),
+                (EvidenceKind::Reference, "Ann's advice on watering.", false),
+            ]
         );
     }
 
@@ -3753,6 +3810,7 @@ mod tests {
             preset: None,
             cancel: &cancel,
             progress: &|_| {},
+            style: "",
         };
         let mut ideas: Vec<(ReviewIdea, Vec<Note>)> = PAIRS
             .iter()
