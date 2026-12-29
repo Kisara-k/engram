@@ -2,15 +2,13 @@
 import { ArrowUpDown, Columns3, ListFilter, Rows3 } from "lucide-react";
 import { useId, useState } from "react";
 import type { Column, Condition, PropertyInfo } from "../../core/api";
-import { optionsOf } from "../../design/options";
 import { Chip, Dialog, Menu } from "../../design/ui";
 import { Combobox, Select } from "../../theme-kit/ui/Combobox";
-import { DateField } from "../../theme-kit/ui/DateField";
-import { NumberField } from "../../theme-kit/ui/NumberField";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { formatDate } from "./cells/Value";
 import {
   type Arrangement,
+  holdsIdeas,
   needsValue,
   OP_LABEL,
   type Op,
@@ -19,6 +17,8 @@ import {
   type ValueType,
   valueFor,
 } from "./state";
+import type { Quick } from "./quick";
+import { ValueField } from "./ValueField";
 
 export interface Field {
   id: string;
@@ -31,8 +31,11 @@ const BUILT_IN: Record<string, [string, ValueType]> = {
   changed: ["Changed", "datetime"],
   connections: ["Connections", "number"],
   ideas: ["Ideas", "number"],
+  independent_sources: ["Support", "number"],
+  in_my_words: ["In my words", "checkbox"],
 };
-const LABELS: Record<string, string> = { created: "Added", tags: "Topics" };
+const OF_IDEAS = ["independent_sources", "in_my_words"];
+const LABELS: Record<string, string> = { created: "Added", tags: "Topics", superseded_by: "Replaced by" };
 /** Kept by the app for itself, not something to show or filter by. */
 const HIDDEN = new Set(["type", "aliases", "cssclasses"]);
 
@@ -55,6 +58,7 @@ export function fieldsOf(columns: Column[], catalogue: PropertyInfo[], kind: str
   add(true);
   for (const [id, [label, type]] of Object.entries(BUILT_IN)) {
     if (id === "ideas" && kind !== "source") continue;
+    if (OF_IDEAS.includes(id) && !holdsIdeas(kind)) continue;
     if (!out.has(id)) out.set(id, { id, label, type });
   }
   add(false);
@@ -83,6 +87,9 @@ export function Toolbar(props: {
   fields: Field[];
   shown: string[];
   arrangement: Arrangement;
+  quick: Quick[];
+  /** There are replaced ideas, so whether they are shown can be chosen. */
+  hasReplaced: boolean;
   onArrange: (next: Partial<Arrangement>) => void;
 }) {
   const { fields, shown, arrangement, onArrange } = props;
@@ -93,6 +100,31 @@ export function Toolbar(props: {
   const way = (direction: string) => (direction === "ASC" ? "ascending" : "descending");
   return (
     <div className="collection-toolbar" role="toolbar" aria-label="Arrange">
+      {props.quick.map(({ id, label }) => {
+        const on = arrangement.quick.includes(id);
+        return (
+          <Chip
+            key={id}
+            selected={on}
+            onClick={() =>
+              onArrange({
+                quick: on ? arrangement.quick.filter((q) => q !== id) : [...arrangement.quick, id],
+              })
+            }
+          >
+            {label}
+          </Chip>
+        );
+      })}
+      {props.hasReplaced && (
+        <Chip
+          selected={arrangement.replaced}
+          title="Ideas that a newer one replaced are left out until you show them"
+          onClick={() => onArrange({ replaced: !arrangement.replaced })}
+        >
+          Show replaced
+        </Chip>
+      )}
       {where.map((condition, i) => (
         <Chip
           key={i}
@@ -174,8 +206,6 @@ export function Toolbar(props: {
   );
 }
 
-const YES_NO = optionsOf({ true: "Yes", false: "No" });
-
 function FilterDialog(props: {
   fields: Field[];
   onAdd: (condition: Condition) => void;
@@ -241,27 +271,7 @@ function FilterDialog(props: {
         {needsValue(op) && (
           <div className="field">
             <span>Value</span>
-            {type === "checkbox" ? (
-              <Select aria-label="Value" value={text} onChange={setText} options={YES_NO} />
-            ) : type === "date" || type === "datetime" ? (
-              <DateField label="Value" value={text} onChange={setText} />
-            ) : type === "number" ? (
-              <NumberField
-                aria-label="Value"
-                optional
-                decimals={10}
-                value={text.trim() === "" || Number.isNaN(Number(text)) ? null : Number(text)}
-                onChange={(next) => setText(next === null ? "" : String(next))}
-              />
-            ) : (
-              <input
-                className="input"
-                aria-label="Value"
-                value={text}
-                spellCheck={false}
-                onChange={(e) => setText(e.target.value)}
-              />
-            )}
+            <ValueField type={type} text={text} onChange={setText} />
           </div>
         )}
       </form>

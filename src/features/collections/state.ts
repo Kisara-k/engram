@@ -16,7 +16,14 @@ export interface Arrangement {
   columns: string[] | null;
   widths: Record<string, number>;
   wrap: string[];
+  /** The quick filters that are on, by their id (`quick.ts`). */
+  quick: string[];
+  /** Ideas that a newer one replaced are shown too. */
+  replaced: boolean;
 }
+
+/** Holds ideas: the ideas, one of the owner's kinds, or everything under a topic. */
+export const holdsIdeas = (kind: string | null) => kind === null || kind === "idea" || !KNOWN.includes(kind);
 
 const by = (property: string, direction: Direction): SortKey => ({ property, direction });
 
@@ -30,6 +37,8 @@ export function defaults(spec: CollectionSpec): Arrangement {
     columns: null,
     widths: {},
     wrap: [],
+    quick: [],
+    replaced: false,
   };
   // The group heading already says the kind.
   if (spec.kind === null) return { ...base, group: by("kind", "ASC"), columns: ["name", "tags", "changed"] };
@@ -62,7 +71,13 @@ export function keep(spec: CollectionSpec, arrangement: Arrangement) {
 
 export type ValueType = "text" | "number" | "checkbox" | "date" | "datetime" | "list" | "tags";
 
-const BUILT_IN: Record<string, ValueType> = { changed: "datetime", ideas: "number", connections: "number" };
+const BUILT_IN: Record<string, ValueType> = {
+  changed: "datetime",
+  ideas: "number",
+  connections: "number",
+  independent_sources: "number",
+  in_my_words: "checkbox",
+};
 
 export const typeOf = (column: Pick<Column, "id" | "type">): ValueType =>
   column.type === "built_in" ? (BUILT_IN[column.id] ?? "text") : column.type;

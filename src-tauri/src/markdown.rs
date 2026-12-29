@@ -605,6 +605,22 @@ pub fn rewrite_body_tags(src: &str, from: &str, to: &str) -> Option<String> {
     })
 }
 
+/// Takes a tag off the text of a note: its `#` goes and the word stays, so that no sentence loses
+/// one. Tags nested under it stay. `None` when the text does not carry it.
+pub fn untag_body(src: &str, tag: &str) -> Option<String> {
+    let wanted = clean_tag(tag);
+    let (_, body_start) = split_frontmatter(src);
+    let mut out = String::with_capacity(src.len());
+    let mut last = 0;
+    for (start, end) in scan_tags(src, body_start) {
+        if clean_tag(&src[start..end]) == wanted {
+            out.push_str(&src[last..start - 1]);
+            last = start;
+        }
+    }
+    (last > 0).then(|| out + &src[last..])
+}
+
 /// How a heading and a link to it are compared: case and the characters a link cannot hold ignored.
 fn anchor_key(text: &str) -> String {
     text.replace("%20", " ")

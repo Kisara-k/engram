@@ -4,6 +4,7 @@
 mod ask;
 mod brain;
 mod briefing;
+mod bulk;
 mod collections;
 mod entries;
 mod health;
@@ -24,6 +25,7 @@ mod theme;
 pub use ask::*;
 pub use brain::*;
 pub use briefing::*;
+pub use bulk::*;
 pub use collections::*;
 pub use entries::*;
 pub use health::*;
