@@ -4,6 +4,7 @@ pub mod kinds;
 pub mod model;
 pub mod plain;
 pub mod readers;
+pub mod remember;
 pub mod source;
 pub mod writing;
 #[cfg(test)]

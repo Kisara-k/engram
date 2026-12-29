@@ -108,9 +108,9 @@ pub fn is_app(id: i64) -> bool {
     id < 0
 }
 
-/// The database of one vault: named by a hash of its canonical path, letter case ignored as
-/// Windows does.
-fn vault_database(config_dir: &Path, root: &Path) -> PathBuf {
+/// The app's own folder for one vault: named by a hash of its canonical path, letter case ignored as
+/// Windows does. It goes along when the vault moves.
+pub fn vault_data(config_dir: &Path, root: &Path) -> PathBuf {
     // Also the same name for a folder that is gone by now.
     let canonical = vault::resolved(root);
     // FNV-1a: the name must stay the same across releases, which std's hashers do not promise.
@@ -121,10 +121,11 @@ fn vault_database(config_dir: &Path, root: &Path) -> PathBuf {
         .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
             (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
         });
-    config_dir
-        .join("vaults")
-        .join(format!("{hash:016x}"))
-        .join("history.db")
+    config_dir.join("vaults").join(format!("{hash:016x}"))
+}
+
+fn vault_database(config_dir: &Path, root: &Path) -> PathBuf {
+    vault_data(config_dir, root).join("history.db")
 }
 
 /// A journal that was carried from one folder to another, so that it can be put back.
@@ -196,11 +197,7 @@ impl JournalLog {
     /// an earlier use of that folder, is set aside under another name and kept. The current
     /// journal must have been closed with `use_vault(None)`.
     pub fn move_vault(&self, from: &Path, to: &Path) -> Result<JournalMove> {
-        let folder = |root| {
-            let mut database = vault_database(&self.config_dir, root);
-            database.pop();
-            database
-        };
+        let folder = |root| vault_data(&self.config_dir, root);
         let (old, new) = (folder(from), folder(to));
         let mut moved = JournalMove::default();
         if old == new {

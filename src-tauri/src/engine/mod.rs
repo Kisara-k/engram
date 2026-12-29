@@ -17,6 +17,7 @@ mod notes;
 mod properties;
 pub use properties::plain_value;
 mod query;
+mod remember;
 mod requests;
 mod settings;
 mod source;
@@ -33,6 +34,7 @@ pub use entries::{Entry, EntryQuery, What};
 pub use gather::SourceFile;
 pub use history::{HistoryQuery, NoteVersion};
 pub use notes::Listing;
+pub use remember::{Outcome, Recall};
 pub use requests::VAULT_GONE;
 use settings::SettingsChanged;
 pub use settings::{SettingsPatch, WindowPatch};
@@ -51,7 +53,7 @@ use crate::settings::Settings;
 use crate::watch::VaultWatcher;
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -93,6 +95,8 @@ struct Inner {
     location_override: Option<PathBuf>,
     asks: Mutex<HashMap<String, CancellationToken>>,
     requests: Queue,
+    /// Kept ideas whose question was asked for in this run, so that a failure is not repeated.
+    questions: Mutex<HashSet<String>>,
     counter: AtomicU64,
 }
 
@@ -127,6 +131,7 @@ impl Engine {
                 location_override: vault::override_from_env(),
                 asks: Mutex::default(),
                 requests: Queue::default(),
+                questions: Mutex::default(),
                 counter: AtomicU64::new(1),
             }),
         }

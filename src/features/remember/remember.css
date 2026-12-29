@@ -1,0 +1,43 @@
+/* The question of the day on Home. */
+@layer app {
+  .remember-main {
+    display: grid;
+    gap: var(--ui-space-md);
+    margin: var(--ui-space-xs) 0 var(--ui-space-md);
+  }
+  /* It takes the focus only to carry it from one step to the next. */
+  .remember-main:focus {
+    outline: none;
+  }
+  .remember-question {
+    margin: 0;
+    font-size: var(--ui-text-lg);
+    line-height: var(--app-line-lg);
+  }
+  .remember-idea {
+    display: grid;
+    justify-items: start;
+    gap: var(--ui-space-2xs);
+  }
+  .remember-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--t-text);
+    font-weight: var(--ui-weight-medium);
+    text-align: left;
+    cursor: pointer;
+  }
+  .remember-passage {
+    margin-left: calc(-1 * var(--ui-space-sm));
+    color: var(--t-accent-text);
+  }
+  .remember-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+  }
+}

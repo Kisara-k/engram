@@ -10,6 +10,7 @@ import { Select } from "../../theme-kit/ui/Combobox";
 import { PropInput } from "../notes/properties/inputs";
 import { PropertyStrip } from "../notes/properties/PropertyStrip";
 import { trySetProperty } from "../notes/properties/set";
+import { KeepInMind } from "../remember/KeepInMind";
 
 const value = (doc: NoteDoc, key: string): PropValue | null =>
   doc.properties.find((p) => p.key === key)?.value ?? null;
@@ -128,6 +129,7 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
         </span>,
       );
     parts.push(<Importance key="importance" doc={doc} />, detail("created", "Date", "date"));
+    parts.push(<KeepInMind key="keep" doc={doc} />);
   }
   if (kind === "question")
     parts.push(detail("answered", "Answered", "checkbox"), detail("created", "Asked", "date"));
