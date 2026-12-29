@@ -68,12 +68,11 @@ pub trait ChangeLog: Send + Sync {
     }
 }
 
-/// Keeps nothing; ids still increase. For tests that do not care about history.
-#[cfg_attr(not(test), allow(dead_code))]
+/// Keeps nothing; ids still increase. For a trial run on a copy, and for tests that do not care
+/// about history.
 #[derive(Default)]
 pub struct NoLog(AtomicI64);
 
-#[cfg_attr(not(test), allow(dead_code))]
 impl NoLog {
     fn next(&self) -> i64 {
         self.0.fetch_add(1, Ordering::Relaxed) + 1
