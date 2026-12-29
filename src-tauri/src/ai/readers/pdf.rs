@@ -425,8 +425,15 @@ fn drawing(page: &Page) -> Option<Area> {
     let d = &page.drawn;
     let a = d.area?;
     let (w, h) = size(a);
-    let many = d.curves >= 8 || d.segments + d.curves >= 24;
-    (many && w >= 72.0 && h >= 54.0).then_some(a)
+    // A page that names a figure shows it, however simple: a few boxes and lines. Elsewhere a few
+    // lines are the rules of a table or a frame.
+    let named = page
+        .text
+        .as_deref()
+        .is_some_and(|text| text.lines().any(|line| CAPTION.is_match(line.trim_start())));
+    let least = if named { 3 } else { 16 };
+    let many = d.curves >= 8 || d.segments + d.curves >= least;
+    (many && w >= 72.0 && h >= 36.0).then_some(a)
 }
 
 /// A drawing repeated on many pages is page decoration.

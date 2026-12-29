@@ -40,14 +40,15 @@ function Options(props: {
     <div className="source-options">
       <div className="source-fields">
         {titled && (
-          <label className="field grow">
-            Title
+          <div className="field grow">
+            <span>Title</span>
             <input
               className="input"
+              aria-label="Title"
               value={edit.title ?? source.title}
               onChange={(e) => onEdit({ ...edit, title: e.target.value })}
             />
-          </label>
+          </div>
         )}
         <div className="field source-kind">
           <span>Kind of source</span>

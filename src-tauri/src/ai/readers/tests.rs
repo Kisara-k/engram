@@ -322,8 +322,7 @@ fn reader_json_books_by_chapter_and_anything_else_whole() {
         &[
             "## settings",
             "- on: true",
-            "### names",
-            "- a\n- b",
+            "- names: a, b",
             "| id | n |",
             "| 2 | y |",
         ],

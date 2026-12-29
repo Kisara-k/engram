@@ -322,6 +322,16 @@ fn scalar(value: &Value) -> Option<String> {
         Value::Number(n) => Some(n.to_string()),
         Value::String(s) if s.chars().count() <= LONG && !s.contains('\n') => Some(s.clone()),
         Value::Array(list) if list.is_empty() => Some("(none)".into()),
+        // A few short words, such as the tags of an entry.
+        Value::Array(list)
+            if list.len() <= 12 && !list.iter().any(|v| v.is_array() || v.is_object()) =>
+        {
+            let words: Option<Vec<String>> = list.iter().map(scalar).collect();
+            words
+                .filter(|w| !w.iter().any(|w| w.contains(',')))
+                .map(|w| w.join(", "))
+                .filter(|line| line.chars().count() <= LONG)
+        }
         Value::Object(map) if map.is_empty() => Some("(empty)".into()),
         _ => None,
     }
