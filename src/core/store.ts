@@ -340,7 +340,9 @@ export const useStore = create<Store>((set, get) => {
 
     moved: (from, to) => {
       const follow = (place: Place): Place =>
-        place.at === "item" && place.path === from ? { ...place, path: to } : place;
+        (place.at === "item" || place.at === "decisions") && place.path === from
+          ? { ...place, path: to }
+          : place;
       set((s) => ({
         place: follow(s.place),
         trail: s.trail.map(follow),

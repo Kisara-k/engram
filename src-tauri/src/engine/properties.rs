@@ -74,6 +74,7 @@ pub fn plain_value(key: &str, value: &serde_json::Value) -> Result<Option<PropVa
 #[cfg(test)]
 pub(super) mod testing {
     use crate::ai::model::Scripted;
+    use crate::ai::model::Model;
     use crate::changes::{ChangeCtx, JournalLog};
     use crate::engine::{Engine, EventSink, HistoryQuery};
     use serde_json::Value;
@@ -97,7 +98,7 @@ pub(super) mod testing {
             Self::with(notes, |engine| engine).await
         }
 
-        pub async fn with_model(notes: &[(&str, &str)], model: Arc<Scripted>) -> Fixture {
+        pub async fn with_model(notes: &[(&str, &str)], model: Arc<dyn Model>) -> Fixture {
             Self::with(notes, |engine| engine.with_model(model)).await
         }
 
