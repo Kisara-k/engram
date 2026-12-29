@@ -36,8 +36,6 @@ export interface Passage {
 }
 export interface SourceText {
   path: string;
-  /** The original file kept with it. */
-  original: string | null;
   /** Its text is no longer what it was written as. */
   edited: boolean;
 }
@@ -70,6 +68,8 @@ export interface Learned {
   when: number;
   who: "user" | "assistant" | "agent";
   source: ItemRef | null;
+  /** How many sources it added. */
+  sources: number;
   new_ideas: number;
   added_to: ItemRef[];
   concepts: number;
@@ -91,7 +91,6 @@ export interface Home {
 }
 
 export const knowledgeApi = {
-  openOriginal: (path: string) => invoke<void>("original_open", { path }),
   knowledgePage: (path: string) => invoke<PageContext>("knowledge_page", { path }),
   topicItems: (topic: string) => invoke<TopicItems[]>("topic_items", { topic }),
   /** With a `path`: the requests that created or changed that source and its ideas. */

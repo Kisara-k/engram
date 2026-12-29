@@ -1,5 +1,5 @@
 //! The saved queue of requests to the Assistant: what was asked, how far it got and what it needs.
-//! One request runs at a time; `engine::requests` runs the queue and `ai::assistant` carries one
+//! What the Assistant does runs in order, sources are added beside it; `engine::requests` runs the queue and `ai::assistant` carries one
 //! out. The queue lives in the app config folder, never in a vault or in the history journal, and
 //! is never given to a model wholesale.
 
@@ -22,9 +22,20 @@ pub struct Queue {
     /// Opened on first use.
     pub store: Mutex<Option<Arc<Store>>>,
     pub wake: Arc<Notify>,
-    /// The request being carried out and the switch that stops it.
-    pub current: Mutex<Option<(i64, CancellationToken)>>,
+    /// The requests being carried out.
+    pub current: Mutex<Vec<Running>>,
+    /// Held while a source is compared with the notes and saved, so that two sources read side by
+    /// side do not add one idea twice.
+    pub comparing: tokio::sync::Mutex<()>,
     pub runner: Mutex<Option<JoinHandle<()>>>,
+}
+
+/// A request being carried out and the switch that stops it.
+pub struct Running {
+    pub id: i64,
+    pub cancel: CancellationToken,
+    /// It only adds a source, which runs beside others.
+    pub source: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +91,30 @@ pub struct Options {
     pub sections: Vec<String>,
     /// A note to read where it is, by path: the request is that extraction.
     pub note: Option<String>,
+    /// The sources to add, chosen in the window: the request is adding them.
+    pub sources: Vec<SourcePick>,
+    /// Set: the sources are parts of one, with this title.
+    pub together: Option<String>,
+}
+
+impl Options {
+    /// The request says all there is to know about what to read, so the Assistant is not asked.
+    pub fn is_source(&self) -> bool {
+        self.note.is_some() || !self.sources.is_empty()
+    }
+}
+
+/// One source of a file, as chosen in the window.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SourcePick {
+    pub file: String,
+    /// Its position in the file.
+    pub at: usize,
+    pub title: Option<String>,
+    pub kind: Option<String>,
+    /// The positions of the sections to read; all when left out.
+    pub sections: Option<Vec<usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

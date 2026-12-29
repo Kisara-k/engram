@@ -43,6 +43,10 @@ export interface ReviewIdea {
   examples: string[];
   actions: ReviewStep[];
   evidence: ReviewCite[];
+  /** The position of its source in the review's sources. */
+  source: number;
+  /** The id of the idea of another source in this review that it says again. */
+  same_as: number | null;
   quote: string | null;
   /** The paragraph the quote was found in; null with a quote: saved without a passage link. */
   passage: number | null;
@@ -65,7 +69,10 @@ export interface ReviewIdea {
   candidates: string[];
 }
 export interface ReviewReport {
+  /** The path of the first source note. */
   source: string;
+  /** The paths of all source notes. */
+  sources: string[];
   new_notes: string[];
   added_to: string[];
   concepts_created: string[];
@@ -79,10 +86,12 @@ export interface Review {
   author: string | null;
   kind: string;
   instruction: string;
-  sections: { title: string; summary: string; error: string | null }[];
+  /** What was read: one entry for one source. */
+  sources: { title: string; kind: string; author: string | null }[];
+  sections: { source: number; title: string; summary: string; error: string | null }[];
   ideas: ReviewIdea[];
   /** Open questions of the source, when the instruction asked for them. */
-  questions: { id: number; text: string; ticked: boolean }[];
+  questions: { id: number; source: number; text: string; ticked: boolean }[];
   status: "open" | "applied" | "discarded";
   report: ReviewReport | null;
   /** Said when the comparison could not look at every idea. */
@@ -111,11 +120,20 @@ export interface ReviewPatch {
   tick_all?: boolean;
   questions?: { id: number; ticked: boolean }[];
 }
-/** What a source holds before it is read. */
-export interface SourcePreview {
+/** One source found in a file. */
+export interface FoundSource {
+  /** Its position in the file. */
+  at: number;
   title: string;
   kind: string;
+  pictures: number;
   sections: { title: string; words: number }[];
+}
+/** A file (or the pasted text, with file null): what it holds, or why it cannot be read. */
+export interface SourceFile {
+  file: string | null;
+  sources: FoundSource[];
+  error: string | null;
 }
 export interface Answer {
   answer: string;
@@ -129,8 +147,8 @@ export interface Suggestion {
 
 export const aiApi = {
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
-  sourcePreview: (file: string | null, text: string | null, title: string) =>
-    invoke<SourcePreview>("source_preview", { file, text, title }),
+  sourcePreview: (files: string[], text: string | null, title: string) =>
+    invoke<SourceFile[]>("source_preview", { files, text, title }),
   attachText: (title: string, text: string) => invoke<string>("attach_text", { title, text }),
   reviewGet: (id: number) => invoke<Review>("review_get", { id }),
   reviewUpdate: (id: number, patch: ReviewPatch) => invoke<Review>("review_update", { id, patch }),
@@ -142,7 +160,6 @@ export const aiApi = {
   /** Keeps a request's answer as a question note with the notes it used. Answers with its path. */
   answerSave: (id: number) => invoke<string>("answer_save", { id }),
   suggest: (path: string) => invoke<Suggestion[]>("suggest_connections", { path }),
-  supportedSources: () => invoke<string[]>("supported_sources"),
 };
 
 export const aiEvents = {

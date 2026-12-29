@@ -139,17 +139,9 @@ pub fn name_of(rel: &str) -> &str {
     }
 }
 
-/// True for a note or canvas file outside hidden folders and outside the library's originals,
-/// which are kept as they came.
+/// True for a note or canvas file outside hidden folders.
 pub fn is_item_path(rel: &str) -> bool {
-    item_kind(rel).is_some() && !rel.split('/').any(hidden) && !is_original(rel)
-}
-
-fn is_original(rel: &str) -> bool {
-    let prefix = crate::library::ORIGINALS.len();
-    rel.len() > prefix
-        && rel.as_bytes()[prefix] == b'/'
-        && rel.as_bytes()[..prefix].eq_ignore_ascii_case(crate::library::ORIGINALS.as_bytes())
+    item_kind(rel).is_some() && !rel.split('/').any(hidden)
 }
 
 /// True for a path the note index should hold: a Markdown file outside hidden folders.

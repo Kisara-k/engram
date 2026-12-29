@@ -25,6 +25,8 @@ pub struct Learned {
     pub who: Who,
     /// The source this request created.
     pub source: Option<ItemRef>,
+    /// How many sources it created.
+    pub sources: usize,
     pub new_ideas: usize,
     /// Notes that were there before and got text.
     pub added_to: Vec<ItemRef>,

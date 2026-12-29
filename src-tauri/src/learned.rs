@@ -55,6 +55,7 @@ fn says_something(line: &str) -> bool {
 struct Tally {
     at: String,
     source: Option<ItemRef>,
+    sources: usize,
     created: HashSet<String>,
     ideas: usize,
     concepts: usize,
@@ -78,6 +79,7 @@ impl Tally {
             match kind {
                 Kind::Source => {
                     self.source.get_or_insert_with(|| item_ref(rec));
+                    self.sources += 1;
                 }
                 Kind::Idea | Kind::Own(_) => self.ideas += 1,
                 Kind::Concept => self.concepts += 1,
@@ -131,6 +133,7 @@ impl Tally {
                 Origin::AppAi => Who::Assistant,
             },
             source: self.source,
+            sources: self.sources,
             new_ideas: self.ideas,
             added_to: self.added_to,
             concepts: self.concepts,

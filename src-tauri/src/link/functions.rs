@@ -386,7 +386,7 @@ fn workflows() -> Vec<protocol::Entry> {
              ideas, compares them with the notes and leaves a review for the owner. Use it, and \
              not request, whenever the owner gives a text whose ideas are to go into the notes. \
              Give the text itself, unchanged, and what the owner wants from it as instruction; \
-             attached files cannot be read yet.",
+             or files, by their full paths: any kind of file that holds text or data.",
             object(
                 json!({ "text": s(), "title": s(), "instruction": s(),
                         "files": { "type": "array", "items": s() } }),

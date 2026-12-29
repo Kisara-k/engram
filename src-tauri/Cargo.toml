@@ -40,6 +40,16 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 serde_norway = "0.9.42"
 sha2 = "0.10.9"
 unicode-normalization = "0.1.26"
+htmd = "0.8.1"
+roxmltree = "0.21.3"
+calamine = { version = "0.41", features = ["chrono"] }
+csv = "1.4.0"
+encoding_rs = "0.8.44"
+chardetng = "1.0.0"
+windows = { version = "0.62", features = ["Data_Pdf", "Storage_Streams", "Media_Ocr", "Graphics_Imaging", "Globalization", "Foundation"] }
+lopdf = "0.42"
+rayon = "1.12.0"
+base64 = "0.22"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -47,7 +57,8 @@ unicode-normalization = "0.1.26"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# The PDF text reader panics on some files; the panic is caught and the page read another way.
+panic = "unwind"
 strip = true
 
 [dev-dependencies]

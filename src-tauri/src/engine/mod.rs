@@ -8,6 +8,7 @@
 mod ask;
 mod briefing;
 mod entries;
+pub(crate) mod gather;
 mod history;
 mod items;
 mod learned;
@@ -27,13 +28,14 @@ mod vault;
 
 pub use briefing::Briefing;
 pub use entries::{Entry, EntryQuery, What};
+pub use gather::SourceFile;
 pub use history::{HistoryQuery, NoteVersion};
 pub use notes::Listing;
 pub use requests::VAULT_GONE;
 use settings::SettingsChanged;
 pub use settings::{SettingsPatch, WindowPatch};
-pub use source::{ReviewPatch, ReviewView, SourcePreview};
-pub(crate) use source::{kind_named, source_doc};
+pub(crate) use source::kind_named;
+pub use source::{ReviewPatch, ReviewView};
 pub use tags::TagRename;
 pub use upkeep::{Upkeep, UpkeepAction};
 pub use vault::AppInfo;

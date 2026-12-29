@@ -23,7 +23,23 @@
   .add-source .page-inner {
     margin-left: 0;
   }
-  .source-sections {
+  .source-file {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .source-options {
+    display: grid;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+  }
+  .source-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--ui-space-sm);
+  }
+  .source-sections,
+  .source-list {
     display: flex;
     flex-direction: column;
     gap: var(--ui-space-3xs);
@@ -31,16 +47,32 @@
     padding: 0;
     list-style: none;
   }
-  .source-sections li {
+  /* An export may hold hundreds: the list scrolls by itself. */
+  .source-list {
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .source-list li {
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--ui-control-height-sm);
+  }
+  .source-sections li,
+  .source-row {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     gap: var(--ui-space-sm);
   }
-  .source-sections label {
+  .source-sections label,
+  .source-row label {
     display: flex;
     align-items: baseline;
     gap: var(--ui-space-2xs);
     min-width: 0;
+  }
+  .source-row label {
+    flex: 1;
+    overflow-wrap: anywhere;
   }
   .source-kind > .combobox {
     width: auto;

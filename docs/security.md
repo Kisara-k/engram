@@ -64,10 +64,10 @@ checks that neither the token nor a key appears in what the functions return.
   that moves the location, runs a program or reads outside it, except the files attached to a request.
 - **Moving the location** (only from Settings) copies into a missing or empty folder, compares every
   file, and deletes nothing: the old folder stays, complete. It is refused under `ENGRAM_LOCATION`.
-- **Kept sources.** The full text of every added source and the attached files are stored inside the
-  location (`Library/`), in clear text like the notes. "Open the original" hands a file to the
-  program Windows uses for its type, only for files under `Library/files/` with a readable type
-  (text, Markdown, subtitles, HTML, EPUB, PDF).
+- **Kept sources.** The formatted text of every added source and its pictures are stored inside the
+  location (`Library/`), in clear text like the notes. The input file is not kept. Until a source is
+  saved, its text and pictures wait in the config folder, also while a review is left open or was
+  discarded; a pasted text or an agent's file is copied there too, and removed after saving.
 - **Images.** The `vault` URI scheme serves image files inside the location and nothing else, with
   `nosniff` and a sandbox policy for SVG (`cargo test path_` covers the path rules).
 - **Web content** in a note is fetched only after its button is used; a board's link card never loads
@@ -109,7 +109,6 @@ Instructions and sources:
 - Words that skip the review ("just add them" and similar) are looked for in the owner's message
   without the sentences that are also in the source's text. A pasted text the Assistant does not
   take as the source is not left out.
-- An HTML original opens in the browser with its scripts.
 - A caller's `review: skip` skips the review whenever owner words come with it; Engram cannot tell
   whether those words asked for it.
 

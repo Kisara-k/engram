@@ -7,6 +7,7 @@ use crate::ai::model::{self, Model};
 use crate::ai::readers::Section;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
+use crate::index::NoteRec;
 use crate::library::{self, Layout};
 use crate::lines::{self, ActionStep, Evidence, EvidenceKind, StepOrigin, StepState};
 use crate::markdown::{self, FmValue, PropValue};
@@ -20,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
-use std::path::Path;
+use std::path::PathBuf;
 use std::pin::Pin;
 use tokio_util::sync::CancellationToken;
 
@@ -33,8 +34,12 @@ const WHOLE_CHARS: usize = 12_000;
 const BATCH: usize = 8;
 /// Notes offered to the judge for one idea.
 const CANDIDATES: usize = 8;
-/// Model requests running at once.
-const PARALLEL: usize = 3;
+/// Model requests asked for by one run; how many a provider really takes is the model's to say.
+const PARALLEL: usize = 32;
+/// A source with more text than this is kept by section, and only the sections that were read.
+const LONG_CHARS: usize = 60_000;
+/// About as many ideas as one review can be read through with.
+const IDEAS_PER_REVIEW: usize = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -198,6 +203,13 @@ pub struct ReviewIdea {
     /// The kind of note it becomes: an idea, or one of the owner's kinds.
     #[serde(default = "idea_word")]
     pub kind: String,
+    /// The source it was found in, by its place in the review.
+    #[serde(default)]
+    pub source: usize,
+    /// The idea of an earlier source in this review that makes the same claim: saved, this one
+    /// adds its source to that one's note.
+    #[serde(default)]
+    pub same_as: Option<u32>,
     pub section: String,
     pub title: String,
     pub body: String,
@@ -244,6 +256,8 @@ pub struct ReviewIdea {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ReviewSection {
+    #[serde(default)]
+    pub source: usize,
     pub title: String,
     #[serde(default)]
     pub summary: String,
@@ -271,6 +285,9 @@ pub enum Status {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
     pub source: String,
+    /// The source notes, one for each source.
+    #[serde(default)]
+    pub sources: Vec<String>,
     pub new_notes: Vec<String>,
     pub added_to: Vec<String>,
     pub concepts_created: Vec<String>,
@@ -283,15 +300,30 @@ pub struct Report {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenQuestion {
     pub id: u32,
+    #[serde(default)]
+    pub source: usize,
     pub text: String,
     pub ticked: bool,
 }
 
-/// The saved review: what was found in a source and what the user has decided so far. Ideas are
-/// ordered by rank, the most important first.
+/// One source of a review.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewSource {
+    pub title: String,
+    pub kind: String,
+    #[serde(default)]
+    pub author: Option<String>,
+}
+
+/// The saved review: what was found in one or more sources and what the user has decided so far.
+/// Ideas are ordered by rank, the most important first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Review {
+    /// The title of the source, or a name for several.
     pub title: String,
+    /// Empty in a review saved before there could be several.
+    #[serde(default)]
+    pub sources: Vec<ReviewSource>,
     #[serde(default)]
     pub author: Option<String>,
     pub kind: String,
@@ -317,6 +349,28 @@ impl Review {
     pub fn picked(&self) -> impl Iterator<Item = &ReviewIdea> {
         self.ideas.iter().filter(|i| i.ticked)
     }
+
+    /// The part of the review that is about one of its sources.
+    fn of_source(&self, at: usize) -> Review {
+        let mut one = self.clone();
+        if let Some(source) = self.sources.get(at) {
+            one.title.clone_from(&source.title);
+            one.kind.clone_from(&source.kind);
+            one.author.clone_from(&source.author);
+        }
+        one.sections.retain(|s| s.source == at);
+        one.ideas.retain(|i| i.source == at);
+        one.questions.retain(|q| q.source == at);
+        one
+    }
+}
+
+/// A picture of a source, waiting to be kept with its text.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DocPicture {
+    /// How the text names it: `![[<name>]]`.
+    pub name: String,
+    pub file: PathBuf,
 }
 
 /// The source as read from its file or pasted text.
@@ -326,8 +380,8 @@ pub struct Doc {
     pub author: Option<String>,
     pub kind: String,
     pub sections: Vec<(String, String)>,
-    /// The sections the model is to read, by position; all when empty. The library keeps the whole
-    /// text either way.
+    /// The sections the model is to read, by position; all when empty. Of a long source the library
+    /// keeps only these.
     #[serde(default)]
     pub read: Vec<usize>,
     /// The note that is the source itself, read where it is.
@@ -339,6 +393,11 @@ pub struct Doc {
     /// The type was told by Engram, not named: the model may name one of the owner's instead.
     #[serde(default)]
     pub told: bool,
+    #[serde(default)]
+    pub pictures: Vec<DocPicture>,
+    /// The name of the file it came from, which is not kept.
+    #[serde(default)]
+    pub file: Option<String>,
 }
 
 impl Doc {
@@ -425,6 +484,8 @@ impl Doc {
             note: None,
             anchors: Vec::new(),
             told: false,
+            pictures: Vec::new(),
+            file: None,
         }
     }
 
@@ -469,11 +530,22 @@ impl Doc {
             note: Some(path.to_string()),
             anchors,
             told: false,
+            pictures: Vec::new(),
+            file: None,
         }
     }
 
     pub fn source_kind(&self) -> SourceKind {
         SourceKind::named(&self.kind).unwrap_or(SourceKind::Article)
+    }
+
+    /// What tells this text from every other, whatever part of it is kept.
+    fn fingerprint(&self) -> String {
+        let mut all = String::new();
+        for (title, text) in &self.sections {
+            all.push_str(&format!("{title}\n{text}\n"));
+        }
+        library::hash(&all)
     }
 
     fn reads(&self, section: usize) -> bool {
@@ -596,7 +668,19 @@ fn join_same(ideas: &mut Vec<(ReviewIdea, Vec<Note>)>, groups: &Value) {
             if ideas[i].0.kind != ideas[first].0.kind {
                 continue;
             }
+            let of = ideas[i].0.source;
+            let Some(&first) = at.iter().find(|&&k| k < i && ideas[k].0.source == of) else {
+                // Another source says it too: its note is the first one's, with both sources.
+                ideas[i].0.same_as = Some(ideas[first].0.id);
+                continue;
+            };
             let (other, near) = ideas.remove(i);
+            let into = ideas[first].0.id;
+            for (idea, _) in ideas.iter_mut() {
+                if idea.same_as == Some(other.id) {
+                    idea.same_as = Some(into);
+                }
+            }
             let (kept, kept_near) = &mut ideas[first];
             add_new(&mut kept.examples, other.examples);
             for step in other.actions {
@@ -643,6 +727,76 @@ fn add_new(into: &mut Vec<String>, more: Vec<String>) {
     }
 }
 
+/// The text in pieces of at most `max` bytes.
+fn cut_at(mut text: &str, max: usize) -> Vec<&str> {
+    let mut out = Vec::new();
+    while text.len() > max {
+        let (piece, rest) = text.split_at(text.floor_char_boundary(max));
+        out.push(piece);
+        text = rest;
+    }
+    out.push(text);
+    out
+}
+
+/// Cuts sections that are longer than a text of the library should be (a data table, a book
+/// without chapters) into parts. A table's head and a code block's fence are repeated.
+pub fn in_parts(sections: Vec<(String, String)>) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (title, text) in sections {
+        if text.len() <= LONG_CHARS + LONG_CHARS / 4 {
+            out.push((title, text));
+            continue;
+        }
+        let mut parts: Vec<String> = Vec::new();
+        let mut current = String::new();
+        let mut head = String::new();
+        let mut fence: Option<&str> = None;
+        let mut lines = text.lines().peekable();
+        while let Some(line) = lines.next() {
+            let t = line.trim_start();
+            let table = fence.is_none() && t.starts_with('|');
+            if t.starts_with("```") || t.starts_with("~~~") {
+                fence = match fence {
+                    Some(open) if t.starts_with(&open.trim_start()[..3]) => None,
+                    Some(open) => Some(open),
+                    None => Some(line),
+                };
+            } else if !table {
+                head.clear();
+            } else if head.is_empty() {
+                let rule = lines.peek().filter(|l| l.trim_start().starts_with("|"));
+                head = format!("{line}\n{}\n", rule.unwrap_or(&""));
+            }
+            // At a paragraph's end when one comes soon, else at a line's.
+            let ends = (t.is_empty() || table) && current.len() > LONG_CHARS;
+            if ends || current.len() > LONG_CHARS + LONG_CHARS / 8 {
+                if let Some(open) = fence.filter(|open| *open != line) {
+                    current.push_str(&open.trim_start()[..3]);
+                    parts.push(std::mem::replace(&mut current, format!("{open}\n")));
+                } else {
+                    let next = if table { head.clone() } else { String::new() };
+                    parts.push(std::mem::replace(&mut current, next));
+                }
+            }
+            current.push_str(line);
+            current.push('\n');
+        }
+        if !current.trim().is_empty() {
+            parts.push(current);
+        }
+        let all = parts.len();
+        for (i, part) in parts.into_iter().enumerate() {
+            let name = match all {
+                1 => title.clone(),
+                _ => format!("{title} (part {})", i + 1),
+            };
+            out.push((name, part));
+        }
+    }
+    out
+}
+
 /// Splits text into chunks of at most `max` characters at paragraph boundaries.
 pub fn chunk(text: &str, max: usize) -> Vec<String> {
     let mut chunks = Vec::new();
@@ -656,12 +810,20 @@ pub fn chunk(text: &str, max: usize) -> Vec<String> {
             chunks.push(std::mem::take(&mut current));
         }
         if para.len() > max {
-            // A single huge paragraph is cut at sentence ends.
-            for sentence in para.split_inclusive(". ") {
-                if !current.is_empty() && current.len() + sentence.len() > max {
+            if !current.is_empty() {
+                chunks.push(std::mem::take(&mut current));
+            }
+            // A single huge paragraph or table is cut at line and sentence ends, and data without
+            // either wherever it must be.
+            for piece in para
+                .split_inclusive('\n')
+                .flat_map(|line| line.split_inclusive(". "))
+                .flat_map(|sentence| cut_at(sentence, max))
+            {
+                if !current.is_empty() && current.len() + piece.len() > max {
                     chunks.push(std::mem::take(&mut current));
                 }
-                current.push_str(sentence);
+                current.push_str(piece);
             }
         } else {
             if !current.is_empty() {
@@ -873,14 +1035,17 @@ fn read_cites(value: &Value) -> Vec<Cite> {
 
 /// The most ideas asked from one passage: about one per 150 words, so that a source of many short
 /// sections does not turn into dozens of thin notes.
-fn idea_limit(passage: &str) -> usize {
-    (passage.split_whitespace().count() / 150).clamp(2, 8)
+///
+/// A book asks for fewer from each of its many passages, so that its review can still be read.
+fn idea_limit(passage: &str, passages: usize) -> usize {
+    let most = (IDEAS_PER_REVIEW / passages.max(1)).clamp(2, 8);
+    (passage.split_whitespace().count() / 150).clamp(2, most)
 }
 
 const EXTRACT: &str = r#"You turn a passage of a source into notes for the reader's personal knowledge base of atomic notes.
 
 Follow the reader's instruction: it says what to extract and what to concentrate on.
-- "summary": 3 to 6 sentences saying what the passage argues or explains.
+- "summary": 3 to 6 sentences with what the passage argues or explains, said directly: the content itself, never "the passage", its paragraph numbers or what you did with it. Shorter when it says little.
 - "ideas": only the distinct ideas worth remembering for that instruction, never more than the limit given with the passage; fewer is better. One idea takes in its own examples and steps: do not list a habit, its schedule and its illustration as separate ideas. No two ideas may make the same claim in other words or from the other side: before answering, join any two that the same evidence would support. Skip filler and repetition. Each idea has:
   - "title": the idea as a short statement that makes a claim, not a topic label. At most 12 words, no trailing period.
   - "explanation": 2 to 5 sentences in plain words that make sense without the source. Do not write "the author says".
@@ -1100,14 +1265,24 @@ fn read_extraction(value: &Value) -> Result<Extracted> {
     })
 }
 
-/// What one section gave.
-struct Read {
-    section: ReviewSection,
-    ideas: Vec<Found>,
+/// One passage to read: a section, or a piece of a long one.
+struct Passage<'a> {
+    source: usize,
+    section: usize,
+    /// The section's title.
+    title: &'a str,
+    text: String,
+}
+
+/// What reading the sources gave, before it is compared with anything.
+pub struct Reading {
+    sources: Vec<ReviewSource>,
+    sections: Vec<ReviewSection>,
+    /// (source, section title, idea)
+    found: Vec<(usize, String, Found)>,
     concepts: Vec<ConceptDef>,
-    questions: Vec<String>,
-    /// One of the owner's types the source turned out to be; empty when none.
-    source_type: String,
+    questions: Vec<OpenQuestion>,
+    rejected: Vec<String>,
 }
 
 /// One model request waiting its turn.
@@ -1125,90 +1300,54 @@ pub struct Run<'a> {
 }
 
 impl Run<'_> {
-    #[allow(clippy::too_many_arguments)]
-    async fn section(
+    /// What the model finds in one passage. `known` are the concepts and topics there are.
+    async fn passage(
         &self,
-        doc_title: &str,
+        doc: &Doc,
+        passage: &Passage<'_>,
+        passages: usize,
         instruction: &str,
-        title: &str,
-        text: &str,
-        concepts: &str,
-        topics: &str,
+        (concepts, topics): (&str, &str),
         asked: Asked<'_>,
-    ) -> Result<Read> {
-        let mut section = ReviewSection {
-            title: title.into(),
-            ..Default::default()
+    ) -> Result<Extracted> {
+        let extra = match asked.questions {
+            true => "\nAlso give \"questions\": the questions the passage raises and leaves open.",
+            false => "",
         };
-        let (mut summaries, mut ideas, mut defs) = (Vec::new(), Vec::<Found>::new(), Vec::new());
-        let mut questions = Vec::new();
-        let mut source_type = String::new();
-        for passage in chunk(text, CHUNK_CHARS) {
-            let extra = match asked.questions {
-                true => {
-                    "\nAlso give \"questions\": the questions the passage raises and leaves open."
-                }
-                false => "",
-            };
-            let prompt = format!(
-                "The reader's instruction: {instruction}\n\n{}{extra}{}\n\nSource: {doc_title}\n\
-                 Section: {title}\nExisting concepts: {concepts}\n\
-                 Existing topics (notes under each): {topics}\n\
-                 At most {} ideas from this passage.\n\n{}",
-                kinds::guidance(asked.name, asked.lists),
-                asked.own_words(),
-                idea_limit(&passage),
-                quote_untrusted(doc_title, &passage)
-            );
-            let answer = ask_form(
-                self.model,
-                EXTRACT,
-                prompt,
-                extraction_schema(asked),
-                self.preset,
-                self.cancel,
-            )
-            .await
-            .and_then(|v| read_extraction(&v));
-            match answer {
-                Ok(found) => {
-                    if !found.summary.is_empty() {
-                        summaries.push(found.summary);
-                    }
-                    for idea in found.ideas {
-                        if !ideas
-                            .iter()
-                            .any(|i| i.title.eq_ignore_ascii_case(&idea.title))
-                        {
-                            ideas.push(idea);
-                        }
-                    }
-                    defs.extend(found.concepts);
-                    questions.extend(found.questions);
-                    if source_type.is_empty() {
-                        source_type = found.source_type;
-                    }
-                }
-                Err(e) if e.kind == "cancelled" => return Err(e),
-                Err(e) => {
-                    section.error = Some(e.message);
-                    break;
-                }
-            }
-        }
-        section.summary = summaries.join("\n\n");
-        Ok(Read {
-            section,
-            ideas,
-            concepts: defs,
-            questions,
-            source_type,
-        })
+        let prompt = format!(
+            "The reader's instruction: {instruction}\n\n{}{extra}{}\n\nSource: {}\n\
+             Section: {}\nExisting concepts: {concepts}\n\
+             Existing topics (notes under each): {topics}\n\
+             At most {} ideas from this passage.\n\n{}",
+            kinds::guidance(asked.name, asked.lists),
+            asked.own_words(),
+            doc.title,
+            passage.title,
+            idea_limit(&passage.text, passages),
+            quote_untrusted(&doc.title, &passage.text)
+        );
+        ask_form(
+            self.model,
+            EXTRACT,
+            prompt,
+            extraction_schema(asked),
+            self.preset,
+            self.cancel,
+        )
+        .await
+        .and_then(|v| read_extraction(&v))
     }
 
-    /// Extracts, compares with the vault and ranks. Fails when no section could be read.
-    pub async fn review(&self, doc: &Doc, instruction: &str) -> Result<Review> {
-        if doc.sections.is_empty() {
+    /// Reads the sources and compares what they say.
+    #[cfg(test)]
+    pub async fn review(&self, docs: &[Doc], instruction: &str) -> Result<Review> {
+        let reading = self.read(docs, instruction).await?;
+        self.compare(docs, instruction, reading).await
+    }
+
+    /// Reads every passage of every source side by side. Fails when nothing could be read.
+    pub async fn read(&self, docs: &[Doc], instruction: &str) -> Result<Reading> {
+        if docs.iter().all(|doc| doc.sections.is_empty()) {
             return Err(AppError::invalid(
                 "No readable text was found in this source.",
             ));
@@ -1231,59 +1370,67 @@ impl Run<'_> {
                 .collect::<Vec<_>>()
                 .join("; "),
         };
-        let asked = Asked {
-            lists: self.lists,
-            name: &doc.kind,
-            told: doc.told,
-            kind: doc.source_kind(),
-            questions: self.lists.keeps_kind("question")
-                && instruction.to_lowercase().contains("question"),
-        };
-        let total = (0..doc.sections.len()).filter(|&i| doc.reads(i)).count();
-        if total == 0 {
+        let questions_too =
+            self.lists.keeps_kind("question") && instruction.to_lowercase().contains("question");
+        let layouts: Vec<Layout> = docs.iter().map(Doc::layout).collect();
+        // The sections as the model reads them: of a short source or a note, one.
+        let mut units: Vec<(usize, String, String)> = Vec::new();
+        for (at, (doc, layout)) in docs.iter().zip(&layouts).enumerate() {
+            let mut numbered: Vec<(String, String)> = (0..doc.sections.len())
+                .filter(|&i| doc.reads(i))
+                .map(|i| (doc.sections[i].0.clone(), layout.numbered(i)))
+                .collect();
+            // A note read where it is and a short source go to the model whole: their headings are
+            // only where their passages lie.
+            let short = numbered.iter().map(|(_, text)| text.len()).sum::<usize>() <= WHOLE_CHARS;
+            if (doc.note.is_some() || short) && numbered.len() > 1 {
+                let whole = numbered
+                    .iter()
+                    .map(|(title, text)| format!("## {title}\n\n{text}"))
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                numbered = vec![(doc.title.clone(), whole)];
+            }
+            units.extend(numbered.into_iter().map(|(title, text)| (at, title, text)));
+        }
+        if units.is_empty() {
             return Err(AppError::invalid("No section is chosen to be read."));
         }
-        (self.progress)(format!(
-            "Reading {} {}",
-            total,
-            if total == 1 || doc.note.is_some() {
-                "section"
-            } else {
-                "sections"
-            }
-        ));
-        let (concepts, topics) = (&concepts, &topics);
-        let layout = doc.layout();
-        let mut numbered: Vec<(String, String)> = (0..doc.sections.len())
-            .filter(|&i| doc.reads(i))
-            .map(|i| (doc.sections[i].0.clone(), layout.numbered(i)))
-            .collect();
-        // A note read where it is and a short source go to the model whole: their headings are only
-        // where their passages lie.
-        let short = numbered.iter().map(|(_, text)| text.len()).sum::<usize>() <= WHOLE_CHARS;
-        if (doc.note.is_some() || short) && numbered.len() > 1 {
-            let whole = numbered
-                .iter()
-                .map(|(title, text)| format!("## {title}\n\n{text}"))
-                .collect::<Vec<_>>()
-                .join("\n\n");
-            numbered = vec![(doc.title.clone(), whole)];
-        }
-        let total = numbered.len();
-        // Built first: a mapping closure over borrowed sections would not be `Send`.
-        let mut jobs: Vec<Job<'_, _>> = Vec::new();
-        for (i, (title, text)) in numbered.iter().enumerate() {
-            jobs.push(Box::pin(async move {
-                let read = self
-                    .section(
-                        &doc.title,
-                        instruction,
+        let passages: Vec<Passage> = units
+            .iter()
+            .enumerate()
+            .flat_map(|(section, (source, title, text))| {
+                chunk(text, CHUNK_CHARS)
+                    .into_iter()
+                    .map(move |text| Passage {
+                        source: *source,
+                        section,
                         title,
                         text,
-                        concepts,
-                        topics,
-                        asked,
-                    )
+                    })
+            })
+            .collect();
+        let total = passages.len();
+        let what = |n: usize| if n == 1 { "part" } else { "parts" };
+        (self.progress)(match docs.len() {
+            1 => format!("Reading {total} {}", what(total)),
+            n => format!("Reading {n} sources in {total} {}", what(total)),
+        });
+        let known = (concepts.as_str(), topics.as_str());
+        // Built first: a mapping closure over borrowed passages would not be `Send`.
+        let mut jobs: Vec<Job<'_, _>> = Vec::new();
+        for (i, passage) in passages.iter().enumerate() {
+            let doc = &docs[passage.source];
+            let asked = Asked {
+                lists: self.lists,
+                name: &doc.kind,
+                told: doc.told,
+                kind: doc.source_kind(),
+                questions: questions_too,
+            };
+            jobs.push(Box::pin(async move {
+                let read = self
+                    .passage(doc, passage, total, instruction, known, asked)
                     .await;
                 (i, read)
             }));
@@ -1291,41 +1438,73 @@ impl Run<'_> {
         let mut reading = futures_util::stream::iter(jobs).buffer_unordered(PARALLEL);
         let mut read = Vec::new();
         while let Some((i, outcome)) = reading.next().await {
-            read.push((i, outcome?));
+            if outcome.as_ref().is_err_and(|e| e.kind == "cancelled") {
+                return Err(AppError::cancelled());
+            }
+            read.push((i, outcome));
             if total > 1 {
-                (self.progress)(format!("Read {} of {total} sections", read.len()));
+                (self.progress)(format!("Read {} of {total} parts", read.len()));
             }
         }
         drop(reading);
         read.sort_by_key(|(i, _)| *i);
 
-        let mut sections = Vec::new();
-        let mut found: Vec<(String, Found)> = Vec::new();
+        let mut sections: Vec<ReviewSection> = units
+            .iter()
+            .map(|(source, title, _)| ReviewSection {
+                source: *source,
+                title: title.clone(),
+                ..Default::default()
+            })
+            .collect();
+        let mut sources: Vec<ReviewSource> = docs
+            .iter()
+            .map(|doc| ReviewSource {
+                title: doc.title.clone(),
+                kind: doc.kind.clone(),
+                author: doc.author.clone(),
+            })
+            .collect();
+        let mut found: Vec<(usize, String, Found)> = Vec::new();
         let mut defs: Vec<ConceptDef> = Vec::new();
         let mut questions: Vec<OpenQuestion> = Vec::new();
         // A proposal the reader turned down is left out unless the instruction asks for it.
         let keep_rejected = instruction.to_lowercase().contains("reject");
         let mut rejected: Vec<String> = Vec::new();
-        let mut kind = doc.kind.clone();
-        for (_, read) in read {
-            let Read {
-                section,
+        for (i, outcome) in read {
+            let passage = &passages[i];
+            let section = &mut sections[passage.section];
+            let Extracted {
+                source_type,
+                summary,
                 ideas,
                 concepts,
-                questions: asked,
-                source_type,
-            } = read;
-            if doc.told
-                && kind == doc.kind
+                questions: raised,
+            } = match outcome {
+                Ok(read) => read,
+                Err(e) => {
+                    section.error = Some(e.message);
+                    continue;
+                }
+            };
+            if !summary.is_empty() {
+                if !section.summary.is_empty() {
+                    section.summary.push_str("\n\n");
+                }
+                section.summary.push_str(&summary);
+            }
+            let source = passage.source;
+            if docs[source].told
+                && sources[source].kind == docs[source].kind
                 && let Some(own) = self.lists.source_type(&source_type)
             {
-                kind = own.name.clone();
+                sources[source].kind = own.name.clone();
             }
-            for text in asked {
-                let id = questions.len() as u32 + 1;
+            for text in raised {
                 if !questions.iter().any(|q| q.text.eq_ignore_ascii_case(&text)) {
                     questions.push(OpenQuestion {
-                        id,
+                        id: questions.len() as u32 + 1,
+                        source,
                         text,
                         ticked: true,
                     });
@@ -1338,9 +1517,9 @@ impl Run<'_> {
                 }
                 if !found
                     .iter()
-                    .any(|(_, f)| f.title.eq_ignore_ascii_case(&idea.title))
+                    .any(|(of, _, f)| *of == source && f.title.eq_ignore_ascii_case(&idea.title))
                 {
-                    found.push((section.title.clone(), idea));
+                    found.push((source, passage.title.to_string(), idea));
                 }
             }
             for concept in concepts {
@@ -1351,7 +1530,6 @@ impl Run<'_> {
                     defs.push(concept);
                 }
             }
-            sections.push(section);
         }
         if sections
             .iter()
@@ -1360,11 +1538,36 @@ impl Run<'_> {
             let why = sections[0].error.clone().unwrap_or_default();
             return Err(AppError::ai(why));
         }
+        Ok(Reading {
+            sources,
+            sections,
+            found,
+            concepts: defs,
+            questions,
+            rejected,
+        })
+    }
 
+    /// Compares what was found with the vault and among the sources, and ranks it.
+    pub async fn compare(
+        &self,
+        docs: &[Doc],
+        instruction: &str,
+        reading: Reading,
+    ) -> Result<Review> {
+        let Reading {
+            sources,
+            sections,
+            found,
+            concepts: defs,
+            questions,
+            rejected,
+        } = reading;
+        let layouts: Vec<Layout> = docs.iter().map(Doc::layout).collect();
         let mut ideas: Vec<(ReviewIdea, Vec<Note>)> = found
             .into_iter()
             .enumerate()
-            .map(|(i, (section, f))| {
+            .map(|(i, (source, section, f))| {
                 let near = self
                     .notes
                     .similar(&format!("{} {}", f.title, f.body), CANDIDATES);
@@ -1372,6 +1575,8 @@ impl Run<'_> {
                 let idea = ReviewIdea {
                     id: i as u32 + 1,
                     kind: own.map_or_else(idea_word, |k| k.name.clone()),
+                    source,
+                    same_as: None,
                     section,
                     title: f.title,
                     body: f.body,
@@ -1423,12 +1628,22 @@ impl Run<'_> {
         }
         let mut ideas = self.judge(ideas, instruction).await?;
         for idea in &mut ideas {
-            doc.find_passages(&layout, idea);
+            docs[idea.source].find_passages(&layouts[idea.source], idea);
+        }
+        // What two sources say is saved with both or with neither, until the reader decides.
+        let ticked: HashSet<u32> = ideas.iter().filter(|i| i.ticked).map(|i| i.id).collect();
+        for idea in &mut ideas {
+            idea.ticked |= idea.same_as.is_some_and(|id| ticked.contains(&id));
         }
         Ok(Review {
-            title: doc.title.clone(),
-            author: doc.author.clone(),
-            kind,
+            title: match docs {
+                [doc] => doc.title.clone(),
+                [doc, rest @ ..] => format!("{} and {} more", doc.title, rest.len()),
+                [] => String::new(),
+            },
+            author: sources[0].author.clone(),
+            kind: sources[0].kind.clone(),
+            sources,
             instruction: instruction.into(),
             sections,
             concepts: defs,
@@ -2178,8 +2393,7 @@ pub fn apply(
     ws: &mut Workspace,
     ctx: &ChangeCtx,
     review: &Review,
-    doc: &Doc,
-    original: Option<&Path>,
+    docs: &[Doc],
     date: &str,
     last: &dyn Fn() -> Option<i64>,
 ) -> Result<Report> {
@@ -2189,7 +2403,7 @@ pub fn apply(
         last,
         written: Vec::new(),
     };
-    match write(&mut writer, review, doc, original, date) {
+    match write_all(&mut writer, review, docs, date) {
         Ok(report) => Ok(report),
         Err(e) => {
             let written = std::mem::take(&mut writer.written);
@@ -2205,13 +2419,20 @@ pub fn apply(
     }
 }
 
-/// The source note, the reading copy and the names they are linked by.
+/// The source note, the texts of the source and the names they are linked by.
 struct Kept {
     source_path: String,
     source_link: String,
-    copy_path: String,
-    /// The reading copy was written now.
+    texts: Vec<KeptText>,
+    /// A reading copy was written now.
     copied: bool,
+}
+
+struct KeptText {
+    /// What a link to it says; a chapter is named by its path, as every book has a "01".
+    link: String,
+    /// The one section it holds; `None` for the whole source.
+    section: Option<usize>,
 }
 
 /// A label of a passage link: the section and, for a PDF, the page.
@@ -2235,15 +2456,11 @@ fn passage_label(section: &str, title: &str, page: Option<u32>) -> String {
     label
 }
 
-/// Keeps the source in the library: its whole text as a reading copy, written once, and its file.
-/// A text the library holds already is not kept twice, and names the source it was added as.
-fn keep(
-    w: &mut Writer,
-    review: &Review,
-    doc: &Doc,
-    layout: &Layout,
-    original: Option<&Path>,
-) -> Result<Kept> {
+/// Keeps a source in the library: its text, written once, with the pictures it shows. A short one
+/// is one text; of a long one, each section that was read is a text of its own. The file it came
+/// from is not kept. A text the library holds already is not kept twice, and names the source it
+/// was added as.
+fn keep(w: &mut Writer, review: &Review, doc: &Doc, layout: &Layout) -> Result<Kept> {
     // A note read where it is stays the source as it is: nothing is copied or written into it.
     if let Some(note) = &doc.note {
         if w.ws.index.get(note).is_none() {
@@ -2252,26 +2469,40 @@ fn keep(
         return Ok(Kept {
             source_path: note.clone(),
             source_link: w.ws.index.link_text_for(note, "Ideas/x.md"),
-            copy_path: note.clone(),
+            texts: Vec::new(),
             copied: false,
         });
     }
-    let body = layout.body();
-    let hash = library::hash(&body);
-    let held =
+    let whole = layout.body(|_| true);
+    let long = whole.len() > LONG_CHARS && doc.sections.len() > 1;
+    let parts: Vec<Option<usize>> = match long {
+        true => (0..doc.sections.len())
+            .filter(|&i| doc.reads(i))
+            .map(Some)
+            .collect(),
+        false => vec![None],
+    };
+
+    // The texts of this source that are there: (part, path, source note).
+    let fingerprint = doc.fingerprint();
+    let plain = library::hash(&whole);
+    let says = |r: &NoteRec, key: &str, value: &str| matches!(r.prop(key), Some(PropValue::Text(h)) if h == value);
+    let held: Vec<(Option<usize>, String, String)> =
         w.ws.index
             .records()
             .filter(|r| r.is_library())
-            .filter(|r| matches!(r.prop("sha256"), Some(PropValue::Text(h)) if *h == hash))
+            .filter(|r| says(r, "whole", &fingerprint) || says(r, "sha256", &plain))
             .filter(|r| !w.ws.index.edited(&r.path))
-            .find_map(|r| {
+            .filter_map(|r| {
                 let source = w.ws.index.linked_by(r, "source")?;
-                (source.kind == "source").then(|| (r.path.clone(), source.path.clone()))
-            });
-    let stem = vault::sanitize_name(&review.title);
-    let source_path = match &held {
-        Some((_, source)) => source.clone(),
-        None => format!("Sources/{stem}.md"),
+                let part = library::part_of(r).map(|n| n - 1);
+                (source.kind == "source").then(|| (part, r.path.clone(), source.path.clone()))
+            })
+            .collect();
+
+    let source_path = match held.first() {
+        Some((_, _, source)) => source.clone(),
+        None => format!("Sources/{}.md", vault::sanitize_name(&review.title)),
     };
     let stem = vault::stem_of(&source_path).to_string();
     // A bare name is used unless another note already answers to it.
@@ -2279,72 +2510,111 @@ fn keep(
         Some(p) if p != source_path => source_path.trim_end_matches(".md").to_string(),
         _ => stem.clone(),
     };
-    if let Some((copy_path, _)) = held {
-        return Ok(Kept {
-            source_path,
-            source_link,
-            copy_path,
-            copied: false,
+
+    let mut texts = Vec::new();
+    let mut copied = false;
+    let link_of = |ws: &Workspace, path: &str, part: Option<usize>| match part {
+        Some(_) => path.trim_end_matches(".md").to_string(),
+        None => ws.index.link_text_for(path, "Ideas/x.md"),
+    };
+    for part in parts {
+        if let Some((_, path, _)) = held.iter().find(|(p, _, _)| *p == part) {
+            texts.push(KeptText {
+                link: link_of(w.ws, path, part),
+                section: part,
+            });
+            continue;
+        }
+        let body = match part {
+            Some(section) => layout.body(|s| s == section),
+            None => whole.clone(),
+        };
+        let body = keep_pictures(w, doc, &stem, body)?;
+        // A different text of the same source is a further reading copy.
+        let base = match part {
+            Some(i) => {
+                let title: String = doc.sections[i].0.chars().take(80).collect();
+                let name = vault::sanitize_name(&format!("{:02} {title}", i + 1));
+                format!("{}/{stem}/{name}", library::FOLDER)
+            }
+            None => format!("{}/{stem} (text)", library::FOLDER),
+        };
+        let mut path = format!("{base}.md");
+        let mut n = 2;
+        while w.ws.vault.exists(&path)
+            || (part.is_none()
+                && w.ws
+                    .index
+                    .resolve(vault::stem_of(&path), "Ideas/x.md")
+                    .is_some())
+        {
+            path = format!("{base} {n}.md");
+            n += 1;
+        }
+        let mut fields = vec![
+            ("type", FmValue::Scalar("source-text".into())),
+            ("source", FmValue::Scalar(format!("[[{source_link}]]"))),
+        ];
+        if let Some(i) = part {
+            fields.push(("part", FmValue::Scalar((i + 1).to_string())));
+        }
+        fields.push(("kind", FmValue::Scalar(review.kind.clone())));
+        fields.push(("whole", FmValue::Scalar(fingerprint.clone())));
+        fields.push(("sha256", FmValue::Scalar(library::hash(&body))));
+        let text = format!("{}{body}", markdown::frontmatter(&fields));
+        w.create(&path, &text, "Add source text", None)?;
+        copied = true;
+        texts.push(KeptText {
+            link: link_of(w.ws, &path, part),
+            section: part,
         });
     }
+    Ok(Kept {
+        source_path,
+        source_link,
+        texts,
+        copied,
+    })
+}
 
-    let original = original.filter(|p| p.is_file());
-    let mut kept_as = None;
-    if let Some(from) = original {
-        let ext = from
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .unwrap_or_default();
-        let wanted = vault::hash_of(from)?;
-        let mut name = format!("{stem}.{ext}");
+/// Keeps the pictures a text shows and names each by its place in the library.
+fn keep_pictures(w: &mut Writer, doc: &Doc, stem: &str, mut body: String) -> Result<String> {
+    for picture in &doc.pictures {
+        let (alone, captioned) = (
+            format!("![[{}]]", picture.name),
+            format!("![[{}|", picture.name),
+        );
+        if !body.contains(&alone) && !body.contains(&captioned) {
+            continue;
+        }
+        let wanted = vault::hash_of(&picture.file)?;
+        let (name, ext) = picture
+            .name
+            .rsplit_once('.')
+            .unwrap_or((&picture.name, "png"));
+        let base = format!("{}/{stem} {name}", library::PICTURES);
+        let mut rel = format!("{base}.{ext}");
         let mut n = 2;
         loop {
-            let rel = format!("{}/{name}", library::ORIGINALS);
             match w.ws.vault.file_hash(&rel)? {
                 Some(there) if there == wanted => break,
                 None => {
-                    let ctx = w.ctx_for("Keep original", None);
-                    let written = w.ws.keep_file(&ctx, from, &rel)?;
+                    let ctx = w.ctx_for("Keep picture", None);
+                    let written = w.ws.keep_file(&ctx, &picture.file, &rel)?;
                     w.written.push(written);
                     break;
                 }
                 Some(_) => {
-                    name = format!("{stem} {n}.{ext}");
+                    rel = format!("{base} ({n}).{ext}");
                     n += 1;
                 }
             }
         }
-        kept_as = Some(name);
+        body = body
+            .replace(&alone, &format!("![[{rel}]]"))
+            .replace(&captioned, &format!("![[{rel}|"));
     }
-
-    // A different text of the same source is a further reading copy.
-    let base = format!("{stem} (text)");
-    let mut name = base.clone();
-    let mut n = 2;
-    while w.ws.index.resolve(&name, "Ideas/x.md").is_some()
-        || w.ws.vault.exists(&format!("{}/{name}.md", library::FOLDER))
-    {
-        name = format!("{base} {n}");
-        n += 1;
-    }
-    let copy_path = format!("{}/{name}.md", library::FOLDER);
-    let mut fields = vec![
-        ("type", FmValue::Scalar("source-text".into())),
-        ("source", FmValue::Scalar(format!("[[{source_link}]]"))),
-    ];
-    if let Some(original) = kept_as {
-        fields.push(("original", FmValue::Scalar(original)));
-    }
-    fields.push(("kind", FmValue::Scalar(review.kind.clone())));
-    fields.push(("sha256", FmValue::Scalar(hash)));
-    let text = format!("{}{body}", markdown::frontmatter(&fields));
-    w.create(&copy_path, &text, "Add source text", None)?;
-    Ok(Kept {
-        source_path,
-        source_link,
-        copy_path,
-        copied: true,
-    })
+    Ok(body)
 }
 
 /// Adds a `Full text` line to a source note that does not link this reading copy yet, after the
@@ -2364,37 +2634,77 @@ fn with_full_text(content: &str, link: &str) -> String {
     out
 }
 
+/// Writes the sources one after the other, so that a claim two of them make goes into one note.
+fn write_all(w: &mut Writer, review: &Review, docs: &[Doc], date: &str) -> Result<Report> {
+    let mut all = Report::default();
+    // The note each saved idea went to, by its id.
+    let mut homes: HashMap<u32, String> = HashMap::new();
+    for (at, doc) in docs.iter().enumerate() {
+        let mut one = review.of_source(at);
+        for idea in &mut one.ideas {
+            if let Some(note) = idea.same_as.and_then(|id| homes.get(&id)) {
+                idea.place = Place::Covered { note: note.clone() };
+            }
+        }
+        let nothing = one.picked().next().is_none()
+            && !one.questions.iter().any(|q| q.ticked)
+            && (doc.note.is_some() || one.sections.iter().all(|s| s.summary.trim().is_empty()));
+        if nothing {
+            continue;
+        }
+        let report = write(w, &one, doc, date, &mut homes)?;
+        if all.source.is_empty() {
+            all.source.clone_from(&report.source);
+        }
+        if !all.sources.contains(&report.source) {
+            all.sources.push(report.source);
+        }
+        all.new_notes.extend(report.new_notes);
+        for path in report.added_to {
+            if !all.added_to.contains(&path) && !all.new_notes.contains(&path) {
+                all.added_to.push(path);
+            }
+        }
+        all.concepts_created.extend(report.concepts_created);
+        all.questions_created.extend(report.questions_created);
+        all.links += report.links;
+    }
+    if all.sources.is_empty() {
+        return Err(AppError::invalid("There is nothing ticked to save."));
+    }
+    Ok(all)
+}
+
 fn write(
     w: &mut Writer,
     review: &Review,
     doc: &Doc,
-    original: Option<&Path>,
     date: &str,
+    homes_of: &mut HashMap<u32, String>,
 ) -> Result<Report> {
     let picked: Vec<&ReviewIdea> = review
         .picked()
         .filter(|i| !i.title.trim().is_empty())
         .collect();
     let asked: Vec<&OpenQuestion> = review.questions.iter().filter(|q| q.ticked).collect();
-    if picked.is_empty()
-        && asked.is_empty()
-        && (doc.note.is_some() || review.sections.iter().all(|s| s.summary.trim().is_empty()))
-    {
-        return Err(AppError::invalid("There is nothing ticked to save."));
-    }
-
     // First, so that passages can be linked.
     let layout = doc.layout();
     let Kept {
         source_path,
         source_link,
-        copy_path,
+        texts,
         copied,
-    } = keep(w, review, doc, &layout, original)?;
-    let copy_link = w.ws.index.link_text_for(&copy_path, "Ideas/x.md");
+    } = keep(w, review, doc, &layout)?;
     // A passage of a kept text is a block; of a note read in place, the heading it stands under.
     let link_of = |n: u32| match &doc.note {
-        None => format!("{copy_link}#^p{n}"),
+        None => {
+            let section = layout.block(n).map(|b| b.section);
+            let text = texts
+                .iter()
+                .find(|t| t.section.is_none() || t.section == section)
+                .or(texts.first());
+            format!("{}#^p{n}", text.map_or("", |t| t.link.as_str()))
+        }
         Some(_) => {
             let anchor = layout
                 .block(n)
@@ -2628,6 +2938,10 @@ fn write(
             }
         };
         roots.push(root);
+        let home = targets[i]
+            .clone()
+            .unwrap_or_else(|| format!("{}/{}.md", homes[i].0, names[i]));
+        homes_of.insert(idea.id, home);
     }
 
     for (name, ideas) in &new_concepts {
@@ -2710,14 +3024,15 @@ fn write(
         }
     }
 
-    let copy_name = vault::stem_of(&copy_path).to_string();
     // A note read where it is takes no summary and no list: its ideas are found through them.
     if doc.note.is_some() {
     } else if exists {
         let content = w.ws.vault.read(&source_path)?;
         let mut text = content.clone();
-        if copied && !content.contains(&format!("[[{copy_name}]]")) {
-            text = with_full_text(&text, &copy_name);
+        for kept in texts.iter().filter(|_| copied) {
+            if !content.contains(&format!("[[{}]]", kept.link)) {
+                text = with_full_text(&text, &kept.link);
+            }
         }
         if !source_block.is_empty() {
             text = insert_before_heading(&text, "Ideas", &source_block);
@@ -2733,10 +3048,16 @@ fn write(
                 "author",
                 FmValue::Scalar(review.author.clone().unwrap_or_default()),
             ),
+            (
+                "file",
+                FmValue::Scalar(doc.file.clone().unwrap_or_default()),
+            ),
             ("created", FmValue::Scalar(date.into())),
             ("tags", FmValue::List(vec!["source".into()])),
         ]);
-        head.push_str(&format!("Full text: [[{copy_name}]]\n"));
+        for kept in &texts {
+            head.push_str(&format!("Full text: [[{}]]\n", kept.link));
+        }
         let text = format!("{head}{source_block}\n## Ideas\n\n");
         w.create(&source_path, &text, "Add source", None)?;
     }
@@ -2970,7 +3291,10 @@ mod tests {
             cancel: &cancel,
             progress: &|_| {},
         };
-        let review = run.review(&doc, "Key ideas").await.unwrap();
+        let review = run
+            .review(std::slice::from_ref(&doc), "Key ideas")
+            .await
+            .unwrap();
         assert_eq!(review.sections[0].title, "Part");
         assert_eq!(review.sections[1].title, "Part (2)");
         assert_eq!(review.sections[1].error.as_deref(), Some("No answer."));
@@ -2980,7 +3304,10 @@ mod tests {
 
         cancel.cancel();
         assert_eq!(
-            run.review(&doc, "Key ideas").await.unwrap_err().kind,
+            run.review(std::slice::from_ref(&doc), "Key ideas")
+                .await
+                .unwrap_err()
+                .kind,
             "cancelled"
         );
     }
@@ -3020,11 +3347,46 @@ mod tests {
             cancel: &CancellationToken::new(),
             progress: &|_| {},
         };
-        let review = run.review(&doc, "Key ideas").await.unwrap();
+        let review = run
+            .review(std::slice::from_ref(&doc), "Key ideas")
+            .await
+            .unwrap();
         assert_eq!(review.sections.len(), 1);
         assert_eq!(review.sections[0].summary, "All.");
         assert_eq!(review.ideas.len(), 1);
         assert_eq!(review.ideas[0].passage, Some(3));
+    }
+
+    #[test]
+    fn long_data_is_cut_into_parts_and_passages_without_losing_any() {
+        let rows: String = (0..6000)
+            .map(|i| format!("| {i} | value number {i} |\n"))
+            .collect();
+        let table = format!("| Id | Value |\n| --- | --- |\n{rows}");
+        let parts = in_parts(vec![("Data".into(), table)]);
+        assert!(parts.len() > 1 && parts[1].0 == "Data (part 2)");
+        for (_, part) in &parts {
+            assert!(part.starts_with("| Id | Value |\n| --- | --- |\n| "));
+            assert_eq!(part.matches("| Id |").count(), 1);
+            assert!(
+                chunk(part, CHUNK_CHARS)
+                    .iter()
+                    .all(|c| c.len() <= CHUNK_CHARS)
+            );
+        }
+        let all: String = parts.iter().map(|(_, text)| text.as_str()).collect();
+        assert!((0..6000).all(|i| all.contains(&format!("| {i} | value number {i} |\n"))));
+
+        let code = format!(
+            "Before.\n\n```js\n{}```\n\nAfter.",
+            "let a = 1;\n".repeat(9000)
+        );
+        let parts = in_parts(vec![("Code".into(), code)]);
+        assert!(parts.iter().all(|(_, p)| p.matches("```").count() % 2 == 0));
+        let lines = |t: &str| t.matches("let a = 1;").count();
+        assert_eq!(parts.iter().map(|(_, p)| lines(p)).sum::<usize>(), 9000);
+        let blob = "é".repeat(30_000);
+        assert_eq!(chunk(&blob, CHUNK_CHARS).concat(), blob);
     }
 
     #[test]

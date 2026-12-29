@@ -607,6 +607,40 @@ async fn requests_run_one_after_the_other() {
     assert_eq!(f.history().len(), 2);
 }
 
+/// Sources are read beside each other and beside what the Assistant does, which stays in order.
+#[tokio::test]
+async fn requests_that_add_sources_do_not_wait_for_each_other() {
+    let hang = || play(Arc::default(), |_| Turn::Hang);
+    let f = Fixture::new(&[], vec![hang()]).await;
+    let running = |id| f.engine.request_get(id).unwrap().state == State::Running;
+    let busy = f.submit("first");
+    let behind = f.submit("second");
+    let file = f.engine.attach_text("Talk", "Words to read.").unwrap();
+    let sources: Vec<i64> = (0..4)
+        .map(|_| {
+            f.engine
+                .request_submit(NewRequest {
+                    text: "Key ideas".into(),
+                    options: Options {
+                        sources: vec![SourcePick {
+                            file: file.clone(),
+                            ..SourcePick::default()
+                        }],
+                        ..Options::default()
+                    },
+                    ..NewRequest::default()
+                })
+                .unwrap()
+                .id
+        })
+        .collect();
+    // The model has no more replies, so each source fails on its own; none waited for "first".
+    for id in sources {
+        assert_eq!(f.settled(id).await.state, State::Failed);
+    }
+    assert!(running(busy) && !running(behind));
+}
+
 #[tokio::test]
 async fn requests_waiting_for_an_answer_do_not_hold_the_queue() {
     let ask = call(

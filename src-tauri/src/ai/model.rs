@@ -9,6 +9,7 @@ use serde_json::Value;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
+use tokio::sync::Semaphore;
 
 /// Questions, connection suggestions and (later) instructions.
 pub const ASSISTANT: &str = "engram.assistant";
@@ -85,6 +86,18 @@ fn plain(e: Error) -> AppError {
 /// `agent-kit` models over the folder all the owner's apps share.
 pub struct Library {
     models: Result<Models>,
+    /// The places at each provider, shared by all sources being added.
+    places: [Semaphore; 3],
+}
+
+/// Requests of "Add a source" a provider gets at once. Claude runs a program for each, and a local
+/// model shares one graphics card.
+fn at_once(provider: ProviderId) -> (usize, usize) {
+    match provider {
+        ProviderId::Claude => (0, 6),
+        ProviderId::Openrouter => (1, 8),
+        ProviderId::Ollama => (2, 2),
+    }
 }
 
 impl Library {
@@ -103,7 +116,13 @@ impl Library {
     }
 
     fn over(models: Result<Models>) -> Library {
-        let library = Library { models };
+        let places = [
+            ProviderId::Claude,
+            ProviderId::Openrouter,
+            ProviderId::Ollama,
+        ]
+        .map(|provider| Semaphore::new(at_once(provider).1));
+        let library = Library { models, places };
         // Registers the tasks at start. A failure is reported by whatever needs a model next; the
         // rest of the app works without one.
         let _ = library.ready();
@@ -122,7 +141,18 @@ impl Library {
 impl Model for Library {
     fn answer<'a>(&'a self, task: &'a str, req: AnswerRequest) -> ModelFuture<'a, Answer> {
         Box::pin(async move {
-            let answer = self.ready()?.answer(task, req).await.map_err(plain)?;
+            let models = self.ready()?;
+            let _place = match models.resolve(task, req.preset.as_deref()) {
+                Ok(resolved) if task == ADD_SOURCE => {
+                    let places = &self.places[at_once(resolved.provider).0];
+                    tokio::select! {
+                        place = places.acquire() => place.ok(),
+                        () = req.cancel.cancelled() => return Err(AppError::cancelled()),
+                    }
+                }
+                _ => None,
+            };
+            let answer = models.answer(task, req).await.map_err(plain)?;
             if answer.structured.is_none() && answer.text.trim().is_empty() {
                 return Err(AppError::ai("The model returned an empty answer."));
             }

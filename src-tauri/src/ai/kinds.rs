@@ -123,52 +123,58 @@ pub fn turns(text: &str) -> Option<Vec<Turn>> {
     (out.iter().any(|t| t.own) && out.iter().any(|t| !t.own)).then_some(out)
 }
 
-/// The most of one turn in one paragraph; a longer one is cut between its paragraphs.
+/// In a turn longer than this the speaker is named again, so that a part of it read alone still
+/// says whose words it holds.
 const TURN_CHARS: usize = 3_500;
 
-/// One line of a turn so that the whole turn stays one paragraph of Markdown.
-fn flat_line(line: &str) -> Option<String> {
-    let t = line.trim();
-    if t.is_empty() || t.starts_with("```") || t == "---" {
-        return None;
-    }
-    if let Some(heading) = t.strip_prefix('#') {
-        let words = heading.trim_start_matches('#').trim();
-        return Some(format!("**{words}**"));
-    }
-    for marker in ["- ", "* ", "+ "] {
-        if let Some(item) = t.strip_prefix(marker) {
-            return Some(format!("\u{2022} {item}"));
+/// The blocks of a turn: a code block is one, whatever blank lines it holds.
+fn blocks(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    let mut fenced = false;
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        }
+        if line.trim().is_empty() && !fenced {
+            out.push(std::mem::take(&mut current).join("\n"));
+        } else {
+            current.push(line);
         }
     }
-    let digits = t.chars().take_while(char::is_ascii_digit).count();
-    if digits > 0 && (t[digits..].starts_with(". ") || t[digits..].starts_with(") ")) {
-        return Some(format!("{}\\. {}", &t[..digits], &t[digits + 2..]));
-    }
-    Some(match t.strip_prefix('|') {
-        Some(row) => format!("\\|{row}"),
-        None => t.trim_start_matches('>').trim_start().to_string(),
-    })
+    out.push(current.join("\n"));
+    out.retain(|block| !block.trim().is_empty() && block.trim() != "---");
+    out
 }
 
-/// The turns as paragraphs, each starting with who speaks in bold.
+/// A block that is a paragraph, so that words may be put before it.
+fn is_prose(block: &str) -> bool {
+    let t = block.trim_start();
+    let digits = t.chars().take_while(char::is_ascii_digit).count();
+    !t.starts_with(['#', '|', '>', '`', '~', '!'])
+        && !["- ", "* ", "+ "].iter().any(|m| t.starts_with(m))
+        && !(digits > 0 && (t[digits..].starts_with(". ") || t[digits..].starts_with(") ")))
+}
+
+/// The turns with who speaks in bold before each, their own Markdown unchanged.
 pub fn turns_text(turns: &[Turn]) -> String {
     let mut out: Vec<String> = Vec::new();
     for turn in turns {
-        let start = format!("**{}:** ", turn.speaker);
-        let mut current = String::new();
-        for line in turn.text.lines().filter_map(flat_line) {
-            if !current.is_empty() && current.len() + line.len() > TURN_CHARS {
-                out.push(format!("{start}{current}"));
-                current.clear();
+        let speaker = format!("**{}:**", turn.speaker);
+        let mut since = usize::MAX;
+        for block in blocks(&turn.text) {
+            if since <= TURN_CHARS {
+                since += block.len();
+                out.push(block);
+                continue;
             }
-            if !current.is_empty() {
-                current.push('\n');
+            since = block.len();
+            if is_prose(&block) {
+                out.push(format!("{speaker} {}", block.trim_start()));
+            } else {
+                out.push(speaker.clone());
+                out.push(block);
             }
-            current.push_str(&line);
-        }
-        if !current.is_empty() {
-            out.push(format!("{start}{current}"));
         }
     }
     out.join("\n\n")
@@ -291,7 +297,7 @@ mod tests {
         );
         assert_eq!(
             turns_text(&turns),
-            "**You:** How do I start?\n\n**ChatGPT:** **Steps**\n\u{2022} Find a problem.\n1\\. Talk to people.\ncode\n\n**You:** I will interview five owners."
+            "**You:** How do I start?\n\n**ChatGPT:**\n\n## Steps\n- Find a problem.\n1. Talk to people.\n\n```\ncode\n```\n\n**You:** I will interview five owners."
         );
         for (text, speaker) in [
             ("## User\nq\n## Assistant\na", "Assistant"),

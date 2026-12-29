@@ -9,12 +9,26 @@ export type RequestState =
 export interface RequestOptions {
   review?: "auto" | "ask" | "skip";
   preset?: string;
-  /** What kind of source this is; told apart when left out. */
+  /** For the Assistant: what kind of source this is; told apart when left out. */
   kind?: string;
-  /** The sections of a long source to read; all when left out. */
+  /** For the Assistant: the sections of a long source to read; all when left out. */
   sections?: string[];
+  /** What to add. With it the request goes straight to the reader. */
+  sources?: SourceChoice[];
+  /** Set: all of the sources are parts of one source with this title. */
+  together?: string;
   /** A note or journal entry to read where it is. */
   note?: string;
+}
+/** One source of an attached file to add. */
+export interface SourceChoice {
+  file: string;
+  /** Its position in the file. */
+  at: number;
+  title?: string;
+  kind?: string;
+  /** Positions of the sections to read; all when left out. */
+  sections?: number[];
 }
 export interface Question {
   id: string;

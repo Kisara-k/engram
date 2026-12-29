@@ -1,7 +1,7 @@
 ---
 updated: 2026-12-29
 branch: main
-history: [2026-12-29-pasted-chat-answers, 2026-12-29-kinds-and-types-are-the-owners, 2026-12-27-density-text-size-and-zoom, 2026-12-25-saved-answer-in-history, 2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+history: [2026-12-29-any-source-one-form, 2026-12-29-pasted-chat-answers, 2026-12-29-kinds-and-types-are-the-owners, 2026-12-27-density-text-size-and-zoom, 2026-12-25-saved-answer-in-history, 2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
 plan: docs/plans/m6-knowledge-from-sources.md
 ---
 
@@ -24,9 +24,15 @@ on six book chapters, a conversation and a journal entry:
 which lists what is still weak.
 
 Not observed: a quote marked as not found, in the review; editing steps and evidence in the review;
-adding a step on an idea page; the sections list and text beside a file in Add a source; a
+adding a step on an idea page; a
 conversation's stances in the review; accepting an upkeep item by clicking; the connection's new
 functions with a real Franziska; reading a note through the Assistant by instruction.
+
+## Any source, one form
+Any file becomes formatted text with its pictures; input files are not kept; long sources by chapter;
+several files in one review; sources in parallel
+([record](history/records/2026-12-29-any-source-one-form.md),
+[plan](plans/m7-any-source.md)).
 
 ## Kinds and types of source are the owner's
 Settings, Kinds (R51): own kinds are extracted, reviewed, filed and shown like ideas
