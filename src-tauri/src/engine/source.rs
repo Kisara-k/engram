@@ -2478,7 +2478,11 @@ mod tests {
     async fn upkeep_proposes_pairs_and_only_an_accepted_one_changes_the_notes() {
         const AGAIN: &str = "---\ntype: idea\nsource: \"[[Talk]]\"\nimportance: high\n\
             tags: [pricing]\n---\nPrice by what it is worth.\n\n## Evidence\n\n\
-            - Study: A trial.\n\n## Connections\n\n- Source: [[Talk]]\n";
+            - Study: A trial.\n\n## Connections\n\n- Source: [[Talk]]\n\
+            - Supports: [[Raise yearly]] (weak)\n  Worth grows.\n";
+        const YEARLY: &str = "---\ntype: idea\n---\nRaise.\n\n## Connections\n\n\
+            - Supports: [[Charge for value]] (weak)\n  Kept.\n\
+            - Supports: [[Price by worth]] (weak)\n  Goes with its line.\n";
         let f = Fixture::new(vec![Ok(Reply::Structured(json!({
             "ideas": [{ "keep": "Charge for value", "other": "Price by worth", "reason": "Same claim." }],
             "topics": [{ "from": "pricing", "to": "business/pricing", "reason": "Same." },
@@ -2494,6 +2498,7 @@ mod tests {
                 ),
                 ("Ideas/Charge for value.md", PRICE),
                 ("Ideas/Price by worth.md", AGAIN),
+                ("Ideas/Raise yearly.md", YEARLY),
                 ("Notes/Mine.md", "See [[Price by worth]].\n"),
             ],
         );
@@ -2519,9 +2524,13 @@ mod tests {
             "- Study: A trial.",
             "- Figure: 40 percent more.",
             "- Source: [[Talk]]",
+            "- Supports: [[Raise yearly]] (weak)\n  Worth grows.",
         ] {
             assert!(kept.contains(line), "{line} in {kept}");
         }
+        // Tied to both, it keeps one line, and the reason of the other goes with it.
+        let yearly = f.read("Ideas/Raise yearly.md").unwrap();
+        assert!(yearly.ends_with("- Supports: [[Charge for value]] (weak)\n  Kept.\n"));
         assert!(
             f.read("Notes/Mine.md")
                 .unwrap()

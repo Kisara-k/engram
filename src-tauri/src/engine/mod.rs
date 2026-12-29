@@ -23,6 +23,7 @@ mod source;
 mod tags;
 #[cfg(test)]
 mod tests;
+mod ties;
 mod upkeep;
 mod vault;
 
@@ -37,6 +38,7 @@ pub use settings::{SettingsPatch, WindowPatch};
 pub(crate) use source::kind_named;
 pub use source::{ReviewPatch, ReviewView};
 pub use tags::TagRename;
+pub use ties::{Disagreement, Outcome, TieSuggestions};
 pub use upkeep::{Upkeep, UpkeepAction};
 pub use vault::AppInfo;
 

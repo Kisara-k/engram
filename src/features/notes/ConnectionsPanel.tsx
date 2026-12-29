@@ -13,14 +13,18 @@ import { LocalGraph } from "../graph/LocalGraph";
 /** The paths a page of this kind already lists, which the panel leaves to it. */
 export function listedOnPage(page: PageContext | null, kind: string): Set<string> {
   if (!page) return new Set();
+  // A concept, a note and a journal entry draw their connections, but not a source or a concept.
+  const related = page.ties
+    .filter((t) => t.relation !== "source" && t.relation !== "concept")
+    .map((t) => t.item);
   const items: ItemRef[] =
     kind === "idea"
       ? [...page.ties.map((t) => t.item), ...page.sources]
       : kind === "source"
         ? page.ideas
         : kind === "concept"
-          ? [...page.ideas, ...page.related]
-          : [];
+          ? [...page.ideas, ...page.related, ...related]
+          : related;
   return new Set(items.map((i) => i.path));
 }
 

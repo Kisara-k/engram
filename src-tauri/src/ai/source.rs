@@ -2279,7 +2279,9 @@ impl Writer<'_> {
         let Some(line) = without_named_concepts(&content, line) else {
             return Ok(None);
         };
-        if content.lines().any(|l| l.trim() == line) {
+        // Why a connection holds stands on the lines after it: the first one says whether it is there.
+        let first = line.lines().next().unwrap_or_default();
+        if content.lines().any(|l| l.trim() == first) {
             return Ok(None);
         }
         let text = append_under_heading(&content, heading, &[line]);
@@ -3176,9 +3178,18 @@ pub(crate) fn join(ws: &mut Workspace, ctx: &ChangeCtx, keep: &str, other: &str)
         let low = line.to_lowercase();
         low.contains(&format!("[[{}]]", keep_name.to_lowercase())) && !low.contains("- source:")
     };
-    for (_, line) in markdown::list_lines_under(&content, "Connections") {
+    // The words under a connection, which say why it holds, move with it.
+    let ties = markdown::ties(&content);
+    let all: Vec<&str> = content.lines().collect();
+    for (at, line) in markdown::list_lines_under(&content, "Connections") {
         if !to_keep(line) {
-            writer.line(keep, "Connections", line.trim_end(), "Link idea", None)?;
+            let end = ties
+                .iter()
+                .find(|t| t.line == at && t.strength.is_some())
+                .map_or(at, |t| t.end);
+            let whole: Vec<&str> = all[at - 1..end].iter().map(|l| l.trim_end()).collect();
+            let whole = whole.join(newline_of(&content));
+            writer.line(keep, "Connections", &whole, "Link idea", None)?;
         }
     }
     if let Some(source) = first_source {
@@ -3221,13 +3232,27 @@ pub(crate) fn join(ws: &mut Workspace, ctx: &ChangeCtx, keep: &str, other: &str)
         let own = format!("[[{}]]", new.to_lowercase());
         let mut seen = HashSet::new();
         let end = newline_of(&text);
+        let ties = markdown::ties(&text);
+        // A connection that goes takes the lines that say why it holds along.
+        let mut gone_until = 0;
         let mut lines: Vec<&str> = text
             .lines()
-            .filter(|line| {
+            .enumerate()
+            .filter(|(at, line)| {
+                let at = at + 1;
+                if at <= gone_until {
+                    return false;
+                }
                 let low = line.trim().to_lowercase();
                 let listed = low.starts_with("- ") && low.contains(&own);
-                !listed || low.starts_with("- source:") || (source != keep && seen.insert(low))
+                let stays =
+                    !listed || low.starts_with("- source:") || (source != keep && seen.insert(low));
+                if !stays {
+                    gone_until = ties.iter().find(|t| t.line == at).map_or(at, |t| t.end);
+                }
+                stays
             })
+            .map(|(_, line)| line)
             .collect();
         lines.push("");
         let text = lines.join(end);

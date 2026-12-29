@@ -176,6 +176,16 @@ export function CollectionView(props: {
             {title} {result && <span className="faint">{total}</span>}
           </h2>
           <span className="grow" />
+          {spec.kind === "idea" && total > 0 && (
+            <button
+              type="button"
+              className="btn ghost"
+              title="Ideas that contradict each other, side by side"
+              onClick={() => void useStore.getState().go({ at: "disagreements" })}
+            >
+              Disagreements
+            </button>
+          )}
           {total > 0 && (
             <button type="button" className="btn ghost" onClick={content.action.onClick}>
               {content.action.label}

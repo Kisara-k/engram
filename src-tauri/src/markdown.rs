@@ -830,6 +830,51 @@ pub struct TieLine {
     /// What a `Source` line says after the source in parentheses, when that is a passage link:
     /// the inside of the `[[...]]`, as `Study (text)#^p12|Chapter 3, p. 41`.
     pub passage: Option<String>,
+    /// Why it holds: the indented words on the lines right after it.
+    pub reason: Option<String>,
+    /// Of two that contradict each other: when each holds, as `Both hold: ...` after it says.
+    pub both_hold: Option<String>,
+    /// The last line that belongs to it.
+    pub end: usize,
+}
+
+const BOTH_HOLD: &str = "Both hold:";
+
+/// The words of a line that goes on with the connection above it: indented, and no list, heading
+/// or quote of its own.
+fn tie_note(line: &str) -> Option<&str> {
+    let words = line.trim();
+    (line.starts_with("  ") || line.starts_with('\t'))
+        .then_some(words)
+        .filter(|w| !w.is_empty() && !is_list_item(line) && !w.starts_with(['#', '>', '|']))
+}
+
+fn joined(old: Option<String>, more: &str) -> Option<String> {
+    Some(match old {
+        Some(old) => format!("{old} {more}"),
+        None => more.to_string(),
+    })
+    .filter(|s| !s.is_empty())
+}
+
+/// The lines that go under a connection line.
+pub fn tie_notes(reason: Option<&str>, both_hold: Option<&str>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    out.extend(reason.map(|r| format!("  {r}")));
+    out.extend(both_hold.map(|w| format!("  {BOTH_HOLD} {w}")));
+    out
+}
+
+/// How a relation is written at the start of a connection line.
+pub fn relation_word(relation: Relation) -> &'static str {
+    match relation {
+        Relation::Supports => "Supports",
+        Relation::Contradicts => "Contradicts",
+        Relation::ExampleOf => "Example of",
+        Relation::AppliesTo => "Applies to",
+        Relation::Source => "Source",
+        Relation::Concept => "Concepts",
+    }
 }
 
 /// The passage link of a `Source` line.
@@ -903,10 +948,31 @@ fn tie_line(line: &str) -> Option<(Relation, Vec<&str>, Option<Strength>)> {
 /// the next heading. A line of another shape is only an ordinary link.
 pub fn ties(src: &str) -> Vec<TieLine> {
     let (_, body_start) = split_frontmatter(src);
-    let mut out = Vec::new();
+    let mut out: Vec<TieLine> = Vec::new();
     let mut inside = false;
     for_body_lines(src, body_start, |line_no, _, line, in_fence| {
         if in_fence {
+            return;
+        }
+        if inside
+            && let Some(words) = tie_note(line)
+            && out.last().is_some_and(|t| t.end + 1 == line_no)
+        {
+            for tie in out.iter_mut().filter(|t| t.end + 1 == line_no) {
+                tie.end = line_no;
+                let when = words
+                    .get(..BOTH_HOLD.len())
+                    .filter(|w| w.eq_ignore_ascii_case(BOTH_HOLD))
+                    .map(|_| words[BOTH_HOLD.len()..].trim());
+                match when {
+                    Some(when) => tie.both_hold = Some(when.to_string()),
+                    // What goes on after `Both hold:` still says when.
+                    None if tie.both_hold.is_some() => {
+                        tie.both_hold = joined(tie.both_hold.take(), words)
+                    }
+                    None => tie.reason = joined(tie.reason.take(), words),
+                }
+            }
             return;
         }
         let line = split_block_id(line).map_or(line, |(before, _)| before);
@@ -931,6 +997,9 @@ pub fn ties(src: &str) -> Vec<TieLine> {
             strength,
             line: line_no,
             text: line.trim().chars().take(240).collect(),
+            reason: None,
+            both_hold: None,
+            end: line_no,
         }));
     });
     out

@@ -1,4 +1,4 @@
-use crate::ai::ask::{Answer, Suggestion};
+use crate::ai::ask::Answer;
 use crate::changes::ChangeCtx;
 use crate::engine::Engine;
 use crate::error::Result;
@@ -23,12 +23,4 @@ pub fn answer_save(engine: State<'_, Engine>, id: i64) -> Result<String> {
 #[tauri::command]
 pub fn ask_cancel(engine: State<'_, Engine>, id: String) -> Result<()> {
     engine.ask_cancel(&id)
-}
-
-#[tauri::command]
-pub async fn suggest_connections(
-    engine: State<'_, Engine>,
-    path: String,
-) -> Result<Vec<Suggestion>> {
-    engine.suggest_connections(&path).await
 }

@@ -10,6 +10,8 @@ export type Place =
   | { at: "collection"; kind: Kind }
   /** The graph; with `around`, only what is near that item. */
   | { at: "graph"; around?: string }
+  /** What contradicts each other; the pairs of `path` first. */
+  | { at: "disagreements"; path?: string }
   /** Action steps and evidence, of everything or of one topic. */
   | { at: "actions"; topic?: string }
   /** What the second brain says about a topic or a question. */
@@ -141,9 +143,9 @@ const samePlace = (a: Place, b: Place) =>
   (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
   (a.at !== "review" || a.id === (b as typeof a).id) &&
   (a.at !== "briefing" || (a.topic === (b as typeof a).topic && a.question === (b as typeof a).question)) &&
+  (a.at !== "disagreements" || a.path === (b as typeof a).path) &&
   (a.at !== "graph" || a.around === (b as typeof a).around) &&
-  (a.at !== "decisions" ||
-    (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
+  (a.at !== "decisions" || (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
   (a.at !== "item" || a.path === (b as typeof a).path);
 
 /** The file most recently on screen: the current one, else the last one stepped away from. */

@@ -51,6 +51,8 @@ export function railEntry(place: Place, kindOf: (path: string) => string, own: s
     case "topic":
     case "topics":
       return "Topics";
+    case "disagreements":
+      return "Ideas";
     case "review":
       return "Assistant";
     case "add_source":

@@ -790,6 +790,15 @@ impl Index {
         self.notes.get(&self.resolve(&target, &rec.path)?)
     }
 
+    /// The idea that replaced this one, by its `superseded_by: "[[Newer idea]]"`. `None` when it
+    /// still stands, and when the newer one is gone.
+    pub fn superseded(&self, rel: &str) -> Option<ItemRef> {
+        let rec = self.notes.get(rel)?;
+        self.linked_by(rec, "superseded_by")
+            .filter(|newer| newer.path != rec.path)
+            .map(crate::knowledge::item_ref)
+    }
+
     /// The sources of a note, each once with the passages its `Source` lines name: the one of its
     /// `source` property first, then those of the further lines.
     pub fn sources_of<'a>(&'a self, rec: &'a NoteRec) -> Vec<(&'a NoteRec, Vec<&'a str>)> {
