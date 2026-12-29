@@ -21,6 +21,7 @@
 
   /* Marks and metadata */
   .kbd {
+    white-space: nowrap;
     font-family: var(--ui-font-mono);
     font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);

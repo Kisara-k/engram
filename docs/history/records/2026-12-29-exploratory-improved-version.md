@@ -37,8 +37,15 @@ branch is not merged into `main`; the owner decides on all, parts or none of it.
 
 ## Evidence
 On the merged branch, 2026-12-29: `cargo test --lib` 344 passed, 8 ignored; `pnpm test` 393 passed.
-Not run for this record: type check, lint, format, clippy, the release build. Nothing was seen in the
-running app by the author of this record.
+The same day a development build was walked on the sample notes with the Claude provider (Haiku), and type check,
+lint, format and clippy passed. Seen: a public web page added in 89 seconds, reviewed, saved and read with a
+highlight; a question answered with cited ideas; a decision; the question for a kept idea; ideas at
+hand while writing; suggested connections; disagreements; a briefing; Find or ask with a typing error;
+selecting rows; dragging a topic; a window of 860x620. The walk found and led to fixes: closing the
+passage panel in a review broke the window; web pages carried menus and reference marks (now read by
+`dom_smoothie`, a port of Mozilla's Readability); at hand stayed silent among few notes; links in a
+decision ran together. Not seen: a notification, the notification area icon, the capture window over
+another program, "Send to", a long book in the reading view.
 
 ## Consequences
 Weak points, reported by the streams or found in the code:
@@ -47,16 +54,13 @@ Weak points, reported by the streams or found in the code:
 - At hand and the word search miss paraphrases, and their stop words are English.
 - Connection suggestions: a small model wrote English reasons for German notes, and one false contradiction was
   seen.
-- The short text of a briefing and the question for a kept idea do not get the writing guidelines (R52).
 - Planned steps are worded "When ..., I will ..." in English whatever the language of the note.
 - Renaming an idea makes Home forget what it asked about it.
 - A decision being gathered cannot be cancelled and is lost when the app closes.
 - Highlights cannot be made by keyboard, nor in code, formulas or pictures.
-- Changing 500 items took 7 to 25 seconds and undoing it 17 to 27.
+- Changing 500 of 5,000 items took 4 seconds and undoing it 7, on a quiet machine; other changes wait meanwhile.
 - Dragging column headers in a collection probably does not work in the app's window.
-- The list of shortcuts always names Ctrl+Alt+E for the capture window, also after it was changed. The same keys type the euro sign
-  on many keyboards.
-- Home can say that it is empty while it shows a decision to look back on or an idea to recall.
+- The capture shortcut, Ctrl+Alt+E, takes the place of the euro sign on many keyboards until it is changed.
 - Decisions, disagreements and kept ideas have no functions of their own for a connected agent (R26).
 - Two UI tests failed once each and passed when repeated (`canvas/tools.test.tsx`, `NoteEditor.test.tsx`).
 

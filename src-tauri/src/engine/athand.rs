@@ -167,8 +167,9 @@ fn close(index: &Index, text: &str, leave_out: &HashSet<String>) -> (Vec<Close>,
     let notes = index.records().filter(|r| r.is_item()).count();
     // A word in more notes than this tells nothing apart.
     let common = (notes / 5).max(30);
-    let weigh =
-        |found: usize| (1.0 + notes as f32 / found.max(1) as f32).ln() / (1.0 + notes as f32).ln();
+    // Among few notes every word is in a good part of them, which says little of how rare it is.
+    let of = notes.max(200) as f32;
+    let weigh = |found: usize| (1.0 + of / found.max(1) as f32).ln() / (1.0 + of).ln();
     let mut weights: Vec<f32> = vec![0.0; words.len()];
     let mut hits: HashMap<String, f32> = HashMap::new();
     for (i, (stem, word)) in words.iter().enumerate().take(TERMS) {

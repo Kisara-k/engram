@@ -311,7 +311,7 @@ describe("the menu and read only", () => {
     expect(focused()).toContain("Colour");
     fireEvent.keyDown(menu, { key: "ArrowRight" });
     expect((await screen.findByRole("menu", { name: "Colour" })).textContent).toContain("Purple");
-    expect(focused()).toContain("No colour");
+    await waitFor(() => expect(focused()).toContain("No colour"));
     fireEvent.keyDown(menu, { key: "Escape" });
     screen.getByRole("menu", { name: "Selection" });
     fireEvent.keyDown(menu, { key: "Escape" });

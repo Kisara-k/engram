@@ -6,7 +6,7 @@ const WEIGHT = { weak: 1, medium: 2, strong: 3 };
 
 /** The item with its nearest neighbours, `limit` nodes at most: linked ones first, the strongest
  * before the others, then what those link to, the best connected first. */
-export function nearest(graph: Graph, focus: string, limit = 20): Graph {
+export function nearest(graph: Graph, focus: string, limit = 14): Graph {
   const around = localGraph(graph, focus, 2);
   const nodes = new Map(around.nodes.filter((n) => !n.missing).map((n) => [n.id, n]));
   const own = nodes.get(focus);

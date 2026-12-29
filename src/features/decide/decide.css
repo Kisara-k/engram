@@ -48,6 +48,13 @@
   .decide .md-read a {
     color: var(--t-accent-text);
     text-decoration: none;
+    font-size: var(--ui-text-sm);
+    padding: 0 var(--ui-space-2xs);
+    margin-inline-end: var(--ui-space-3xs);
+    border-radius: var(--ui-row-radius);
+    background: var(--ui-hover-bg-soft);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
   .decide .md-read a:hover {
     text-decoration: underline;

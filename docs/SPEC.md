@@ -330,7 +330,7 @@ idea, let its day come and answer.
 - [x] AC72 (R58): Local, private and special addresses are refused, also behind a name and after a redirect; the source keeps the address; no function of the Assistant or the connection fetches. Check: `cargo test address_`, `cargo test source_page_keeps`.
 - [x] AC73 (R59, R60): The capture window adds to the journal with Enter and as a source with Ctrl+Enter, takes the clipboard only on a click and keeps what is typed when it is closed; typed text is written before Engram quits; one notice stands for several; handed files fill Add a source and submit nothing. Check: `cargo test -- capture_ notice_ files_ send_to_`, `pnpm test src/features/capture src/app/leaving`.
   AC61 to AC73 were ticked on 2026-12-29 from one run of `cargo test --lib` (344 passed, 8 ignored) and
-  `pnpm test` (393 passed); nothing of them was seen in the running app, which is AC74.
+  `pnpm test` (393 passed).
 - [ ] AC74 (R53 to R60; UI): In the release build: walk the reading view, disagreements, a decision, an idea kept in mind, the capture window over another program and on a second monitor, a public web page, a notification, the notification area icon and "Send to". Check: runtime walk.
 - [ ] AC15 (N5): Keyboard walk through quick switcher, note list, editor and dialogs with visible focus. Check: human, with the runtime walk as proxy.
 

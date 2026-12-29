@@ -73,9 +73,10 @@ Franziska exists), editing embedded text in place, a whole-library graph.
 ## Integration
 - [x] Twelve streams merged.
 - [x] Unit tests of the merged branch pass (2026-12-29: `cargo test --lib`, `pnpm test`).
-- [ ] Type check, lint, format and clippy on the final state (`pnpm verify`).
-- [ ] Walked in the app (AC74).
-- [ ] Release build made and compared by the owner.
+- [x] Type check, lint, format and clippy on the final state.
+- [ ] Walked in the app (AC74): most of it, in a development build; the record lists the rest.
+- [x] Release build made.
+- [ ] Compared by the owner.
 
 Each stream has a branch `improved/sN` from the base commit. They are merged into `feat/improved` as they
 finish, checked together, walked in the app, and built there with

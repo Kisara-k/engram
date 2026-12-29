@@ -366,6 +366,9 @@
     font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);
   }
+  .shortcuts:focus-visible {
+    outline: none;
+  }
   .shortcuts {
     columns: 2;
     column-gap: var(--ui-space-xl);

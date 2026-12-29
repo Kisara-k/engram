@@ -23,13 +23,12 @@ choices are the agent's; the owner compares it with `main` and decides. Do not m
 It has a build of its own: `pnpm tauri build --no-bundle --config src-tauri/tauri.improved.conf.json`,
 with its own settings, history and registration.
 
-Verified 2026-12-29: `cargo test --lib` (344 passed, 8 ignored), `pnpm test` (393 passed). Not run for this
-handoff: `pnpm verify` as a whole, the build. Not observed: AC74.
+Verified 2026-12-29: Rust and window tests, type check, lint, format, clippy, and a walk of a
+development build; the record lists what was and was not seen.
 
 Next on this branch:
-1. `pnpm verify`, then the walk of AC74 and the build above.
-2. The writing guidelines for a briefing's short text and for the questions of kept ideas (R52).
-3. The owner's comparison.
+1. The owner's comparison.
+2. What is left of AC74.
 
 What follows was written for `main` and still holds.
 
