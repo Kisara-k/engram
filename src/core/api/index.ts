@@ -2,7 +2,7 @@
 import { appApi, appEvents } from "./app";
 import { notesApi, notesEvents } from "./notes";
 import { searchApi } from "./search";
-import { aiApi, aiEvents } from "./ai";
+import { aiApi } from "./ai";
 import { historyApi, historyEvents } from "./history";
 import { requestsApi, requestsEvents } from "./requests";
 import { settingsApi, settingsEvents } from "./settings";
@@ -53,7 +53,6 @@ export const events = {
   ...appEvents,
   ...brainEvents,
   ...notesEvents,
-  ...aiEvents,
   ...historyEvents,
   ...requestsEvents,
   ...settingsEvents,
