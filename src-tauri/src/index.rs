@@ -871,12 +871,41 @@ impl Index {
 
     /// Reads one file from disk into the index, or drops it when the file is gone.
     pub fn update_file(&mut self, vault: &Vault, rel: &str) -> Result<Change> {
+        let change = self.take_in(vault, rel)?;
+        if !matches!(change, Change::Unchanged) {
+            self.rebuild_names();
+        }
+        Ok(change)
+    }
+
+    /// Resolves names and connections after `take_in`.
+    pub fn resolve_names(&mut self) {
+        self.rebuild_names();
+    }
+
+    /// Brings in several files. Names and connections are resolved once at the end, not once a
+    /// file.
+    pub fn update_files<'a>(
+        &mut self,
+        vault: &Vault,
+        rels: impl IntoIterator<Item = &'a str>,
+    ) -> Result<()> {
+        let outcome = rels
+            .into_iter()
+            .try_for_each(|rel| self.take_in(vault, rel).map(|_| ()));
+        self.rebuild_names();
+        outcome
+    }
+
+    /// Reads one file into the index. Names and connections stay as they were until
+    /// `resolve_names`, for a caller that brings in many.
+    pub fn take_in(&mut self, vault: &Vault, rel: &str) -> Result<Change> {
         if !vault::is_item_path(rel) {
             return Ok(Change::Unchanged);
         }
         let abs = vault.abs(rel)?;
         let Ok(meta) = std::fs::metadata(&abs) else {
-            return Ok(if self.remove(rel)? {
+            return Ok(if self.drop_entry(rel)? {
                 Change::Removed
             } else {
                 Change::Unchanged
@@ -896,7 +925,7 @@ impl Index {
             .cloned()
             .collect();
         for key in stale {
-            self.remove(&key)?;
+            self.drop_entry(&key)?;
         }
         let entry = FileEntry {
             path: rel.to_string(),
@@ -904,11 +933,18 @@ impl Index {
             ctime: vault::ctime_of(&meta),
         };
         self.put(&entry, &content)?;
-        self.rebuild_names();
         Ok(Change::Updated)
     }
 
     pub fn remove(&mut self, rel: &str) -> Result<bool> {
+        let existed = self.drop_entry(rel)?;
+        if existed {
+            self.rebuild_names();
+        }
+        Ok(existed)
+    }
+
+    fn drop_entry(&mut self, rel: &str) -> Result<bool> {
         if self.items.remove(rel).is_some() {
             return Ok(true);
         }
@@ -916,7 +952,6 @@ impl Index {
         if existed {
             self.conn
                 .execute("DELETE FROM fts WHERE path = ?1", params![rel])?;
-            self.rebuild_names();
         }
         Ok(existed)
     }

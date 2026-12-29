@@ -329,6 +329,25 @@ impl Workspace {
         })
     }
 
+    /// Writes the new texts of several files, all or none, and brings them into the index once.
+    pub fn replace_files(&mut self, ctx: &ChangeCtx, planned: &[(String, String)]) -> Result<()> {
+        let mut written = Vec::new();
+        let outcome = planned
+            .iter()
+            .try_for_each(|(path, content)| {
+                written.push(self.replace_file(ctx, path, content)?);
+                Ok(())
+            })
+            .and_then(|()| {
+                let paths = planned.iter().map(|(path, _)| path.as_str());
+                self.index.update_files(&self.vault, paths)
+            });
+        if outcome.is_err() {
+            self.revert(written);
+        }
+        outcome
+    }
+
     /// Takes back writes of an operation that failed partway, newest first: created files go to
     /// the trash, changed files get their previous text. A record stays when its file could not be
     /// put back.
@@ -602,6 +621,23 @@ impl Workspace {
         Ok(trashed)
     }
 
+    /// Moves several files to the trash, and says how many went there before one could not.
+    pub fn delete_all(&mut self, ctx: &ChangeCtx, rels: &[String]) -> (usize, Result<()>) {
+        let mut gone = Vec::new();
+        let outcome = rels.iter().try_for_each(|rel| {
+            let (rel, _) = item_path(rel)?;
+            let before = self.current(&rel)?;
+            let record = self.record(ctx, "note", &rel, before.as_deref(), None)?;
+            self.commit(record, self.vault.trash(&rel))?;
+            self.changed.paths.insert(rel.clone());
+            gone.push(rel);
+            Ok(())
+        });
+        let paths = gone.iter().map(String::as_str);
+        let indexed = self.index.update_files(&self.vault, paths);
+        (gone.len(), outcome.and(indexed))
+    }
+
     /// Creates a folder; nothing happens when it exists.
     pub fn create_folder(&mut self, ctx: &ChangeCtx, rel: &str) -> Result<()> {
         let rel = vault::normalize_rel(rel)?;
@@ -656,7 +692,8 @@ impl Workspace {
     }
 
     /// Puts a note or folder into an earlier state; `None` removes it (a note goes to the trash).
-    /// Not recorded: the journal records undo itself.
+    /// Not recorded: the journal records undo itself. The caller ends with
+    /// `index.resolve_names`, once for all it put back.
     pub fn put_back(&mut self, kind: &str, rel: &str, content: Option<&str>) -> Result<()> {
         if kind == "folder" {
             match content {
@@ -690,7 +727,7 @@ impl Workspace {
             }
         }
         self.changed.paths.insert(rel.clone());
-        self.index.update_file(&self.vault, &rel)?;
+        self.index.take_in(&self.vault, &rel)?;
         Ok(())
     }
 
