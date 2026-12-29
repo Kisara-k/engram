@@ -7,6 +7,8 @@ import { drawnLines } from "../../core/markdown/drawn.ts";
 import { kindAt, useStore } from "../../core/store";
 import { contextText, linkMention, titleOf } from "../../core/text";
 import { KindDot, LoadingRows } from "../../design/ui";
+import { AtHand } from "../athand/AtHand";
+import { LocalGraph } from "../graph/LocalGraph";
 
 /** The paths a page of this kind already lists, which the panel leaves to it. */
 export function listedOnPage(page: PageContext | null, kind: string): Set<string> {
@@ -85,6 +87,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
           <LoadingRows />
         ) : (
           <>
+            <AtHand path={current} />
             {/* Nothing to add to what the page lists: no heading with a nought under it. */}
             {(backlinks.length > 0 || c.backlinks.length === 0) && (
               <>
@@ -138,6 +141,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                 ))}
               </>
             )}
+            <LocalGraph path={current} />
             {headings.length > 0 && (
               <>
                 <div className="section-label">Outline</div>

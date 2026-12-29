@@ -13,6 +13,8 @@ export type Place =
   /** What the second brain says about a topic or a question. */
   | { at: "briefing"; topic?: string; question?: string }
   | { at: "topic"; topic: string }
+  /** Decisions; one of them by its note, or a new one about `question`. */
+  | { at: "decisions"; path?: string; question?: string }
   | { at: "review"; id: number }
   | { at: "item"; path: string; anchor?: string };
 
@@ -137,6 +139,8 @@ const samePlace = (a: Place, b: Place) =>
   (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
   (a.at !== "review" || a.id === (b as typeof a).id) &&
   (a.at !== "briefing" || (a.topic === (b as typeof a).topic && a.question === (b as typeof a).question)) &&
+  (a.at !== "decisions" ||
+    (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
   (a.at !== "item" || a.path === (b as typeof a).path);
 
 /** The file most recently on screen: the current one, else the last one stepped away from. */

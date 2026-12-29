@@ -5,10 +5,12 @@ import { api, events, type Home, type Learned, subscribe } from "../../core/api"
 import { errorMessage } from "../../core/api/app";
 import { useStore } from "../../core/store";
 import { EmptyState, ErrorState, KindDot, LoadingRows, RevealGroup } from "../../design/ui";
+import { DecisionsDue } from "../decide/DecisionsDue";
 import { ConflictDialog } from "../history/ConflictDialog";
 import { learnedParts, when } from "../history/text";
 import { useUndoRequests } from "../history/useUndoRequests";
 import { MarkdownInput } from "../notes/editor";
+import { RememberCard } from "../remember/RememberCard";
 import "./home.css";
 
 function Section(props: { title: string; first?: boolean; children: ReactNode }) {
@@ -172,6 +174,8 @@ export function HomeView() {
                   What your second brain takes in will show here.
                 </EmptyState>
               )}
+              <DecisionsDue />
+              <RememberCard />
               {home.revisit.length > 0 && (
                 <Section title="Worth revisiting">
                   {home.revisit.map((idea) => (

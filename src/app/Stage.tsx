@@ -7,6 +7,7 @@ import { ActionsView } from "../features/actions/ActionsView";
 import { BriefingView } from "../features/briefing/BriefingView";
 import { AssistantView } from "../features/assistant/AssistantView";
 import { CollectionView } from "../features/collections/CollectionView";
+import { DecisionsView } from "../features/decide/DecisionsView";
 import { GraphView } from "../features/graph/GraphView";
 import { HealthView } from "../features/health/HealthView";
 import { HistoryView } from "../features/history/HistoryView";
@@ -47,6 +48,8 @@ function Shown() {
       return <ActionsView key={place.topic ?? ""} topic={place.topic} />;
     case "briefing":
       return <BriefingView key={place.topic ?? place.question} {...place} />;
+    case "decisions":
+      return <DecisionsView key={place.path ?? place.question ?? ""} {...place} />;
     case "topics":
       return <TagsPane />;
     case "topic":
