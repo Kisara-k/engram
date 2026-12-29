@@ -250,6 +250,9 @@ pub struct ReviewIdea {
     #[serde(default)]
     pub links: Vec<Link>,
     pub ticked: bool,
+    /// The idea as the owner says it, one line. Never written by the model.
+    #[serde(default)]
+    pub words: Option<String>,
     /// Notes the app's search found close to this idea: the choices offered for its place.
     #[serde(default)]
     pub candidates: Vec<String>,
@@ -553,7 +556,7 @@ impl Doc {
     }
 
     /// What tells this text from every other, whatever part of it is kept.
-    fn fingerprint(&self) -> String {
+    pub(crate) fn fingerprint(&self) -> String {
         let mut all = String::new();
         for (title, text) in &self.sections {
             all.push_str(&format!("{title}\n{text}\n"));
@@ -1621,6 +1624,7 @@ impl Run<'_> {
                     place: Place::New,
                     links: Vec::new(),
                     ticked: false,
+                    words: None,
                     candidates: near
                         .iter()
                         .filter(|n| self.notes.may_take(&n.path))
@@ -2085,6 +2089,41 @@ pub fn append_under_heading(content: &str, heading: &str, new_lines: &[String]) 
     out
 }
 
+/// The section of an idea that holds what the owner says about it.
+pub const OWN_WORDS: &str = "In my words";
+
+/// The owner's words as they are written: one line that does not start a heading.
+fn own_words(idea: &ReviewIdea) -> Option<String> {
+    let words: Vec<&str> = idea.words.as_deref()?.split_whitespace().collect();
+    let first = words.first()?;
+    let heading = first.chars().all(|c| c == '#');
+    Some(format!(
+        "{}{}",
+        if heading { "\\" } else { "" },
+        words.join(" ")
+    ))
+}
+
+/// Adds the owner's words to their section as a paragraph of its own, unless they are there.
+fn with_own_words(content: &str, words: &str) -> String {
+    let lines: Vec<String> = content.lines().map(str::to_string).collect();
+    let held: Vec<&str> = heading_at(&lines, OWN_WORDS)
+        .into_iter()
+        .flat_map(|at| &lines[at + 1..])
+        .map(|l| l.trim())
+        .take_while(|l| !l.starts_with("# ") && !l.starts_with("##"))
+        .filter(|l| !l.is_empty())
+        .collect();
+    if held.contains(&words) {
+        return content.to_string();
+    }
+    let mut new = vec![words.to_string()];
+    if !held.is_empty() {
+        new.insert(0, String::new());
+    }
+    append_under_heading(content, OWN_WORDS, &new)
+}
+
 /// Puts a block of sections in front of `## heading`; at the end when there is no such heading.
 fn insert_before_heading(content: &str, heading: &str, block: &str) -> String {
     let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
@@ -2301,6 +2340,20 @@ impl Writer<'_> {
         }
         let text = append_under_heading(&content, heading, &[line]);
         let ctx = self.ctx_for(label, on);
+        let written = self.ws.replace_file(&ctx, path, &text)?;
+        self.written.push(written);
+        let id = (self.last)();
+        self.ws.index.update_file(&self.ws.vault, path)?;
+        Ok(id)
+    }
+
+    fn own_words(&mut self, path: &str, words: &str, on: Option<i64>) -> Result<Option<i64>> {
+        let content = self.ws.vault.read(path)?;
+        let text = with_own_words(&content, words);
+        if text == content {
+            return Ok(None);
+        }
+        let ctx = self.ctx_for("Add to note", on);
         let written = self.ws.replace_file(&ctx, path, &text)?;
         self.written.push(written);
         let id = (self.last)();
@@ -2912,6 +2965,9 @@ fn write(
                     clean_tags(topics_of(idea)),
                 );
                 text.push_str(&idea_text(idea));
+                if let Some(words) = own_words(idea) {
+                    text.push_str(&format!("\n## {OWN_WORDS}\n\n{words}\n"));
+                }
                 for (heading, list) in item_lines(idea, own, &link_of) {
                     if !list.is_empty() {
                         text.push_str(&format!("\n## {heading}\n\n{}\n", list.join("\n")));
@@ -2931,6 +2987,10 @@ fn write(
                     let title = without_connections_heading(&format!("## {}", idea.title.trim()));
                     let text = format!("\n{title}\n\n{}", idea_text(idea));
                     root = w.append(path, &text, "Add to note", None)?;
+                }
+                if let Some(words) = own_words(idea) {
+                    let change = w.own_words(path, &words, root)?;
+                    root = root.or(change);
                 }
                 // Under the note's own headings: never a second heading of the same name.
                 for (heading, list) in item_lines(idea, own, &link_of) {
@@ -3397,6 +3457,20 @@ mod tests {
         assert_eq!(review.sections[0].summary, "All.");
         assert_eq!(review.ideas.len(), 1);
         assert_eq!(review.ideas[0].passage, Some(3));
+    }
+
+    #[test]
+    fn source_own_words_join_their_section_once() {
+        let once = with_own_words("Claim.\n\n## Connections\n\n- a\n", "Mine.");
+        assert_eq!(
+            once,
+            "Claim.\n\n## In my words\n\nMine.\n\n## Connections\n\n- a\n"
+        );
+        assert_eq!(with_own_words(&once, "Mine."), once);
+        assert_eq!(
+            with_own_words(&once, "More."),
+            "Claim.\n\n## In my words\n\nMine.\n\nMore.\n\n## Connections\n\n- a\n"
+        );
     }
 
     #[test]

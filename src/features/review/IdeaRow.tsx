@@ -1,41 +1,17 @@
 // One idea of a review: whether to keep it, how much it matters, where it goes and what it links to.
-import { memo, useState } from "react";
+import { memo, useEffect, useRef } from "react";
 import type { IdeaPatch, ReviewCite, ReviewIdea, ReviewStep, Strength } from "../../core/api";
 import { useOwnKinds } from "../../core/kinds";
 import { kindLabel } from "../../core/store";
 import { Markdown } from "../../design/Markdown";
 import { optionsOf } from "../../design/options";
-import { SuggestInput } from "../../design/SuggestInput";
 import { StrengthBars } from "../../design/ui";
 import { Select } from "../../theme-kit/ui/Combobox";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { KINDS, ORIGINS, STATES } from "../actions/EntryRows";
-import { noteName, placeFrom, placeValue, RELATION } from "./text";
-
-/** A text field that reports its value when left, so typing stays quick in a long review. */
-function Field(props: {
-  label: string;
-  value: string;
-  className: string;
-  line?: boolean;
-  onCommit: (value: string) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shared = {
-    className: props.className,
-    "aria-label": props.label,
-    value: draft ?? props.value,
-    onBlur: () => {
-      if (draft !== null && draft !== props.value) props.onCommit(draft);
-      setDraft(null);
-    },
-  };
-  return props.line ? (
-    <input {...shared} onChange={(e) => setDraft(e.target.value)} />
-  ) : (
-    <textarea {...shared} onChange={(e) => setDraft(e.target.value)} />
-  );
-}
+import { Field, TopicField } from "./fields";
+import { Gain } from "./Gain";
+import { doubtOf, noteName, placeFrom, placeValue, RELATION } from "./text";
 
 const STANCES = {
   stated: "You said this",
@@ -53,26 +29,9 @@ const names = (text: string) =>
 const RELATIONS = optionsOf(RELATION);
 const STRENGTHS = optionsOf({ strong: "Strong", medium: "Medium", weak: "Weak" });
 const IMPORTANCE = [
-  { value: "high", label: "High" },
-  { value: "low", label: "Low" },
+  { value: "high", label: "High", title: "High importance (H)" },
+  { value: "low", label: "Low", title: "Low importance (L)" },
 ] as const;
-
-/** The topic as it is typed, reported when the field is left. */
-function TopicField(props: { topic: string; topics: string[]; onCommit: (topic: string) => void }) {
-  const [draft, setDraft] = useState(props.topic);
-  return (
-    <SuggestInput
-      className="review-topic-field"
-      aria-label="Topic"
-      placeholder="None"
-      suggestions={props.topics}
-      value={draft}
-      onChange={setDraft}
-      onBlur={() => draft !== props.topic && props.onCommit(draft)}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-    />
-  );
-}
 
 const lines = (text: string) =>
   text
@@ -118,31 +77,54 @@ export const IdeaRow = memo(function IdeaRow(props: {
   /** The topic is one no note has yet. */
   newTopic: boolean;
   topics: string[];
+  /** The review it is in. */
+  review: number;
+  opened: boolean;
+  onOpen: (id: number, opened: boolean) => void;
+  onPassage: (id: number) => void;
   onChange: (patch: IdeaPatch) => void;
+  /** Resolves once the changes made so far are saved. */
+  settled: () => Promise<unknown>;
   /** The title of its source, when the review has more than one. */
   from?: string;
   /** The title of the idea of another source that it says again, and of that source. */
   repeats?: string;
   repeatsFrom?: string;
 }) {
-  const { idea, newTopic, topics, onChange, from } = props;
+  const { idea, newTopic, topics, onChange, from, opened } = props;
   const { repeats, repeatsFrom } = props;
   // A repeat adds its source to the other idea, so it has no place, kind or topic of its own.
   const own = repeats === undefined;
   const { id } = idea;
   const kinds = useOwnKinds();
-  const known = idea.place.kind === "covered" ? noteName(idea.place.note) : null;
+  const goesTo = own && idea.place.kind !== "new" ? noteName(idea.place.note) : null;
+  const known = idea.place.kind === "covered";
+  const doubt = doubtOf(idea);
   const off = !idea.ticked;
-  const [opened, setOpened] = useState(false);
+  const title = useRef<HTMLInputElement>(null);
+  const wasOpened = useRef(opened);
+  useEffect(() => {
+    if (opened && !wasOpened.current) title.current?.focus();
+    wasOpened.current = opened;
+  }, [opened]);
 
   return (
-    <article className={`idea review-idea ${off ? "off" : ""}`} aria-label={idea.title}>
+    <article
+      className={`idea review-idea ${off ? "off" : ""}`}
+      aria-label={idea.title}
+      data-idea={id}
+      tabIndex={-1}
+    >
       <input
         type="checkbox"
         checked={idea.ticked}
         aria-label={`Keep: ${idea.title}`}
         title={
-          !own ? "Add this source to that idea" : known ? `Add this source to ${known}` : "Keep this idea"
+          !own
+            ? "Add this source to that idea (Space)"
+            : goesTo && known
+              ? `Add this source to ${goesTo} (Space)`
+              : "Keep this idea (Space)"
         }
         onChange={(e) => onChange({ id, ticked: e.target.checked })}
       />
@@ -151,6 +133,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
           {opened ? (
             <Field
               line
+              field={title}
               className="idea-title"
               label="Idea title"
               value={idea.title}
@@ -164,7 +147,8 @@ export const IdeaRow = memo(function IdeaRow(props: {
             className="btn ghost small"
             aria-expanded={opened}
             aria-label={`${opened ? "Close" : "Edit"}: ${idea.title}`}
-            onClick={() => setOpened(!opened)}
+            title={opened ? "Close the editing (E)" : "Edit (E)"}
+            onClick={() => props.onOpen(id, !opened)}
           >
             {opened ? "Done" : "Edit"}
           </button>
@@ -213,7 +197,24 @@ export const IdeaRow = memo(function IdeaRow(props: {
           </p>
         )}
         {idea.stance && <p className="review-reason">{STANCES[idea.stance]}</p>}
-        {own && known && <p className="review-reason">{known} already says this. It gains this source.</p>}
+        {doubt && (
+          <p className="review-mark">
+            <span className="badge warn">Doubtful</span>
+            <span>{doubt}</span>
+          </p>
+        )}
+        {goesTo && (
+          <>
+            <p className="review-mark">
+              <span className="badge">{known ? "Already known" : "Changes a note"}</span>
+              <span>
+                {known ? `${goesTo} already says this. It gains this source.` : `Added to ${goesTo}.`}{" "}
+                {idea.reason}
+              </span>
+            </p>
+            <Gain review={props.review} idea={idea} name={goesTo} settled={props.settled} />
+          </>
+        )}
         {own && idea.place.kind === "new" && (
           <div className="row review-topic">
             <span className="review-label">Topic</span>
@@ -225,7 +226,8 @@ export const IdeaRow = memo(function IdeaRow(props: {
             />
             {newTopic && (
               <>
-                <span className="review-reason grow">New topic. {idea.topic_reason}</span>
+                <span className="badge">New topic</span>
+                <span className="secondary grow">{idea.topic_reason}</span>
                 <button type="button" className="btn ghost small" onClick={() => onChange({ id, topic: "" })}>
                   Leave it out
                 </button>
@@ -295,7 +297,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
             )}
           </>
         )}
-        {opened && idea.reason && <p className="review-reason">{idea.reason}</p>}
+        {opened && !goesTo && idea.reason && <p className="review-reason">{idea.reason}</p>}
         {opened && (
           <Field
             className="idea-body"
@@ -368,9 +370,25 @@ export const IdeaRow = memo(function IdeaRow(props: {
           </>
         )}
         {!opened && idea.quote && <div className="idea-quote">{idea.quote}</div>}
-        {idea.quote && idea.passage === null && (
-          <p className="review-reason">Not found word for word in the source, so no passage is linked.</p>
-        )}
+        <div className="row">
+          <Field
+            line
+            className="input review-words"
+            label="In my words"
+            placeholder="In my words (optional)"
+            value={idea.words ?? ""}
+            onCommit={(words) => onChange({ id, words })}
+          />
+          <button
+            type="button"
+            className="btn ghost small"
+            aria-label={`Show in the source: ${idea.title}`}
+            title="Show the passage (Enter)"
+            onClick={() => props.onPassage(id)}
+          >
+            Show in the source
+          </button>
+        </div>
         {opened && idea.candidates.some((c) => !idea.links.some((l) => l.note === c)) && (
           <Select
             aria-label="Add a link"

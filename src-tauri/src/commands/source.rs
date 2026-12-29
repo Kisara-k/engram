@@ -1,4 +1,4 @@
-use crate::engine::{Engine, ReviewPatch, ReviewView, SourceFile};
+use crate::engine::{Engine, Gain, Passage, ReviewPatch, ReviewView, SourceFile};
 use crate::error::Result;
 use tauri::State;
 
@@ -30,6 +30,22 @@ pub fn review_get(engine: State<'_, Engine>, id: i64) -> Result<ReviewView> {
 #[tauri::command]
 pub fn review_update(engine: State<'_, Engine>, id: i64, patch: ReviewPatch) -> Result<ReviewView> {
     engine.review_update(id, patch)
+}
+
+/// What the note an idea is added to would gain. Off the UI thread: it is worked out on a copy.
+#[tauri::command]
+pub async fn review_gain(engine: State<'_, Engine>, id: i64, idea: u32) -> Result<Gain> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.review_gain(id, idea))
+        .await
+        .map_err(|e| {
+            crate::error::AppError::new("io", format!("The note could not be compared: {e}"))
+        })?
+}
+
+#[tauri::command]
+pub fn review_passage(engine: State<'_, Engine>, id: i64, idea: u32) -> Result<Passage> {
+    engine.review_passage(id, idea)
 }
 
 #[tauri::command]

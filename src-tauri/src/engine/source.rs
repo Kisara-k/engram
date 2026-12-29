@@ -130,6 +130,8 @@ pub struct IdeaPatch {
     /// `idea` or one of the owner's kinds.
     pub kind: Option<String>,
     pub ticked: Option<bool>,
+    /// The owner's words; empty takes them away.
+    pub words: Option<String>,
     pub importance: Option<Importance>,
     pub title: Option<String>,
     pub body: Option<String>,
@@ -180,7 +182,7 @@ fn find_passages(docs: &[Doc], review: &mut Review) {
     }
 }
 
-fn open_in(ws: &Workspace, vault: &str) -> Result<()> {
+pub(super) fn open_in(ws: &Workspace, vault: &str) -> Result<()> {
     if ws
         .vault
         .root()
@@ -379,6 +381,16 @@ impl Engine {
         let job = self.source_job(id)?.ok_or_else(gone)?;
         let review = job.review.clone().ok_or_else(gone)?;
         Ok((request, job, review))
+    }
+
+    /// A waiting review with the texts it was made from and the second brain it is for.
+    pub(super) fn review_texts(&self, id: i64) -> Result<(String, Vec<Doc>, Review)> {
+        let (request, job, mut review) = self.saved_review(id)?;
+        if review.status != Status::Open {
+            return Err(AppError::invalid("This review is no longer waiting."));
+        }
+        find_passages(&job.docs, &mut review);
+        Ok((request.vault, job.docs, review))
     }
 
     /// Says why a task cannot run, for example that no model is chosen for it.
@@ -722,6 +734,9 @@ impl Engine {
                 }
                 idea.ticked = change.ticked.unwrap_or(idea.ticked);
                 idea.importance = change.importance.unwrap_or(idea.importance);
+                if let Some(words) = change.words {
+                    idea.words = Some(words.trim().to_string()).filter(|w| !w.is_empty());
+                }
                 if let Some(body) = change.body {
                     idea.body = body;
                 }

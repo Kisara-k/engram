@@ -62,6 +62,57 @@
   .review-idea.off .idea-body {
     color: var(--t-text-2);
   }
+  /* Clear of the bar at the foot when the keys move to it. */
+  .review-idea {
+    scroll-margin-block: var(--ui-space-lg) calc(3 * var(--ui-space-2xl));
+  }
+  .review-group {
+    display: grid;
+    gap: var(--ui-space-sm);
+  }
+  .review-tools {
+    display: grid;
+    gap: var(--ui-space-sm);
+    justify-items: start;
+  }
+  .review-mark {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ui-space-sm);
+    color: var(--t-text-2);
+  }
+  .review-mark > .badge,
+  .review-topic > .badge {
+    flex: none;
+  }
+  .review-words {
+    flex: 1;
+    min-width: 0;
+  }
+  .review-gain {
+    display: grid;
+    gap: var(--ui-space-sm);
+    justify-items: start;
+  }
+  .review-gain > .card {
+    width: 100%;
+  }
+  .review-there {
+    color: var(--t-text-2);
+  }
+  .review-added,
+  .review-here {
+    display: block;
+    text-decoration: none;
+    padding: var(--ui-space-2xs) var(--ui-space-sm);
+    border-radius: var(--ui-row-radius);
+  }
+  .review-added {
+    background: var(--ui-success-subtle);
+  }
+  .review-here {
+    background: var(--t-accent-subtle);
+  }
   .review-idea-body {
     display: grid;
     gap: var(--ui-space-sm);

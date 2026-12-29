@@ -209,6 +209,8 @@ pub fn run() {
             commands::source_preview,
             commands::review_get,
             commands::review_update,
+            commands::review_gain,
+            commands::review_passage,
             commands::review_apply,
             commands::review_discard,
             commands::ask,

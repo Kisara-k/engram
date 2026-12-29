@@ -63,6 +63,10 @@ export interface ReviewIdea {
   place: Place;
   links: ReviewLink[];
   ticked: boolean;
+  /** The idea as the owner says it, one line. */
+  words?: string | null;
+  /** Why Engram is not sure of this idea. */
+  doubt?: string | null;
   /** Set for an idea read from a conversation. */
   stance?: Stance | null;
   /** Paths of the notes close to this idea: the choices offered for its place. */
@@ -112,6 +116,7 @@ export interface IdeaPatch {
   tags?: string[];
   concepts?: string[];
   quote?: string;
+  words?: string;
   place?: Place;
   links?: ReviewLink[];
 }
@@ -119,6 +124,25 @@ export interface ReviewPatch {
   ideas?: IdeaPatch[];
   tick_all?: boolean;
   questions?: { id: number; ticked: boolean }[];
+}
+/** What the note an idea is added to would gain. */
+export interface Gain {
+  note: string;
+  /** The note cut to what is new and the lines beside it; `gap`: text was left out before it. */
+  parts: { added: boolean; text: string; gap: boolean }[];
+  /** Topics it would be filed under as well. */
+  topics: string[];
+  /** Its importance would become high. */
+  raised: boolean;
+}
+/** The place in a waiting source an idea was taken from. */
+export interface ReviewPassage {
+  source: string;
+  section: string;
+  page: number | null;
+  /** False when the quote is not in the source: then this is the start of its section. */
+  found: boolean;
+  paragraphs: { n: number; text: string; here: boolean }[];
 }
 /** One source found in a file. */
 export interface FoundSource {
@@ -147,6 +171,9 @@ export const aiApi = {
   attachText: (title: string, text: string) => invoke<string>("attach_text", { title, text }),
   reviewGet: (id: number) => invoke<Review>("review_get", { id }),
   reviewUpdate: (id: number, patch: ReviewPatch) => invoke<Review>("review_update", { id, patch }),
+  /** Works out what saving would add to the idea's note. Writes nothing. */
+  reviewGain: (id: number, idea: number) => invoke<Gain>("review_gain", { id, idea }),
+  reviewPassage: (id: number, idea: number) => invoke<ReviewPassage>("review_passage", { id, idea }),
   reviewApply: (id: number) => invoke<Review>("review_apply", { id }),
   reviewDiscard: (id: number) => invoke<Review>("review_discard", { id }),
   ask: (id: string, question: string, history: [string, string][]) =>
