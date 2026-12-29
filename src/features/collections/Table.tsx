@@ -1,12 +1,24 @@
 // The table layout: one grid to move through with the arrows. Enter opens a row or edits a cell,
-// Ctrl+Enter opens the page, Tab goes on to the next cell that can be edited.
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, useRef, useState } from "react";
+// Ctrl+Enter opens the page, Tab goes on to the next cell that can be edited. Ctrl+click and Space
+// select a row, Shift with a click or an arrow a range.
+import {
+  Fragment,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { CollectionResult, Column, Group, PropValue, Row } from "../../core/api";
 import { useStore } from "../../core/store";
 import { titleOf } from "../../core/text";
-import { KindDot, type MenuItem, MenuList, type MenuPlace } from "../../design/ui";
+import { type MenuItem, MenuList, type MenuPlace } from "../../design/ui";
 import { CellEditor } from "./cells/CellEditor";
 import { Value } from "./cells/Value";
+import { PickDot } from "./PickDot";
+import { LONG, useLines } from "./rows";
+import type { Selection } from "./selection";
 import { type Arrangement, typeOf } from "./state";
 
 export const openRow = (path: string) => void useStore.getState().openPeek(path);
@@ -18,6 +30,7 @@ interface Props {
   label: string;
   /** Group headings are left out when there is only the default, single group. */
   headings: boolean;
+  selection: Selection;
   onArrange: (next: Partial<Arrangement>) => void;
   onEdit: (path: string, column: string, value: PropValue | null) => Promise<void>;
 }
@@ -25,10 +38,11 @@ interface Props {
 const STEP = 40;
 
 export function Table(props: Props) {
-  const { result, arrangement, onArrange } = props;
+  const { result, arrangement, onArrange, selection } = props;
   const { columns } = result;
   const ids = columns.map((c) => c.id);
   const rows = result.groups.flatMap((g) => g.rows);
+  const box = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLTableElement>(null);
   const [at, setAt] = useState<[number, number]>([0, 0]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -37,12 +51,48 @@ export function Table(props: Props) {
   const dragged = useRef<string | null>(null);
   const spot: [number, number] = [Math.min(at[0], rows.length - 1), Math.min(at[1], columns.length - 1)];
 
+  // Every line of the table: the groups' headings and the rows, each row with its place among them.
+  const table: ({ group: Group } | { row: Row; r: number })[] = [];
+  let count = 0;
+  for (const group of result.groups) {
+    if (props.headings) table.push({ group });
+    for (const row of group.rows) table.push({ row, r: count++ });
+  }
+  const spotLine = table.findIndex((line) => "r" in line && line.r === spot[0]);
+  const lines = useLines(
+    box,
+    table.length,
+    spotLine,
+    JSON.stringify([ids, arrangement.wrap, arrangement.widths, table.length]),
+  );
+  // With only some rows drawn the columns would change their widths while scrolling, so a long table
+  // keeps those it had first.
+  const long = table.length > LONG;
+  const [kept, setKept] = useState<{ of: string; widths: Record<string, number> } | null>(null);
+  const of = ids.join("\n");
+  const fixed = long && kept?.of === of ? kept.widths : null;
+  useLayoutEffect(() => {
+    if (!long || fixed || !grid.current?.offsetWidth) return;
+    const heads = [...grid.current.querySelectorAll<HTMLElement>("th[data-col]")];
+    setKept({ of, widths: Object.fromEntries(heads.map((th) => [th.dataset.col, th.offsetWidth])) });
+  }, [long, fixed, of]);
+  // A cell that was not drawn takes the focus once it is.
+  const wanted = useRef<[number, number] | null>(null);
+  useLayoutEffect(() => {
+    if (!wanted.current) return;
+    const cell = cellAt(...wanted.current);
+    if (cell) wanted.current = null;
+    cell?.focus();
+  });
+
   const editable = (column: Column) => column.editable && column.id !== "source";
   const cellAt = (r: number, c: number) =>
     grid.current?.querySelector<HTMLElement>(`[data-cell="${r}:${c}"]`);
   const focus = (r: number, c: number) => {
     setAt([r, c]);
-    cellAt(r, c)?.focus();
+    const cell = cellAt(r, c);
+    if (cell) cell.focus();
+    else wanted.current = [r, c];
   };
   const next = (r: number, c: number, step: number): [number, number] | null => {
     for (let i = r * columns.length + c + step; i >= 0 && i < rows.length * columns.length; i += step) {
@@ -74,7 +124,15 @@ export function Table(props: Props) {
     if (e.key in move) {
       e.preventDefault();
       const [to, col] = move[e.key];
-      if (to >= 0 && to < rows.length && col >= 0 && col < columns.length) focus(to, col);
+      if (to < 0 || to >= rows.length || col < 0 || col >= columns.length) return;
+      if (e.shiftKey && to !== r) {
+        if (selection.chosen.size === 0) selection.from(r);
+        selection.pick(to, { range: true });
+      } else if (to !== r) selection.from(to);
+      focus(to, col);
+    } else if (e.key === " " && e.target === e.currentTarget) {
+      e.preventDefault();
+      selection.pick(r, { range: e.shiftKey, add: true });
     } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       openPage(row.item.path);
@@ -87,6 +145,10 @@ export function Table(props: Props) {
 
   const onClick = (e: MouseEvent, column: Column, row: Row, key: string) => {
     if (editing === key || (e.target as Element).closest("button, input, select")) return;
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      const r = Number(key.split(":")[0]);
+      return selection.pick(r, { range: e.shiftKey, add: e.ctrlKey || e.metaKey });
+    }
     if (editable(column)) setEditing(key);
     else openRow(row.item.path);
   };
@@ -166,80 +228,99 @@ export function Table(props: Props) {
     return first?.property === id ? (first.direction === "ASC" ? "ascending" : "descending") : undefined;
   };
 
-  let r = -1;
-  const body = (group: Group) => (
-    <tbody key={group.label}>
-      {props.headings && (
-        <tr className="group-row">
-          <th colSpan={columns.length} scope="colgroup">
-            {group.label} <span className="faint">{group.count}</span>
-          </th>
-        </tr>
-      )}
-      {group.rows.map((row) => {
-        const rowIndex = ++r;
-        return (
-          <tr
-            key={`${row.item.path}:${rowIndex}`}
-            aria-selected={row.item.path === peeked}
-            onDoubleClick={() => openPage(row.item.path)}
-          >
-            {columns.map((column, c) => {
-              const key = `${rowIndex}:${c}`;
-              const value = row.cells[c];
-              const width = arrangement.widths[column.id];
-              return (
-                <td
-                  key={column.id}
-                  data-cell={key}
-                  tabIndex={spot[0] === rowIndex && spot[1] === c ? 0 : -1}
-                  className={`${column.id === "name" ? "name-cell" : ""}${arrangement.wrap.includes(column.id) ? " wrap" : ""}`}
-                  style={width ? { width, maxWidth: width } : undefined}
-                  onFocus={() => setAt([rowIndex, c])}
-                  onClick={(e) => onClick(e, column, row, key)}
-                  onKeyDown={(e) => onKey(e, rowIndex, c, row, key)}
-                >
-                  {editing === key ? (
-                    <CellEditor
-                      path={row.item.path}
-                      column={column.id}
-                      label={`${column.label} of ${row.item.name}`}
-                      type={typeOf(column)}
-                      value={value}
-                      onCommit={(to) => void props.onEdit(row.item.path, column.id, to)}
-                      onDone={() => setEditing((now) => (now === key ? null : now))}
-                    />
-                  ) : column.id === "name" ? (
-                    <span className="name-value">
-                      <KindDot kind={row.item.kind} />
-                      <span className="ellipsis">{titleOf(row.item.name, row.item.kind)}</span>
-                    </span>
-                  ) : (
-                    <Value column={column.id} value={value} />
-                  )}
-                </td>
-              );
-            })}
-          </tr>
-        );
-      })}
-    </tbody>
+  const widthStyle = (id: string) => {
+    const width = arrangement.widths[id] ?? fixed?.[id];
+    return width ? { width, maxWidth: width } : undefined;
+  };
+
+  const heading = (group: Group, at: number) => (
+    <tr className="group-row" data-line={at}>
+      <th colSpan={columns.length} scope="colgroup">
+        {group.label} <span className="faint">{group.count}</span>
+      </th>
+    </tr>
   );
 
+  const drawn = (row: Row, r: number, at: number) => {
+    const { path, kind, name } = row.item;
+    const title = titleOf(name, kind);
+    return (
+      <tr
+        data-row={path}
+        data-line={at}
+        aria-rowindex={long ? at + 2 : undefined}
+        aria-selected={selection.chosen.has(path)}
+        aria-current={path === peeked || undefined}
+        className="reveal-group"
+        onDoubleClick={(e) => !(e.shiftKey || e.ctrlKey || e.metaKey) && openPage(path)}
+        // A range is not a selection of text.
+        onMouseDown={(e) => e.shiftKey && editing === null && e.preventDefault()}
+      >
+        {columns.map((column, c) => {
+          const key = `${r}:${c}`;
+          const value = row.cells[c];
+          return (
+            <td
+              key={column.id}
+              data-cell={key}
+              tabIndex={spot[0] === r && spot[1] === c ? 0 : -1}
+              className={`${column.id === "name" ? "name-cell" : ""}${arrangement.wrap.includes(column.id) ? " wrap" : ""}`}
+              style={widthStyle(column.id)}
+              onFocus={() => setAt([r, c])}
+              onClick={(e) => onClick(e, column, row, key)}
+              onKeyDown={(e) => onKey(e, r, c, row, key)}
+            >
+              {editing === key ? (
+                <CellEditor
+                  path={path}
+                  column={column.id}
+                  label={`${column.label} of ${name}`}
+                  type={typeOf(column)}
+                  value={value}
+                  onCommit={(to) => void props.onEdit(path, column.id, to)}
+                  onDone={() => setEditing((now) => (now === key ? null : now))}
+                />
+              ) : column.id === "name" ? (
+                <span className="name-value">
+                  <PickDot
+                    kind={kind}
+                    title={title}
+                    tabIndex={-1}
+                    chosen={selection.chosen.has(path)}
+                    onPick={(range) => selection.pick(r, { range, add: true })}
+                  />
+                  <span className="ellipsis">{title}</span>
+                </span>
+              ) : (
+                <Value column={column.id} value={value} />
+              )}
+            </td>
+          );
+        })}
+      </tr>
+    );
+  };
+
   return (
-    <div className="table-scroll">
-      <table ref={grid} className="collection-table" role="grid" aria-label={props.label}>
+    <div ref={box} className="table-scroll">
+      <table
+        ref={grid}
+        className={`collection-table${fixed ? " fixed" : ""}`}
+        role="grid"
+        aria-label={props.label}
+        aria-multiselectable
+        aria-rowcount={long ? table.length + 1 : undefined}
+      >
         <thead>
           <tr>
             {columns.map((column) => {
-              const width = arrangement.widths[column.id];
               return (
                 <th
                   key={column.id}
                   data-col={column.id}
                   scope="col"
                   aria-sort={sorted(column.id)}
-                  style={width ? { width, maxWidth: width } : undefined}
+                  style={widthStyle(column.id)}
                   draggable
                   onDragStart={() => (dragged.current = column.id)}
                   onDragOver={(e) => e.preventDefault()}
@@ -264,7 +345,22 @@ export function Table(props: Props) {
             })}
           </tr>
         </thead>
-        {result.groups.map(body)}
+        <tbody>
+          {lines.map((line) => {
+            if ("gap" in line)
+              return (
+                <tr key={line.key} className="row-gap" aria-hidden>
+                  <td colSpan={columns.length} style={{ height: line.gap }} />
+                </tr>
+              );
+            const shown = table[line.at];
+            return (
+              <Fragment key={line.at}>
+                {"group" in shown ? heading(shown.group, line.at) : drawn(shown.row, shown.r, line.at)}
+              </Fragment>
+            );
+          })}
+        </tbody>
       </table>
       {menu && (
         <MenuList

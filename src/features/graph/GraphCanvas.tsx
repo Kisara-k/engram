@@ -158,7 +158,7 @@ export function GraphCanvas(props: {
       const xs = nodes.map((n) => n.x ?? 0);
       const ys = nodes.map((n) => n.y ?? 0);
       const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      const pad = compact ? 34 : 90;
+      const pad = compact ? 56 : 90;
       const inset = live.current.inset ?? 0;
       const room = width - inset;
       const tall = height - (live.current.foot ?? 0);
@@ -238,17 +238,23 @@ export function GraphCanvas(props: {
         // Zoomed out, only well-connected notes keep a label.
         if (!special && (faded(n) || (!roomy && n.degree < 6))) continue;
         const name = titleOf(n.name, n.kind);
-        const label = name.length > 34 ? `${name.slice(0, 32)}…` : name;
+        const most = compact ? 24 : 34;
+        const label = name.length > most ? `${name.slice(0, most - 2)}…` : name;
         const wide = ctx.measureText(label).width;
-        const box = { x: n.x! - wide / 2, y: n.y! + n.r + 3 / view.k, w: wide, h: size * 1.25 };
+        // In the small picture a name keeps inside it.
+        const from = (4 - view.x) / view.k;
+        const to = (width - 4 - view.x) / view.k - wide;
+        const left = n.x! - wide / 2;
+        const x = compact ? Math.max(from, Math.min(to, left)) : left;
+        const box = { x, y: n.y! + n.r + 3 / view.k, w: wide, h: size * 1.25 };
         if (n.id !== active && n.id !== focus && overlaps(box, taken)) continue;
         taken.push(box);
         ctx.globalAlpha = faded(n) ? 0.2 : special ? 1 : 0.82;
         ctx.lineWidth = 3 / view.k;
         ctx.strokeStyle = colors.halo;
-        ctx.strokeText(label, n.x!, box.y);
+        ctx.strokeText(label, x + wide / 2, box.y);
         ctx.fillStyle = special ? colors.text : colors.muted;
-        ctx.fillText(label, n.x!, box.y);
+        ctx.fillText(label, x + wide / 2, box.y);
       }
       ctx.globalAlpha = 1;
     };
@@ -283,7 +289,9 @@ export function GraphCanvas(props: {
     });
     // The nodes still settle after the first fit: fit once more when they rest, unless the view was
     // already moved by hand.
-    const touch = () => void (touched = true);
+    const touch = (e: Event) => {
+      if (!compact || e.type !== "wheel" || (e as WheelEvent).ctrlKey) touched = true;
+    };
     el.addEventListener("pointerdown", touch);
     el.addEventListener("wheel", touch, { passive: true });
     sim.on("end", () => {
@@ -369,6 +377,8 @@ export function GraphCanvas(props: {
       }
     };
     const onWheel = (e: WheelEvent) => {
+      // The small one lies in a panel that scrolls: only with Ctrl is the wheel its own.
+      if (compact && !e.ctrlKey) return;
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const [mx, my] = [e.clientX - rect.left, e.clientY - rect.top];

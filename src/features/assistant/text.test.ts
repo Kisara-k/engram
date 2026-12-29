@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantRequest } from "../../core/api";
-import { changesText, isAnswer, ownWords, stateText } from "./text";
+import { changesText, canReply, ownWords, searchedText, stateText } from "./text";
 
 const request = (over: Partial<AssistantRequest>) =>
   ({ state: "done", progress: [], changes: 0, undone: 0, answer: null, ...over }) as AssistantRequest;
@@ -22,9 +22,22 @@ describe("requests in words", () => {
     expect(changesText({ changes: 3, undone: 3 })).toBe("3 changes, undone");
   });
 
-  it("reads a request without changes as an answer", () => {
-    expect(isAnswer(request({ answer: "Yes." }))).toBe(true);
-    expect(isAnswer(request({ answer: "Yes.", changes: 2 }))).toBe(false);
+  it("takes a reply where there is something to go on from", () => {
+    const over = { state: "done", review_ref: null, answer: "Yes." } as const;
+    expect(canReply(request(over))).toBe(true);
+    expect(canReply(request({ ...over, state: "cancelled" }))).toBe(true);
+    expect(canReply(request({ ...over, state: "cancelled", answer: null }))).toBe(false);
+    expect(canReply(request({ ...over, review_ref: "4" }))).toBe(false);
+    expect(canReply(request({ ...over, state: "running" }))).toBe(false);
+  });
+
+  it("says what was searched, and only what is known", () => {
+    expect(searchedText({ terms: ["sleep", "rest"], found: 4, read: 1 })).toEqual([
+      'Searched for "sleep", "rest".',
+      "4 notes found, 1 note read in full.",
+    ]);
+    expect(searchedText({ terms: [], found: null, read: 2 })).toEqual(["2 notes read in full."]);
+    expect(searchedText({ terms: ["x"], found: null, read: 0 })[1]).toBe("None read in full.");
   });
 
   it("shows the owner's own words, not the wording handed over, cut between words", () => {

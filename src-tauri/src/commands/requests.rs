@@ -19,6 +19,18 @@ pub fn request_submit(
     })
 }
 
+/// Goes on with a finished request: the reply is answered with what was said before.
+#[tauri::command]
+pub fn request_follow_up(engine: State<'_, Engine>, id: i64, text: String) -> Result<RequestView> {
+    engine.request_follow_up(
+        id,
+        NewRequest {
+            text,
+            ..NewRequest::default()
+        },
+    )
+}
+
 #[tauri::command]
 pub fn requests_list(engine: State<'_, Engine>, limit: usize) -> Result<Vec<RequestView>> {
     engine.requests_list(limit)

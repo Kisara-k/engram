@@ -2,6 +2,7 @@
 //! models library keeps its own history.
 
 use super::{AppInfo, Engine, VaultChanged};
+use crate::ai::writing;
 use crate::changes::{Change, ChangeCtx};
 use crate::error::{AppError, Result};
 use crate::look;
@@ -13,6 +14,23 @@ use serde_json::Value;
 #[derive(Default, Deserialize)]
 pub struct SettingsPatch {
     pub appearance: Option<Appearance>,
+    /// New writing guidelines: empty for none, "default" for the built-in ones.
+    pub writing_style: Option<String>,
+}
+
+/// What a given text is held as.
+fn held_style(given: &str) -> Result<Option<String>> {
+    let text = given.trim().replace("\r\n", "\n");
+    if text.eq_ignore_ascii_case("default") || text == writing::DEFAULT_STYLE {
+        return Ok(None);
+    }
+    if text.chars().count() > writing::MAX_STYLE {
+        return Err(AppError::invalid(format!(
+            "The writing guidelines may have at most {} characters.",
+            writing::MAX_STYLE
+        )));
+    }
+    Ok(Some(text))
 }
 
 /// What the window may change. Only what is given changes.
@@ -22,6 +40,8 @@ pub struct WindowPatch {
     pub graph_groups: Option<Vec<GraphGroup>>,
     pub kinds: Option<Vec<KindDef>>,
     pub source_types: Option<Vec<SourceType>>,
+    pub keep_running: Option<bool>,
+    pub notify_finished: Option<bool>,
 }
 
 /// The `settings-changed` payload.
@@ -77,6 +97,14 @@ impl Engine {
             },
         );
         Ok(())
+    }
+
+    /// The writing guidelines in use, read at each request so that a change counts at once.
+    pub fn writing_style(&self) -> String {
+        match self.settings() {
+            Ok(settings) => settings.style().to_string(),
+            Err(_) => writing::DEFAULT_STYLE.to_string(),
+        }
     }
 
     pub(super) fn update_settings(
@@ -135,7 +163,11 @@ impl Engine {
     }
 
     pub fn settings_set(&self, ctx: &ChangeCtx, patch: SettingsPatch) -> Result<AppInfo> {
+        let style = patch.writing_style.as_deref().map(held_style).transpose()?;
         self.update_settings(ctx, |s| {
+            if let Some(style) = style {
+                s.writing_style = style;
+            }
             if let Some(appearance) = patch.appearance {
                 s.appearance = appearance;
             }
@@ -160,7 +192,15 @@ impl Engine {
             if let Some(types) = types {
                 s.source_types = types;
             }
+            s.keep_running = patch.keep_running.or(s.keep_running);
+            s.notify_finished = patch.notify_finished.unwrap_or(s.notify_finished);
         })?;
+        self.app_info()
+    }
+
+    /// Keeps a shortcut that Windows has accepted.
+    pub fn capture_shortcut_set(&self, ctx: &ChangeCtx, shortcut: &str) -> Result<AppInfo> {
+        self.update_settings(ctx, |s| s.capture_shortcut = shortcut.to_string())?;
         self.app_info()
     }
 

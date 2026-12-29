@@ -1,7 +1,7 @@
 // The review of an added source: its ideas by importance, what to keep, where each goes and what it
 // links to. Changes are saved as they are made; nothing is written before Save.
 import { ArrowLeft, Check, LoaderCircle, TriangleAlert } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   type AssistantRequest,
@@ -10,15 +10,27 @@ import {
   type IdeaPatch,
   type Review,
   type ReviewIdea,
-  type ReviewPatch,
   subscribe,
 } from "../../core/api";
 import { capitalised } from "../../core/kinds";
 import { useStore } from "../../core/store";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { UndoRequest } from "../assistant/Changes";
 import { ownWords } from "../assistant/text";
+import { useReviewChanges } from "./changes";
 import { IdeaRow } from "./IdeaRow";
-import { countsText, noteName, ordered, pickedCount, reportText } from "./text";
+import { PassagePanel } from "./PassagePanel";
+import {
+  type Arrangement,
+  arranged,
+  countsText,
+  needsLook,
+  noteName,
+  opensTopic,
+  pickedCount,
+  reportText,
+} from "./text";
+import { focusIdea, useReviewKeys } from "./useReviewKeys";
 import "./review.css";
 
 function Saved(props: { review: Review; request: AssistantRequest | null; reload: () => void }) {
@@ -78,12 +90,19 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
 
 export function ReviewView() {
   const id = useStore((s) => (s.place.at === "review" ? s.place.id : null));
-  const [review, setReview] = useState<Review | null>(null);
   const [request, setRequest] = useState<AssistantRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Changes go one after the other, and Save waits for the last.
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
+  const [passage, setPassage] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<Arrangement | null>(null);
+  // The ideas as they were when last put in order. They keep their places while they are changed,
+  // so that nothing moves away from under the owner's hands.
+  const [placed, setPlaced] = useState<ReviewIdea[]>([]);
+  const page = useRef<HTMLElement>(null);
+  const loader = useRef<() => Promise<void>>(async () => {});
+  const reload = useCallback(() => loader.current(), []);
+  const { review, now, take, change, undo, undoable, settled } = useReviewChanges(id, reload);
   const { go, fail, refresh } = useStore.getState();
 
   const tags = useStore((s) => s.listing.tags);
@@ -94,15 +113,17 @@ export function ReviewView() {
     if (id === null) return;
     try {
       const [found, asked] = await Promise.all([api.reviewGet(id), api.requestGet(id)]);
-      setReview(found);
+      take(found);
+      setPlaced(found.ideas);
       setRequest(asked);
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, [id]);
+  }, [id, take]);
 
   useEffect(() => {
+    loader.current = load;
     void load();
     // An undo, here or in the history, changes what the saved card says.
     return subscribe(
@@ -112,35 +133,23 @@ export function ReviewView() {
     );
   }, [id, load, fail]);
 
-  const send = useCallback(
-    (patch: ReviewPatch) => {
-      if (id === null) return;
-      queue.current = queue.current
-        .then(() => api.reviewUpdate(id, patch))
-        .catch(async (e) => {
-          fail(e);
-          await load();
-        });
-    },
-    [id, fail, load],
-  );
+  const changeIdea = useCallback((patch: IdeaPatch) => change({ ideas: [patch] }), [change]);
 
-  const change = useCallback(
-    (patch: IdeaPatch) => {
-      setReview((old) =>
-        old ? { ...old, ideas: old.ideas.map((i) => (i.id === patch.id ? { ...i, ...patch } : i)) } : old,
-      );
-      send({ ideas: [patch] });
-    },
-    [send],
-  );
+  const openIdea = useCallback((idea: number, open: boolean) => {
+    setOpened((old) => {
+      const next = new Set(old);
+      if (open) next.add(idea);
+      else next.delete(idea);
+      return next;
+    });
+  }, []);
 
   const finish = async (work: () => Promise<Review>) => {
     setBusy(true);
     try {
       await useStore.getState().flushAll();
-      await queue.current;
-      setReview(await work());
+      await settled();
+      take(await work());
       await refresh();
       if (id !== null) setRequest(await api.requestGet(id));
     } catch (e) {
@@ -149,30 +158,45 @@ export function ReviewView() {
     setBusy(false);
   };
 
-  const tickAll = () => {
-    setReview((old) => (old ? { ...old, ideas: old.ideas.map((i) => ({ ...i, ticked: true })) } : old));
-    send({ tick_all: true });
+  const tick = (which: (idea: ReviewIdea) => boolean) => {
+    const ideas = (now.current?.ideas ?? []).filter((i) => !i.ticked && which(i));
+    if (ideas.length > 0) change({ ideas: ideas.map((i) => ({ id: i.id, ticked: true })) });
   };
 
-  const keepQuestion = (question: number, ticked: boolean) => {
-    setReview((old) =>
-      old ? { ...old, questions: old.questions.map((q) => (q.id === question ? { ...q, ticked } : q)) } : old,
-    );
-    send({ questions: [{ id: question, ticked }] });
+  const takeBack = () => {
+    const idea = undo();
+    if (idea !== null) focusIdea(page.current, idea);
   };
 
   const asked = review?.questions.filter((q) => q.ticked).length ?? 0;
   const waiting = review?.status === "open" && review.request_state === "needs_review";
   const picked = review ? pickedCount(review.ideas) : 0;
-  const ideas = review ? ordered(review.ideas) : [];
-  const high = ideas.filter((i) => i.importance === "high").length;
+  const canSave = waiting && !busy && picked + asked > 0;
+  const save = () => {
+    if (review && canSave) void finish(() => api.reviewApply(review.id));
+  };
+  const look = useMemo(() => placed.filter((i) => needsLook(i)).length, [placed]);
+  const by = chosen ?? (look > 0 && look < placed.length ? "look" : "importance");
+  const groups = useMemo(() => arranged(placed, by), [placed, by]);
   const many = (review?.sources.length ?? 0) > 1;
   const sourceTitle = (at: number) => review?.sources[at]?.title ?? "";
   const byId = new Map<number, ReviewIdea>(review?.ideas.map((i) => [i.id, i]));
 
+  const ideaOf = (idea: number) => now.current?.ideas.find((i) => i.id === idea);
+  useReviewKeys(page, waiting && !busy, {
+    tick: (idea) => changeIdea({ id: idea, ticked: !ideaOf(idea)?.ticked }),
+    importance: (idea, importance) => {
+      if (ideaOf(idea)?.importance !== importance) changeIdea({ id: idea, importance });
+    },
+    edit: (idea) => openIdea(idea, !opened.has(idea)),
+    passage: setPassage,
+    save,
+    undo: takeBack,
+  });
+
   return (
     <div className="main single">
-      <section className="panel glass review" aria-label="Review">
+      <section ref={page} className="panel glass review" aria-label="Review">
         <div className="page">
           <div className="page-inner">
             <div className="line">
@@ -252,28 +276,55 @@ export function ReviewView() {
                         </div>
                       ))}
                     {review.notice && <p className="secondary">{review.notice}</p>}
-                    {ideas.map((idea, at) => {
-                      const other = idea.same_as === null ? undefined : byId.get(idea.same_as);
-                      return (
-                        <Fragment key={idea.id}>
-                          {at === 0 && high > 0 && (
-                            <h3 className="section-label">High importance ({high})</h3>
-                          )}
-                          {at === high && (
-                            <h3 className="section-label">Low importance ({ideas.length - high})</h3>
-                          )}
-                          <IdeaRow
-                            idea={idea}
-                            newTopic={idea.topic !== "" && !topics.has(idea.topic)}
-                            topics={topicNames}
-                            onChange={change}
-                            from={many ? sourceTitle(idea.source) : undefined}
-                            repeats={other?.title}
-                            repeatsFrom={other && sourceTitle(other.source)}
-                          />
-                        </Fragment>
-                      );
-                    })}
+                    <div className="review-tools">
+                      {look > 0 && (
+                        <ToggleBar
+                          aria-label="Order of the ideas"
+                          value={by}
+                          onChange={(next) => {
+                            setChosen(next);
+                            setPlaced(review.ideas);
+                          }}
+                          options={[
+                            { value: "look", label: `Needs a look (${look})` },
+                            { value: "importance", label: "By importance" },
+                          ]}
+                        />
+                      )}
+                      <p className="hint">
+                        J and K move, Space ticks, H and L set the importance, E edits, Enter shows the
+                        passage, Esc leaves a field, Ctrl+Z takes back, Ctrl+Enter saves.
+                      </p>
+                    </div>
+                    {groups.map((group) => (
+                      <section key={group.title} className="review-group" aria-label={group.title}>
+                        <h3 className="section-label">
+                          {group.title} ({group.ids.length})
+                        </h3>
+                        {group.ids.map((at) => {
+                          const idea = byId.get(at);
+                          if (!idea) return null;
+                          const other = idea.same_as === null ? undefined : byId.get(idea.same_as);
+                          return (
+                            <IdeaRow
+                              key={at}
+                              review={review.id}
+                              idea={idea}
+                              newTopic={opensTopic(idea, topics)}
+                              topics={topicNames}
+                              opened={opened.has(at)}
+                              onOpen={openIdea}
+                              onPassage={setPassage}
+                              onChange={changeIdea}
+                              settled={settled}
+                              from={many ? sourceTitle(idea.source) : undefined}
+                              repeats={other?.title}
+                              repeatsFrom={other && sourceTitle(other.source)}
+                            />
+                          );
+                        })}
+                      </section>
+                    ))}
                     {review.questions.length > 0 && (
                       <>
                         <h3 className="section-label">Open questions ({review.questions.length})</h3>
@@ -282,7 +333,9 @@ export function ReviewView() {
                             <input
                               type="checkbox"
                               checked={question.ticked}
-                              onChange={(e) => keepQuestion(question.id, e.target.checked)}
+                              onChange={(e) =>
+                                change({ questions: [{ id: question.id, ticked: e.target.checked }] })
+                              }
                             />
                             <span>
                               {question.text}
@@ -299,19 +352,42 @@ export function ReviewView() {
                       <button
                         type="button"
                         className="btn ghost"
+                        disabled={busy || !undoable}
+                        title="Take back the last change (Ctrl+Z)"
+                        onClick={takeBack}
+                      >
+                        Undo
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost"
                         disabled={busy}
                         onClick={() => void finish(() => api.reviewDiscard(review.id))}
                       >
                         Discard
                       </button>
-                      <button type="button" className="btn ghost" disabled={busy} onClick={tickAll}>
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        disabled={busy}
+                        onClick={() => tick((i) => i.importance === "high")}
+                      >
+                        Tick all high
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        disabled={busy}
+                        onClick={() => tick(() => true)}
+                      >
                         Tick all
                       </button>
                       <button
                         type="button"
                         className="btn primary"
-                        disabled={busy || picked + asked === 0}
-                        onClick={() => void finish(() => api.reviewApply(review.id))}
+                        disabled={!canSave}
+                        title="Save what is ticked (Ctrl+Enter)"
+                        onClick={save}
                       >
                         {busy ? <LoaderCircle className="spin" aria-hidden /> : <Check aria-hidden />}
                         Save selected ({picked + asked})
@@ -324,6 +400,9 @@ export function ReviewView() {
           </div>
         </div>
       </section>
+      {waiting && passage !== null && (
+        <PassagePanel key={passage} review={review.id} idea={passage} onClose={() => setPassage(null)} />
+      )}
     </div>
   );
 }

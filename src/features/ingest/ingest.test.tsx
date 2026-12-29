@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type FoundSource, type SourceFile } from "../../core/api";
 import { useStore } from "../../core/store";
 import { AddSourceView } from "./AddSourceView";
-import { initialDraft, useDraft } from "./draft";
+import { addAddress, asAddress, initialDraft, useDraft } from "./draft";
 
 const tauri = vi.hoisted(() => ({
   drop: null as null | ((e: { payload: { type: string; paths: string[] } }) => void),
@@ -33,7 +33,7 @@ const source = (at: number, title: string, sections = 1): FoundSource => ({
   title,
   kind: "article",
   pictures: 0,
-  sections: Array.from({ length: sections }, (_, i) => ({ title: `Part ${i + 1}`, words: 100 })),
+  sections: Array.from({ length: sections }, (_, i) => ({ title: `Part ${i + 1}`, words: 100, parts: 1 })),
 });
 const holding = (file: string | null, ...sources: FoundSource[]): SourceFile => ({
   file,
@@ -167,6 +167,25 @@ describe("add a source", () => {
     ]);
   });
 
+  it("says how many parts of a long source are read and passes on how much to take", async () => {
+    const book = source(0, "Book", 3);
+    book.sections = book.sections.map((s, i) => ({ ...s, words: 4000, parts: i + 1 }));
+    reading({ "a.epub": holding("a.epub", book), "b.md": holding("b.md", source(0, "Short", 5)) });
+    const submit = submitting();
+    render(<AddSourceView />);
+    await drop("b.md");
+    await screen.findByText("Article, 500 words, 5 sections");
+    expect(screen.queryByText(/parts will be read/)).toBeNull();
+    await drop("a.epub");
+    await screen.findByText(/^About 7 parts will be read/);
+    fireEvent.click(within(screen.getByRole("group", { name: "a.epub" })).getByLabelText("Part 3"));
+    expect(screen.getByText(/^About 4 parts will be read/)).toBeTruthy();
+    fireEvent.click(add("Thorough"));
+    fireEvent.click(add("Add 2 sources"));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][2]?.depth).toBe("thorough");
+  });
+
   it("drops an answer for text that has changed since", async () => {
     const answers: ((found: SourceFile[]) => void)[] = [];
     vi.spyOn(api, "sourcePreview").mockImplementation(() => new Promise((done) => answers.push(done)));
@@ -181,4 +200,60 @@ describe("add a source", () => {
     await new Promise((done) => setTimeout(done, 0));
     expect(screen.getByText("Article, 200 words, 2 sections")).toBeTruthy();
   });
+
+  it("opens a web page once when asked and shows its text before it is added", async () => {
+    const page = holding("C:/attachments/1/Focus.page", {
+      ...source(0, "Focus"),
+      address: "https://example.org/focus",
+      text: "What the page says.",
+    });
+    const fetch = vi.spyOn(api, "pageFetch").mockResolvedValue(page);
+    const discard = vi.spyOn(api, "pageDiscard").mockResolvedValue();
+    const submit = submitting();
+    render(<AddSourceView />);
+    const field = screen.getByRole("textbox", { name: "Web address" });
+    fireEvent.change(field, { target: { value: "https://example.org/focus" } });
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(add("Get page"));
+    expect(await screen.findByText("What the page says.")).toBeTruthy();
+    fireEvent.click(add("Add source"));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][1]).toEqual(["C:/attachments/1/Focus.page"]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it("offers to open a pasted address, says why a page gave nothing, and forgets a removed page", async () => {
+    reading({ text: holding(null, source(0, "Untitled source")) });
+    const fetch = vi
+      .spyOn(api, "pageFetch")
+      .mockRejectedValueOnce({ kind: "invalid", message: "There is no page at this address." })
+      .mockResolvedValueOnce(holding("C:/a/1/Focus.page", source(0, "Focus")));
+    const discard = vi.spyOn(api, "pageDiscard").mockResolvedValue();
+    useDraft.setState({ text: " https://example.org/gone " });
+    render(<AddSourceView />);
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(add("Get the page instead"));
+    expect((await screen.findByRole("alert")).textContent).toContain("There is no page at this address.");
+    expect(useDraft.getState().text).toBe("");
+
+    act(() => addAddress("https://example.org/gone"));
+    await screen.findByText("Article, 100 words");
+    fireEvent.click(add("Remove https://example.org/gone"));
+    expect(discard).toHaveBeenCalledWith("C:/a/1/Focus.page");
+    expect(useDraft.getState().files).toEqual([]);
+  });
+});
+
+it("takes a text for an address only when it is nothing else", () => {
+  expect(asAddress(" https://example.org/a?b=1\n")).toBe("https://example.org/a?b=1");
+  for (const text of [
+    "",
+    "example.org",
+    "https://",
+    "file:///C:/a",
+    "See https://example.org",
+    "https://a.b c",
+  ])
+    expect(asAddress(text)).toBeNull();
 });

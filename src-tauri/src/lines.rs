@@ -3,6 +3,7 @@
 //!
 //! - `- Text (planned, from the source) [[Study (text)#^p12|passage]]`
 //! - `- Study: Text [[Study (text)#^p14|passage]]`
+//! - `- My experience: It worked: Text of the step. What the owner saw. (2026-12-29)`
 //!
 //! Every trailing part is optional: a line written by hand without them is a step or a piece of
 //! evidence too.
@@ -50,15 +51,18 @@ pub enum EvidenceKind {
     Example,
     Quote,
     Reference,
+    /// What came of a step the owner tried: their own, never a source's.
+    Experience,
 }
 
 impl EvidenceKind {
-    pub const ALL: [EvidenceKind; 5] = [
+    pub const ALL: [EvidenceKind; 6] = [
         EvidenceKind::Study,
         EvidenceKind::Figure,
         EvidenceKind::Example,
         EvidenceKind::Quote,
         EvidenceKind::Reference,
+        EvidenceKind::Experience,
     ];
 
     /// As written before the colon.
@@ -69,6 +73,7 @@ impl EvidenceKind {
             EvidenceKind::Example => "Example",
             EvidenceKind::Quote => "Quote",
             EvidenceKind::Reference => "Reference",
+            EvidenceKind::Experience => "My experience",
         }
     }
 }
@@ -242,6 +247,30 @@ pub fn rewrite_step(line: &str, step: &ActionStep) -> Option<String> {
     Some(format!("{prefix}{}{id}", step_content(step)))
 }
 
+/// What came of a step, as evidence of the owner's own. The day ends the line, so nothing the owner
+/// types can read as a passage of a source.
+pub fn experience(step: &str, worked: bool, said: &str, day: &str) -> Evidence {
+    let ended = |text: &str| {
+        let text = one_line(text);
+        match text.ends_with(['.', '!', '?']) || text.is_empty() {
+            true => text,
+            false => format!("{text}."),
+        }
+    };
+    let outcome = if worked {
+        "It worked"
+    } else {
+        "It did not work"
+    };
+    let said = ended(said);
+    let gap = if said.is_empty() { "" } else { " " };
+    Evidence {
+        kind: Some(EvidenceKind::Experience),
+        text: format!("{outcome}: {}{gap}{said} ({day})", ended(step)),
+        passage: None,
+    }
+}
+
 pub fn write_evidence(evidence: &Evidence) -> String {
     let kind = evidence
         .kind
@@ -363,5 +392,28 @@ mod tests {
             assert_eq!(read.passage, None);
         }
         assert_eq!(read_evidence("- Study:"), None);
+    }
+
+    #[test]
+    fn knowledge_what_the_owner_tried_is_written_as_their_own_experience() {
+        let tried = experience(
+            "When I go to bed, I will read",
+            true,
+            "Asleep\nin minutes [[X|passage]]",
+            "2026-12-29",
+        );
+        let line = write_evidence(&tried);
+        assert_eq!(
+            line,
+            "- My experience: It worked: When I go to bed, I will read. Asleep in minutes \
+             [[X|passage]]. (2026-12-29)"
+        );
+        let read = read_evidence(&line).unwrap();
+        assert_eq!(read, tried);
+        assert_eq!(read.passage, None);
+        assert_eq!(
+            experience("Nap.", false, " ", "2026-12-29").text,
+            "It did not work: Nap. (2026-12-29)"
+        );
     }
 }

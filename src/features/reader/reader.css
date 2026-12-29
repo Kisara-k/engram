@@ -1,0 +1,199 @@
+/* Reading a source: the column, the ideas beside it and the bar over selected text. */
+@layer app {
+  .reading {
+    --app-gap-notes: 220px;
+    position: relative;
+  }
+  .reading-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: var(--app-note-tail);
+  }
+  /* It takes focus only so that the keys scroll it; there is nothing in it to choose. */
+  .reading-body:focus-visible {
+    outline: none;
+  }
+  .reading-column {
+    max-width: calc(var(--app-measure) + 2 * var(--app-edge));
+    margin: 0 auto;
+  }
+  .reading-title {
+    padding: 0 var(--app-edge) var(--ui-space-lg);
+  }
+  .reading-source {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--t-text-2);
+  }
+  .reading-source:hover {
+    color: var(--t-text);
+  }
+  .reader.reading-text {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* A group far from the view is not laid out; until it was, its size is told from its text. */
+  .read-group {
+    --lines: 1; /* set per group from its text */
+    padding: 0 var(--app-edge);
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(var(--lines) * var(--app-text-note) * var(--app-line-note));
+  }
+  .read-group:not(:last-child),
+  .read-piece:not(:last-child) {
+    padding-bottom: var(--app-gap-paragraph);
+  }
+  .read-piece {
+    position: relative;
+    scroll-margin-top: var(--ui-space-xl);
+  }
+  .read-piece.heading {
+    padding-top: var(--app-gap-paragraph);
+    padding-bottom: var(--ui-space-sm);
+  }
+  /* Its paragraphs come in a moment. */
+  .read-group.waiting {
+    block-size: calc(var(--lines) * var(--app-text-note) * var(--app-line-note));
+  }
+  .read-text {
+    position: relative;
+    border-radius: var(--app-radius-inline);
+    transition: background-color var(--ui-duration-lg) var(--ui-ease);
+  }
+  .read-piece.lit > .read-text {
+    background-color: var(--t-accent-subtle);
+  }
+  /* The quiet mark of a paragraph ideas rest on. */
+  .read-piece.rests > .read-text::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(-1 * var(--ui-space-sm));
+    width: 2px;
+    border-radius: var(--ui-pill-radius);
+    background: var(--app-accent-line);
+  }
+  .reading-text mark {
+    cursor: pointer;
+  }
+
+  /* The ideas of a paragraph, under it; beside it where there is room. */
+  .read-piece.rests {
+    display: flex;
+    flex-direction: column;
+  }
+  .read-notes {
+    display: grid;
+    order: 1;
+    gap: var(--ui-space-3xs);
+    margin: var(--ui-space-2xs) 0 0 calc(-1 * var(--ui-space-sm));
+  }
+  .read-note {
+    display: grid;
+    width: 100%;
+    padding: var(--ui-space-2xs) var(--ui-space-sm);
+    border: 0;
+    border-radius: var(--ui-row-radius);
+    background: transparent;
+    color: var(--t-text-2);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+    text-align: left;
+  }
+  .read-note:hover {
+    background: var(--t-raised);
+    color: var(--t-text);
+  }
+  .read-note-name {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ui-space-2xs);
+    overflow-wrap: anywhere;
+  }
+  .read-note-name .dot {
+    flex: none;
+  }
+  .read-note > .faint {
+    padding-left: var(--ui-space-lg);
+  }
+  @media (min-width: 1100px) {
+    .reading-column.with-notes {
+      max-width: calc(var(--app-measure) + 2 * var(--app-edge) + var(--app-gap-notes) + var(--ui-space-2xl));
+    }
+    .with-notes .read-group {
+      padding-right: calc(var(--app-edge) + var(--app-gap-notes) + var(--ui-space-2xl));
+    }
+    /* A float in the room at the right: those of the next paragraph go below it by themselves. */
+    .read-piece.rests {
+      display: block;
+    }
+    .read-notes {
+      float: right;
+      clear: right;
+      width: var(--app-gap-notes);
+      margin: 0 calc(-1 * (var(--app-gap-notes) + var(--ui-space-2xl))) var(--ui-space-2xs) 0;
+    }
+  }
+
+  .reading-turn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-3xl) var(--app-edge) 0;
+  }
+  .reading-turn .next {
+    margin-left: auto;
+  }
+  .read-menu {
+    width: auto;
+    padding: 0 var(--ui-space-sm);
+  }
+
+  .read-bar,
+  .read-back {
+    position: absolute;
+    z-index: var(--ui-layer-sticky);
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-3xs);
+    width: max-content;
+    padding: var(--ui-space-2xs);
+    border: var(--ui-border-width) solid var(--ui-popover-border-color);
+    border-radius: var(--ui-popover-radius);
+    background: var(--ui-popover-bg-solid);
+    box-shadow: var(--ui-popover-shadow);
+  }
+  .read-bar {
+    transform: translate(-50%, calc(-100% - var(--ui-space-2xs)));
+  }
+  .read-bar.below {
+    transform: translate(-50%, var(--ui-space-2xs));
+  }
+  .read-back {
+    bottom: var(--ui-space-xl);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .make-idea {
+    display: grid;
+    gap: var(--ui-space-lg);
+  }
+  .make-idea-quote {
+    max-height: 30vh;
+    margin: 0;
+    padding-left: var(--ui-space-lg);
+    overflow-y: auto;
+    border-left: var(--ui-border-width) solid var(--t-line);
+    color: var(--t-text-2);
+  }
+  .make-idea-suggest {
+    justify-self: start;
+    margin: calc(-1 * var(--ui-space-sm)) 0 0 calc(-1 * var(--ui-space-sm));
+  }
+}

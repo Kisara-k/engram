@@ -31,6 +31,55 @@ export function ordered(ideas: ReviewIdea[]): ReviewIdea[] {
   return [...ideas].sort((a, b) => weight(a) - weight(b) || a.rank - b.rank);
 }
 
+/** Why an idea is doubtful, in a few words; null when nothing speaks against it. */
+export function doubtOf(idea: ReviewIdea): string | null {
+  if (idea.doubt) return idea.doubt;
+  if (!idea.quote) return "It quotes nothing from the source.";
+  return idea.passage === null
+    ? "Its quote was not found word for word in the source, so no passage is linked."
+    : null;
+}
+
+/** Its topic is one that no note has yet. `topics` holds the known ones in lower case. */
+export const opensTopic = (idea: ReviewIdea, topics: Set<string>) =>
+  idea.topic !== "" && !topics.has(idea.topic.toLowerCase());
+
+/** An idea to look at before saving: doubtful, or about a note that is there. */
+export function needsLook(idea: ReviewIdea): boolean {
+  if (doubtOf(idea)) return true;
+  // One that repeats another idea of the review has no place of its own.
+  return idea.same_as === null && idea.place.kind !== "new";
+}
+
+export type Arrangement = "look" | "importance";
+
+/** The ideas in the order they are shown, as ids under their headings. */
+export function arranged(ideas: ReviewIdea[], by: Arrangement) {
+  const sorted = ordered(ideas);
+  const look = by === "look" ? sorted.filter((i) => needsLook(i)) : [];
+  const rest = sorted.filter((i) => !look.includes(i));
+  const group = (title: string, of: ReviewIdea[]) => ({ title, ids: of.map((i) => i.id) });
+  return [
+    group("Needs a look", look),
+    group(
+      "High importance",
+      rest.filter((i) => i.importance === "high"),
+    ),
+    group(
+      "Low importance",
+      rest.filter((i) => i.importance !== "high"),
+    ),
+  ].filter((g) => g.ids.length > 0);
+}
+
+/** Lines of a note as words: links by their names and headings in bold, since it is only shown. */
+export const asShown = (text: string) =>
+  text
+    .replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target: string, label?: string) =>
+      label ? label : noteName(target.replace(/#.*$/, "")),
+    )
+    .replace(/^#{1,6}\s+(.+)$/gm, "**$1**");
+
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function reportText(report: ReviewReport): string {

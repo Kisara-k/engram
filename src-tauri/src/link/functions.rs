@@ -41,7 +41,7 @@ const POLL: Duration = Duration::from_millis(100);
 const PROGRESS_LINES: usize = 10;
 
 /// The settings a connected agent sees, as (key, type, description, whether it may change it).
-const SETTINGS: [(&str, &str, &str, bool); 5] = [
+const SETTINGS: [(&str, &str, &str, bool); 6] = [
     (
         "appearance.accent",
         "colour",
@@ -58,6 +58,13 @@ const SETTINGS: [(&str, &str, &str, bool); 5] = [
         "appearance.solid",
         "boolean",
         "Solid panels without transparency.",
+        true,
+    ),
+    (
+        "writing_style",
+        "string",
+        "The writing guidelines all of Engram's writing follows. Empty for none; set \"default\" \
+         for the built-in ones.",
         true,
     ),
     (
@@ -188,7 +195,11 @@ fn progress_of(view: &RequestView) -> Result<Value> {
         request_id: view.id.to_string(),
         state,
         summary,
-        result: view.answer.clone(),
+        // What is said above an answer in the window goes with it.
+        result: view.answer.as_ref().map(|answer| match &view.notice {
+            Some(notice) => format!("{notice}\n\n{answer}"),
+            None => answer.clone(),
+        }),
         files: Vec::new(),
         question,
         review_id: view.review_ref.clone(),
@@ -535,13 +546,14 @@ impl Functions {
         } else {
             let options = handover.options();
             let files = self.engine.keep_request_files(&handover.files)?;
-            self.engine.request_follow_up(
-                id,
-                &handover.text,
-                &handover.user_words,
+            let new = NewRequest {
+                text: handover.text,
+                user_words: Some(handover.user_words),
+                origin: Requester::Agent(caller()),
                 files,
                 options,
-            )?
+            };
+            self.engine.request_follow_up(id, new)?
         };
         value(protocol::Accepted {
             request_id: view.id.to_string(),
@@ -837,7 +849,11 @@ impl Functions {
     }
 
     fn settings_info(&self) -> Result<Vec<protocol::SettingInfo>> {
-        let current = value(self.engine.settings()?)?;
+        let settings = self.engine.settings()?;
+        let style = settings.style().to_string();
+        let mut current = value(settings)?;
+        // The text in use, also while it is the built-in one.
+        current["writing_style"] = style.into();
         Ok(SETTINGS
             .iter()
             .map(|(key, kind, description, settable)| protocol::SettingInfo {
@@ -888,6 +904,12 @@ impl Functions {
                         look.solid = given
                             .as_bool()
                             .ok_or_else(|| AppError::invalid("Give true or false."))?;
+                    }
+                    "writing_style" => {
+                        let text = given
+                            .as_str()
+                            .ok_or_else(|| AppError::invalid("Give a text."))?;
+                        patch.writing_style = Some(text.to_string());
                     }
                     _ => {
                         return Err(AppError::invalid(format!(

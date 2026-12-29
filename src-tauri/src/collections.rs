@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
 
-/// A property name, or `name`, `kind`, `folder`, `changed`, `ideas`, `connections`.
+/// A property name, or `name`, `kind`, `folder`, `changed`, `ideas`, `connections`,
+/// `independent_sources`, `in_my_words`, `all_topics`.
 pub type PropId = String;
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -117,6 +118,10 @@ enum Field<'a> {
     Changed,
     Ideas,
     Connections,
+    IndependentSources,
+    InMyWords,
+    /// The topics of the properties and of the text together.
+    AllTopics,
     Property(&'a str),
 }
 
@@ -131,6 +136,9 @@ impl<'a> Field<'a> {
             "changed" => Field::Changed,
             "ideas" => Field::Ideas,
             "connections" => Field::Connections,
+            "independent_sources" => Field::IndependentSources,
+            "in_my_words" => Field::InMyWords,
+            "all_topics" => Field::AllTopics,
             _ => Field::Property(id),
         }
     }
@@ -168,6 +176,18 @@ impl Reader<'_> {
             Field::Connections => entry
                 .note
                 .map(|n| PropValue::Number(self.index.connection_count(&n.path) as f64)),
+            Field::IndependentSources => entry
+                .note
+                .filter(|n| n.kind_of().like_idea())
+                .map(|n| PropValue::Number(independent_sources(self.index, n) as f64)),
+            Field::InMyWords => entry
+                .note
+                .filter(|n| n.kind_of().like_idea())
+                .map(|n| PropValue::Checkbox(in_my_words(self.index, n))),
+            Field::AllTopics => entry
+                .note
+                .filter(|n| !n.tags.is_empty())
+                .map(|n| PropValue::Tags(n.tags.clone())),
             Field::Property(key) => entry
                 .note?
                 .prop(key)
@@ -175,6 +195,58 @@ impl Reader<'_> {
                 .cloned(),
         }
     }
+}
+
+/// How many sources that do not depend on each other an idea comes from: sources that share an
+/// author count once, and so do the owner's own notes and journal entries together.
+pub fn independent_sources(index: &Index, idea: &NoteRec) -> usize {
+    let mut voices: Vec<BTreeSet<String>> = Vec::new();
+    for (source, _) in index.sources_of(idea) {
+        let mut voice = if source.kind_of() == Kind::Source {
+            authors(source)
+        } else {
+            BTreeSet::from(["\0own".to_string()])
+        };
+        if voice.is_empty() {
+            voice.insert(format!("\0{}", source.path));
+        }
+        let (same, others): (Vec<_>, Vec<_>) =
+            voices.into_iter().partition(|v| !v.is_disjoint(&voice));
+        voice.extend(same.into_iter().flatten());
+        voices = others;
+        voices.push(voice);
+    }
+    voices.len()
+}
+
+/// The authors of a source. "Last, First" stays one name.
+fn authors(source: &NoteRec) -> BTreeSet<String> {
+    let written = match source.prop("author") {
+        Some(PropValue::Text(text)) => vec![text.as_str()],
+        Some(PropValue::List(items)) => items.iter().map(String::as_str).collect(),
+        _ => Vec::new(),
+    };
+    written
+        .into_iter()
+        .flat_map(|text| text.split([';', '&']))
+        .flat_map(|text| text.split(" and "))
+        .map(|name| plain(name).trim().to_lowercase())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// The idea has a section `In my words` that says something.
+fn in_my_words(index: &Index, idea: &NoteRec) -> bool {
+    const HEADING: &str = "In my words";
+    let named = |h: &markdown::Heading| h.text.eq_ignore_ascii_case(HEADING);
+    idea.headings.iter().any(named)
+        && index
+            .section(&idea.path, Some(HEADING), 400)
+            .is_some_and(|s| {
+                s.text
+                    .lines()
+                    .any(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+            })
 }
 
 /// A query as a model or a connected agent writes it: everything optional, values as plain JSON.
@@ -390,7 +462,10 @@ fn capitalised(text: &str) -> String {
 fn label(id: &str) -> String {
     match id {
         "created" => "Added".to_string(),
-        "tags" => "Topics".to_string(),
+        "tags" | "all_topics" => "Topics".to_string(),
+        "independent_sources" => "Support".to_string(),
+        "in_my_words" => "In my words".to_string(),
+        "superseded_by" => "Replaced by".to_string(),
         _ => capitalised(id),
     }
 }
@@ -985,6 +1060,61 @@ mod tests {
     }
 
     #[test]
+    fn collections_ideas_by_independent_sources_own_words_and_what_replaced_them() {
+        let (_d, _v, index) = fixture(&[
+            (
+                "Sources/A.md",
+                "---\ntype: source\nauthor: Lee, Ann and Bo Ray\n---\n",
+            ),
+            ("Sources/B.md", "---\ntype: source\nauthor: bo ray\n---\n"),
+            ("Sources/C.md", "---\ntype: source\n---\n"),
+            ("Sources/D.md", "---\ntype: source\n---\n"),
+            ("Notes/N.md", "mine\n"),
+            ("Notes/O.md", "mine too\n"),
+            (
+                "Ideas/One.md",
+                "---\ntype: idea\nsource: \"[[A]]\"\n---\nx #tag\n\n## In my words\n\n## Connections\n\n- Source: [[B]]\n",
+            ),
+            (
+                "Ideas/Many.md",
+                "---\ntype: idea\nsource: \"[[A]]\"\n---\n## In my words\n\nSaid so.\n\n## Connections\n\n- Source: [[C]]\n- Source: [[D]]\n- Source: [[N]]\n- Source: [[O]]\n",
+            ),
+            (
+                "Ideas/Old.md",
+                "---\ntype: idea\nsuperseded_by: \"[[Many]]\"\n---\nx\n",
+            ),
+        ]);
+        let all = run(
+            &index,
+            json!({ "kind": "idea", "columns": ["name", "independent_sources", "in_my_words"],
+                "sort": [by("independent_sources", "DESC")] }),
+        );
+        let cells: Vec<(&str, Value)> = all.groups[0]
+            .rows
+            .iter()
+            .map(|r| (r.item.name.as_str(), json!([r.cells[1], r.cells[2]])))
+            .collect();
+        let cell = |n: i32, own: bool| json!([{ "type": "number", "value": f64::from(n) }, { "type": "checkbox", "value": own }]);
+        assert_eq!(
+            cells,
+            vec![
+                ("Many", cell(4, true)),
+                ("One", cell(1, false)),
+                ("Old", cell(0, false))
+            ]
+        );
+        let labels: Vec<&str> = all.columns.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(labels, ["Name", "Support", "In my words"]);
+        let of = |condition: Value| {
+            let found = run(&index, json!({ "kind": "idea", "where": [condition] }));
+            rows(&found).join(" ")
+        };
+        assert_eq!(of(whose("superseded_by", "empty", Value::Null)), "Many One");
+        // A topic written in the text counts.
+        assert_eq!(of(whose("all_topics", "empty", Value::Null)), "Many Old");
+    }
+
+    #[test]
     fn collections_boards_and_what_is_refused() {
         let (_d, _v, index) = fixture(SAMPLE);
         let boards = run(&index, json!({ "kind": "board" }));
@@ -1023,7 +1153,7 @@ mod tests {
                 .create_new(&format!("Sources/Source {i}.md"), &text)
                 .unwrap();
         }
-        for i in 0..1900 {
+        for i in 0..5000 {
             let text = format!(
                 "---\ntype: idea\nsource: \"[[Source {}]]\"\nimportance: {}\ncreated: 2026-{:02}-{:02}\ntags: [learning/t{}]\n---\nThe idea.\n\n## Connections\n- Source: [[Source {}]]\n- Supports: [[Idea {}]] (strong)\n- Applies to: [[Idea {}]] (weak)\n",
                 i % 100,
@@ -1032,8 +1162,8 @@ mod tests {
                 1 + i % 28,
                 i % 20,
                 i % 100,
-                (i + 1) % 1900,
-                (i * 7) % 1900,
+                (i + 1) % 5000,
+                (i * 7) % 5000,
             );
             vault
                 .create_new(&format!("Ideas/Idea {i}.md"), &text)
@@ -1055,6 +1185,12 @@ mod tests {
                 "sort": [by("importance", "ASC"), by("created", "DESC")],
                 "group": by("source", "ASC"),
                 "columns": ["name", "importance", "source", "tags", "created", "connections"] }),
+        );
+        timed(
+            "ideas by independent sources, with own words",
+            json!({ "kind": "idea", "sort": [by("independent_sources", "DESC")],
+                "columns": ["name", "importance", "source", "tags", "created",
+                    "independent_sources", "in_my_words"] }),
         );
         timed("sources with idea counts", json!({ "kind": "source" }));
         timed(

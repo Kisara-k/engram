@@ -1,9 +1,10 @@
 //! What was learned lately, Home, and the capture line.
 
-use super::{IdeaRef, ItemRef, Kind};
+use super::{ItemRef, Kind};
 use crate::changes::ChangeCtx;
-use crate::engine::Engine;
+use crate::engine::{Engine, Entry};
 use crate::error::Result;
+use crate::knowledge::{Revisit, Why};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use tauri::State;
@@ -55,8 +56,12 @@ pub struct Waiting {
 #[derive(Debug, Clone, Serialize)]
 pub struct Home {
     pub waiting: Vec<Waiting>,
+    /// Planned steps, at most three.
+    pub trying: Vec<Entry>,
+    /// The one step whose outcome may be asked today.
+    pub ask: Option<Entry>,
     pub learned: Vec<Learned>,
-    pub revisit: Vec<IdeaRef>,
+    pub revisit: Vec<Revisit>,
     pub open_questions: Vec<ItemRef>,
     /// Holds every kind, also with a count of zero.
     pub counts: BTreeMap<Kind, usize>,
@@ -75,6 +80,12 @@ pub fn learned(
 #[tauri::command]
 pub fn knowledge_home(engine: State<'_, Engine>) -> Result<Home> {
     engine.knowledge_home()
+}
+
+/// Home offered an idea: it was seen, or with `less` fewer offers for that reason are wanted.
+#[tauri::command]
+pub fn revisit_answer(engine: State<'_, Engine>, path: String, less: Option<Why>) -> Result<()> {
+    engine.revisit_answer(&path, less)
 }
 
 /// Appends a line to today's journal entry, creating it. Returns the entry's path.

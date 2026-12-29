@@ -2,7 +2,7 @@
 import { appApi, appEvents } from "./app";
 import { notesApi, notesEvents } from "./notes";
 import { searchApi } from "./search";
-import { aiApi, aiEvents } from "./ai";
+import { aiApi } from "./ai";
 import { historyApi, historyEvents } from "./history";
 import { requestsApi, requestsEvents } from "./requests";
 import { settingsApi, settingsEvents } from "./settings";
@@ -14,6 +14,12 @@ import { knowledgeApi } from "./knowledge";
 import { collectionsApi } from "./collections";
 import { entriesApi } from "./entries";
 import { briefingApi } from "./briefing";
+import { rememberApi } from "./remember";
+import { tiesApi } from "./ties";
+import { decideApi } from "./decide";
+import { readerApi } from "./reader";
+import { outsideApi, outsideEvents } from "./outside";
+import { bulkApi } from "./bulk";
 
 export * from "./app";
 export * from "./notes";
@@ -30,9 +36,17 @@ export * from "./knowledge";
 export * from "./collections";
 export * from "./entries";
 export * from "./briefing";
+export * from "./remember";
+export * from "./ties";
+export * from "./decide";
+export * from "./reader";
+export * from "./outside";
+export * from "./bulk";
 
 export const api = {
   ...briefingApi,
+  ...rememberApi,
+  ...decideApi,
   ...appApi,
   ...notesApi,
   ...searchApi,
@@ -47,14 +61,18 @@ export const api = {
   ...knowledgeApi,
   ...collectionsApi,
   ...entriesApi,
+  ...tiesApi,
+  ...readerApi,
+  ...outsideApi,
+  ...bulkApi,
 };
 
 export const events = {
   ...appEvents,
   ...brainEvents,
   ...notesEvents,
-  ...aiEvents,
   ...historyEvents,
   ...requestsEvents,
   ...settingsEvents,
+  ...outsideEvents,
 };

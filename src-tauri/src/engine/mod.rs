@@ -6,37 +6,60 @@
 //! Every method that writes takes a `ChangeCtx` saying who asked.
 
 mod ask;
+mod athand;
+mod attention;
 mod briefing;
+mod bulk;
+mod coverage;
+mod decide;
 mod entries;
 pub(crate) mod gather;
+mod highlight;
 mod history;
 mod items;
+mod kept;
 mod learned;
 mod link;
 mod notes;
+mod outside;
+mod page;
 mod properties;
 pub use properties::plain_value;
 mod query;
+mod remember;
 mod requests;
+mod review_preview;
 mod settings;
 mod source;
 mod tags;
 #[cfg(test)]
 mod tests;
+mod ties;
 mod upkeep;
 mod vault;
+#[cfg(test)]
+mod writing_tests;
 
-pub use briefing::Briefing;
-pub use entries::{Entry, EntryQuery, What};
+pub use athand::AtHand;
+pub use briefing::{About, Briefing, Sentence};
+pub use bulk::{BulkAction, BulkDone};
+pub use coverage::SourceRead;
+pub use decide::{Decided, Decision, DecisionRow};
+pub use entries::{Entry, EntryQuery, StepDraft, What};
 pub use gather::SourceFile;
+pub use highlight::{IdeaDraft, Selected};
 pub use history::{HistoryQuery, NoteVersion};
+pub use kept::{KeptSentence, Since};
 pub use notes::Listing;
+pub use remember::{Recall, Recalled};
 pub use requests::VAULT_GONE;
+pub use review_preview::{Gain, Passage};
 use settings::SettingsChanged;
 pub use settings::{SettingsPatch, WindowPatch};
 pub(crate) use source::kind_named;
 pub use source::{ReviewPatch, ReviewView};
-pub use tags::TagRename;
+pub use tags::{TagPreview, TagRename};
+pub use ties::{Disagreement, Outcome, TieSuggestions};
 pub use upkeep::{Upkeep, UpkeepAction};
 pub use vault::AppInfo;
 
@@ -49,11 +72,10 @@ use crate::settings::Settings;
 use crate::watch::VaultWatcher;
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio_util::sync::CancellationToken;
 
 /// The second brain that was asked about is not the one open any more.
 fn open_vault_error() -> AppError {
@@ -89,8 +111,9 @@ struct Inner {
     moving: AtomicBool,
     /// The folder `ENGRAM_LOCATION` names for this run; debug builds only.
     location_override: Option<PathBuf>,
-    asks: Mutex<HashMap<String, CancellationToken>>,
     requests: Queue,
+    /// Kept ideas whose question was asked for in this run, so that a failure is not repeated.
+    questions: Mutex<HashSet<String>>,
     counter: AtomicU64,
 }
 
@@ -123,8 +146,8 @@ impl Engine {
                 watcher: Mutex::default(),
                 moving: AtomicBool::new(false),
                 location_override: vault::override_from_env(),
-                asks: Mutex::default(),
                 requests: Queue::default(),
+                questions: Mutex::default(),
                 counter: AtomicU64::new(1),
             }),
         }

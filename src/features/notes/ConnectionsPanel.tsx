@@ -7,18 +7,24 @@ import { drawnLines } from "../../core/markdown/drawn.ts";
 import { kindAt, useStore } from "../../core/store";
 import { contextText, linkMention, titleOf } from "../../core/text";
 import { KindDot, LoadingRows } from "../../design/ui";
+import { AtHand } from "../athand/AtHand";
+import { LocalGraph } from "../graph/LocalGraph";
 
 /** The paths a page of this kind already lists, which the panel leaves to it. */
 export function listedOnPage(page: PageContext | null, kind: string): Set<string> {
   if (!page) return new Set();
+  // A concept, a note and a journal entry draw their connections, but not a source or a concept.
+  const related = page.ties
+    .filter((t) => t.relation !== "source" && t.relation !== "concept")
+    .map((t) => t.item);
   const items: ItemRef[] =
     kind === "idea"
       ? [...page.ties.map((t) => t.item), ...page.sources]
       : kind === "source"
         ? page.ideas
         : kind === "concept"
-          ? [...page.ideas, ...page.related]
-          : [];
+          ? [...page.ideas, ...page.related, ...related]
+          : related;
   return new Set(items.map((i) => i.path));
 }
 
@@ -85,6 +91,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
           <LoadingRows />
         ) : (
           <>
+            <AtHand path={current} />
             {/* Nothing to add to what the page lists: no heading with a nought under it. */}
             {(backlinks.length > 0 || c.backlinks.length === 0) && (
               <>
@@ -138,6 +145,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                 ))}
               </>
             )}
+            <LocalGraph path={current} />
             {headings.length > 0 && (
               <>
                 <div className="section-label">Outline</div>

@@ -1,29 +1,13 @@
 // What a page adds after the text, by kind. A section without content is not drawn, except the one
 // the page exists for, which says what would be there.
-import { Sparkles } from "lucide-react";
-import { useState } from "react";
-import {
-  api,
-  type IdeaRef,
-  type ItemRef,
-  type PageContext,
-  type Suggestion,
-  type Tie,
-  type TieRelation,
-} from "../../core/api";
+import type { IdeaRef, ItemRef, PageContext } from "../../core/api";
 import { useStore } from "../../core/store";
-import { contextText, titleOf } from "../../core/text";
-import { Chip, KindDot, Menu, Pill, RevealGroup, StrengthBars } from "../../design/ui";
+import { titleOf } from "../../core/text";
+import { Chip, KindDot, Menu, Pill, RevealGroup } from "../../design/ui";
 import { IdeaEntries } from "../actions/IdeaEntries";
-import { connect, RELATION_WORDS } from "./connect";
-
-const GROUPS: [TieRelation, string][] = [
-  ["supports", "Supports"],
-  ["contradicts", "Contradicts"],
-  ["example_of", "Example of"],
-  ["applies_to", "Applies to"],
-  ["concept", "Concepts"],
-];
+import { connect, RELATION_WORDS, RELATIONS } from "./connect";
+import { Connections, Suggest } from "./Connections";
+import { OwnWords } from "./OwnWords";
 
 export function Section(props: { title: string; children: React.ReactNode }) {
   return (
@@ -80,91 +64,22 @@ export function IdeaRow(props: { idea: IdeaRef; source?: boolean }) {
   );
 }
 
-function Connections(props: { ties: Tie[]; page: string }) {
-  return (
-    <>
-      {GROUPS.map(([relation, label]) => {
-        const found = props.ties.filter((t) => t.relation === relation);
-        if (found.length === 0) return null;
-        return (
-          <div key={relation} className="tie-group">
-            <h3 className="tie-group-title">{label}</h3>
-            {found.map((t) => (
-              <div key={`${t.direction}:${t.item.path}`} className="tie">
-                <ItemRow item={t.item}>
-                  <span className="page-row-facts">
-                    {t.strength && <StrengthBars strength={t.strength} />}
-                    {t.direction === "in" && <span className="page-faint">points here</span>}
-                  </span>
-                </ItemRow>
-                {t.direction === "in" && contextText(t.context, props.page) && (
-                  <p className="tie-context">{contextText(t.context, props.page)}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        );
-      })}
-    </>
-  );
-}
+/** What contradicts, supports or applies: not where it is from or which concepts it names. */
+const related = (page: PageContext) =>
+  page.ties.filter((t) => t.relation !== "source" && t.relation !== "concept");
 
-function Suggest(props: { path: string }) {
-  const [found, setFound] = useState<Suggestion[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = async () => {
-    setBusy(true);
-    try {
-      await useStore.getState().flushPath(props.path);
-      setFound(await api.suggest(props.path));
-    } catch (e) {
-      useStore.getState().fail(e);
-    }
-    setBusy(false);
-  };
-  return (
-    <>
-      {found?.map((s) => (
-        <ItemRow
-          key={s.path}
-          item={{ path: s.path, name: s.name, kind: "idea" }}
-          controls={
-            <button
-              type="button"
-              className="btn ghost small"
-              onClick={() => void connect(props.path, s.name, "Supports")}
-            >
-              Connect
-            </button>
-          }
-        >
-          <span className="tie-context">{s.reason}</span>
-        </ItemRow>
-      ))}
-      {found?.length === 0 && <p className="page-secondary">No convincing connection was found.</p>}
-      <button type="button" className="btn small page-action" disabled={busy} onClick={() => void run()}>
-        <Sparkles aria-hidden /> {busy ? "Thinking" : "Suggest connections"}
-      </button>
-    </>
-  );
-}
-
-export function IdeaSections(props: { page: PageContext }) {
+export function IdeaSections(props: { page: PageContext; content: string }) {
   const { page } = props;
   const ties = page.ties.filter((t) => t.relation !== "source");
   const path = page.item.path;
   return (
     <>
+      <OwnWords path={path} content={props.content} />
       <IdeaEntries path={path} />
       <Section title="Connections">
-        {ties.length === 0 ? (
-          <>
-            <p className="page-secondary">Not connected to anything yet.</p>
-            <Suggest path={path} />
-          </>
-        ) : (
-          <Connections ties={ties} page={page.item.name} />
-        )}
+        {ties.length === 0 && <p className="page-secondary">Not connected to anything yet.</p>}
+        <Connections ties={ties} page={page.item} />
+        <Suggest quiet={ties.length > 0} path={path} ties={page.ties} />
       </Section>
       {page.related.length > 0 && (
         <Section title="Related ideas">
@@ -176,9 +91,9 @@ export function IdeaSections(props: { page: PageContext }) {
                 <Menu
                   tiny
                   label={`Connect ${r.name}`}
-                  items={Object.values(RELATION_WORDS).map((word) => ({
-                    label: word,
-                    onSelect: () => void connect(path, r.name, word),
+                  items={RELATIONS.map((relation) => ({
+                    label: RELATION_WORDS[relation],
+                    onSelect: () => void connect(path, r.path, relation),
                   }))}
                   icon={<span className="page-connect">Connect</span>}
                   className="page-connect-button"
@@ -192,8 +107,26 @@ export function IdeaSections(props: { page: PageContext }) {
   );
 }
 
+/** The connections of a plain note or a journal entry; suggesting is offered on a note. */
+export function NoteSections(props: { path: string; page: PageContext | null; suggest: boolean }) {
+  const { path, page, suggest } = props;
+  if (!page) return null;
+  const ties = related(page);
+  return (
+    <>
+      {ties.length > 0 && (
+        <Section title="Connections">
+          <Connections ties={ties} page={page.item} />
+        </Section>
+      )}
+      {suggest && <Suggest quiet path={path} ties={page.ties} />}
+    </>
+  );
+}
+
 export function ConceptSections(props: { page: PageContext }) {
-  const { ideas, related } = props.page;
+  const { ideas, related: concepts, item } = props.page;
+  const ties = related(props.page);
   const bySource = new Map<string, IdeaRef[]>();
   for (const idea of ideas) {
     const key = idea.source?.name ?? "No source";
@@ -214,9 +147,15 @@ export function ConceptSections(props: { page: PageContext }) {
             ))
           : ideas.map((i) => <IdeaRow key={i.path} idea={i} source />)}
       </Section>
-      {related.length > 0 && (
+      {ties.length > 0 && (
+        <Section title="Connections">
+          <Connections ties={ties} page={item} />
+        </Section>
+      )}
+      <Suggest quiet path={item.path} ties={props.page.ties} />
+      {concepts.length > 0 && (
         <Section title="Related concepts">
-          {related.map((r) => (
+          {concepts.map((r) => (
             <ItemRow key={r.path} item={r} />
           ))}
         </Section>
@@ -229,13 +168,20 @@ export function QuestionSections(props: { page: PageContext; answered: boolean }
   const { page, answered } = props;
   if (!answered)
     return (
-      <div className="page-section">
+      <div className="page-section row">
         <button
           type="button"
           className="btn primary page-action"
           onClick={() => void useStore.getState().ask(page.item.name)}
         >
           Ask Engram
+        </button>
+        <button
+          type="button"
+          className="btn page-action"
+          onClick={() => void useStore.getState().go({ at: "briefing", question: page.item.name })}
+        >
+          Brief me on this
         </button>
       </div>
     );

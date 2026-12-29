@@ -54,6 +54,33 @@
   .home-link:hover {
     background: var(--t-raised);
   }
+  .home-section:focus {
+    outline: none;
+  }
+  .home-more {
+    margin-left: calc(-1 * var(--ui-space-sm));
+  }
+  /* The link of a row that has controls beside it. */
+  .home-offer {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+    margin-right: 0;
+  }
+  /* The question under a step: it belongs to the row above it. */
+  .home-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2xs) var(--ui-space-sm);
+    padding-bottom: var(--ui-space-sm);
+  }
+  .home-answers {
+    display: flex;
+    gap: var(--ui-space-2xs);
+  }
   .capture {
     flex: none;
   }
@@ -63,4 +90,9 @@
     padding-left: 0;
     padding-right: 0;
   }
+}
+
+/* What is asked here is something, though Home itself holds nothing yet. */
+.home-column:has(.decide-due, .remember) .state {
+  display: none;
 }

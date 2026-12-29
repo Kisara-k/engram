@@ -16,6 +16,8 @@ export interface NoteMeta {
   excerpt: string;
   /** One of the user's own. False for what only serves another: a source's text and the ingest log. */
   item: boolean;
+  /** A newer idea took its place (`superseded_by`). */
+  replaced?: boolean;
 }
 export interface Listing {
   notes: NoteMeta[];

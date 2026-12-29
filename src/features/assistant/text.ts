@@ -1,11 +1,13 @@
 // How a request reads: its state in plain words and what its changes amount to.
-import type { AssistantRequest } from "../../core/api";
+import type { AssistantRequest, Exchange } from "../../core/api";
 
-export function stateText(request: AssistantRequest): string {
+/** `writing`: the answer is being written. */
+export function stateText(request: AssistantRequest, writing = false): string {
   switch (request.state) {
     case "waiting":
       return "Waiting";
     case "running": {
+      if (writing) return "Writing the answer";
       const latest = request.progress[request.progress.length - 1];
       // Nothing is logged before the model's first step: that step is reading what was asked.
       return `Working: ${latest ?? "reading your request"}`;
@@ -29,9 +31,24 @@ export function changesText({ changes, undone }: Pick<AssistantRequest, "changes
   return undone >= changes ? `${count}, undone` : `${count}, ${undone} undone`;
 }
 
-/** A request with no changes is read as an answer; one with changes as something done. */
-export function isAnswer(request: AssistantRequest): boolean {
-  return request.state === "done" && request.changes === 0 && Boolean(request.answer);
+/** Whether a reply goes on with the request: it is over and left something to go on from. More about an
+ * added source is a request of its own. */
+export function canReply(request: AssistantRequest): boolean {
+  if (request.review_ref !== null) return false;
+  return request.state === "done" || (request.state === "cancelled" && Boolean(request.answer));
+}
+
+const notes = (n: number) => `${n} ${n === 1 ? "note" : "notes"}`;
+
+/** What was looked for and read, in one or two sentences. */
+export function searchedText({ terms, found, read }: NonNullable<Exchange["searched"]>): string[] {
+  const counts = found === null ? [] : [`${notes(found)} found`];
+  counts.push(read === 0 ? "none read in full" : `${notes(read)} read in full`);
+  const line = `${counts.join(", ")}.`;
+  return [
+    ...(terms.length > 0 ? [`Searched for ${terms.map((t) => `"${t}"`).join(", ")}.`] : []),
+    line[0].toUpperCase() + line.slice(1),
+  ];
 }
 
 /** What the owner said, in their own words, cut to a readable length. A connected agent hands over its

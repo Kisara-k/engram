@@ -6,13 +6,19 @@ import type { Kind } from "./api/knowledge";
 
 /** What the main area shows. */
 export type Place =
-  | { at: "home" | "assistant" | "topics" | "graph" | "history" | "health" | "add_source" }
+  | { at: "home" | "assistant" | "topics" | "history" | "health" | "add_source" }
   | { at: "collection"; kind: Kind }
+  /** The graph; with `around`, only what is near that item. */
+  | { at: "graph"; around?: string }
+  /** What contradicts each other; the pairs of `path` first. */
+  | { at: "disagreements"; path?: string }
   /** Action steps and evidence, of everything or of one topic. */
   | { at: "actions"; topic?: string }
-  /** What the second brain says about a topic or a question. */
-  | { at: "briefing"; topic?: string; question?: string }
+  /** What the second brain says about a topic or a question, or around a source, by path. */
+  | { at: "briefing"; topic?: string; question?: string; source?: string }
   | { at: "topic"; topic: string }
+  /** Decisions; one of them by its note, or a new one about `question`. */
+  | { at: "decisions"; path?: string; question?: string }
   | { at: "review"; id: number }
   | { at: "item"; path: string; anchor?: string };
 
@@ -51,6 +57,8 @@ interface Store {
   place: Place;
   /** The places before this one, oldest first. */
   trail: Place[];
+  /** The places stepped back from, the nearest first. */
+  ahead: Place[];
   /** A note shown over the view. Boards are never peeked. */
   peek: { path: string } | null;
   panels: Panels;
@@ -61,6 +69,7 @@ interface Store {
   paletteOpen: boolean;
   settingsOpen: boolean;
   newNoteOpen: boolean;
+  shortcutsOpen: boolean;
   toasts: Toast[];
   /** Items opened lately, the latest first. */
   recent: string[];
@@ -79,6 +88,7 @@ interface Store {
   openPeek: (path: string) => Promise<void>;
   closePeek: () => Promise<void>;
   back: () => Promise<void>;
+  forward: () => Promise<void>;
   currentPath: () => string | null;
   openReview: (id: number) => Promise<void>;
   /** Opens the Assistant with `text` in its input. */
@@ -109,6 +119,8 @@ export const NOTES_FOLDER = "Notes";
 const EMPTY: Listing = { notes: [], folders: [], tags: [], files: [] };
 const PANELS_KEY = "engram.panels";
 const RECENT_KEY = "engram.recent";
+const RECENT_KEPT = 40;
+const PLACE_KEY = "engram.place";
 let toastId = 1;
 /** Only the latest navigation takes effect when several are waiting on a save. */
 let navigation = 0;
@@ -131,12 +143,31 @@ function storedRecent(): string[] {
   }
 }
 
+/** The place this second brain was left at. */
+function storedPlace(root: string): Place | null {
+  try {
+    const stored = JSON.parse(globalThis.localStorage?.getItem(PLACE_KEY) ?? "null") as {
+      root?: string;
+      place?: Place;
+    } | null;
+    return stored?.root === root && typeof stored.place?.at === "string" ? stored.place : null;
+  } catch {
+    return null;
+  }
+}
+
 const samePlace = (a: Place, b: Place) =>
   a.at === b.at &&
   (a.at !== "collection" || a.kind === (b as typeof a).kind) &&
   (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
   (a.at !== "review" || a.id === (b as typeof a).id) &&
-  (a.at !== "briefing" || (a.topic === (b as typeof a).topic && a.question === (b as typeof a).question)) &&
+  (a.at !== "briefing" ||
+    (a.topic === (b as typeof a).topic &&
+      a.question === (b as typeof a).question &&
+      a.source === (b as typeof a).source)) &&
+  (a.at !== "disagreements" || a.path === (b as typeof a).path) &&
+  (a.at !== "graph" || a.around === (b as typeof a).around) &&
+  (a.at !== "decisions" || (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
   (a.at !== "item" || a.path === (b as typeof a).path);
 
 /** The file most recently on screen: the current one, else the last one stepped away from. */
@@ -149,6 +180,39 @@ export const isBoard = (path: string) => path.toLowerCase().endsWith(".canvas");
 
 const exists = (listing: Listing, path: string) =>
   listing.notes.some((n) => n.path === path) || listing.files.some((f) => f.path === path);
+
+/** Whether there is still something to show at a place. */
+async function available(place: Place, listing: Listing, own: readonly string[]): Promise<boolean> {
+  switch (place.at) {
+    case "item":
+      return exists(listing, place.path);
+    case "decisions":
+      return !place.path || exists(listing, place.path);
+    case "topic":
+      return listing.tags.some(({ tag }) => tag === place.topic || tag.startsWith(`${place.topic}/`));
+    case "collection":
+      return place.kind in KIND_LABEL || own.includes(place.kind);
+    case "review":
+      return api.reviewGet(place.id).then(
+        () => true,
+        () => false,
+      );
+    default:
+      return KNOWN_PLACES.has(place.at);
+  }
+}
+
+const KNOWN_PLACES = new Set<Place["at"]>([
+  "home",
+  "assistant",
+  "topics",
+  "graph",
+  "history",
+  "health",
+  "add_source",
+  "actions",
+  "briefing",
+]);
 
 export const useStore = create<Store>((set, get) => {
   /** Flushes, and says so when something could not be written. */
@@ -163,9 +227,38 @@ export const useStore = create<Store>((set, get) => {
   };
 
   const seen = (path: string) => {
-    const recent = [path, ...get().recent.filter((p) => p !== path)].slice(0, 20);
+    const recent = [path, ...get().recent.filter((p) => p !== path)].slice(0, RECENT_KEPT);
     globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(recent));
     set({ recent });
+  };
+
+  /** Shows a place and keeps it for the next start. */
+  const arrive = (place: Place, ways: Pick<Store, "trail" | "ahead">) => {
+    set({ place, ...ways, peek: null, historyOnly: null });
+    remember(place);
+  };
+  const remember = (place: Place) => {
+    const root = get().info?.brain?.root;
+    if (root) globalThis.localStorage?.setItem(PLACE_KEY, JSON.stringify({ root, place }));
+  };
+
+  /** Steps along the way gone, over what is no longer there. */
+  const step = async (from: "trail" | "ahead") => {
+    const ticket = ++navigation;
+    if (!(await written(get().flushAll)) || ticket !== navigation) return;
+    const { place, listing } = get();
+    // The nearest place is the last of the trail and the first of those ahead.
+    const left = from === "trail" ? [...get().trail].reverse() : [...get().ahead];
+    let next = left.shift();
+    while (next && ((next.at === "item" && !exists(listing, next.path)) || samePlace(next, place)))
+      next = left.shift();
+    if (!next) return void set({ [from]: [] });
+    arrive(
+      next,
+      from === "trail"
+        ? { trail: left.reverse(), ahead: [place, ...get().ahead] }
+        : { trail: [...get().trail, place], ahead: left },
+    );
   };
 
   return {
@@ -176,6 +269,7 @@ export const useStore = create<Store>((set, get) => {
     external: { paths: [], full: false, revision: 0 },
     place: { at: "home" },
     trail: [],
+    ahead: [],
     peek: null,
     panels: storedPanels(),
     narrow: false,
@@ -183,6 +277,7 @@ export const useStore = create<Store>((set, get) => {
     paletteOpen: false,
     settingsOpen: false,
     newNoteOpen: false,
+    shortcutsOpen: false,
     toasts: [],
     handed: null,
     recent: storedRecent(),
@@ -201,8 +296,18 @@ export const useStore = create<Store>((set, get) => {
       const before = get().info?.brain?.root;
       set({ info });
       if (info.brain?.root !== before) {
-        set({ place: { at: "home" }, trail: [], peek: null, historyOnly: null, listing: EMPTY });
-        if (info.brain) void get().refresh();
+        const left = info.brain && storedPlace(info.brain.root);
+        const place = left ?? { at: "home" as const };
+        set({ place, trail: [], ahead: [], peek: null, historyOnly: null, listing: EMPTY });
+        if (info.brain)
+          void get()
+            .refresh()
+            .then(async () => {
+              if (!left || get().place !== left) return;
+              const own = (info.settings.kinds ?? []).map((k) => k.name);
+              const there = await available(left, get().listing, own);
+              if (!there && get().place === left) arrive({ at: "home" }, { trail: [], ahead: [] });
+            });
       }
     },
 
@@ -226,12 +331,10 @@ export const useStore = create<Store>((set, get) => {
       if (!(await written(get().flushAll)) || ticket !== navigation) return;
       const { place: from, trail } = get();
       if (place.at === "item") seen(place.path);
-      set({
-        place,
-        trail: samePlace(from, place) ? trail : [...trail.slice(-30), from],
-        peek: null,
-        historyOnly: null,
-      });
+      // A visit of its own, also when the caller names the place by the same object every time.
+      const visit = { ...place };
+      if (samePlace(from, place)) arrive(visit, { trail, ahead: get().ahead });
+      else arrive(visit, { trail: [...trail.slice(-30), from], ahead: [] });
     },
 
     open: (path, opts) => get().go({ at: "item", path, anchor: opts?.anchor }),
@@ -253,15 +356,8 @@ export const useStore = create<Store>((set, get) => {
       if (peek && (await written(() => flushPath(peek.path)))) set({ peek: null });
     },
 
-    back: async () => {
-      const ticket = ++navigation;
-      if (!(await written(get().flushAll)) || ticket !== navigation) return;
-      const { listing } = get();
-      const trail = [...get().trail];
-      let previous = trail.pop();
-      while (previous?.at === "item" && !exists(listing, previous.path)) previous = trail.pop();
-      if (previous) set({ place: previous, trail, peek: null, historyOnly: null });
-    },
+    back: () => step("trail"),
+    forward: () => step("ahead"),
 
     currentPath: () => {
       const { place } = get();
@@ -331,13 +427,19 @@ export const useStore = create<Store>((set, get) => {
 
     moved: (from, to) => {
       const follow = (place: Place): Place =>
-        place.at === "item" && place.path === from ? { ...place, path: to } : place;
+        (place.at === "item" || place.at === "decisions") && place.path === from
+          ? { ...place, path: to }
+          : place.at === "briefing" && place.source === from
+            ? { ...place, source: to }
+            : place;
       set((s) => ({
         place: follow(s.place),
         trail: s.trail.map(follow),
+        ahead: s.ahead.map(follow),
         peek: s.peek?.path === from ? { path: to } : s.peek,
         recent: s.recent.map((p) => (p === from ? to : p)),
       }));
+      remember(get().place);
     },
 
     togglePanel: (which) => {

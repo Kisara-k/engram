@@ -25,6 +25,7 @@ const idea = (id: number, title: string, source: number, same_as: number | null 
   importance: "high",
   rank: id,
   reason: "",
+  doubt: null,
   place: { kind: "new" },
   links: [],
   ticked: true,

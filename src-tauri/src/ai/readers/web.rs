@@ -1,4 +1,5 @@
-//! HTML pages and EPUB books to Markdown. Nothing is fetched from a network.
+//! HTML pages and EPUB books to Markdown. Nothing is fetched from a network here; a page of the web
+//! comes from `address`.
 
 use super::pack::{Pack, percent, resolve};
 use super::{Pictures, SourceDoc, from_sections, in_sections, join, re, table};
@@ -268,6 +269,30 @@ fn tidy(md: &str) -> String {
 pub fn html(source: &str, file: Option<&Path>, stem: &str) -> Result<SourceDoc> {
     let mut pictures = Pictures::default();
     let md = place(&markdown(source)?, &mut pictures, &mut |a| beside(file, a));
+    Ok(described(source, md, pictures, stem))
+}
+
+/// A page of the web: `body` is the part of it that is read. Its pictures are not fetched; one
+/// with a caption stays as a link to where it is.
+pub fn page(source: &str, body: &str, address: &reqwest::Url, stem: &str) -> Result<SourceDoc> {
+    let md = markdown(body)?;
+    let md = PENDING.replace_all(&md, |found: &regex::Captures| {
+        let (src, caption) = (&found[1], found[2].trim());
+        if src.starts_with("data:") {
+            return found[0].to_string();
+        }
+        match address.join(src) {
+            Ok(whole) if !caption.is_empty() => format!("\u{1}{whole}\u{2}{caption}\u{3}"),
+            _ => caption.to_string(),
+        }
+    });
+    let mut pictures = Pictures::default();
+    let md = place(&md, &mut pictures, &mut |_| None);
+    Ok(described(source, md, pictures, stem))
+}
+
+/// The text of a page with what its head says about it.
+fn described(source: &str, md: String, pictures: Pictures, stem: &str) -> SourceDoc {
     // Words alone, without the escapes Markdown text would need.
     let plain = |s: &str| {
         let md = markdown(s).unwrap_or_default();
@@ -295,12 +320,12 @@ pub fn html(source: &str, file: Option<&Path>, stem: &str) -> Result<SourceDoc> 
         Some(about) if !about.is_empty() && !md.contains(&about) => join(&[about, md]),
         _ => md,
     };
-    Ok(SourceDoc {
+    SourceDoc {
         kind: "article".into(),
         author: meta("author").filter(|a| !a.is_empty()),
         pictures: pictures.list,
         ..in_sections(&title, &md)
-    })
+    }
 }
 
 /// The first heading as the title, and the text with its other headings below level 2.

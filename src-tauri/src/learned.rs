@@ -16,6 +16,16 @@ fn connection_lines(text: &str) -> usize {
     lines.len()
 }
 
+/// The lines under a connection that say why it holds: part of it, not something of their own.
+fn reason_lines(text: &str) -> HashSet<&str> {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    markdown::ties(text)
+        .iter()
+        .flat_map(|t| t.line..t.end)
+        .filter_map(|at| lines.get(at).copied())
+        .collect()
+}
+
 /// How many `Source` lines a text holds.
 fn source_lines(text: &str) -> usize {
     markdown::ties(text)
@@ -104,7 +114,9 @@ impl Tally {
             self.connections += connections;
             // A further source of an idea that was there adds to it, though only a line says so.
             let gained = kind.like_idea() && source_lines(&after) > source_lines(&before);
-            if (gained || new.into_iter().any(says_something))
+            let reasons = reason_lines(&after);
+            let told = |line: &str| !reasons.contains(line) && says_something(line);
+            if (gained || new.into_iter().any(told))
                 && !self.created.contains(&rec.path)
                 && !self.added_to.iter().any(|a| a.path == rec.path)
             {

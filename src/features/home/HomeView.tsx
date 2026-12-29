@@ -1,24 +1,24 @@
-// Home: what needs the owner, what the second brain took in, and a line to jot something down.
-// A section shows only when it has something.
-import { type ReactNode, useEffect, useState } from "react";
-import { api, events, type Home, type Learned, subscribe } from "../../core/api";
+// Home: what needs the owner, then what they are doing, then what they know, and a line to jot
+// something down. A section shows only when it has something.
+import { useEffect, useRef, useState } from "react";
+import { api, type Entry, events, type Home, type Learned, subscribe } from "../../core/api";
 import { errorMessage } from "../../core/api/app";
 import { useStore } from "../../core/store";
 import { EmptyState, ErrorState, KindDot, LoadingRows, RevealGroup } from "../../design/ui";
+import { DecisionsDue } from "../decide/DecisionsDue";
 import { ConflictDialog } from "../history/ConflictDialog";
 import { learnedParts, when } from "../history/text";
 import { useUndoRequests } from "../history/useUndoRequests";
 import { MarkdownInput } from "../notes/editor";
+import { RememberCard } from "../remember/RememberCard";
+import { ContinueReading, useReading } from "./ContinueReading";
+import { HomeSection } from "./HomeSection";
+import { Trying } from "./Trying";
+import { WorthRevisiting } from "./WorthRevisiting";
 import "./home.css";
 
-function Section(props: { title: string; first?: boolean; children: ReactNode }) {
-  return (
-    <section className={props.first ? "home-section home-first" : "home-section"} aria-label={props.title}>
-      <h3 className="section-label">{props.title}</h3>
-      <ul>{props.children}</ul>
-    </section>
-  );
-}
+/** How many entries of a list Home shows before the rest is asked for. */
+const KEEP = 3;
 
 const open = (path: string) => void useStore.getState().open(path);
 
@@ -59,13 +59,18 @@ export function HomeView() {
   const [home, setHome] = useState<Home | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [reading, dropReading] = useReading();
+  // Asked once a visit: the core offers it once, and it stays until it is answered or Home is left.
+  const [ask, setAsk] = useState<Entry | null>(null);
+  const asked = useRef(false);
   const undo = useUndoRequests(() => void useStore.getState().refresh());
+  const again = () => setAttempt((n) => n + 1);
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
   // A request that finishes while Home is open shows up without leaving the screen.
   useEffect(() => {
-    const again = () => setAttempt((n) => n + 1);
-    const stops = [subscribe(events.requestsChanged(again)), subscribe(events.historyChanged(again))];
+    const reload = () => setAttempt((n) => n + 1);
+    const stops = [subscribe(events.requestsChanged(reload)), subscribe(events.historyChanged(reload))];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -77,6 +82,10 @@ export function HomeView() {
         if (!live) return;
         setHome(found);
         setError(null);
+        if (!found.ask || asked.current) return;
+        asked.current = true;
+        setAsk(found.ask);
+        void api.stepAsked(found.ask, false).catch(() => {});
       })
       .catch((e) => live && setError(errorMessage(e)));
     return () => {
@@ -111,6 +120,20 @@ export function HomeView() {
     </li>
   );
 
+  // The first section that has something is the one that carries weight.
+  const focal =
+    home &&
+    (
+      [
+        ["waiting", home.waiting.length],
+        ["trying", home.trying.length + (ask ? 1 : 0)],
+        ["reading", reading.length],
+        ["revisit", home.revisit.length],
+        ["learned", home.learned.length],
+        ["questions", home.open_questions.length],
+      ] as const
+    ).find(([, held]) => held > 0)?.[0];
+
   return (
     <div className="main single">
       <section className="panel glass home" aria-label="Home">
@@ -123,14 +146,14 @@ export function HomeView() {
             <ErrorState
               title="Home could not be loaded."
               reason={error}
-              actions={[{ label: "Try again", onClick: () => setAttempt((n) => n + 1) }]}
+              actions={[{ label: "Try again", onClick: again }]}
             />
           ) : !home ? (
             <LoadingRows />
           ) : (
             <>
               {home.waiting.length > 0 && (
-                <Section title="Waiting for you" first>
+                <HomeSection title="Waiting for you" first>
                   {home.waiting.map((item, i) => (
                     <li key={item.request} className="home-row">
                       <span className="home-main">
@@ -154,39 +177,32 @@ export function HomeView() {
                       </button>
                     </li>
                   ))}
-                </Section>
+                </HomeSection>
+              )}
+              <DecisionsDue />
+              <Trying
+                steps={home.trying}
+                ask={ask}
+                first={focal === "trying"}
+                onAnswered={() => {
+                  setAsk(null);
+                  again();
+                }}
+              />
+              {reading.length > 0 && (
+                <ContinueReading reading={reading} onDrop={dropReading} first={focal === "reading"} />
+              )}
+              <RememberCard />
+              {home.revisit.length > 0 && (
+                <WorthRevisiting ideas={home.revisit} onChanged={again} first={focal === "revisit"} />
               )}
               {home.learned.length > 0 && (
-                <Section title="Learned lately" first={home.waiting.length === 0}>
+                <HomeSection title="Learned lately" first={focal === "learned"} keep={KEEP}>
                   {home.learned.map(learnedRow)}
-                </Section>
-              )}
-              {home.learned.length === 0 && home.waiting.length === 0 && (
-                <EmptyState
-                  action={{
-                    label: "Add a source",
-                    primary: true,
-                    onClick: () => void useStore.getState().go({ at: "add_source" }),
-                  }}
-                >
-                  What your second brain takes in will show here.
-                </EmptyState>
-              )}
-              {home.revisit.length > 0 && (
-                <Section title="Worth revisiting">
-                  {home.revisit.map((idea) => (
-                    <li key={idea.path}>
-                      <button type="button" className="home-row home-link" onClick={() => open(idea.path)}>
-                        <KindDot kind={idea.kind} />
-                        <span>{idea.name}</span>
-                        {idea.source && <span className="secondary">{idea.source.name}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </Section>
+                </HomeSection>
               )}
               {home.open_questions.length > 0 && (
-                <Section title="Open questions">
+                <HomeSection title="Open questions" first={focal === "questions"} keep={KEEP}>
                   {home.open_questions.map((question) => (
                     <li key={question.path}>
                       <button
@@ -199,7 +215,18 @@ export function HomeView() {
                       </button>
                     </li>
                   ))}
-                </Section>
+                </HomeSection>
+              )}
+              {focal === undefined && (
+                <EmptyState
+                  action={{
+                    label: "Add a source",
+                    primary: true,
+                    onClick: () => void useStore.getState().go({ at: "add_source" }),
+                  }}
+                >
+                  What your second brain takes in will show here.
+                </EmptyState>
               )}
             </>
           )}

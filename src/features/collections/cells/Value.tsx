@@ -23,6 +23,10 @@ export function Value({ column, value }: { column: string; value: PropValue | nu
   if (value === null) return null;
   if (column === "importance")
     return <>{value.value === "high" ? "High" : value.value === "low" ? "Low" : String(value.value)}</>;
+  // Only what is there is said: a column of "No" and "0" would be noise.
+  if (column === "independent_sources")
+    return value.value ? <>{value.value === 1 ? "1 source" : `${String(value.value)} sources`}</> : null;
+  if (column === "in_my_words" && !value.value) return null;
   if (value.type === "checkbox")
     return value.value ? <Check aria-label="Yes" /> : <span aria-label="No">No</span>;
   if (value.type === "date" || value.type === "datetime") return <>{formatDate(value.value)}</>;

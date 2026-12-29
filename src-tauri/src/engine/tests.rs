@@ -273,6 +273,7 @@ async fn engine_records_folders_and_settings() {
         appearance.solid = true;
         SettingsPatch {
             appearance: Some(appearance),
+            ..SettingsPatch::default()
         }
     };
     engine.settings_set(&ctx(), patch()).unwrap();

@@ -3,7 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ItemRef, Kind } from "./knowledge";
 import type { PropType, PropValue } from "./properties";
 
-/** A property name, or `name`, `kind`, `folder`, `changed`, `ideas`, `connections`. */
+/** A property name, or `name`, `kind`, `folder`, `changed`, `ideas`, `connections`,
+ * `independent_sources`, `in_my_words`, `all_topics`. */
 export type PropId = string;
 export type Direction = "ASC" | "DESC";
 export interface Condition {

@@ -74,6 +74,14 @@
     flex: 1;
     overflow-wrap: anywhere;
   }
+  .page-text {
+    max-height: 320px;
+    margin-top: var(--ui-space-sm);
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
   .source-kind > .combobox {
     width: auto;
     justify-self: start;

@@ -13,6 +13,7 @@ import {
   NotebookText,
   Settings,
   ListChecks,
+  Scale,
   Shapes,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -32,6 +33,7 @@ const MAIN: Entry[] = [
   { label: "Ideas", icon: <Lightbulb aria-hidden />, place: { at: "collection", kind: "idea" } },
   { label: "Topics", icon: <Hash aria-hidden />, place: { at: "topics" } },
   { label: "Action steps", icon: <ListChecks aria-hidden />, place: { at: "actions" } },
+  { label: "Decisions", icon: <Scale aria-hidden />, place: { at: "decisions" } },
   { label: "Notes", icon: <NotebookText aria-hidden />, place: { at: "collection", kind: "note" } },
   { label: "Boards", icon: <Frame aria-hidden />, place: { at: "collection", kind: "board" } },
   { label: "Graph", icon: <Network aria-hidden />, place: { at: "graph" } },
@@ -49,6 +51,8 @@ export function railEntry(place: Place, kindOf: (path: string) => string, own: s
     case "topic":
     case "topics":
       return "Topics";
+    case "disagreements":
+      return "Ideas";
     case "review":
       return "Assistant";
     case "add_source":
