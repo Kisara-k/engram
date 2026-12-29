@@ -402,7 +402,7 @@ impl Engine {
         let idea = format!("{}\n\n{idea}", crate::vault::stem_of(path));
         let part = json!({ "type": "string" });
         let request = AnswerRequest {
-            system: DRAFT.into(),
+            system: crate::ai::writing::guided(DRAFT, &self.writing_style()),
             messages: vec![Message {
                 role: Role::User,
                 content: format!(

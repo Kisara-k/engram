@@ -271,7 +271,7 @@ impl Engine {
             ));
         }
         let request = AnswerRequest {
-            system: TITLE_SYSTEM.into(),
+            system: crate::ai::writing::guided(TITLE_SYSTEM, &self.writing_style()),
             messages: vec![Message {
                 role: Role::User,
                 content: prompt,

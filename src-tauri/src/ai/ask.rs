@@ -8,7 +8,6 @@ use crate::markdown::{self, PropValue, Relation};
 use crate::notes::Workspace;
 use crate::requests::Step;
 use crate::vault;
-use agent_kit::models::{Message, Role};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
 

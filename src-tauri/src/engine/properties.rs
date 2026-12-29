@@ -73,7 +73,6 @@ pub fn plain_value(key: &str, value: &serde_json::Value) -> Result<Option<PropVa
 /// An engine on a temporary vault with a real journal.
 #[cfg(test)]
 pub(super) mod testing {
-    use crate::ai::model::Scripted;
     use crate::ai::model::Model;
     use crate::changes::{ChangeCtx, JournalLog};
     use crate::engine::{Engine, EventSink, HistoryQuery};

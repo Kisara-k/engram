@@ -624,13 +624,14 @@ impl Engine {
                 Some(format!("The ideas are not sorted: {}", e.message)),
             );
         }
-        let request = decide::request(
+        let mut request = decide::request(
             question,
             options,
             &found.material,
             &found.contradict,
             written,
         );
+        request.system = crate::ai::writing::guided(&request.system, &self.writing_style());
         let outcome = self.inner.model.answer(model::ADD_SOURCE, request).await;
         match outcome
             .and_then(|a| decide::read_answer(a.structured, &a.text, options, &found.material))
