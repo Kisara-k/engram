@@ -13,6 +13,8 @@ const idea = (id: number, patch: Partial<ReviewIdea>): ReviewIdea => ({
   evidence: [],
   quote: null,
   passage: null,
+  source: 0,
+  same_as: null,
   topic: "",
   topic_reason: "",
   tags: [],
@@ -46,11 +48,15 @@ describe("review text", () => {
   it("says what was saved", () => {
     const report = {
       source: "Sources/S.md",
+      sources: ["Sources/S.md"],
       new_notes: ["a"],
       added_to: [],
       concepts_created: [],
       links: 2,
     };
     expect(reportText(report)).toBe("Saved the source note, 1 new note, 2 links.");
+    expect(reportText({ ...report, sources: ["Sources/S.md", "Sources/T.md"] })).toBe(
+      "Saved 2 source notes, 1 new note, 2 links.",
+    );
   });
 });

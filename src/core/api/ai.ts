@@ -43,6 +43,10 @@ export interface ReviewIdea {
   examples: string[];
   actions: ReviewStep[];
   evidence: ReviewCite[];
+  /** The position of its source in the review's sources. */
+  source: number;
+  /** The id of the idea of another source in this review that it says again. */
+  same_as: number | null;
   quote: string | null;
   /** The paragraph the quote was found in; null with a quote: saved without a passage link. */
   passage: number | null;
@@ -65,7 +69,10 @@ export interface ReviewIdea {
   candidates: string[];
 }
 export interface ReviewReport {
+  /** The path of the first source note. */
   source: string;
+  /** The paths of all source notes. */
+  sources: string[];
   new_notes: string[];
   added_to: string[];
   concepts_created: string[];
@@ -79,10 +86,12 @@ export interface Review {
   author: string | null;
   kind: string;
   instruction: string;
-  sections: { title: string; summary: string; error: string | null }[];
+  /** What was read: one entry for one source. */
+  sources: { title: string; kind: string; author: string | null }[];
+  sections: { source: number; title: string; summary: string; error: string | null }[];
   ideas: ReviewIdea[];
   /** Open questions of the source, when the instruction asked for them. */
-  questions: { id: number; text: string; ticked: boolean }[];
+  questions: { id: number; source: number; text: string; ticked: boolean }[];
   status: "open" | "applied" | "discarded";
   report: ReviewReport | null;
   /** Said when the comparison could not look at every idea. */

@@ -9,9 +9,11 @@ import {
   events,
   type IdeaPatch,
   type Review,
+  type ReviewIdea,
   type ReviewPatch,
   subscribe,
 } from "../../core/api";
+import { capitalised } from "../../core/kinds";
 import { useStore } from "../../core/store";
 import { UndoRequest } from "../assistant/Changes";
 import { ownWords } from "../assistant/text";
@@ -33,6 +35,16 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
           {undone ? "Saved, then undone." : reportText(report)}
         </p>
       </div>
+      {!undone && report.sources.length > 1 && (
+        <div className="idea-foot" role="group" aria-label="Source notes">
+          <span className="review-label">Source notes</span>
+          {report.sources.map((path) => (
+            <button key={path} type="button" className="chip" onClick={() => void open(path)}>
+              {noteName(path)}
+            </button>
+          ))}
+        </div>
+      )}
       {!undone && (
         <div className="idea-foot">
           {notes.map((path) => (
@@ -43,7 +55,7 @@ function Saved(props: { review: Review; request: AssistantRequest | null; reload
         </div>
       )}
       <div className="row">
-        {!undone && (
+        {!undone && report.sources.length <= 1 && (
           <button type="button" className="btn primary small" onClick={() => void open(report.source)}>
             Open the source note
           </button>
@@ -154,6 +166,9 @@ export function ReviewView() {
   const picked = review ? pickedCount(review.ideas) : 0;
   const ideas = review ? ordered(review.ideas) : [];
   const high = ideas.filter((i) => i.importance === "high").length;
+  const many = (review?.sources.length ?? 0) > 1;
+  const sourceTitle = (at: number) => review?.sources[at]?.title ?? "";
+  const byId = new Map<number, ReviewIdea>(review?.ideas.map((i) => [i.id, i]));
 
   return (
     <div className="main single">
@@ -195,39 +210,70 @@ export function ReviewView() {
                 {waiting && (
                   <>
                     <details className="card inset" open={review.sections.length === 1}>
-                      <summary>Summary of the source</summary>
-                      {review.sections.map((section) => (
-                        <div key={section.title}>
-                          {review.sections.length > 1 && <h3>{section.title}</h3>}
-                          <p className="secondary">{section.summary}</p>
-                        </div>
-                      ))}
+                      <summary>{many ? "Summaries of the sources" : "Summary of the source"}</summary>
+                      {many ? (
+                        review.sources.map((source, at) => {
+                          const sections = review.sections.filter((s) => s.source === at);
+                          return (
+                            <div key={at}>
+                              <h3>{source.title}</h3>
+                              <p className="hint">
+                                {[capitalised(source.kind), source.author].filter(Boolean).join(", ")}
+                              </p>
+                              {sections.map((section, i) => (
+                                <div key={i}>
+                                  {sections.length > 1 && <h4>{section.title}</h4>}
+                                  <p className="secondary">{section.summary}</p>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <>
+                          {review.sections.map((section) => (
+                            <div key={section.title}>
+                              {review.sections.length > 1 && <h3>{section.title}</h3>}
+                              <p className="secondary">{section.summary}</p>
+                            </div>
+                          ))}
+                        </>
+                      )}
                     </details>
                     {review.sections
                       .filter((s) => s.error)
                       .map((section) => (
-                        <div key={section.title} className="banner error" role="alert">
+                        <div key={`${section.source}:${section.title}`} className="banner error" role="alert">
                           <TriangleAlert aria-hidden />
                           <span>
+                            {many && `${sourceTitle(section.source)}, `}
                             {section.title} could not be read: {section.error}
                           </span>
                         </div>
                       ))}
                     {review.notice && <p className="secondary">{review.notice}</p>}
-                    {ideas.map((idea, at) => (
-                      <Fragment key={idea.id}>
-                        {at === 0 && high > 0 && <h3 className="section-label">High importance ({high})</h3>}
-                        {at === high && (
-                          <h3 className="section-label">Low importance ({ideas.length - high})</h3>
-                        )}
-                        <IdeaRow
-                          idea={idea}
-                          newTopic={idea.topic !== "" && !topics.has(idea.topic)}
-                          topics={topicNames}
-                          onChange={change}
-                        />
-                      </Fragment>
-                    ))}
+                    {ideas.map((idea, at) => {
+                      const other = idea.same_as === null ? undefined : byId.get(idea.same_as);
+                      return (
+                        <Fragment key={idea.id}>
+                          {at === 0 && high > 0 && (
+                            <h3 className="section-label">High importance ({high})</h3>
+                          )}
+                          {at === high && (
+                            <h3 className="section-label">Low importance ({ideas.length - high})</h3>
+                          )}
+                          <IdeaRow
+                            idea={idea}
+                            newTopic={idea.topic !== "" && !topics.has(idea.topic)}
+                            topics={topicNames}
+                            onChange={change}
+                            from={many ? sourceTitle(idea.source) : undefined}
+                            repeats={other?.title}
+                            repeatsFrom={other && sourceTitle(other.source)}
+                          />
+                        </Fragment>
+                      );
+                    })}
                     {review.questions.length > 0 && (
                       <>
                         <h3 className="section-label">Open questions ({review.questions.length})</h3>
@@ -238,7 +284,10 @@ export function ReviewView() {
                               checked={question.ticked}
                               onChange={(e) => keepQuestion(question.id, e.target.checked)}
                             />
-                            <span>{question.text}</span>
+                            <span>
+                              {question.text}
+                              {many && <span className="secondary"> ({sourceTitle(question.source)})</span>}
+                            </span>
                           </label>
                         ))}
                       </>

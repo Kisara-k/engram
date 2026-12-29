@@ -119,8 +119,16 @@ export const IdeaRow = memo(function IdeaRow(props: {
   newTopic: boolean;
   topics: string[];
   onChange: (patch: IdeaPatch) => void;
+  /** The title of its source, when the review has more than one. */
+  from?: string;
+  /** The title of the idea of another source that it says again, and of that source. */
+  repeats?: string;
+  repeatsFrom?: string;
 }) {
-  const { idea, newTopic, topics, onChange } = props;
+  const { idea, newTopic, topics, onChange, from } = props;
+  const { repeats, repeatsFrom } = props;
+  // A repeat adds its source to the other idea, so it has no place, kind or topic of its own.
+  const own = repeats === undefined;
   const { id } = idea;
   const kinds = useOwnKinds();
   const known = idea.place.kind === "covered" ? noteName(idea.place.note) : null;
@@ -133,7 +141,9 @@ export const IdeaRow = memo(function IdeaRow(props: {
         type="checkbox"
         checked={idea.ticked}
         aria-label={`Keep: ${idea.title}`}
-        title={known ? `Add this source to ${known}` : "Keep this idea"}
+        title={
+          !own ? "Add this source to that idea" : known ? `Add this source to ${known}` : "Keep this idea"
+        }
         onChange={(e) => onChange({ id, ticked: e.target.checked })}
       />
       <div className="review-idea-body">
@@ -160,7 +170,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
           </button>
         </div>
         <div className="row">
-          {kinds.length > 0 && idea.place.kind === "new" && (
+          {own && kinds.length > 0 && idea.place.kind === "new" && (
             <Select
               aria-label="Kind"
               value={idea.kind}
@@ -177,26 +187,34 @@ export const IdeaRow = memo(function IdeaRow(props: {
             value={idea.importance ?? undefined}
             onChange={(importance) => onChange({ id, importance })}
           />
-          <Select
-            aria-label="Place"
-            value={placeValue(idea.place)}
-            onChange={(place) => onChange({ id, place: placeFrom(place) })}
-            options={[
-              { value: "new", label: "New note" },
-              ...idea.candidates.map((path) => ({
-                value: `add_to:${path}`,
-                label: `Add to ${noteName(path)}`,
-              })),
-              ...idea.candidates.map((path) => ({
-                value: `covered:${path}`,
-                label: `Already in ${noteName(path)}`,
-              })),
-            ]}
-          />
+          {own && (
+            <Select
+              aria-label="Place"
+              value={placeValue(idea.place)}
+              onChange={(place) => onChange({ id, place: placeFrom(place) })}
+              options={[
+                { value: "new", label: "New note" },
+                ...idea.candidates.map((path) => ({
+                  value: `add_to:${path}`,
+                  label: `Add to ${noteName(path)}`,
+                })),
+                ...idea.candidates.map((path) => ({
+                  value: `covered:${path}`,
+                  label: `Already in ${noteName(path)}`,
+                })),
+              ]}
+            />
+          )}
         </div>
+        {from !== undefined && <p className="secondary">From {from}</p>}
+        {!own && (
+          <p className="review-reason">
+            Repeats "{repeats}" from {repeatsFrom}. Saving adds this source to that idea.
+          </p>
+        )}
         {idea.stance && <p className="review-reason">{STANCES[idea.stance]}</p>}
-        {known && <p className="review-reason">{known} already says this. It gains this source.</p>}
-        {idea.place.kind === "new" && (
+        {own && known && <p className="review-reason">{known} already says this. It gains this source.</p>}
+        {own && idea.place.kind === "new" && (
           <div className="row review-topic">
             <span className="review-label">Topic</span>
             <TopicField
