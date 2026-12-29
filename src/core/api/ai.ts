@@ -160,7 +160,6 @@ export const aiApi = {
   /** Keeps a request's answer as a question note with the notes it used. Answers with its path. */
   answerSave: (id: number) => invoke<string>("answer_save", { id }),
   suggest: (path: string) => invoke<Suggestion[]>("suggest_connections", { path }),
-  supportedSources: () => invoke<string[]>("supported_sources"),
 };
 
 export const aiEvents = {

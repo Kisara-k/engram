@@ -3,7 +3,6 @@
 use super::Engine;
 use crate::ai::ask::{self, Answer, Suggestion};
 use crate::ai::model;
-use crate::ai::readers;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
 use crate::notes;
@@ -91,11 +90,6 @@ impl Engine {
                 Ok((ws.create(ctx, "Questions", &name, &text)?, ctx.request))
             })
         })
-    }
-
-    /// The file extensions a source may have.
-    pub fn supported_sources(&self) -> Vec<&'static str> {
-        readers::SUPPORTED.to_vec()
     }
 }
 

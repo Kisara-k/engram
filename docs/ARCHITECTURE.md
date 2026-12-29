@@ -29,7 +29,7 @@ a connected agent. Every write to a file or to settings carries a `ChangeCtx` (w
 and is recorded in a journal outside the location before it is written, so it can be undone.
 
 An instruction typed into the instruction box, added from "Add a source" or handed over by a connected agent
-becomes a saved request. Requests run one at a time. The Assistant carries one out with tools over
+becomes a saved request. The Assistant's requests run one at a time; up to three sources are added beside it. The Assistant carries one out with tools over
 the engine; adding a source is one of those tools and ends in a saved review that the owner changes
 and saves. The React front end is a thin client: it calls typed Tauri commands and listens to events
 (`vault-changed`, `settings-changed`, `requests-changed`, `history-changed`, `brain-move`,
@@ -51,9 +51,10 @@ from its folder.
 
 | Folder / file | Holds | `type` frontmatter |
 |---|---|---|
-| `Sources/` | one note per added source: `kind`, `author`, `created`, summary, `Full text: [[S (text)]]`, `## Ideas` in ranked order | `source` |
-| `Library/<name> (text).md` | the reading copy: the full extracted text under its section headings, a block id on every block, `source`, `original`, hash | `source-text` |
-| `Library/files/` | the originals of attached files, byte for byte | - |
+| `Sources/` | one note per added source: `kind`, `author`, `file` (the input file's name; the file is not kept), `created`, summary, a `Full text: [[...]]` line for each text, `## Ideas` in ranked order | `source` |
+| `Library/<name> (text).md` | the reading copy: the full extracted text under its section headings, a block id on every block, `source`, `whole` (fingerprint of the entire source), hash | `source-text` |
+| `Library/<name>/NN <section>.md` | the same for one section of a long source (over 60,000 characters), only those that were read, with `part` | `source-text` |
+| `Library/pictures/` | the pictures the reading copies show | - |
 | `Sources/text/` | source text kept by earlier versions, left where it is | `source-text` |
 | `Ideas/` | one idea each: `source`, `importance` (`high`, `low`), `## Examples`, `## Action steps`, `## Evidence`, `## Connections` | `idea` |
 | `Concepts/` | what several ideas share | `concept` |
@@ -173,16 +174,32 @@ The kind (book, article, transcript, conversation, journal, note) is told apart 
 `ai::kinds` or named by the caller and reaches the prompt. A conversation is rewritten one paragraph
 per turn with its speaker, and each idea from it carries a stance; refused ones are left out unless
 asked for. A journal entry or note is read in place (`source_prepare_note`): one request reads it
-whole, nothing is copied or changed, and passages link to the note's headings. Text given with a
-file is one source (the file is the original). Chosen sections are read while the whole text is
-kept. A paragraph over 1,200 characters is cut at sentence ends.
+whole, nothing is copied or changed, and passages link to the note's headings.
+A paragraph over 1,200 characters is cut at sentence ends.
+
+`ai::readers` turns any file into the same form: a title, sections of Markdown and pictures. One file
+may hold several sources (a chat export). `engine::gather` reads the files of a request side by side,
+puts parts of one source together when asked, and keeps the pictures in the config folder until the
+source is saved. Then those pictures, pasted texts and copies of agents' files are removed. Sources
+chosen in the window (`Options.sources`) go straight to the reader; the Assistant's `add_source`
+takes all attached files or those it names.
+
+Block numbers run through the whole source whatever part of it is kept, so a chapter added later has
+the numbers it would have had, and joins the source note by the fingerprint `whole`.
+
+Reading and comparing are apart (`Run::read`, `Run::compare`). All passages of all sources of a request
+are read side by side; `ai::model::Library` limits what one provider gets at once for all requests
+together (Claude 6, OpenRouter 8, Ollama 2). Comparing and saving hold `Queue::comparing`, so two
+sources do not add one idea twice. An idea another source of the same review already has carries
+`same_as` and is saved as `covered` by that one's note.
 
 The owner's kinds and types (`taxonomy`) are added to the extraction prompt and its schema only when
 there are any: an entry of `ideas` then carries its `kind`, and a source whose type nobody named can
 be given one of the owner's (`source_type`). A new note of an own kind goes to the folder named by
 its plural, with the kind as `type`. A file whose `type` is not on the list is read as a plain note.
 
-A source of up to 12,000 characters is read whole; a longer one is cut into sections of at most
+A source reads at most about 60 ideas in all, never fewer than 2 for a passage. A source of up to
+12,000 characters is read whole; a longer one is cut into sections of at most
 20,000 characters. Paragraphs are numbered; each request gives
 ideas with quote, paragraph, one main topic (from the topic tree in the prompt, or a new one with a
 reason), steps and evidence. One shortlist request then holds all new ideas and the catalogue (every
@@ -191,8 +208,8 @@ provider: Claude 400,000 characters, Ollama 25,000, else 200,000) and
 returns up to 8 existing names per idea and the new ideas that say the same, which are joined. The
 names are merged with the keyword hits and judged in batches: `new`, `add_to` or `covered` (the
 existing idea gains the source line, passage, steps and evidence). If the shortlist fails, the
-keyword hits are used and the review says so. Saving writes the source note, the reading copy, the
-original and the ideas as one request. Source notes and journal entries never take an idea and are
+keyword hits are used and the review says so. Saving writes the source note, the reading copies,
+the pictures and the ideas as one request. Source notes and journal entries never take an idea and are
 never a link's target.
 
 ### Briefing and upkeep

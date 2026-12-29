@@ -32,8 +32,3 @@ pub async fn suggest_connections(
 ) -> Result<Vec<Suggestion>> {
     engine.suggest_connections(&path).await
 }
-
-#[tauri::command]
-pub fn supported_sources(engine: State<'_, Engine>) -> Vec<&'static str> {
-    engine.supported_sources()
-}
