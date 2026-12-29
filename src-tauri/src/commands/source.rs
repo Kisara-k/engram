@@ -1,4 +1,4 @@
-use crate::engine::{Engine, Gain, Passage, ReviewPatch, ReviewView, SourceFile};
+use crate::engine::{Engine, Gain, Passage, ReviewPatch, ReviewView, SourceFile, SourceRead};
 use crate::error::Result;
 use tauri::State;
 
@@ -31,6 +31,12 @@ pub async fn page_fetch(engine: State<'_, Engine>, address: String) -> Result<So
 #[tauri::command]
 pub fn page_discard(engine: State<'_, Engine>, file: String) -> Result<()> {
     engine.page_discard(&file)
+}
+
+/// What was read of a source, by section, and how many ideas each gave.
+#[tauri::command]
+pub fn source_read(engine: State<'_, Engine>, path: String) -> Result<SourceRead> {
+    engine.source_read(&path)
 }
 
 #[tauri::command]

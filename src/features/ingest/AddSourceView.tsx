@@ -4,9 +4,10 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { FileUp, Globe, LoaderCircle, Sparkles, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api } from "../../core/api";
+import { api, type Depth } from "../../core/api";
 import { useStore } from "../../core/store";
 import { IconButton } from "../../design/ui";
+import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { loadRequests } from "../assistant/state";
 import { MarkdownInput } from "../notes/editor";
 import { ADD_SOURCE, openModels, useTaskProblem } from "../models/state";
@@ -19,6 +20,7 @@ import {
   choiceOf,
   type Draft,
   initialDraft,
+  partsOf,
   picked,
   readPasted,
   removeFile,
@@ -29,6 +31,17 @@ import {
 import { fileName } from "./files";
 import { Found } from "./Found";
 import "./ingest.css";
+
+const DEPTHS: { value: Depth; label: string }[] = [
+  { value: "key", label: "Key ideas" },
+  { value: "normal", label: "Normal" },
+  { value: "thorough", label: "Thorough" },
+];
+const DEPTH_HINTS: Record<Depth, string> = {
+  key: "Only the few strongest ideas.",
+  normal: "The ideas worth remembering, the best third ticked.",
+  thorough: "Also smaller points, conditions and exceptions. More to look through.",
+};
 
 const patch = (p: Partial<Draft>) => useDraft.setState(p);
 
@@ -91,6 +104,7 @@ export function AddSourceView() {
   const added = together ? 1 : chosen.length;
   const reading = stillReading(draft);
   const pastedAddress = asAddress(draft.text);
+  const parts = partsOf(chosen);
   const question = added > 1 ? "What should Engram do with them?" : "What should Engram do with it?";
 
   useEffect(() => {
@@ -134,6 +148,7 @@ export function AddSourceView() {
       await api.requestSubmit(draft.instruction.trim(), [...new Set(sources.map((s) => s.file))], {
         sources,
         ...(together && { together: draft.wholeTitle.trim() || chosen[0].source.title }),
+        ...(draft.depth !== "normal" && { depth: draft.depth }),
       });
       // Text that could not be added stays.
       const kept = usesText ? {} : { title: draft.title, text: draft.text, pasted: draft.pasted };
@@ -304,10 +319,21 @@ export function AddSourceView() {
                   onSubmit={() => ready && !busy && void submit()}
                 />
               </div>
+              <div className="field">
+                <span>How much to take</span>
+                <ToggleBar
+                  aria-label="How much to take"
+                  options={DEPTHS}
+                  value={draft.depth}
+                  onChange={(depth) => patch({ depth })}
+                />
+                <span className="hint">{DEPTH_HINTS[draft.depth]}</span>
+              </div>
             </div>
 
             <div className="sticky-foot glass">
               <span className="hint grow">
+                {parts > 1 && `About ${parts.toLocaleString()} parts will be read, several at a time. `}
                 {added > 1 ? "The texts are" : "The text is"} sent to the model chosen for Add a source. Say
                 "just add them" to skip the review.
               </span>

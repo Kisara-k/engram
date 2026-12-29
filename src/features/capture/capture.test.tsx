@@ -24,7 +24,7 @@ const holding = (file: string | null, count = 1): SourceFile => ({
     title: "T",
     kind: "article",
     pictures: 0,
-    sections: [{ title: "T", words: 9 }],
+    sections: [{ title: "T", words: 9, parts: 1 }],
   })),
 });
 const box = () => screen.getByRole("textbox", { name: "What to keep" }) as HTMLTextAreaElement;

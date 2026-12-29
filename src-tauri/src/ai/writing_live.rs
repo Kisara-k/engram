@@ -445,6 +445,9 @@ async fn live_writing_style() {
                 cancel: &cancel,
                 progress: &|_| {},
                 style,
+                depth: Default::default(),
+                parts: Default::default(),
+                keep_part: &|_, _| {},
             };
             let review = run
                 .review(std::slice::from_ref(&input.doc), &input.instruction)

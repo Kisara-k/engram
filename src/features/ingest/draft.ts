@@ -1,7 +1,14 @@
 // What Add a source holds: the files and pasted text given, what was found in each and what of it is
 // chosen. Kept outside the view, so it survives switching views and reading goes on meanwhile.
 import { create } from "zustand";
-import { api, errorMessage, type FoundSource, type SourceChoice, type SourceFile } from "../../core/api";
+import {
+  api,
+  type Depth,
+  errorMessage,
+  type FoundSource,
+  type SourceChoice,
+  type SourceFile,
+} from "../../core/api";
 
 /** A file holding more sources than this starts with none of them chosen. */
 export const CHOOSE_ALL_UP_TO = 10;
@@ -43,6 +50,8 @@ export interface Draft {
   /** What was found in the pasted text, and for which text and title. */
   pasted: (Reading & { key: string }) | null;
   instruction: string;
+  /** How much to take. */
+  depth: Depth;
   together: boolean;
   wholeTitle: string;
 }
@@ -53,6 +62,7 @@ export const initialDraft: Draft = {
   text: "",
   pasted: null,
   instruction: INSTRUCTION,
+  depth: "normal",
   together: false,
   wholeTitle: "",
 };
@@ -190,6 +200,18 @@ export function picked(draft: Draft): Picked[] {
 /** Something given has not been read yet. */
 export const stillReading = (draft: Draft) =>
   draft.files.some((f) => !f.found) || (draft.text.trim() !== "" && draft.pasted?.key !== textKey(draft));
+
+/** Up to this many words a source is read in one part, whatever its sections. */
+const WHOLE_WORDS = 2_000;
+
+/** Roughly how many parts of the chosen sections the model will read. */
+export function partsOf(chosen: Picked[]): number {
+  return chosen.reduce((sum, { source, edit }) => {
+    const read = source.sections.filter((_, at) => !edit.skipped.includes(at));
+    const words = read.reduce((n, s) => n + s.words, 0);
+    return sum + (words <= WHOLE_WORDS ? Math.min(1, read.length) : read.reduce((n, s) => n + s.parts, 0));
+  }, 0);
+}
 
 /** What the request says about one chosen source; `file` is where it was saved for pasted text. */
 export function choiceOf({ source, edit }: Picked, file: string): SourceChoice {

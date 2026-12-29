@@ -19,7 +19,19 @@ export interface RequestOptions {
   together?: string;
   /** A note or journal entry to read where it is. */
   note?: string;
+  /** How much to take; "normal" when left out. */
+  depth?: Depth;
+  /** A section of a source's text in the library to read again for more. */
+  deeper?: {
+    /** The path of the source note. */
+    source: string;
+    /** The path of the text, and the position of the section in it. */
+    text: string;
+    at: number;
+  };
 }
+/** How much is taken from a source: few ideas, the usual number, or many. */
+export type Depth = "key" | "normal" | "thorough";
 /** One source of an attached file to add. */
 export interface SourceChoice {
   file: string;

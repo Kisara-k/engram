@@ -34,6 +34,7 @@ const idea = (id: number, more: Partial<ReviewIdea> = {}): ReviewIdea => ({
   importance: "high",
   rank: id,
   reason: "",
+  doubt: null,
   place: { kind: "new" },
   links: [],
   ticked: false,

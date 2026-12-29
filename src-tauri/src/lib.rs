@@ -271,6 +271,7 @@ pub fn run() {
             commands::leave::leave_heard,
             commands::leave::leave_go,
             commands::leave::leave_stay,
+            commands::source_read,
             commands::review_get,
             commands::review_update,
             commands::review_gain,
