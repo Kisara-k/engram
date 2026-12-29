@@ -61,7 +61,7 @@ pub fn page_mark(page: u32) -> String {
     format!("%%p. {page}%%")
 }
 
-fn page_of(line: &str) -> Option<u32> {
+pub(crate) fn page_of(line: &str) -> Option<u32> {
     line.trim()
         .strip_prefix("%%p. ")?
         .strip_suffix("%%")?

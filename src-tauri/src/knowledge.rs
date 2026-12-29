@@ -97,6 +97,124 @@ fn texts_of(index: &Index, source: &NoteRec) -> Vec<SourceText> {
         .collect()
 }
 
+/// The source a reading copy belongs to: the one it names, else the one that links it, which still
+/// does after the source was renamed.
+pub fn source_of_text<'a>(index: &'a Index, path: &str) -> Option<&'a NoteRec> {
+    let text = index.get(path)?;
+    index.linked_by(text, "source").or_else(|| {
+        index
+            .records()
+            .filter(|r| r.kind_of() == Kind::Source)
+            .find(|r| {
+                r.links
+                    .iter()
+                    .any(|l| index.resolve(&l.target, &r.path).as_deref() == Some(path))
+            })
+    })
+}
+
+/// What a reader of a source sees beside its text.
+#[derive(Debug, Clone, Serialize)]
+pub struct Reading {
+    pub source: Option<ItemRef>,
+    /// The texts of the source, the chapters of a book in their order.
+    pub parts: Vec<ReadingPart>,
+    /// Of the asked text: what rests on its paragraphs.
+    pub beside: Vec<Beside>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReadingPart {
+    pub path: String,
+    pub title: String,
+    pub words: usize,
+    /// How many ideas rest on a passage of it.
+    pub ideas: usize,
+}
+
+/// What an idea takes from a paragraph; the claim comes first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Rests {
+    Idea,
+    Evidence,
+    Step,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Beside {
+    pub idea: ItemRef,
+    /// The paragraph, as in `^p12`, without the mark.
+    pub block: String,
+    pub what: Rests,
+}
+
+/// `path` is a source or one of its texts.
+pub fn reading(index: &Index, path: &str) -> Option<Reading> {
+    let rec = index.get(path)?;
+    let source = match rec.is_library() {
+        true => source_of_text(index, path),
+        false => Some(rec),
+    };
+    let mut texts: Vec<String> = source
+        .map(|s| texts_of(index, s).into_iter().map(|t| t.path).collect())
+        .unwrap_or_default();
+    if rec.is_library() && !texts.iter().any(|t| t == path) {
+        texts.push(path.to_string());
+    }
+    let mut ideas: HashMap<&str, HashSet<&str>> = HashMap::new();
+    let mut beside: BTreeMap<(&str, &str), Rests> = BTreeMap::new();
+    for idea in index.records().filter(|r| r.kind_of().like_idea()) {
+        for link in &idea.links {
+            let Some(block) = &link.block else { continue };
+            let Some(to) = index.resolve(&link.target, &idea.path) else {
+                continue;
+            };
+            let Some(text) = texts.iter().find(|t| **t == to) else {
+                continue;
+            };
+            ideas.entry(text).or_default().insert(&idea.path);
+            if to != path {
+                continue;
+            }
+            let under = idea.headings.iter().rev().find(|h| h.line < link.line);
+            let what = match under.map(|h| h.text.to_lowercase()).as_deref() {
+                Some("evidence") => Rests::Evidence,
+                Some("action steps") => Rests::Step,
+                _ => Rests::Idea,
+            };
+            let held = beside.entry((&idea.path, block)).or_insert(what);
+            *held = what.min(*held);
+        }
+    }
+    Some(Reading {
+        source: source.map(item_ref),
+        beside: beside
+            .into_iter()
+            .filter_map(|((idea, block), what)| {
+                Some(Beside {
+                    idea: item_ref(index.get(idea)?),
+                    block: block.to_string(),
+                    what,
+                })
+            })
+            .collect(),
+        parts: texts
+            .iter()
+            .filter_map(|text| {
+                let rec = index.get(text)?;
+                let first = rec.headings.first().filter(|h| h.level <= 2);
+                Some(ReadingPart {
+                    path: text.clone(),
+                    title: first.map_or_else(|| rec.stem.clone(), |h| h.text.clone()),
+                    words: index.meta(text).map_or(0, |m| m.words),
+                    ideas: ideas.get(text.as_str()).map_or(0, HashSet::len),
+                })
+            })
+            .collect(),
+    })
+}
+
 /// A source of an idea and the passages of it the idea names.
 #[derive(Debug, Clone, Serialize)]
 pub struct IdeaSource {

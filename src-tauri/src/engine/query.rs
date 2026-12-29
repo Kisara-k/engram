@@ -4,7 +4,7 @@ use super::Engine;
 use crate::collections::{self, CollectionResult, CollectionSpec};
 use crate::error::{AppError, Result};
 use crate::index::{Connections, Graph, Health, PropInfo, SearchHit, Section, TagNode};
-use crate::knowledge::{self, PageContext, TopicItems};
+use crate::knowledge::{self, PageContext, Reading, TopicItems};
 
 impl Engine {
     pub fn search(&self, query: &str, limit: Option<usize>) -> Result<Vec<SearchHit>> {
@@ -53,6 +53,14 @@ impl Engine {
     pub fn knowledge_page(&self, path: &str) -> Result<PageContext> {
         self.with_ws(|ws| {
             knowledge::page(&ws.index, path)
+                .ok_or_else(|| AppError::not_found(format!("{path} is not in your second brain.")))
+        })
+    }
+
+    /// What a reader of a source sees beside its text; `path` is the source or one of its texts.
+    pub fn reading(&self, path: &str) -> Result<Reading> {
+        self.with_ws(|ws| {
+            knowledge::reading(&ws.index, path)
                 .ok_or_else(|| AppError::not_found(format!("{path} is not in your second brain.")))
         })
     }

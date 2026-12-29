@@ -16,6 +16,7 @@ mod lines;
 mod link;
 mod look;
 mod markdown;
+mod marks;
 mod notes;
 mod props;
 mod requests;
@@ -184,6 +185,11 @@ pub fn run() {
             commands::entries_list,
             commands::step_set,
             commands::step_add,
+            commands::reading,
+            commands::highlight_add,
+            commands::highlight_remove,
+            commands::idea_from_passage,
+            commands::idea_title,
             commands::briefing,
             commands::upkeep_propose,
             commands::upkeep_apply,
