@@ -3109,6 +3109,9 @@ fn write(
 /// The headings whose list lines move over one by one.
 const ITEM_HEADINGS: [&str; 3] = ["Examples", "Action steps", "Evidence"];
 
+/// The section of an idea that holds what the owner says of it.
+const OWN_WORDS: &str = "In my words";
+
 /// The text of an idea note without its lists and connections.
 fn prose_of(body: &str) -> String {
     let mut out = Vec::new();
@@ -3117,7 +3120,7 @@ fn prose_of(body: &str) -> String {
         if let Some(rest) = line.strip_prefix("## ") {
             skipping = ITEM_HEADINGS
                 .iter()
-                .chain(&["Connections"])
+                .chain(&["Connections", OWN_WORDS])
                 .any(|h| rest.trim().eq_ignore_ascii_case(h));
         }
         if !skipping {
@@ -3125,6 +3128,18 @@ fn prose_of(body: &str) -> String {
         }
     }
     out.join("\n").trim().to_string()
+}
+
+/// What the owner says of an idea in their own words; empty when nothing.
+fn own_words_of(body: &str) -> String {
+    let heading = |line: &str| line.strip_prefix("## ").map(|h| h.trim().to_string());
+    let words: Vec<&str> = body
+        .lines()
+        .skip_while(|line| heading(line).is_none_or(|h| !h.eq_ignore_ascii_case(OWN_WORDS)))
+        .skip(1)
+        .take_while(|line| heading(line).is_none())
+        .collect();
+    words.join("\n").trim().to_string()
 }
 
 /// Puts the idea `other` into the idea `keep`: its sources, evidence, examples, steps,
@@ -3166,6 +3181,17 @@ pub(crate) fn join(ws: &mut Workspace, ctx: &ChangeCtx, keep: &str, other: &str)
             "Add to note",
             None,
         )?;
+    }
+    // What the owner wrote of either idea stands under one heading.
+    let words = own_words_of(body);
+    if !words.is_empty() {
+        let content = writer.ws.vault.read(keep)?;
+        let mut lines: Vec<String> = words.lines().map(str::to_string).collect();
+        if !own_words_of(markdown::body(&content)).is_empty() {
+            lines.insert(0, String::new());
+        }
+        let text = append_under_heading(&content, OWN_WORDS, &lines);
+        writer.replace(keep, &text, "Add to note")?;
     }
     for heading in ITEM_HEADINGS {
         for (_, line) in markdown::list_lines_under(&content, heading) {

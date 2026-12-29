@@ -2477,7 +2477,7 @@ mod tests {
     #[tokio::test]
     async fn upkeep_proposes_pairs_and_only_an_accepted_one_changes_the_notes() {
         const AGAIN: &str = "---\ntype: idea\nsource: \"[[Talk]]\"\nimportance: high\n\
-            tags: [pricing]\n---\nPrice by what it is worth.\n\n## Evidence\n\n\
+            tags: [pricing]\n---\nPrice by what it is worth.\n\n## In my words\n\nI ask too little.\n\n## Evidence\n\n\
             - Study: A trial.\n\n## Connections\n\n- Source: [[Talk]]\n";
         let f = Fixture::new(vec![Ok(Reply::Structured(json!({
             "ideas": [{ "keep": "Charge for value", "other": "Price by worth", "reason": "Same claim." }],
@@ -2485,6 +2485,10 @@ mod tests {
                        { "from": "nothing", "to": "pricing", "reason": "x" }]
         })))])
         .await;
+        let own = PRICE.replace(
+            "## Action",
+            "## In my words\n\nWorth, not hours.\n\n## Action",
+        );
         put(
             &f,
             &[
@@ -2492,7 +2496,7 @@ mod tests {
                     "Sources/Talk.md",
                     "---\ntype: source\n---\n## Ideas\n\n- [[Price by worth]]\n",
                 ),
-                ("Ideas/Charge for value.md", PRICE),
+                ("Ideas/Charge for value.md", &own),
                 ("Ideas/Price by worth.md", AGAIN),
                 ("Notes/Mine.md", "See [[Price by worth]].\n"),
             ],
@@ -2516,12 +2520,14 @@ mod tests {
         for line in [
             "Charge for the value delivered. More words.",
             "## Price by worth\n\nPrice by what it is worth.",
+            "## In my words\n\nWorth, not hours.\n\nI ask too little.\n",
             "- Study: A trial.",
             "- Figure: 40 percent more.",
             "- Source: [[Talk]]",
         ] {
             assert!(kept.contains(line), "{line} in {kept}");
         }
+        assert_eq!(kept.matches("## In my words").count(), 1, "{kept}");
         assert!(
             f.read("Notes/Mine.md")
                 .unwrap()
