@@ -14,6 +14,7 @@ mod items;
 mod learned;
 mod link;
 mod notes;
+mod page;
 mod properties;
 pub use properties::plain_value;
 mod query;

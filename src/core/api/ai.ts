@@ -128,6 +128,9 @@ export interface FoundSource {
   kind: string;
   pictures: number;
   sections: { title: string; words: number }[];
+  /** Of a web page: where it is, and the text taken from it. */
+  address?: string | null;
+  text?: string | null;
 }
 /** A file (or the pasted text, with file null): what it holds, or why it cannot be read. */
 export interface SourceFile {
@@ -147,6 +150,10 @@ export interface Suggestion {
 
 export const aiApi = {
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
+  /** Opens a web page once and keeps it until its source is added. */
+  pageFetch: (address: string) => invoke<SourceFile>("page_fetch", { address }),
+  /** Forgets a kept page that is not added. */
+  pageDiscard: (file: string) => invoke<void>("page_discard", { file }),
   sourcePreview: (files: string[], text: string | null, title: string) =>
     invoke<SourceFile[]>("source_preview", { files, text, title }),
   attachText: (title: string, text: string) => invoke<string>("attach_text", { title, text }),

@@ -203,6 +203,8 @@ pub fn run() {
             commands::models_ui,
             commands::attach_text,
             commands::source_preview,
+            commands::page_fetch,
+            commands::page_discard,
             commands::review_get,
             commands::review_update,
             commands::review_apply,

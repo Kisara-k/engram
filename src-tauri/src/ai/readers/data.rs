@@ -64,6 +64,7 @@ fn chat(title: &str, date: Option<String>, turns: Vec<String>) -> Option<SourceD
     Some(SourceDoc {
         title: title.to_string(),
         author: None,
+        address: None,
         kind: "text".into(),
         sections: vec![Section {
             title: title.to_string(),

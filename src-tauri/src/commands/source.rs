@@ -22,6 +22,17 @@ pub async fn source_preview(
     .map_err(|e| crate::error::AppError::new("io", format!("The source could not be read: {e}")))?
 }
 
+/// Opens a page of the web for Add a source. For Engram's own windows alone.
+#[tauri::command]
+pub async fn page_fetch(engine: State<'_, Engine>, address: String) -> Result<SourceFile> {
+    engine.page_fetch(&address).await
+}
+
+#[tauri::command]
+pub fn page_discard(engine: State<'_, Engine>, file: String) -> Result<()> {
+    engine.page_discard(&file)
+}
+
 #[tauri::command]
 pub fn review_get(engine: State<'_, Engine>, id: i64) -> Result<ReviewView> {
     engine.review_get(id)

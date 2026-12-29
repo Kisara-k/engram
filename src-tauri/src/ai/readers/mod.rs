@@ -1,5 +1,6 @@
 //! Source files to Markdown that holds all their data, and sections. No model involved.
 
+pub mod address;
 mod data;
 mod detect;
 mod office;
@@ -31,6 +32,8 @@ pub struct SourceDoc {
     pub author: Option<String>,
     /// book, article, transcript or text.
     pub kind: String,
+    /// The web address it was read from.
+    pub address: Option<String>,
     pub sections: Vec<Section>,
     /// The text before it was cut into sections.
     #[serde(skip)]
@@ -331,6 +334,7 @@ fn in_sections(title: &str, text: &str) -> SourceDoc {
     SourceDoc {
         title: title.to_string(),
         author: None,
+        address: None,
         kind: "text".into(),
         sections: split_sections(text, title),
         raw: text.to_string(),
@@ -352,6 +356,7 @@ fn from_sections(title: &str, kind: &str, parts: Vec<(String, String)>) -> Sourc
     SourceDoc {
         title: title.to_string(),
         author: None,
+        address: None,
         kind: kind.into(),
         sections: sections.finish(),
         raw,
@@ -379,7 +384,11 @@ pub fn read_file(path: &Path) -> Result<Vec<SourceDoc>> {
         extension: &extension,
         path: Some(path),
     };
-    let mut docs = detect::read(&file, std::fs::read(path)?)?;
+    let bytes = std::fs::read(path)?;
+    let mut docs = match address::Page::reopen(&bytes) {
+        Some(page) => vec![page.read()?],
+        None => detect::read(&file, bytes)?,
+    };
     docs.retain(|d| d.sections.iter().any(|s| !s.text.trim().is_empty()));
     if docs.is_empty() {
         return Err(AppError::invalid("No text was found in this file."));

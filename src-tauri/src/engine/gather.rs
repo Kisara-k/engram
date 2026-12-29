@@ -30,6 +30,10 @@ pub struct FoundSource {
     pub kind: String,
     pub pictures: usize,
     pub sections: Vec<SectionPreview>,
+    /// Of a web page: where it is, and the text taken from it, so that it can be read before it is
+    /// added.
+    pub address: Option<String>,
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -56,8 +60,11 @@ impl Gathered {
     ) -> Result<Gathered> {
         let mut read = read;
         let pictures = std::mem::take(&mut read.pictures);
+        let address = read.address.take();
+        let mut doc = source_doc(read, title, kind, chosen, lists)?;
+        doc.addresses.extend(address);
         Ok(Gathered {
-            doc: source_doc(read, title, kind, chosen, lists)?,
+            doc,
             pictures,
             files: file.map(str::to_string).into_iter().collect(),
         })
@@ -73,6 +80,25 @@ fn file_name(file: &str) -> String {
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default()
+}
+
+/// The most of a page's text shown before it is added.
+const SHOWN_CHARS: usize = 20_000;
+
+/// The text of a page as its preview shows it.
+fn shown(sections: &[(String, String)]) -> String {
+    let whole = sections
+        .iter()
+        .map(|(title, text)| match sections.len() {
+            1 => text.clone(),
+            _ => format!("## {title}\n\n{text}"),
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    match whole.char_indices().nth(SHOWN_CHARS) {
+        Some((end, _)) => format!("{}...", &whole[..end]),
+        None => whole,
+    }
 }
 
 /// Reads files side by side; the answers are in the order of the files.
@@ -188,6 +214,7 @@ pub(crate) fn join_parts(title: &str, parts: Vec<Gathered>) -> Result<Gathered> 
     let first = std::mem::take(&mut whole.doc.sections);
     let chosen = std::mem::take(&mut whole.doc.read);
     let mut files = std::mem::take(&mut whole.files);
+    let mut addresses = std::mem::take(&mut whole.doc.addresses);
     let name = std::mem::replace(&mut whole.doc.title, title.trim().to_string());
     let pictures = std::mem::take(&mut whole.pictures);
     let mut add = |n: usize, name: String, sections, chosen: Vec<usize>, pictures| {
@@ -217,6 +244,7 @@ pub(crate) fn join_parts(title: &str, parts: Vec<Gathered>) -> Result<Gathered> 
     add(1, name, first, chosen, pictures);
     for (i, part) in rest.into_iter().enumerate() {
         files.extend(part.files);
+        addresses.extend(part.doc.addresses);
         add(
             i + 2,
             part.doc.title,
@@ -227,6 +255,8 @@ pub(crate) fn join_parts(title: &str, parts: Vec<Gathered>) -> Result<Gathered> 
     }
     files.dedup();
     whole.files = files;
+    addresses.dedup();
+    whole.doc.addresses = addresses;
     Ok(whole)
 }
 
@@ -259,6 +289,8 @@ impl Engine {
                                     words: text.split_whitespace().count(),
                                 })
                                 .collect(),
+                            text: one.doc.addresses.first().map(|_| shown(&one.doc.sections)),
+                            address: one.doc.addresses.first().cloned(),
                         })
                     })
                     .collect::<Result<Vec<_>>>()

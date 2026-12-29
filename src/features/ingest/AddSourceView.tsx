@@ -2,7 +2,7 @@
 // shows in the Assistant with its progress and, unless told otherwise, a review.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { FileUp, LoaderCircle, Sparkles, TriangleAlert, X } from "lucide-react";
+import { FileUp, Globe, LoaderCircle, Sparkles, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -11,7 +11,9 @@ import { loadRequests } from "../assistant/state";
 import { MarkdownInput } from "../notes/editor";
 import { ADD_SOURCE, openModels, useTaskProblem } from "../models/state";
 import {
+  addAddress,
   addFiles,
+  asAddress,
   changeFile,
   changePasted,
   choiceOf,
@@ -41,6 +43,41 @@ function usePastedPreview(draft: Draft) {
   }, [text, title]);
 }
 
+/** A web page by its address. It is opened only when asked for. */
+function WebPage() {
+  const [address, setAddress] = useState("");
+  return (
+    <form
+      className="card inset"
+      aria-label="Web page"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!address.trim()) return;
+        addAddress(address);
+        setAddress("");
+      }}
+    >
+      <h3>Or add a web page</h3>
+      <div className="line">
+        <input
+          className="input grow"
+          aria-label="Web address"
+          placeholder="https://"
+          spellCheck={false}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+        />
+        <button type="submit" className="btn" disabled={!address.trim()}>
+          <Globe aria-hidden /> Get page
+        </button>
+      </div>
+      <p className="hint">
+        Engram opens the page once, without your sign-ins, and shows its text here before anything is added.
+      </p>
+    </form>
+  );
+}
+
 export function AddSourceView() {
   const draft = useDraft();
   const problem = useTaskProblem(ADD_SOURCE);
@@ -53,6 +90,7 @@ export function AddSourceView() {
   const together = several && draft.together;
   const added = together ? 1 : chosen.length;
   const reading = stillReading(draft);
+  const pastedAddress = asAddress(draft.text);
   const question = added > 1 ? "What should Engram do with them?" : "What should Engram do with it?";
 
   useEffect(() => {
@@ -116,8 +154,8 @@ export function AddSourceView() {
             <div className="page-head">
               <h2>Add a source</h2>
               <p>
-                Give Engram files or text and say what you want from them. It compares each idea with your
-                second brain and shows you what it would add before anything is written.
+                Give Engram files, a web page or text and say what you want from them. It compares each idea
+                with your second brain and shows you what it would add before anything is written.
               </p>
             </div>
 
@@ -146,26 +184,33 @@ export function AddSourceView() {
             </div>
 
             {draft.files.map((file) => (
-              <div key={file.token} className="card inset" role="group" aria-label={fileName(file.path)}>
+              <div
+                key={file.token}
+                className="card inset"
+                role="group"
+                aria-label={file.address ?? fileName(file.path)}
+              >
                 <div className="line">
-                  <h3 className="grow source-file" title={file.path}>
-                    {fileName(file.path)}
+                  <h3 className="grow source-file" title={file.address ?? file.path}>
+                    {file.address ?? fileName(file.path)}
                   </h3>
                   <IconButton
                     tiny
-                    label={`Remove ${fileName(file.path)}`}
+                    label={`Remove ${file.address ?? fileName(file.path)}`}
                     icon={<X aria-hidden />}
                     onClick={() => removeFile(file.path)}
                   />
                 </div>
                 <Found
-                  name={fileName(file.path)}
+                  name={file.address ? "The page" : fileName(file.path)}
                   entry={file}
                   titled
                   onChange={(change) => changeFile(file.path, change)}
                 />
               </div>
             ))}
+
+            <WebPage />
 
             <div className="card inset" role="group" aria-label="Pasted text">
               <h3>{draft.files.length > 0 ? "And pasted text" : "Or paste text"}</h3>
@@ -191,6 +236,21 @@ export function AddSourceView() {
                   placeholder="A chapter, an article, a video transcript. Markdown headings split it into sections."
                 />
               </div>
+              {pastedAddress && (
+                <div className="line">
+                  <span className="secondary grow">This is a web address.</span>
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => {
+                      patch({ text: "", pasted: null });
+                      addAddress(pastedAddress);
+                    }}
+                  >
+                    <Globe aria-hidden /> Get the page instead
+                  </button>
+                </div>
+              )}
               {draft.text.trim() && draft.pasted && draft.pasted.key !== textKey(draft) && (
                 <p className="secondary line" role="status">
                   <LoaderCircle className="spin" aria-hidden /> Reading the pasted text
