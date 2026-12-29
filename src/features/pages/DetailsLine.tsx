@@ -1,5 +1,6 @@
 // The few properties that mean something for the kind, in one wrapping line under the title; all
 // of them fold out under "Details".
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useOwnKinds } from "../../core/kinds";
 import { type ReactNode, useState } from "react";
 import type { NoteDoc, PageContext, PropType, PropValue } from "../../core/api";
@@ -79,6 +80,32 @@ function Importance(props: { doc: NoteDoc }) {
   );
 }
 
+/** The web pages a source was read from; each opens in the browser. */
+function WebPages(props: { doc: NoteDoc }) {
+  const stored = value(props.doc, "url")?.value;
+  const pages = (Array.isArray(stored) ? stored : [stored]).flatMap((given) => {
+    const url = typeof given === "string" && URL.canParse(given) ? new URL(given) : null;
+    return url && /^https?:$/.test(url.protocol) ? [url] : [];
+  });
+  if (pages.length === 0) return null;
+  return (
+    <span className="detail">
+      <span className="detail-name">{pages.length > 1 ? "Web pages" : "Web page"}</span>
+      {pages.map((url) => (
+        <button
+          key={url.href}
+          type="button"
+          className="detail-value"
+          title={url.href}
+          onClick={() => void openUrl(url.href).catch(useStore.getState().fail)}
+        >
+          {url.hostname}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
   const { doc, page } = props;
   const [open, setOpen] = useState(false);
@@ -94,6 +121,7 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
     // What a source does not say is left to Details, so that the line never opens on "Empty".
     if (written(value(doc, "author"))) parts.push(detail("author", "Author", "text"));
     if (written(value(doc, "kind"))) parts.push(detail("kind", "Kind", "text"));
+    if (written(value(doc, "url"))) parts.push(<WebPages key="url" doc={doc} />);
     parts.push(detail("created", "Added", "date"));
   }
   if (kind === "idea" || own.some((k) => k.name === kind)) {

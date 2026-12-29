@@ -78,8 +78,8 @@ pub fn follow_look(app: &AppHandle) {
     let changed = store.clone();
     let started = watch::start(vec![store], move |_, version| {
         let _ = handle.emit("theme-version", version);
-        if let Some(window) = handle.get_webview_window("main") {
-            dress(&window, &changed);
+        for window in handle.webview_windows().values() {
+            dress(window, &changed);
         }
     });
     // Without it the window still follows its own changes, and reads the look again when focused.

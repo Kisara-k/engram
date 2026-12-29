@@ -12,6 +12,9 @@ const SETTINGS: Record<string, string> = {
   appearance: "Appearance",
   provider: "Model provider",
   location: "Location of the second brain",
+  keep_running: "Keep running when the window is closed",
+  notify_finished: "Tell me when work is finished",
+  capture_shortcut: "Shortcut for Capture",
   vault_parent: "Default parent folder",
 };
 

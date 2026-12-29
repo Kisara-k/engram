@@ -402,6 +402,9 @@ pub struct Doc {
     /// The name of the file it came from, which is not kept.
     #[serde(default)]
     pub file: Option<String>,
+    /// The web addresses it was read from.
+    #[serde(default)]
+    pub addresses: Vec<String>,
 }
 
 impl Doc {
@@ -502,6 +505,7 @@ impl Doc {
             told: false,
             pictures: Vec::new(),
             file: None,
+            addresses: Vec::new(),
         }
     }
 
@@ -548,6 +552,7 @@ impl Doc {
             told: false,
             pictures: Vec::new(),
             file: None,
+            addresses: Vec::new(),
         }
     }
 
@@ -3131,6 +3136,13 @@ fn write(
             (
                 "file",
                 FmValue::Scalar(doc.file.clone().unwrap_or_default()),
+            ),
+            (
+                "url",
+                match doc.addresses.as_slice() {
+                    [one] => FmValue::Scalar(one.clone()),
+                    several => FmValue::List(several.to_vec()),
+                },
             ),
             ("created", FmValue::Scalar(date.into())),
             ("tags", FmValue::List(vec!["source".into()])),

@@ -144,6 +144,12 @@ export function Found(props: {
           {typeLabel(source.kind)}, {holds(source)}
         </p>
         {options(source)}
+        {source.text && (
+          <details>
+            <summary>Text of the page</summary>
+            <div className="page-text">{source.text}</div>
+          </details>
+        )}
       </>
     );
   }

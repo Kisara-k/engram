@@ -6,6 +6,8 @@ import { LinkPreviewCard } from "../design/LinkPreviewCard";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { Tooltips } from "../theme-kit/ui/Tooltips";
 import { FirstRun } from "./FirstRun";
+import { HandedOver } from "./HandedOver";
+import { Leaving } from "./Leaving";
 import { NewNote } from "./NewNote";
 import { Palette } from "./Palette";
 import { Rail } from "./Rail";
@@ -110,6 +112,8 @@ export function App() {
       {ready && paletteOpen && <Palette />}
       {ready && newNoteOpen && <NewNote />}
       {info && settingsOpen && <SettingsDialog />}
+      {ready && <HandedOver />}
+      <Leaving />
       <LinkPreviewCard />
       <Toasts />
       <Tooltips />

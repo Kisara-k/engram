@@ -2647,6 +2647,47 @@ mod tests {
         assert!(question.contains("answered: false") && question.contains("source: \"[[Book]]\""));
     }
 
+    /// A web page is added as it was shown, without being opened again, and its address stays on the
+    /// note.
+    #[tokio::test]
+    async fn source_page_keeps_its_address() {
+        let f = Fixture::new(vec![Ok(Reply::Structured(
+            json!({ "summary": "About focus.", "ideas": [], "concepts": [] }),
+        ))])
+        .await;
+        let html = format!(
+            "engram-page {{\"address\":\"https://example.org/focus\",\"kind\":\"html\"}}\n\
+             <title>Focus</title><article><p>{TALK} {TALK} {TALK} {TALK}</p></article>"
+        );
+        let page = crate::ai::readers::address::Page::reopen(html.as_bytes()).unwrap();
+        let shown = f.engine.page_keep(&page).unwrap();
+        assert_eq!(shown.sources[0].title, "Focus");
+        assert_eq!(
+            shown.sources[0].address.as_deref(),
+            Some("https://example.org/focus")
+        );
+        assert!(shown.sources[0].text.as_deref().unwrap().contains(TALK));
+        let file = shown.file.unwrap();
+        // Only a kept page is ever removed.
+        let other = f.engine.attach_text("Mine", TALK).unwrap();
+        f.engine.page_discard(&other).unwrap();
+        assert!(Path::new(&other).is_file());
+
+        let id = f.adds("Keep the ideas", vec![pick(&file, 0)], None);
+        assert_eq!(f.settled(id).await.state, State::NeedsReview);
+        f.engine.review_apply(id).unwrap();
+        let note = f.read("Sources/Focus.md").unwrap();
+        assert!(
+            note.contains("url: ") && note.contains("https://example.org/focus"),
+            "{note}"
+        );
+        assert!(!note.contains("file:"), "{note}");
+
+        let again = f.engine.page_keep(&page).unwrap().file.unwrap();
+        f.engine.page_discard(&again).unwrap();
+        assert!(!Path::new(&again).exists() && f.config.path().join("attachments").exists());
+    }
+
     /// Of a book, each chapter that was read is a text of its own; one read later joins the same
     /// source, and a passage link leads into the right chapter.
     #[tokio::test]
