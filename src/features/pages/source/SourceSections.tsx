@@ -12,7 +12,7 @@ export function SourceSections(props: { page: PageContext }) {
   const { page } = props;
   const revision = useStore((s) => s.revision);
   const [changed, setChanged] = useState<Learned[]>([]);
-  const { showChanges, openPeek, ask, open } = useStore.getState();
+  const { showChanges, openPeek, ask, open, go } = useStore.getState();
 
   useEffect(() => {
     let alive = true;
@@ -40,7 +40,18 @@ export function SourceSections(props: { page: PageContext }) {
             </button>
           </>
         ) : (
-          page.ideas.map((idea) => <IdeaRow key={idea.path} idea={idea} />)
+          <>
+            {page.ideas.map((idea) => (
+              <IdeaRow key={idea.path} idea={idea} />
+            ))}
+            <button
+              type="button"
+              className="btn small page-action"
+              onClick={() => void go({ at: "briefing", source: page.item.path })}
+            >
+              How does this fit with the rest?
+            </button>
+          </>
         )}
       </Section>
       <SourceReferences path={page.item.path} />

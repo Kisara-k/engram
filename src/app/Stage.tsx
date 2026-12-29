@@ -47,7 +47,7 @@ function Shown() {
     case "actions":
       return <ActionsView key={place.topic ?? ""} topic={place.topic} />;
     case "briefing":
-      return <BriefingView key={place.topic ?? place.question} {...place} />;
+      return <BriefingView key={place.topic ?? place.question ?? place.source} {...place} />;
     case "decisions":
       return <DecisionsView key={place.path ?? place.question ?? ""} {...place} />;
     case "topics":

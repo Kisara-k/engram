@@ -37,4 +37,25 @@
   .brief-title .brief-link {
     font-weight: var(--ui-weight-medium);
   }
+  .brief-sentence {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-2xs);
+  }
+  .brief-sentence p {
+    margin: 0;
+  }
+  .brief-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-sm);
+    margin-top: var(--ui-space-sm);
+  }
+  .brief-since {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2xs) var(--ui-space-sm);
+    margin-bottom: var(--ui-space-xl);
+  }
 }

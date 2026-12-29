@@ -10,8 +10,8 @@ export type Place =
   | { at: "collection"; kind: Kind }
   /** Action steps and evidence, of everything or of one topic. */
   | { at: "actions"; topic?: string }
-  /** What the second brain says about a topic or a question. */
-  | { at: "briefing"; topic?: string; question?: string }
+  /** What the second brain says about a topic or a question, or around a source, by path. */
+  | { at: "briefing"; topic?: string; question?: string; source?: string }
   | { at: "topic"; topic: string }
   /** Decisions; one of them by its note, or a new one about `question`. */
   | { at: "decisions"; path?: string; question?: string }
@@ -138,9 +138,11 @@ const samePlace = (a: Place, b: Place) =>
   (a.at !== "collection" || a.kind === (b as typeof a).kind) &&
   (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
   (a.at !== "review" || a.id === (b as typeof a).id) &&
-  (a.at !== "briefing" || (a.topic === (b as typeof a).topic && a.question === (b as typeof a).question)) &&
-  (a.at !== "decisions" ||
-    (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
+  (a.at !== "briefing" ||
+    (a.topic === (b as typeof a).topic &&
+      a.question === (b as typeof a).question &&
+      a.source === (b as typeof a).source)) &&
+  (a.at !== "decisions" || (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
   (a.at !== "item" || a.path === (b as typeof a).path);
 
 /** The file most recently on screen: the current one, else the last one stepped away from. */
@@ -335,7 +337,11 @@ export const useStore = create<Store>((set, get) => {
 
     moved: (from, to) => {
       const follow = (place: Place): Place =>
-        place.at === "item" && place.path === from ? { ...place, path: to } : place;
+        place.at === "item" && place.path === from
+          ? { ...place, path: to }
+          : place.at === "briefing" && place.source === from
+            ? { ...place, source: to }
+            : place;
       set((s) => ({
         place: follow(s.place),
         trail: s.trail.map(follow),
