@@ -2172,7 +2172,7 @@ pub fn near_topic(a: &str, b: &str) -> bool {
 }
 
 /// Tags as they are written: cleaned, each once.
-fn clean_tags<'a>(tags: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+pub(crate) fn clean_tags<'a>(tags: impl IntoIterator<Item = &'a String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for tag in tags.into_iter().map(|t| markdown::clean_tag(t)) {
         if !tag.is_empty() && !out.contains(&tag) {
@@ -2183,7 +2183,7 @@ fn clean_tags<'a>(tags: impl IntoIterator<Item = &'a String>) -> Vec<String> {
 }
 
 /// The frontmatter of an idea or concept: `tags` comes last and is there even when empty.
-fn head_with_tags(fields: &[(&str, FmValue)], tags: Vec<String>) -> String {
+pub(crate) fn head_with_tags(fields: &[(&str, FmValue)], tags: Vec<String>) -> String {
     let mut fields = fields.to_vec();
     let empty = tags.is_empty();
     fields.push(("tags", FmValue::List(tags)));
@@ -2506,7 +2506,7 @@ struct KeptText {
 }
 
 /// A label of a passage link: the section and, for a PDF, the page.
-fn passage_label(section: &str, title: &str, page: Option<u32>) -> String {
+pub(crate) fn passage_label(section: &str, title: &str, page: Option<u32>) -> String {
     let section = section.replace(['[', ']', '|', '^', '#'], " ");
     let section = section.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut label = if section.is_empty() || section.eq_ignore_ascii_case(title) {

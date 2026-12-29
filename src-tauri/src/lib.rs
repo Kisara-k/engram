@@ -16,6 +16,7 @@ mod lines;
 mod link;
 mod look;
 mod markdown;
+mod marks;
 mod notes;
 mod props;
 mod requests;
@@ -188,6 +189,11 @@ pub fn run() {
             commands::remember_next,
             commands::remember_answer,
             commands::remember_question,
+            commands::reading,
+            commands::highlight_add,
+            commands::highlight_remove,
+            commands::idea_from_passage,
+            commands::idea_title,
             commands::briefing,
             commands::decisions_list,
             commands::decision_get,
