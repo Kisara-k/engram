@@ -1,14 +1,15 @@
 // Topics: the tag tree, or with a `topic` that topic's page: its parents, its nested topics and
 // everything under it as a collection.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type CollectionSpec, type TagNode } from "../../core/api";
 import { errorMessage } from "../../core/api/app";
 import { useStore } from "../../core/store";
-import { Chip, EmptyState, ErrorState, LoadingRows } from "../../design/ui";
+import { Chip, EmptyState, ErrorState, LoadingRows, Menu } from "../../design/ui";
 import { CollectionView } from "../collections/CollectionView";
 import { ConflictDialog } from "../history/ConflictDialog";
 import { useUndoRequests } from "../history/useUndoRequests";
-import { RenameDialog } from "./RenameDialog";
+import { AlikeTopics } from "./AlikeTopics";
+import { type Change, TopicDialog, topicMenu } from "./TopicDialog";
 import { type TopicSort, TopicTree } from "./TopicTree";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import "./tags.css";
@@ -37,7 +38,8 @@ export function TagsPane(props: { topic?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [sort, setSort] = useState<TopicSort>("name");
-  const [renaming, setRenaming] = useState<TagNode | null>(null);
+  const [changing, setChanging] = useState<Change | null>(null);
+  const close = useCallback(() => setChanging(null), []);
   const undo = useUndoRequests(() => void useStore.getState().refresh());
 
   useEffect(() => {
@@ -74,8 +76,8 @@ export function TagsPane(props: { topic?: string }) {
 
   const renamed = (from: string, to: string, result: { notes: number; request: number }) => {
     const { toast } = useStore.getState();
-    const text = `#${from} is now #${to} in ${result.notes === 1 ? "1 note" : `${result.notes} notes`}.`;
-    if (result.notes === 0) toast("No note carried this topic.");
+    const text = `#${from} is now #${to} in ${result.notes === 1 ? "1 item" : `${result.notes} items`}.`;
+    if (result.notes === 0) toast("No item carried this topic.");
     else toast(text, "ok", { label: "Undo", run: () => void undo.undo([result.request]) });
     if (topic && (topic === from || topic.startsWith(`${from}/`))) openTopic(to + topic.slice(from.length));
   };
@@ -117,11 +119,7 @@ export function TagsPane(props: { topic?: string }) {
               Briefing
             </button>
           )}
-          {node && (
-            <button type="button" className="btn ghost" onClick={() => setRenaming(node)}>
-              Rename
-            </button>
-          )}
+          {node && <Menu label="Change this topic" items={topicMenu(node, setChanging)} />}
           {!topic && !!tree?.length && (
             <ToggleBar aria-label="Sort topics" options={SORTS} value={sort} onChange={setSort} />
           )}
@@ -150,15 +148,21 @@ export function TagsPane(props: { topic?: string }) {
         ) : tree.length === 0 ? (
           <EmptyState>Topics appear when notes carry tags.</EmptyState>
         ) : (
-          <TopicTree nodes={tree} sort={sort} onRename={setRenaming} />
+          <>
+            <AlikeTopics
+              tree={tree}
+              onMerge={(node, into) => setChanging({ task: "merge", node, to: into })}
+            />
+            <TopicTree nodes={tree} sort={sort} onChange={setChanging} />
+          </>
         )}
       </section>
-      {renaming && (
-        <RenameDialog
-          node={renaming}
-          existing={(tag) => !!find(tree ?? [], tag)}
-          onRenamed={(to, result) => renamed(renaming.tag, to, result)}
-          onClose={() => setRenaming(null)}
+      {changing && (
+        <TopicDialog
+          change={changing}
+          tree={tree ?? []}
+          onDone={(to, result) => renamed(changing.node.tag, to, result)}
+          onClose={close}
         />
       )}
       {undo.conflict && (

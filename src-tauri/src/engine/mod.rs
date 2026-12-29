@@ -36,7 +36,7 @@ use settings::SettingsChanged;
 pub use settings::{SettingsPatch, WindowPatch};
 pub(crate) use source::kind_named;
 pub use source::{ReviewPatch, ReviewView};
-pub use tags::TagRename;
+pub use tags::{TagPreview, TagRename};
 pub use upkeep::{Upkeep, UpkeepAction};
 pub use vault::AppInfo;
 

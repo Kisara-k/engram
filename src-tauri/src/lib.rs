@@ -177,6 +177,7 @@ pub fn run() {
             commands::properties_catalogue,
             commands::tags_tree,
             commands::tag_rename,
+            commands::tag_rename_preview,
             commands::item_read,
             commands::item_save,
             commands::item_create,
