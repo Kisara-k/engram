@@ -14,7 +14,7 @@ import type { RunBulk, useBulk } from "./useBulk";
 type Asking = { what: "topic"; task: TopicTask } | { what: "property" | "connect" | "board" };
 
 /** A text button that opens a menu above itself. */
-function MenuButton(props: { label: string; items: MenuItem[] }) {
+function MenuButton(props: { label: string; items: MenuItem[]; disabled: boolean }) {
   const [at, setAt] = useState<MenuPlace | null>(null);
   const close = useCallback(() => setAt(null), []);
   return (
@@ -22,6 +22,7 @@ function MenuButton(props: { label: string; items: MenuItem[] }) {
       <button
         type="button"
         className="btn ghost"
+        disabled={props.disabled}
         aria-haspopup="menu"
         aria-expanded={at !== null}
         onClick={(e) => {
@@ -49,8 +50,10 @@ export function SelectionBar(props: {
   /** The property names that are not the app's own columns. */
   properties: ReadonlySet<string>;
   run: RunBulk;
+  /** A change is being written; the next one waits for it. */
+  busy: boolean;
 }) {
-  const { selection, kind, run } = props;
+  const { selection, kind, run, busy } = props;
   const [asking, setAsking] = useState<Asking | null>(null);
   const close = useCallback(() => setAsking(null), []);
   const paths = [...selection.chosen];
@@ -82,12 +85,13 @@ export function SelectionBar(props: {
   return (
     <>
       <div className="selection-bar" role="toolbar" aria-label="Selected items">
-        <span role="status">{paths.length} selected</span>
+        <span role="status">{busy ? "Changing the selected items" : `${paths.length} selected`}</span>
         <span className="grow" />
         {kind !== "board" && (
           <>
             <MenuButton
               label="Topic"
+              disabled={busy}
               items={[
                 topic("Add a topic", "add"),
                 topic("Move to another topic", "move"),
@@ -97,18 +101,34 @@ export function SelectionBar(props: {
             {holdsIdeas(kind) && (
               <MenuButton
                 label="Importance"
+                disabled={busy}
                 items={[importance("High", "high"), importance("Low", "low"), importance("Not set", null)]}
               />
             )}
             {fields.length > 0 && (
-              <button type="button" className="btn ghost" onClick={() => setAsking({ what: "property" })}>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={busy}
+                onClick={() => setAsking({ what: "property" })}
+              >
                 Property
               </button>
             )}
-            <button type="button" className="btn ghost" onClick={() => setAsking({ what: "connect" })}>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={() => setAsking({ what: "connect" })}
+            >
               Connect to
             </button>
-            <button type="button" className="btn ghost" onClick={() => setAsking({ what: "board" })}>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={() => setAsking({ what: "board" })}
+            >
               Put on a board
             </button>
           </>
@@ -116,6 +136,7 @@ export function SelectionBar(props: {
         <button
           type="button"
           className="btn ghost"
+          disabled={busy}
           onClick={() => now(run(paths, { do: "trash" }, (items) => `Moved ${items} to the trash.`))}
         >
           Move to trash

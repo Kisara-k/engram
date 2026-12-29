@@ -29,7 +29,7 @@ pub fn history_undo_change(engine: State<'_, Engine>, id: i64) -> Result<UndoOut
     engine.history_undo_change(&user(), id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn history_undo_request(engine: State<'_, Engine>, id: i64) -> Result<UndoOutcome> {
     engine.history_undo_request(&user(), id)
 }

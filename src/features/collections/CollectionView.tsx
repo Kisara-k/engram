@@ -229,6 +229,7 @@ export function CollectionView(props: {
         fields={fields}
         properties={new Set(catalogue.map((p) => p.key))}
         run={bulk.run}
+        busy={bulk.busy}
       />
       <BulkConflict undo={bulk.undo} />
     </>
