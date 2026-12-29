@@ -14,6 +14,7 @@ import { knowledgeApi } from "./knowledge";
 import { collectionsApi } from "./collections";
 import { entriesApi } from "./entries";
 import { briefingApi } from "./briefing";
+import { rememberApi } from "./remember";
 
 export * from "./app";
 export * from "./notes";
@@ -30,9 +31,11 @@ export * from "./knowledge";
 export * from "./collections";
 export * from "./entries";
 export * from "./briefing";
+export * from "./remember";
 
 export const api = {
   ...briefingApi,
+  ...rememberApi,
   ...appApi,
   ...notesApi,
   ...searchApi,
