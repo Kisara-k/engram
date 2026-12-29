@@ -1,6 +1,6 @@
 // The router: what the main area shows for the store's place, and the peek over it.
 import { type CollectionSpec } from "../core/api";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { pluralOf } from "../core/kinds";
 import { useStore } from "../core/store";
 import { ActionsView } from "../features/actions/ActionsView";
@@ -17,6 +17,7 @@ import { ReviewView } from "../features/review/ReviewView";
 import { TagsPane } from "../features/tags/TagsPane";
 import { ItemView } from "./ItemView";
 import { Peek } from "./Peek";
+import { useWayBack } from "./wayback";
 
 const spec = (kind: string): CollectionSpec => ({
   kind,
@@ -70,8 +71,10 @@ function Shown() {
 }
 
 export function Stage() {
+  const stage = useRef<HTMLDivElement>(null);
+  useWayBack(stage);
   return (
-    <div className="stage">
+    <div className="stage" ref={stage}>
       <Shown />
       <Peek />
     </div>

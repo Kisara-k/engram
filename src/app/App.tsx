@@ -9,6 +9,7 @@ import { FirstRun } from "./FirstRun";
 import { NewNote } from "./NewNote";
 import { Palette } from "./Palette";
 import { Rail } from "./Rail";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { Stage } from "./Stage";
 import { Toasts } from "./Toasts";
 import { TopBar } from "./TopBar";
@@ -22,6 +23,8 @@ const NARROW = `(max-width: ${WIDE_FROM - 1}px)`;
 export function shortcut(e: KeyboardEvent): void {
   const s = useStore.getState();
   if (!s.info?.brain) return;
+  // What lies under a dialog stays where it is.
+  const covered = document.querySelector('[aria-modal="true"]') !== null;
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   if (mod && e.altKey && !e.shiftKey && (key === "arrowleft" || key === "arrowright")) {
@@ -32,10 +35,25 @@ export function shortcut(e: KeyboardEvent): void {
     s.set({ newNoteOpen: true });
   } else if (mod && !e.shiftKey && !e.altKey && key === "d") {
     void s.openJournal();
-  } else if (!mod && e.altKey && key === "arrowleft") {
-    void s.back();
+  } else if (!mod && e.altKey && !e.shiftKey && (key === "arrowleft" || key === "arrowright") && !covered) {
+    void (key === "arrowleft" ? s.back() : s.forward());
+  } else if (!mod && !e.altKey && key === "?" && !covered && !typing(e.target)) {
+    s.set({ shortcutsOpen: true });
   } else return;
   e.preventDefault();
+}
+
+const typing = (at: EventTarget | null) =>
+  at instanceof Element &&
+  at.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
+
+/** The back and forward buttons of a mouse. */
+export function mouseButton(e: MouseEvent): void {
+  if (e.button !== 3 && e.button !== 4) return;
+  e.preventDefault();
+  if (e.type !== "mouseup" || document.querySelector('[aria-modal="true"]')) return;
+  const s = useStore.getState();
+  if (s.info?.brain) void (e.button === 3 ? s.back() : s.forward());
 }
 
 export function App() {
@@ -45,6 +63,7 @@ export function App() {
   const paletteOpen = useStore((s) => s.paletteOpen);
   const settingsOpen = useStore((s) => s.settingsOpen);
   const newNoteOpen = useStore((s) => s.newNoteOpen);
+  const shortcutsOpen = useStore((s) => s.shortcutsOpen);
   const ready = Boolean(info?.brain);
 
   useEffect(() => {
@@ -87,10 +106,14 @@ export function App() {
     };
     window.addEventListener("keydown", panels, true);
     window.addEventListener("keydown", others);
+    window.addEventListener("mousedown", mouseButton);
+    window.addEventListener("mouseup", mouseButton);
     return () => {
       media.removeEventListener("change", sync);
       window.removeEventListener("keydown", panels, true);
       window.removeEventListener("keydown", others);
+      window.removeEventListener("mousedown", mouseButton);
+      window.removeEventListener("mouseup", mouseButton);
     };
   }, []);
 
@@ -109,6 +132,7 @@ export function App() {
       )}
       {ready && paletteOpen && <Palette />}
       {ready && newNoteOpen && <NewNote />}
+      {ready && shortcutsOpen && <ShortcutsDialog />}
       {info && settingsOpen && <SettingsDialog />}
       <LinkPreviewCard />
       <Toasts />

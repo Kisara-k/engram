@@ -181,6 +181,7 @@ export function Table(props: Props) {
         return (
           <tr
             key={`${row.item.path}:${rowIndex}`}
+            data-row={row.item.path}
             aria-selected={row.item.path === peeked}
             onDoubleClick={() => openPage(row.item.path)}
           >
