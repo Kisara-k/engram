@@ -17,6 +17,7 @@ use crate::index::{MARK_CLOSE, MARK_OPEN};
 use crate::requests::{
     Failure, Pending, Question, QuestionKind, Request, Requester, Review, State, Step,
 };
+use crate::taxonomy::{self, Lists};
 use crate::vault;
 use agent_kit::models::{Limits, Message, Role, RunOutcome, RunRequest, Stop, quote_untrusted};
 use agent_kit::{ToolDef, ToolHost, ToolResult};
@@ -235,9 +236,9 @@ pub fn tools() -> Vec<ToolDef> {
             "Reads the items of a kind or a topic with their properties, as the user's tables show \
              them. where is a list of {property, op, value} joined by and; op is is, is_not, \
              contains, gt, lt, before, after, empty or not_empty. sort is a list of {property, \
-             direction}; group is {property, direction}.",
-            json!({ "kind": { "type": "string", "enum":
-                        ["source", "idea", "concept", "question", "journal", "note", "board"] },
+             direction}; group is {property, direction}. kind is source, idea, concept, question, \
+             journal, note, board or one of the user's own.",
+            json!({ "kind": s(),
                     "topic": s(), "source": s(), "where": { "type": "array" },
                     "sort": { "type": "array" }, "group": { "type": "object" },
                     "columns": list(), "limit": { "type": "integer" } }),
@@ -323,7 +324,7 @@ pub fn tools() -> Vec<ToolDef> {
             "Adds a source to the second brain: extracts ideas following the instruction, compares them \
              with the notes and lets the user review them. Give an attached file, the text itself, \
              or note: the path of a note or journal entry to read where it is, unchanged. kind is \
-             book, article, transcript or conversation and is told apart by itself when left out; \
+             one of the user's types of source and is told apart by itself when left out; \
              sections names the sections to read of a long source. Ends the request.",
             json!({ "instruction": s(), "file": s(), "text": s(), "title": s(), "note": s(),
                     "kind": s(), "sections": list(),
@@ -1147,7 +1148,8 @@ impl Host {
         self.engine.model_ready(model::ADD_SOURCE)?;
         let given = |key: &str| args[key].as_str().filter(|s| !s.trim().is_empty());
         let title = given("title").map(str::trim);
-        let kind = kind_named(request.options.kind.as_deref().or(given("kind")))?;
+        let lists = self.engine.lists()?;
+        let kind = kind_named(request.options.kind.as_deref().or(given("kind")), &lists)?;
         // Only the user's own words skip a review; the model's "review" cannot.
         let skips = |own: &str| match request.options.review {
             Review::Skip => true,
@@ -1201,7 +1203,7 @@ impl Host {
             true => list_arg(args, "sections"),
             false => request.options.sections.clone(),
         };
-        let doc = source_doc(read, title, kind, &chosen)?;
+        let doc = source_doc(read, title, kind, &chosen, &lists)?;
         // Words the user typed, without those of a source pasted in with them.
         let own = match inline {
             Some(pasted) => without_quoted(&request.user_words, pasted),
@@ -1288,6 +1290,33 @@ impl ToolHost for Host {
             done.unwrap_or_else(|e| ToolResult::error(e.message))
         })
     }
+}
+
+/// The owner's lists for the system text: their own kinds of notes, and the types of source.
+fn own_lists(lists: &Lists) -> String {
+    let mut out = String::new();
+    let kinds: Vec<(String, &str)> = lists
+        .own_kinds()
+        .map(|k| {
+            (
+                format!("{} (folder {})", k.name, k.plural),
+                k.about.as_str(),
+            )
+        })
+        .collect();
+    if !kinds.is_empty() {
+        out.push_str(&format!(
+            "\n\nThe user also keeps these kinds of notes. One is written like an idea, in its \
+             folder and with its name as type:\n{}",
+            taxonomy::listed(kinds.iter().map(|(name, about)| (name.as_str(), *about)))
+        ));
+    }
+    let types: Vec<&str> = lists.source_types.iter().map(|t| t.name.as_str()).collect();
+    out.push_str(&format!(
+        "\n\nThe types of source, for add_source: {}.",
+        types.join(", ")
+    ));
+    out
 }
 
 /// The conversation so far. A request taken up again gets every call already made with its result,
@@ -1528,7 +1557,7 @@ pub async fn run(
         None
     } else {
         let run = RunRequest {
-            system: SYSTEM.into(),
+            system: format!("{SYSTEM}{}", own_lists(&engine.lists()?)),
             messages: messages(&request),
             tools: host.clone(),
             web_search: false,

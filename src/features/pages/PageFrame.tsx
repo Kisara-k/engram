@@ -1,5 +1,6 @@
 // The page of one item, in the main view or in the peek: the note surface, the details line under
 // the title and the kind's sections after the text.
+import { useOwnKinds } from "../../core/kinds";
 import { useEffect, useState } from "react";
 import { api, errorMessage, type NoteDoc, type PageContext } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -40,10 +41,12 @@ function usePage(path: string): Loaded {
 
 export function Sections(props: { doc: NoteDoc; loaded: Loaded }) {
   const { doc, loaded } = props;
+  const own = useOwnKinds();
   const kind = doc.meta.kind;
   if (kind === "board") return null;
   if (kind === "note" || kind === "journal") return <OwnSections path={doc.meta.path} page={loaded.page} />;
-  if (kind !== "source" && kind !== "idea" && kind !== "concept" && kind !== "question") return null;
+  const likeIdea = kind === "idea" || own.some((k) => k.name === kind);
+  if (kind !== "source" && !likeIdea && kind !== "concept" && kind !== "question") return null;
   const { page, error, retry } = loaded;
   if (error)
     return (
@@ -55,7 +58,7 @@ export function Sections(props: { doc: NoteDoc; loaded: Loaded }) {
     );
   if (!page) return <LoadingRows />;
   if (kind === "source") return <SourceSections page={page} />;
-  if (kind === "idea") return <IdeaSections page={page} />;
+  if (likeIdea) return <IdeaSections page={page} />;
   if (kind === "concept") return <ConceptSections page={page} />;
   const answered = doc.properties.some((p) => p.key === "answered" && p.value.value === true);
   return <QuestionSections page={page} answered={answered} />;

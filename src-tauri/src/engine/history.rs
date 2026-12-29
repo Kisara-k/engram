@@ -327,7 +327,7 @@ impl Engine {
         operation: impl FnOnce(&Journal, &dyn Applier) -> history::Result<T>,
     ) -> Result<T> {
         let journal = self.journals()?.app()?;
-        self.settings()?;
+        let kinds = self.settings()?.kinds;
         let moved = RefCell::new(None);
         let relocate = |from: Option<&str>, to: Option<&str>, save: &dyn Fn() -> Result<()>| {
             if origin != history::Origin::User {
@@ -335,7 +335,7 @@ impl Engine {
                     "Only the owner can move the second brain, in Engram.",
                 ));
             }
-            *moved.borrow_mut() = Some(self.move_back_to(from, to, save)?);
+            *moved.borrow_mut() = Some(self.move_back_to(from, to, kinds.clone(), save)?);
             Ok(())
         };
         let (outcome, fields) = {
@@ -352,6 +352,7 @@ impl Engine {
             (outcome, applier.changed.into_inner())
         };
         if !fields.is_empty() {
+            self.follow_kinds(&fields)?;
             self.emit(
                 "settings-changed",
                 SettingsChanged {

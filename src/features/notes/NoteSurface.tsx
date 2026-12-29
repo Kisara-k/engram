@@ -5,7 +5,7 @@ import { ArrowLeft, Check, FolderOpen, History, LoaderCircle, Trash2, TriangleAl
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorKind, errorMessage, type NoteDoc } from "../../core/api";
 import { drawnLines } from "../../core/markdown";
-import { KIND_LABEL, useStore } from "../../core/store";
+import { kindLabel, useStore } from "../../core/store";
 import { parseFrontmatter } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
 import { ConfirmDialog, ErrorState, IconButton, KindDot, LoadingRows } from "../../design/ui";
@@ -450,7 +450,7 @@ export function NoteSurface(props: {
       <div ref={body} className="note-body">
         <div className="note-column">
           <div className="note-eyebrow">
-            <KindDot kind={doc.meta.kind} /> {KIND_LABEL[doc.meta.kind] ?? doc.meta.kind}
+            <KindDot kind={doc.meta.kind} /> {kindLabel(doc.meta.kind)}
           </div>
           {written ? (
             <h1 className="note-title">{written}</h1>

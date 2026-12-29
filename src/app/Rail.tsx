@@ -13,8 +13,10 @@ import {
   NotebookText,
   Settings,
   ListChecks,
+  Shapes,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { pluralOf, useOwnKinds } from "../core/kinds";
 import { kindAt, type Place, useStore } from "../core/store";
 
 interface Entry {
@@ -39,11 +41,11 @@ const APART: Entry[] = [
   { label: "Health", icon: <HeartPulse aria-hidden />, place: { at: "health" } },
 ];
 
-/** The entry a place belongs to. Concepts and questions have none. */
-export function railEntry(place: Place, kindOf: (path: string) => string): string | null {
+/** The entry a place belongs to. Concepts and questions have none. `own` are the owner's kinds. */
+export function railEntry(place: Place, kindOf: (path: string) => string, own: string[] = []): string | null {
   switch (place.at) {
     case "collection":
-      return { source: "Sources", idea: "Ideas", note: "Notes", board: "Boards" }[place.kind];
+      return pluralOf(place.kind);
     case "topic":
     case "topics":
       return "Topics";
@@ -60,7 +62,8 @@ export function railEntry(place: Place, kindOf: (path: string) => string): strin
         journal: "Notes",
         board: "Boards",
       };
-      return kinds[kindOf(place.path)] ?? null;
+      const kind = kindOf(place.path);
+      return kinds[kind] ?? (own.includes(kind) ? pluralOf(kind) : null);
     }
     default:
       return [...MAIN, ...APART].find((e) => e.place.at === place.at)?.label ?? null;
@@ -68,7 +71,19 @@ export function railEntry(place: Place, kindOf: (path: string) => string): strin
 }
 
 export function Rail() {
-  const current = useStore((s) => railEntry(s.place, (path) => kindAt(s.listing, path)));
+  const own = useOwnKinds().map((k) => k.name);
+  const current = useStore((s) => railEntry(s.place, (path) => kindAt(s.listing, path), own));
+  // The owner's kinds stand after the ideas.
+  const at = MAIN.findIndex((e) => e.label === "Ideas") + 1;
+  const main: Entry[] = [
+    ...MAIN.slice(0, at),
+    ...own.map((kind) => ({
+      label: pluralOf(kind),
+      icon: <Shapes aria-hidden />,
+      place: { at: "collection", kind } as const,
+    })),
+    ...MAIN.slice(at),
+  ];
   // Icons alone need their name on hover.
   const narrow = useStore((s) => s.narrow);
   const { go, set } = useStore.getState();
@@ -98,7 +113,7 @@ export function Rail() {
         () => void go({ at: "add_source" }),
         "btn rail-add",
       )}
-      <div className="rail-group">{MAIN.map(entry)}</div>
+      <div className="rail-group">{main.map(entry)}</div>
       <div className="rail-group rail-apart">
         {APART.map(entry)}
         {/* A dialog over the current place, not a place: never "current". */}

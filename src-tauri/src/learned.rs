@@ -69,7 +69,7 @@ impl Tally {
         let kind = rec.kind_of();
         let knowledge = matches!(
             kind,
-            Kind::Source | Kind::Idea | Kind::Concept | Kind::Question
+            Kind::Source | Kind::Idea | Kind::Own(_) | Kind::Concept | Kind::Question
         );
         if row.created {
             if !knowledge || !self.created.insert(rec.path.clone()) {
@@ -79,7 +79,7 @@ impl Tally {
                 Kind::Source => {
                     self.source.get_or_insert_with(|| item_ref(rec));
                 }
-                Kind::Idea => self.ideas += 1,
+                Kind::Idea | Kind::Own(_) => self.ideas += 1,
                 Kind::Concept => self.concepts += 1,
                 _ => self.questions += 1,
             }
@@ -101,7 +101,7 @@ impl Tally {
             }
             self.connections += connections;
             // A further source of an idea that was there adds to it, though only a line says so.
-            let gained = kind == Kind::Idea && source_lines(&after) > source_lines(&before);
+            let gained = kind.like_idea() && source_lines(&after) > source_lines(&before);
             if (gained || new.into_iter().any(says_something))
                 && !self.created.contains(&rec.path)
                 && !self.added_to.iter().any(|a| a.path == rec.path)

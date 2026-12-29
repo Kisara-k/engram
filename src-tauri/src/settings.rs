@@ -2,6 +2,7 @@
 //! are the shared models library's.
 
 use crate::error::{AppError, Result};
+use crate::taxonomy::{self, KindDef, SourceType};
 use crate::vault;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -56,6 +57,9 @@ pub struct Settings {
     #[serde(alias = "franziska_access")]
     pub agent_access: bool,
     pub graph_groups: Vec<GraphGroup>,
+    /// The kinds of notes beside the ones that are always there (R51).
+    pub kinds: Vec<KindDef>,
+    pub source_types: Vec<SourceType>,
 }
 
 impl Default for Settings {
@@ -65,6 +69,8 @@ impl Default for Settings {
             appearance: Appearance::default(),
             agent_access: true,
             graph_groups: Vec::new(),
+            kinds: taxonomy::default_kinds(),
+            source_types: taxonomy::default_source_types(),
         }
     }
 }

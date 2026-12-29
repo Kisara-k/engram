@@ -2,6 +2,7 @@
 //! turned into what the library keeps, and what each kind asks of the model. Pure; no I/O.
 
 use crate::ai::readers::Section;
+use crate::taxonomy::Lists;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -180,11 +181,14 @@ static CHAPTERED: LazyLock<Regex> = LazyLock::new(|| {
 
 /// What a reader's output is, before the reader of Engram says otherwise. `read_as` is what the
 /// file type told (`book`, `article`, `transcript` or `text`).
-pub fn detect(read_as: &str, title: &str, raw: &str) -> SourceKind {
-    if turns(raw).is_some() {
+///
+/// Only a type the owner keeps is told; what fits none is an article.
+pub fn detect(read_as: &str, title: &str, raw: &str, lists: &Lists) -> SourceKind {
+    let kept = |kind: SourceKind| lists.source_type(kind.label()).is_some();
+    if kept(SourceKind::Conversation) && turns(raw).is_some() {
         return SourceKind::Conversation;
     }
-    match SourceKind::named(read_as) {
+    let told = match SourceKind::named(read_as) {
         Some(kind) => kind,
         None if CHAPTERED.is_match(title)
             || raw
@@ -196,6 +200,11 @@ pub fn detect(read_as: &str, title: &str, raw: &str) -> SourceKind {
             SourceKind::Book
         }
         None => SourceKind::Article,
+    };
+    if kept(told) {
+        told
+    } else {
+        SourceKind::Article
     }
 }
 
@@ -211,17 +220,20 @@ pub fn sections(kind: SourceKind, title: &str, raw: &str, sections: Vec<Section>
     }
 }
 
-/// What the kind asks of the model, added to the instruction of the extraction.
-pub fn guidance(kind: SourceKind) -> &'static str {
+/// What the type asks of the model, added to the instruction of the extraction: the owner's words
+/// for it, after what Engram itself needs for the three types it reads in a way of their own.
+pub fn guidance(name: &str, lists: &Lists) -> String {
+    let about = lists.source_type(name).map_or("", |t| t.about.as_str());
+    let text = match SourceKind::named(name) {
+        Some(kind) => format!("{} {about}", needed(kind)),
+        None => format!("This source is of the reader's type \"{name}\". {about}"),
+    };
+    text.trim().to_string()
+}
+
+fn needed(kind: SourceKind) -> &'static str {
     match kind {
-        SourceKind::Book => {
-            "This is a chapter of a book. Keep what the author claims that the reader can use: \
-             principles, mechanisms, rules for deciding and the cases that show them."
-        }
-        SourceKind::Article => "This is an article.",
-        SourceKind::Transcript => {
-            "This is a transcript of speech. Ignore filler, repetition, greetings and promotion."
-        }
+        SourceKind::Book | SourceKind::Article | SourceKind::Transcript => "",
         SourceKind::Conversation => {
             "This is a conversation between the reader, marked \"You\", and an AI. Each idea also \
              has \"stance\": \"stated\" when the reader said or concluded it; \"accepted\" when \
@@ -256,6 +268,14 @@ pub fn own_writing(kind: SourceKind) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::taxonomy::{SourceType, default_source_types};
+
+    fn lists() -> Lists {
+        Lists {
+            source_types: default_source_types(),
+            ..Lists::default()
+        }
+    }
 
     const CHAT: &str = "You said:\nHow do I start?\n\nChatGPT said:\n## Steps\n- Find a problem.\n1. Talk to people.\n\n```\ncode\n```\n\nYou: I will interview five owners.";
 
@@ -287,15 +307,45 @@ mod tests {
 
     #[test]
     fn kind_is_told_from_the_words_and_the_file() {
-        assert_eq!(detect("text", "Chat", CHAT), SourceKind::Conversation);
-        assert_eq!(detect("book", "X", "Plain."), SourceKind::Book);
-        assert_eq!(detect("transcript", "X", "Plain."), SourceKind::Transcript);
         assert_eq!(
-            detect("text", "Deep Work, chapter 1", "Plain."),
+            detect("text", "Chat", CHAT, &lists()),
+            SourceKind::Conversation
+        );
+        assert_eq!(detect("book", "X", "Plain.", &lists()), SourceKind::Book);
+        assert_eq!(
+            detect("transcript", "X", "Plain.", &lists()),
+            SourceKind::Transcript
+        );
+        assert_eq!(
+            detect("text", "Deep Work, chapter 1", "Plain.", &lists()),
             SourceKind::Book
         );
-        assert_eq!(detect("text", "Thoughts", "Plain."), SourceKind::Article);
+        assert_eq!(
+            detect("text", "Thoughts", "Plain.", &lists()),
+            SourceKind::Article
+        );
+        // A type taken off the list is not told any more.
+        let mut fewer = lists();
+        fewer
+            .source_types
+            .retain(|t| !["conversation", "book"].contains(&t.name.as_str()));
+        assert_eq!(detect("text", "Chat", CHAT, &fewer), SourceKind::Article);
+        assert_eq!(detect("book", "X", "Plain.", &fewer), SourceKind::Article);
         assert_eq!(SourceKind::named("Journal"), Some(SourceKind::Journal));
         assert_eq!(SourceKind::named("text"), None);
+    }
+
+    #[test]
+    fn kind_guidance_holds_the_owners_words() {
+        let mut lists = lists();
+        lists.source_types.push(SourceType {
+            name: "podcast".into(),
+            about: "Ignore the adverts.".into(),
+        });
+        assert!(guidance("podcast", &lists).ends_with("\"podcast\". Ignore the adverts."));
+        assert_eq!(guidance("article", &lists), "This is an article.");
+        lists.source_types[3].about = "Keep the numbers.".into();
+        let chat = guidance("conversation", &lists);
+        assert!(chat.contains("\"stance\"") && chat.ends_with("Keep the numbers."));
     }
 }

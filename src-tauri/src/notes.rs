@@ -622,7 +622,7 @@ impl Workspace {
         let record = self.log.record_move(ctx, "folder", &from, &to)?;
         self.commit(record, self.vault.rename(&from, &to))?;
         self.changed.full = true;
-        self.index = Index::build(&self.vault)?;
+        self.index = self.index.rebuilt(&self.vault)?;
         let prefix = format!("{}/", from.to_lowercase());
         let moved = |file: &str| {
             let under = file.to_lowercase().starts_with(&prefix);
@@ -699,7 +699,7 @@ impl Workspace {
         self.vault.rename(from, to)?;
         if kind == "folder" {
             self.changed.full = true;
-            self.index = Index::build(&self.vault)?;
+            self.index = self.index.rebuilt(&self.vault)?;
         } else {
             let (from, to) = (item_path(from)?.0, item_path(to)?.0);
             self.changed.paths.extend([from.clone(), to.clone()]);

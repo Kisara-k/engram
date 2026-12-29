@@ -100,6 +100,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `watch` | File watcher on the location; debounced paths go to the engine. | `src-tauri/src/watch.rs` |
 | `changes` | `ChangeCtx`, `Origin`, the `ChangeLog` contract and `JournalLog` over `agent-kit` journals. | `src-tauri/src/changes.rs` |
 | `settings` | The settings file: location (also read from the earlier `last_vault`), the switch for connected agents, graph colour groups. A file that cannot be read is an error. No key, no model choice. | `src-tauri/src/settings.rs` |
+| `taxonomy` | The owner's lists: kinds of notes beside the fixed ones, types of source, their defaults and the checks before saving. An own kind is `Kind::Own` in the index and behaves like an idea. | `src-tauri/src/taxonomy.rs` |
 | `look` | The appearance store (`theme_kit`): takes the look of an earlier `settings.json` over once, and turns the three values the Assistant and a connected agent set (`base_tint`, `accent`, `solid`) into changes of it. | `src-tauri/src/look.rs`, `src-tauri/src/commands/theme.rs` |
 | `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
@@ -176,6 +177,11 @@ whole, nothing is copied or changed, and passages link to the note's headings. T
 file is one source (the file is the original). Chosen sections are read while the whole text is
 kept. A paragraph over 1,200 characters is cut at sentence ends.
 
+The owner's kinds and types (`taxonomy`) are added to the extraction prompt and its schema only when
+there are any: an entry of `ideas` then carries its `kind`, and a source whose type nobody named can
+be given one of the owner's (`source_type`). A new note of an own kind goes to the folder named by
+its plural, with the kind as `type`. A file whose `type` is not on the list is read as a plain note.
+
 The text is cut into sections of at most 20,000 characters with numbered paragraphs; each gives
 ideas with quote, paragraph, one main topic (from the topic tree in the prompt, or a new one with a
 reason), steps and evidence. One shortlist request then holds all new ideas and the catalogue (every
@@ -202,7 +208,8 @@ days; only an accepted item writes, as one history request. Joining two ideas is
   written and resolved at query time.
 - **App config folder** (per profile, from Tauri's identifier):
   - `appearance.toml`: the look, theme-kit's file. Presets are shared: `%APPDATA%\Agentic\presets` (dev: `Agentic.dev\presets`).
-  - `settings.json`: location, `agent_access` (default on), graph colour groups.
+  - `settings.json`: location, `agent_access` (default on), graph colour groups, `kinds` and
+    `source_types`.
   - `history.db`: the journal of settings changes.
   - `vaults/<id>/history.db`: the journal of the location's files; `<id>` is derived from its path
     and moved with it. Full text before and after each change.

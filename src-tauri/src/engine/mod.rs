@@ -31,7 +31,7 @@ pub use history::{HistoryQuery, NoteVersion};
 pub use notes::Listing;
 pub use requests::VAULT_GONE;
 use settings::SettingsChanged;
-pub use settings::SettingsPatch;
+pub use settings::{SettingsPatch, WindowPatch};
 pub use source::{ReviewPatch, ReviewView, SourcePreview};
 pub(crate) use source::{kind_named, source_doc};
 pub use tags::TagRename;

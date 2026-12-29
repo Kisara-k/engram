@@ -20,6 +20,7 @@ mod notes;
 mod props;
 mod requests;
 mod settings;
+mod taxonomy;
 mod vault;
 mod watch;
 

@@ -9,9 +9,10 @@ use super::{Engine, VaultChanged};
 use crate::ai::model;
 use crate::changes::{ChangeCtx, JournalMove};
 use crate::error::{AppError, Result};
-use crate::index::{Change, Index};
+use crate::index::Change;
 use crate::notes::Workspace;
 use crate::settings::Settings;
+use crate::taxonomy::KindDef;
 use crate::vault::{self, Vault};
 use crate::watch;
 use agent_kit::history::{Journal, RequestId, RequestState};
@@ -76,8 +77,11 @@ impl Drop for Switching<'_> {
     }
 }
 
-fn open_workspace(root: &Path, engine: &Engine) -> Result<Workspace> {
-    Workspace::open(Vault::open(root)?, engine.inner.log.clone())
+/// `kinds` are the owner's, read beforehand: the settings may be held by whoever switches.
+fn open_workspace(root: &Path, engine: &Engine, kinds: Vec<KindDef>) -> Result<Workspace> {
+    let mut ws = Workspace::open(Vault::open(root)?, engine.inner.log.clone())?;
+    ws.index.set_kinds(kinds);
+    Ok(ws)
 }
 
 fn is_empty(folder: &Path) -> Result<bool> {
@@ -313,7 +317,7 @@ impl Engine {
         let engine = self.clone();
         let ws = tokio::task::spawn_blocking(move || -> Result<Workspace> {
             Vault::create(&root)?;
-            open_workspace(&root, &engine)
+            open_workspace(&root, &engine, engine.settings()?.kinds)
         })
         .await
         .map_err(|e| AppError::new("io", format!("The folder could not be set up: {e}")))??;
@@ -353,7 +357,12 @@ impl Engine {
         let moved = copy_tree(&from, &to, &mut copied, |done, total| {
             self.emit("brain-move", json!({ "done": done, "total": total }));
         })
-        .and_then(|()| self.switch(&from, &to, |root| self.record_move_of_location(ctx, root)));
+        .and_then(|()| {
+            let kinds = self.settings()?.kinds;
+            self.switch(&from, &to, kinds, |root| {
+                self.record_move_of_location(ctx, root)
+            })
+        });
         match moved {
             Ok(requests) => {
                 drop(switching);
@@ -408,6 +417,7 @@ impl Engine {
         &self,
         from: Option<&str>,
         to: Option<&str>,
+        kinds: Vec<KindDef>,
         save: &dyn Fn() -> Result<()>,
     ) -> Result<Vec<i64>> {
         self.refuse_under_override()?;
@@ -424,7 +434,7 @@ impl Engine {
         let switching = self.switching()?;
         drop(self.inner.workspace.lock().unwrap());
         *self.inner.watcher.lock().unwrap() = None;
-        let moved = self.switch(from, to, |_| save());
+        let moved = self.switch(from, to, kinds, |_| save());
         drop(switching);
         if moved.is_err() {
             self.rewatch();
@@ -438,9 +448,10 @@ impl Engine {
         &self,
         from: &Path,
         to: &Path,
+        kinds: Vec<KindDef>,
         keep: impl FnOnce(&str) -> Result<()>,
     ) -> Result<Vec<i64>> {
-        let ws = open_workspace(to, self)?;
+        let ws = open_workspace(to, self, kinds)?;
         let root = ws.vault.root().display().to_string();
         let store = self.request_store()?;
         let journals = self.inner.log.history();
@@ -520,11 +531,11 @@ impl Engine {
 
     async fn open(&self, root: PathBuf) -> Result<()> {
         let engine = self.clone();
-        let ws = tokio::task::spawn_blocking(move || open_workspace(&root, &engine))
-            .await
-            .map_err(|e| {
-                AppError::new("io", format!("The second brain could not be opened: {e}"))
-            })??;
+        let ws = tokio::task::spawn_blocking(move || {
+            open_workspace(&root, &engine, engine.settings()?.kinds)
+        })
+        .await
+        .map_err(|e| AppError::new("io", format!("The second brain could not be opened: {e}")))??;
         let journal = self.load_journal(ws.vault.root())?;
         self.install(ws, journal);
         Ok(())
@@ -594,7 +605,7 @@ impl Engine {
                 rescan = true;
             }
         }
-        if rescan && let Ok(index) = Index::build(&ws.vault) {
+        if rescan && let Ok(index) = ws.index.rebuilt(&ws.vault) {
             ws.index = index;
         }
         drop(guard);

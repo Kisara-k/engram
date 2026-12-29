@@ -1,5 +1,6 @@
 // The few properties that mean something for the kind, in one wrapping line under the title; all
 // of them fold out under "Details".
+import { useOwnKinds } from "../../core/kinds";
 import { type ReactNode, useState } from "react";
 import type { NoteDoc, PageContext, PropType, PropValue } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -81,6 +82,7 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
   const { doc, page } = props;
   const [open, setOpen] = useState(false);
   const { open: openItem, go } = useStore.getState();
+  const own = useOwnKinds();
   const kind = doc.meta.kind;
 
   const parts: ReactNode[] = [];
@@ -93,7 +95,7 @@ export function DetailsLine(props: { doc: NoteDoc; page: PageContext | null }) {
     if (written(value(doc, "kind"))) parts.push(detail("kind", "Kind", "text"));
     parts.push(detail("created", "Added", "date"));
   }
-  if (kind === "idea") {
+  if (kind === "idea" || own.some((k) => k.name === kind)) {
     if (page && page.sources.length > 0)
       parts.push(
         <span key="source" className="detail detail-sources">

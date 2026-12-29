@@ -237,7 +237,7 @@ impl Engine {
             let under = ws.index.notes_with_tag(&topic);
             let mut paths: Vec<String> = ws
                 .index
-                .paths_of_kind("idea")
+                .idea_paths()
                 .into_iter()
                 .filter(|p| under.contains(p))
                 .collect();
@@ -251,7 +251,7 @@ impl Engine {
         self.with_ws(|ws| {
             let held: Vec<String> = paths
                 .iter()
-                .filter(|p| ws.index.get(p).is_some_and(|r| r.kind == "idea"))
+                .filter(|p| ws.index.get(p).is_some_and(|r| r.kind_of().like_idea()))
                 .cloned()
                 .collect();
             build(ws, question, &held)
@@ -327,7 +327,7 @@ impl Engine {
                 return Err(open_vault_error());
             }
             let index = &ws.index;
-            let idea = |path: &str| index.get(path).is_some_and(|r| r.kind == "idea");
+            let idea = |path: &str| index.get(path).is_some_and(|r| r.kind_of().like_idea());
             let mut paths: Vec<String> = Vec::new();
             for name in names.iter().take(PICKED) {
                 if let Some(path) = index.resolve(name, "Ideas/x.md").filter(|p| idea(p))

@@ -4,7 +4,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Graph, type GraphNode, type TagNode } from "../../core/api";
 import { errorMessage } from "../../core/api/app";
-import { KIND_LABEL, kindColor, lastItem, useStore } from "../../core/store";
+import { useNoteKinds } from "../../core/kinds";
+import { kindColor, kindLabel, lastItem, useStore } from "../../core/store";
 import { localGraph, titleOf } from "../../core/text";
 import { wordsOf } from "../../design/options";
 import { EmptyState, ErrorState, LoadingRows } from "../../design/ui";
@@ -15,7 +16,6 @@ import { GraphCanvas } from "./GraphCanvas";
 import { Groups } from "./Groups";
 import "./graph.css";
 
-const LEGEND = ["idea", "source", "concept", "question", "journal", "note"];
 const SCOPES = [
   { value: "all", label: "Everything" },
   { value: "local", label: "Around last note" },
@@ -64,6 +64,7 @@ export function GraphView() {
   }, [revision, attempt]);
 
   const groups = useStore((s) => s.info?.settings.graph_groups);
+  const legend = useNoteKinds();
   const colour = useMemo(
     () => (node: GraphNode) =>
       groups?.find((g) => (g.kind === "type" ? node.kind === g.value : under(node, g.value)))?.color,
@@ -187,10 +188,10 @@ export function GraphView() {
             </div>
           )}
           <div className="legend" role="group" aria-label="Kinds shown">
-            {LEGEND.map((kind) => (
+            {legend.map((kind) => (
               <button key={kind} type="button" aria-pressed={!off.has(kind)} onClick={() => toggle(kind)}>
                 <span className="dot" style={{ background: kindColor(kind) }} aria-hidden />
-                {KIND_LABEL[kind]}
+                {kindLabel(kind)}
                 <span className="count">{counts[kind] ?? 0}</span>
               </button>
             ))}
@@ -211,17 +212,19 @@ export function GraphView() {
         </div>
         {!panel && (
           <ul className="graph-legend glass" aria-label="Legend">
-            {LEGEND.filter((kind) => !off.has(kind) && (counts[kind] ?? 0) > 0).map((kind) => (
-              <li key={kind}>
-                <span className="dot" style={{ background: kindColor(kind) }} aria-hidden />
-                {KIND_LABEL[kind]}
-              </li>
-            ))}
+            {legend
+              .filter((kind) => !off.has(kind) && (counts[kind] ?? 0) > 0)
+              .map((kind) => (
+                <li key={kind}>
+                  <span className="dot" style={{ background: kindColor(kind) }} aria-hidden />
+                  {kindLabel(kind)}
+                </li>
+              ))}
           </ul>
         )}
         <div className="graph-info glass" role="status">
           {hover
-            ? `${titleOf(hover.name, hover.kind)} · ${hover.missing ? "not created yet" : (KIND_LABEL[hover.kind] ?? hover.kind)} · ${hover.degree} ${hover.degree === 1 ? "connection" : "connections"}`
+            ? `${titleOf(hover.name, hover.kind)} · ${hover.missing ? "not created yet" : kindLabel(hover.kind)} · ${hover.degree} ${hover.degree === 1 ? "connection" : "connections"}`
             : shown.nodes.length === 0
               ? "Nothing matches these filters."
               : `${shown.nodes.length} shown, ${shown.edges.length} connections. Heavier lines are stronger.`}

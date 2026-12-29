@@ -8,6 +8,21 @@ export interface Settings {
   appearance: Appearance;
   agent_access: boolean;
   graph_groups: GraphGroup[];
+  /** The kinds of notes beside source, idea, concept, note and board. */
+  kinds: KindDef[];
+  source_types: SourceType[];
+}
+export interface KindDef {
+  name: string;
+  /** The name of its folder and list. */
+  plural: string;
+  /** What Engram looks for. */
+  about: string;
+}
+export interface SourceType {
+  name: string;
+  /** How it is to be read. */
+  about: string;
 }
 /** Notes the graph shows in one colour: those with a tag or of a type. */
 export interface GraphGroup {
@@ -28,7 +43,8 @@ export interface SettingsChange {
 }
 
 export const settingsApi = {
-  settingsSet: (patch: Partial<Pick<Settings, "graph_groups">>) => invoke<AppInfo>("settings_set", { patch }),
+  settingsSet: (patch: Partial<Pick<Settings, "graph_groups" | "kinds" | "source_types">>) =>
+    invoke<AppInfo>("settings_set", { patch }),
   /** Why a connected agent cannot reach Engram although it is allowed to (`link`). */
   agentStatus: () => invoke<string | null>("agent_status"),
   agentAccessSet: (allowed: boolean) => invoke<AppInfo>("agent_access_set", { allowed }),

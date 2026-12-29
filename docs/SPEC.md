@@ -192,6 +192,7 @@ against a scripted model. (Added 2026-12-23, as S16.)
 | R48 | P1 | Proposed 2026-12-23. For a topic or a question the system must give a briefing made from the second brain: the main ideas by importance and support, the action steps ranked (R46), what was planned or done, the open questions and the contradictions, each naming its idea and source. The Assistant must look for knowledge by meaning: it rephrases what was asked, uses topics, concepts and connections, and reads the library only when asked or when knowledge has no answer, saying so. Refines R13. | S19 |
 | R49 | P2 | Proposed 2026-12-23. The second brain must stay usable without upkeep. On request the system proposes: ideas that say the same (to join, R44), topics that mean the same (R45), action steps long untouched. Nothing of this runs or changes anything unasked. Refines R15. | S5 |
 | R50 | P1 | Added 2026-12-23. What is extracted from a source has these kinds, each shown apart in the review and on pages: the insight (an idea, R37); the action step (R46); and evidence, a piece of support for one idea that is of its own kind: a study or finding (who, what was found, the year when given), a figure, a case or example, a quotation (with who said it), and a reference (a work or person the source points to). Each piece of evidence belongs to an idea, points to its passage (R43) and stays text in the idea's note. A source's page lists the references it cites. Definitions stay concepts; a question the source raises and leaves open may be proposed as a question note. An idea that gains a source (R44) gains that source's evidence. Evidence can be listed for an idea, a topic and a source, by kind. | S16, S18, S19 |
+| R51 | P1 | Added 2026-12-29. The owner can add and remove kinds of notes and types of source in Settings, each with words that say what to look for or how to read it. Source, idea and concept always stay. When a source is read, the model is told the owner's kinds and types: it extracts entries of those kinds when the source holds them, and recognises those types. |
 
 ## Non-functional requirements
 | Id | Requirement | Measure |
@@ -290,6 +291,7 @@ against a scripted model. (Added 2026-12-23, as S16.)
 - [x] AC56 (R48): Given the sample folder and a scripted model: a briefing for a topic lists ideas, ranked action steps with reasons, planned and done steps, open questions and contradictions, each with its idea and source; a question whose words occur in no note still reaches the notes on it through rephrasing. (2026-12-23: `cargo test briefing`, on test notes with a scripted model.)
 - [x] AC57 (R49): On the sample folder with two same-meaning topics and two same-meaning ideas, the upkeep proposal lists both pairs; accepting one is recorded and undone; nothing changes without acceptance. (2026-12-23: `cargo test upkeep`, on test notes with a scripted model.)
 - [ ] AC58 (R50): Given a scripted model returning an idea with a study, a figure, a quotation and a reference: the idea's note lists each under its kind with its passage link, the source's page lists the reference, the list of evidence for the topic shows all four by kind, and the note reads as ordinary Markdown in Obsidian.
+- [x] AC59 (R51): Given an own kind "recipe" and an own type "podcast" and a scripted model: both reach the prompt with the owner's words; the recipe is reviewed as one, saved in `Recipes/` with `type: recipe` and listed in its collection; removing the kind leaves the file as it is and shows a plain note; undo brings the kind back. (2026-12-29: `cargo test source_the_owners`; a real run with Claude on a made-up podcast text gave the type and the recipe.)
 - [ ] AC15 (N5): Keyboard walk through quick switcher, note list, editor and dialogs with visible focus. Check: human, with the runtime walk as proxy.
 
 ## Open questions
@@ -315,6 +317,10 @@ against a scripted model. (Added 2026-12-23, as S16.)
   steps or actionable recommendations the source has directly stated, or the second brain itself, or
   I personally have identified and extracted and connected to a source or idea", and a known idea is
   enriched and connected to the new source "instead of creating a new entry".
+- R51 and AC59 (2026-12-29): the owner's words settle that source, idea and concept cannot be
+  removed, that the others are not fixed, and that added ones are extracted. The agent's choices:
+  note and board also stay (the fallback and a file format), the type article stays as the fallback,
+  removing a kind keeps its files, own kinds behave like ideas and share one colour.
 - Search by meaning with embeddings stays out of scope; R44 and R48 use the model over a catalogue
   of ideas. Revisit when the catalogue passes about 80,000 tokens or misses are seen in use.
 

@@ -11,6 +11,30 @@
   .settings-group h3 {
     font: var(--ui-title-card);
   }
+  /* The kinds of notes and the types of source, each with the owner's words for it. */
+  .kept-list {
+    display: grid;
+    gap: var(--ui-space-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .kept-entry {
+    display: grid;
+    gap: var(--ui-space-2xs);
+  }
+  .kept-name {
+    font-weight: var(--ui-weight-medium);
+  }
+  textarea.input.kept-about {
+    min-height: var(--ui-control-height);
+    width: 100%;
+    field-sizing: content;
+    resize: none;
+  }
+  .kept-new {
+    width: 260px;
+  }
   /* The whole path: its end is the part that matters. */
   .location-path {
     flex-basis: 100%;

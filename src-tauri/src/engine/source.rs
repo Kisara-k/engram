@@ -15,6 +15,7 @@ use crate::index::{NoteRec, TagNode, key_terms};
 use crate::markdown;
 use crate::notes::{self, Workspace};
 use crate::requests::{Failure, Request, Requester, State};
+use crate::taxonomy::Lists;
 use crate::vault;
 use agent_kit::history::{Filter, RequestId};
 use serde::{Deserialize, Serialize};
@@ -80,7 +81,7 @@ pub struct QuestionPatch {
 #[derive(Debug, Serialize)]
 pub struct SourcePreview {
     pub title: String,
-    pub kind: SourceKind,
+    pub kind: String,
     pub sections: Vec<SectionPreview>,
 }
 
@@ -95,13 +96,20 @@ pub struct SectionPreview {
 pub(crate) fn source_doc(
     read: SourceDoc,
     title: Option<&str>,
-    kind: Option<SourceKind>,
+    kind: Option<String>,
     chosen: &[String],
+    lists: &Lists,
 ) -> Result<Doc> {
     let title = title.map_or(read.title, str::to_string);
-    let kind = kind.unwrap_or_else(|| kinds::detect(&read.kind, &title, &read.raw));
-    let sections = kinds::sections(kind, &title, &read.raw, read.sections);
-    let mut doc = Doc::new(title, read.author, kind.label().into(), sections);
+    let told = kind.is_none();
+    let kind = kind.unwrap_or_else(|| {
+        let kind = kinds::detect(&read.kind, &title, &read.raw, lists);
+        kind.label().to_string()
+    });
+    let known = SourceKind::named(&kind).unwrap_or(SourceKind::Article);
+    let sections = kinds::sections(known, &title, &read.raw, read.sections);
+    let mut doc = Doc::new(title, read.author, kind, sections);
+    doc.told = told;
     if !chosen.is_empty() {
         let found = |wanted: &String| {
             doc.sections
@@ -115,11 +123,12 @@ pub(crate) fn source_doc(
 }
 
 /// The kind a caller named; an unknown word is refused.
-pub(crate) fn kind_named(word: Option<&str>) -> Result<Option<SourceKind>> {
+pub(crate) fn kind_named(word: Option<&str>, lists: &Lists) -> Result<Option<String>> {
     match word.map(str::trim).filter(|w| !w.is_empty()) {
         None => Ok(None),
-        Some(word) => SourceKind::named(word)
-            .map(Some)
+        Some(word) => lists
+            .source_type(word)
+            .map(|t| Some(t.name.clone()))
             .ok_or_else(|| AppError::invalid(format!("{word} is not a kind of source."))),
     }
 }
@@ -128,6 +137,8 @@ pub(crate) fn kind_named(word: Option<&str>) -> Result<Option<SourceKind>> {
 #[serde(default)]
 pub struct IdeaPatch {
     pub id: u32,
+    /// `idea` or one of the owner's kinds.
+    pub kind: Option<String>,
     pub ticked: Option<bool>,
     pub importance: Option<Importance>,
     pub title: Option<String>,
@@ -327,6 +338,15 @@ fn history_label(text: &str) -> String {
 }
 
 impl Engine {
+    /// The owner's kinds of notes and types of source.
+    pub(crate) fn lists(&self) -> Result<Lists> {
+        let settings = self.settings()?;
+        Ok(Lists {
+            kinds: settings.kinds,
+            source_types: settings.source_types,
+        })
+    }
+
     /// The source's name and the number of ideas of a request whose review is ready.
     pub(super) fn waiting_review(&self, id: i64) -> Result<Option<(String, usize)>> {
         Ok(self
@@ -381,7 +401,7 @@ impl Engine {
             .collect();
         let mut ideas: Vec<(usize, String)> = ws
             .index
-            .paths_of_kind("idea")
+            .idea_paths()
             .into_iter()
             .filter(|path| linkable(ws, path))
             .map(|path| (closest.get(&path).copied().unwrap_or(usize::MAX), path))
@@ -440,9 +460,9 @@ impl Engine {
             (None, Some(text)) => readers::from_text(title, text),
             (None, None) => return Err(AppError::invalid("Give a file or a text.")),
         };
-        let doc = source_doc(read, None, None, &[])?;
+        let doc = source_doc(read, None, None, &[], &self.lists()?)?;
         Ok(SourcePreview {
-            kind: doc.source_kind(),
+            kind: doc.kind.clone(),
             title: doc.title.clone(),
             sections: doc
                 .sections
@@ -570,7 +590,9 @@ impl Engine {
                     Ok(())
                 });
             };
+            let lists = self.lists()?;
             let run = Run {
+                lists: &lists,
                 model: model.as_ref(),
                 notes: &notes,
                 preset: request.options.preset.as_deref(),
@@ -671,6 +693,12 @@ impl Engine {
                             })
                         })
                         .collect::<Result<_>>()?;
+                }
+                if let Some(kind) = change.kind {
+                    if kind != "idea" && !ws.index.own_kinds().any(|k| k.name == kind) {
+                        return Err(AppError::not_found(format!("There is no kind {kind}.")));
+                    }
+                    idea.kind = kind;
                 }
                 if let Some(title) = change.title {
                     let title = title.trim().to_string();
@@ -1271,6 +1299,106 @@ mod tests {
         assert!(second.contains("\ntags: []\n"), "{second}");
         assert!(second.contains("- Concepts: [[Memory]]"), "{second}");
         assert!(!f.all().iter().any(|(_, text)| text.contains("business")));
+    }
+
+    /// AC59: an own kind and an own type of source reach the prompt, are read back, written in the
+    /// kind's folder and listed; taking the kind off the list leaves the file a plain note.
+    #[tokio::test]
+    async fn source_the_owners_kinds_and_types_are_extracted_and_written() {
+        use crate::engine::WindowPatch;
+        use crate::index::Kind;
+        let found = |title: &str, kind: &str| {
+            json!({ "kind": kind, "title": title, "explanation": "Why it holds.", "examples": [],
+                    "actions": [], "quote": null, "paragraph": null, "topic": "food",
+                    "topic_reason": "New.", "tags": [], "concepts": [] })
+        };
+        let judged = |id: u32, importance: &str| {
+            json!({ "id": id, "importance": importance, "rank": id, "reason": "r", "place": "new",
+                    "note": null, "links": [] })
+        };
+        let f = Fixture::new(vec![
+            Ok(Reply::Tools(
+                vec![(
+                    "add_source".into(),
+                    json!({ "instruction": "x", "file": "Study.md" }),
+                )],
+                String::new(),
+            )),
+            Ok(Reply::Structured(
+                json!({ "summary": "s", "source_type": "podcast", "concepts": [], "ideas": [
+                    found("Tomato soup", "recipe"), found("Salt early", "idea")] }),
+            )),
+            Ok(Reply::Structured(json!({ "ideas": [], "same": [[1, 2]] }))),
+            Ok(Reply::Structured(
+                json!({ "ideas": [judged(1, "low"), judged(2, "low")] }),
+            )),
+        ])
+        .await;
+        let set = |patch: Value| {
+            let patch: WindowPatch = serde_json::from_value(patch).unwrap();
+            f.engine
+                .settings_set_from_window(&ChangeCtx::user("Change settings"), patch)
+        };
+        let mut types = serde_json::to_value(f.engine.lists().unwrap().source_types).unwrap();
+        types
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "name": "Podcast", "about": "Ignore the adverts." }));
+        let kinds = json!([{ "name": "Recipe", "about": "Dishes with their steps." }]);
+        set(json!({ "kinds": kinds, "source_types": types })).unwrap();
+        assert!(set(json!({ "kinds": [{ "name": "idea" }] })).is_err());
+
+        let review = f.reviewed().await;
+        let asked = f.model.request_text(1);
+        assert!(
+            asked.contains("- recipe: Dishes with their steps."),
+            "{asked}"
+        );
+        assert!(asked.contains("- podcast: Ignore the adverts."), "{asked}");
+        assert_eq!(review.review.kind, "podcast");
+        let kinds: Vec<&str> = review
+            .review
+            .ideas
+            .iter()
+            .map(|i| i.kind.as_str())
+            .collect();
+        assert_eq!(kinds, ["recipe", "idea"], "different kinds are not joined");
+        // An own kind is picked whatever its importance.
+        let ticked: Vec<bool> = review.review.ideas.iter().map(|i| i.ticked).collect();
+        assert_eq!(ticked, [true, false]);
+
+        f.engine.review_apply(review.id).unwrap();
+        let path = "Recipes/Tomato soup.md";
+        assert!(f.read(path).unwrap().contains("type: recipe\n"));
+        assert!(f.read("Ideas/Salt early.md").is_none());
+        let kind = || f.engine.knowledge_page(path).unwrap().item.kind;
+        assert_eq!(kind(), Kind::named("recipe"));
+        let query = |kind: &str| {
+            let spec = crate::collections::plain_spec(&json!({ "kind": kind })).unwrap();
+            f.engine.collection_query(&spec)
+        };
+        assert_eq!(query("recipe").unwrap().total, 1);
+
+        // The history joins the owner's changes of one setting within ten minutes, so this one comes
+        // from elsewhere.
+        let apart = ChangeCtx {
+            origin: crate::changes::Origin::AppAi,
+            ..ChangeCtx::user("Remove the kinds")
+        };
+        let none: WindowPatch = serde_json::from_value(json!({ "kinds": [] })).unwrap();
+        f.engine.settings_set_from_window(&apart, none).unwrap();
+        assert_eq!(kind(), Kind::Note);
+        assert!(query("recipe").is_err());
+        assert!(f.read(path).unwrap().contains("type: recipe\n"));
+        let rows = f
+            .engine
+            .history_changes(&crate::engine::HistoryQuery::default())
+            .unwrap();
+        let removed = rows.iter().find(|r| r.label == "Remove the kinds").unwrap();
+        f.engine
+            .history_undo_change(&ChangeCtx::user("Undo"), removed.id.0)
+            .unwrap();
+        assert_eq!(kind(), Kind::named("recipe"), "undo sorts the notes again");
     }
 
     #[tokio::test]

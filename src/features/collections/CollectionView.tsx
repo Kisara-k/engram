@@ -1,6 +1,6 @@
 // The items of one kind, or of one topic: a table or cards over `collection_query`, arranged by the
 // user and remembered per collection. No view files, formulas or rollups.
-import { useCallback, useEffect, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useState } from "react";
 import {
   api,
   type CollectionResult,
@@ -9,6 +9,7 @@ import {
   type PropValue,
 } from "../../core/api";
 import { errorMessage } from "../../core/api/app";
+import { pluralOf, useNoteKinds } from "../../core/kinds";
 import { useStore } from "../../core/store";
 import { EmptyState, ErrorState, LoadingRows, PromptDialog } from "../../design/ui";
 import { trySetProperty } from "../notes/properties/set";
@@ -18,22 +19,6 @@ import { Table } from "./Table";
 import { fieldsOf, Toolbar } from "./Toolbar";
 import "./collections.css";
 
-export type CollectionKind = "source" | "idea" | "note" | "board";
-
-/** The order of a topic's kinds: ideas first. */
-const KINDS = ["idea", "source", "concept", "question", "note", "journal", "board"];
-const rank = (key: PropValue | null) => KINDS.indexOf(String(key?.value));
-/** A group of one kind is headed by the kind's plural. */
-const PLURAL: Record<string, string> = {
-  idea: "Ideas",
-  source: "Sources",
-  concept: "Concepts",
-  question: "Questions",
-  note: "Notes",
-  journal: "Journal",
-  board: "Boards",
-};
-
 export function CollectionView(props: {
   spec: CollectionSpec;
   title: string;
@@ -41,6 +26,9 @@ export function CollectionView(props: {
   embedded?: boolean;
 }) {
   const { spec, title, embedded } = props;
+  // The order of a topic's kinds: ideas first.
+  const kinds = useNoteKinds();
+  const rank = (key: PropValue | null) => kinds.indexOf(String(key?.value));
   const [arrangement, setArrangement] = useState(() => load(spec));
   const [result, setResult] = useState<CollectionResult | null>(null);
   const [catalogue, setCatalogue] = useState<PropertyInfo[]>([]);
@@ -79,7 +67,10 @@ export function CollectionView(props: {
     primary: true,
     onClick: () => void useStore.getState().go({ at: "add_source" }),
   };
-  const content = {
+  const contents: Record<
+    string,
+    { text: string; action: NonNullable<ComponentProps<typeof EmptyState>["action"]> }
+  > = {
     source: { text: "Books, articles and talks you add belong here.", action: addSource },
     idea: { text: "The insights of your sources belong here, one idea each.", action: addSource },
     note: {
@@ -94,7 +85,11 @@ export function CollectionView(props: {
       text: "Boards for thinking with cards belong here.",
       action: { label: "New board", primary: true, onClick: () => setNaming(true) },
     },
-  }[(spec.kind ?? "note") as CollectionKind];
+  };
+  const content = contents[spec.kind ?? "note"] ?? {
+    text: "Engram puts what it finds of this kind here when it reads a source.",
+    action: addSource,
+  };
 
   const createBoard = async (name: string) => {
     const { refresh, open, fail } = useStore.getState();
@@ -111,7 +106,10 @@ export function CollectionView(props: {
   // In a source collection `kind` is the source's own property, not the item's kind.
   let shown = result;
   if (result && group?.property === "kind" && spec.kind !== "source") {
-    const groups = result.groups.map((g) => ({ ...g, label: PLURAL[String(g.key?.value)] ?? g.label }));
+    const groups = result.groups.map((g) => ({
+      ...g,
+      label: g.key ? pluralOf(String(g.key.value)) : g.label,
+    }));
     // A topic lists ideas first.
     if (spec.kind === null) groups.sort((a, b) => rank(a.key) - rank(b.key));
     shown = { ...result, groups };

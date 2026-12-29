@@ -74,7 +74,7 @@ fn named(index: &Index, what: &str) -> Result<String> {
 
 /// The idea notes the query is about, by path.
 fn ideas_of(index: &Index, query: &EntryQuery) -> Result<Vec<String>> {
-    let mut ideas = index.paths_of_kind("idea");
+    let mut ideas = index.idea_paths();
     if let Some(topic) = query.topic.as_deref().filter(|t| !t.trim().is_empty()) {
         let under = index.notes_with_tag(topic);
         ideas.retain(|path| under.contains(path));
@@ -215,7 +215,7 @@ pub(super) fn entries(ws: &Workspace, query: &EntryQuery) -> Result<Vec<Entry>> 
 
 /// The idea note at `path`; other files take no steps.
 fn idea_content(ws: &Workspace, path: &str) -> Result<String> {
-    if !ws.index.get(path).is_some_and(|r| r.kind == "idea") {
+    if !ws.index.get(path).is_some_and(|r| r.kind_of().like_idea()) {
         return Err(AppError::invalid("Action steps belong to an idea."));
     }
     ws.vault.read(path)

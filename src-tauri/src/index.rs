@@ -8,11 +8,13 @@ use crate::error::Result;
 use crate::markdown::{
     self, Heading, Link, PropType, PropValue, Property, Relation, Strength, TieLine,
 };
+use crate::taxonomy::{self, KindDef};
 use crate::vault::{self, FileEntry, ItemKind, Vault};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
+use std::sync::Mutex;
 
 pub const MARK_OPEN: &str = "\u{e000}";
 pub const MARK_CLOSE: &str = "\u{e001}";
@@ -21,7 +23,11 @@ pub const MARK_CLOSE: &str = "\u{e001}";
 pub struct NoteRec {
     pub path: String,
     pub stem: String,
+    /// The word its `type` holds; "note" for a built-in kind the owner took off the list.
     pub kind: String,
+    /// The word as written, in lower case.
+    word: String,
+    of: Kind,
     pub mtime: i64,
     #[allow(dead_code)] // The view engine (V1) shows it as `file.ctime`.
     pub ctime: i64,
@@ -44,8 +50,7 @@ pub struct NoteRec {
 }
 
 /// What a note is, by its `type` property; a canvas is a board.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
     Source,
     Idea,
@@ -54,6 +59,33 @@ pub enum Kind {
     Journal,
     Note,
     Board,
+    /// One of the owner's (`taxonomy`). It behaves like an idea: it comes from a source, has
+    /// connections, steps and evidence, and is compared with when a source is added.
+    Own(&'static str),
+}
+
+/// The names of the owner's kinds, each kept once for as long as the app runs.
+fn interned(name: &str) -> &'static str {
+    static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut names = NAMES.lock().unwrap();
+    if let Some(known) = names.get(name) {
+        return known;
+    }
+    let kept: &'static str = Box::leak(name.to_string().into_boxed_str());
+    names.insert(kept);
+    kept
+}
+
+impl Serialize for Kind {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> std::result::Result<S::Ok, S::Error> {
+        to.serialize_str(self.word())
+    }
+}
+
+impl<'de> Deserialize<'de> for Kind {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> std::result::Result<Kind, D::Error> {
+        Ok(Kind::named(&String::deserialize(from)?))
+    }
 }
 
 impl Kind {
@@ -67,16 +99,41 @@ impl Kind {
         Kind::Board,
     ];
 
-    /// The word `type` holds; any other word, or none, is a plain note.
-    fn of(word: &str) -> Kind {
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Source => "source",
+            Kind::Idea => "idea",
+            Kind::Concept => "concept",
+            Kind::Question => "question",
+            Kind::Journal => "journal",
+            Kind::Note => "note",
+            Kind::Board => "board",
+            Kind::Own(name) => name,
+        }
+    }
+
+    /// The kind a word names, whether or not the owner keeps it.
+    pub fn named(word: &str) -> Kind {
+        Kind::ALL
+            .into_iter()
+            .find(|k| k.word() == word)
+            .unwrap_or_else(|| Kind::Own(interned(word)))
+    }
+
+    /// The kind of a note by the word its `type` holds; one that is not kept is a plain note.
+    fn of(word: &str, kinds: &[KindDef]) -> Kind {
         match word {
             "source" => Kind::Source,
             "idea" => Kind::Idea,
             "concept" => Kind::Concept,
-            "question" => Kind::Question,
-            "journal" => Kind::Journal,
+            word if kinds.iter().any(|k| k.name == word) => Kind::named(word),
             _ => Kind::Note,
         }
+    }
+
+    /// An idea or one of the owner's kinds.
+    pub fn like_idea(self) -> bool {
+        matches!(self, Kind::Idea | Kind::Own(_))
     }
 }
 
@@ -97,7 +154,7 @@ pub enum Importance {
 
 impl NoteRec {
     pub fn kind_of(&self) -> Kind {
-        Kind::of(&self.kind)
+        self.of
     }
 
     /// False for what only serves another item: a source's extracted text and the ingest log.
@@ -366,6 +423,8 @@ struct Names {
 }
 
 pub struct Index {
+    /// The kinds the owner keeps beside the fixed ones.
+    kinds: Vec<KindDef>,
     notes: BTreeMap<String, NoteRec>,
     items: BTreeMap<String, ItemRec>,
     names: Names,
@@ -482,7 +541,43 @@ fn words_of(query: &str) -> Vec<String> {
         .collect()
 }
 
+/// How a note's `type` is shown: a built-in kind that is off the list reads as a plain note.
+fn shown_word(word: &str, kinds: &[KindDef]) -> String {
+    let off = taxonomy::REMOVABLE.contains(&word) && !kinds.iter().any(|k| k.name == word);
+    if off { "note" } else { word }.to_string()
+}
+
 impl Index {
+    /// Sorts every note by these kinds from now on.
+    pub fn set_kinds(&mut self, kinds: Vec<KindDef>) {
+        for rec in self.notes.values_mut() {
+            rec.of = Kind::of(&rec.word, &kinds);
+            rec.kind = shown_word(&rec.word, &kinds);
+        }
+        self.kinds = kinds;
+    }
+
+    /// The owner's own kinds.
+    pub fn own_kinds(&self) -> impl Iterator<Item = &KindDef> {
+        self.kinds.iter().filter(|k| k.is_own())
+    }
+
+    /// Read again from disk, with the same kinds.
+    pub fn rebuilt(&self, vault: &Vault) -> Result<Index> {
+        let mut index = Index::build(vault)?;
+        index.set_kinds(self.kinds.clone());
+        Ok(index)
+    }
+
+    /// The ideas and the notes of the owner's kinds, by path.
+    pub fn idea_paths(&self) -> Vec<String> {
+        self.notes
+            .iter()
+            .filter(|(_, r)| r.of.like_idea())
+            .map(|(path, _)| path.clone())
+            .collect()
+    }
+
     pub fn new() -> Result<Index> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(
@@ -492,6 +587,7 @@ impl Index {
             notes: BTreeMap::new(),
             items: BTreeMap::new(),
             names: Names::default(),
+            kinds: taxonomy::default_kinds(),
             ties_out: HashMap::new(),
             ties_in: HashMap::new(),
             conn,
@@ -563,7 +659,9 @@ impl Index {
             .collect();
         let rec = NoteRec {
             path: path.to_string(),
-            kind,
+            of: Kind::of(&kind, &self.kinds),
+            kind: shown_word(&kind, &self.kinds),
+            word: kind,
             mtime: entry.mtime,
             ctime: entry.ctime,
             hash: content_hash(content),
@@ -736,7 +834,7 @@ impl Index {
             if self
                 .notes
                 .get(&path)
-                .is_some_and(|n| n.kind_of() == Kind::Idea)
+                .is_some_and(|n| n.kind_of().like_idea())
             {
                 let place = out.len();
                 out.entry(path).or_insert(place);
@@ -750,7 +848,7 @@ impl Index {
         let mut out: HashMap<String, BTreeSet<String>> = HashMap::new();
         for rec in self.notes.values() {
             match rec.kind_of() {
-                Kind::Idea => {
+                Kind::Idea | Kind::Own(_) => {
                     for (source, _) in self.sources_of(rec) {
                         out.entry(source.path.clone())
                             .or_default()
@@ -1563,7 +1661,7 @@ impl Index {
             untagged: pick(&|r| {
                 r.tags.is_empty()
                     && r.words >= 3
-                    && matches!(r.kind.as_str(), "note" | "idea" | "concept")
+                    && (r.of.like_idea() || matches!(r.kind.as_str(), "note" | "concept"))
             }),
             unresolved: unresolved.into_values().collect(),
             stats: Stats {

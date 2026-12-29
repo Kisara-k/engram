@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type SearchHit } from "../core/api";
 import { useStore } from "../core/store";
 import { Highlight, KindDot } from "../design/ui";
+import { useOwnKinds } from "../core/kinds";
 import { findRows, libraryRows, type FindRow } from "./find";
 
 function RowIcon({ row }: { row: FindRow }) {
@@ -23,6 +24,7 @@ function RowIcon({ row }: { row: FindRow }) {
 export function Palette() {
   const listing = useStore((s) => s.listing);
   const recent = useStore((s) => s.recent);
+  const own = useOwnKinds();
   const { set } = useStore.getState();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -47,8 +49,17 @@ export function Palette() {
   }, [q, library]);
 
   const rows = useMemo(
-    () => (library ? libraryRows(q, hits) : findRows(q, listing, recent, hits)),
-    [library, q, listing, recent, hits],
+    () =>
+      library
+        ? libraryRows(q, hits)
+        : findRows(
+            q,
+            listing,
+            recent,
+            hits,
+            own.map((k) => k.name),
+          ),
+    [library, q, listing, recent, hits, own],
   );
 
   const active = Math.min(at, rows.length - 1);

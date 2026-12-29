@@ -1,6 +1,9 @@
 // How one collection is arranged: kept per collection in the browser's storage, never in the brain.
 import type { CollectionSpec, Column, Condition, Direction, PropValue } from "../../core/api";
 
+/** Any other kind is the owner's and is arranged like ideas. */
+const KNOWN = ["source", "idea", "concept", "question", "journal", "note", "board"];
+
 export type Layout = "table" | "cards";
 export type SortKey = CollectionSpec["sort"][number];
 
@@ -31,7 +34,8 @@ export function defaults(spec: CollectionSpec): Arrangement {
   // The group heading already says the kind.
   if (spec.kind === null) return { ...base, group: by("kind", "ASC"), columns: ["name", "tags", "changed"] };
   if (spec.kind === "source") return { ...base, sort: [by("created", "DESC")] };
-  if (spec.kind === "idea") return { ...base, sort: [by("importance", "ASC"), by("created", "DESC")] };
+  if (spec.kind === "idea" || !KNOWN.includes(spec.kind))
+    return { ...base, sort: [by("importance", "ASC"), by("created", "DESC")] };
   // Notes before the journal.
   if (spec.kind === "note") return { ...base, group: by("kind", "DESC") };
   return base;

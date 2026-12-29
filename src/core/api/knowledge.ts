@@ -2,7 +2,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Strength } from "./ai";
 
-export type Kind = "source" | "idea" | "concept" | "question" | "journal" | "note" | "board";
+/** A built-in kind, or the name of one of the owner's. */
+export type Kind = "source" | "idea" | "concept" | "question" | "journal" | "note" | "board" | (string & {});
 export interface ItemRef {
   path: string;
   name: string;

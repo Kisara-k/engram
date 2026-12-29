@@ -13,30 +13,18 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { errorKind, errorMessage } from "../core/api/app";
-import { kindColor, KIND_LABEL } from "../core/store";
+import type { Kind } from "../core/api/knowledge";
+import { kindColor, kindLabel } from "../core/store";
 import { splitMarks } from "../core/text";
 
-/** The seven kinds of the second brain. */
-export type Kind = "source" | "idea" | "concept" | "question" | "journal" | "note" | "board";
-
-const KINDS: Record<Kind, { label: string; color: string }> = {
-  source: { label: "Source", color: "var(--app-kind-source)" },
-  idea: { label: "Idea", color: "var(--app-kind-idea)" },
-  concept: { label: "Concept", color: "var(--app-kind-concept)" },
-  question: { label: "Question", color: "var(--app-kind-question)" },
-  journal: { label: "Journal", color: "var(--app-kind-journal)" },
-  note: { label: "Note", color: "var(--app-kind-note)" },
-  board: { label: "Board", color: "var(--app-kind-board)" },
-};
-const isKind = (kind: string): kind is Kind => kind in KINDS;
+export type { Kind };
 
 export function KindDot(props: { kind: string }) {
-  const known = isKind(props.kind) ? KINDS[props.kind] : null;
   return (
     <span
       className="dot"
-      style={{ background: known?.color ?? kindColor(props.kind) }}
-      title={known?.label ?? KIND_LABEL[props.kind] ?? props.kind}
+      style={{ background: kindColor(props.kind) }}
+      title={kindLabel(props.kind)}
       aria-hidden
     />
   );
@@ -102,7 +90,7 @@ export function Pill(props: MarkProps & { size?: "ui" | "note" }) {
 }
 
 /** A quiet reference to a note, a type or a condition, with the kind's dot when it has one. */
-export function Chip(props: MarkProps & { kind?: Kind | "missing" }) {
+export function Chip(props: MarkProps & { kind?: Kind }) {
   const { kind, children, ...mark } = props;
   return (
     <Mark
@@ -118,7 +106,7 @@ export function Chip(props: MarkProps & { kind?: Kind | "missing" }) {
 
 /** The kind of the item a page shows: its dot and its name. */
 export function KindChip(props: Omit<MarkProps, "children"> & { kind: Kind }) {
-  return <Chip {...props}>{KINDS[props.kind].label}</Chip>;
+  return <Chip {...props}>{kindLabel(props.kind)}</Chip>;
 }
 
 /** High importance in words. Low and unset show nothing: order says it (docs/DESIGN.md). */

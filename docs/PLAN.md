@@ -1,6 +1,6 @@
 ---
 status: active
-updated: 2026-12-23
+updated: 2026-12-29
 ---
 
 # Plan
@@ -19,6 +19,7 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M5 | The second brain: one location, kinds with a page each, navigation by knowledge (Home, Sources, Ideas, Topics, Notes, Boards), built-in collections, the board (`.canvas`), one note surface with live preview and the full Markdown set (also where messages are typed), typed properties, topics, the presentation system, Assistant and Franziska reach | R28-R30, R32-R35, R37-R41, refined R1-R8, R16, R17, R20, R23, N3, N6; AC24-AC27, AC29-AC33, AC35-AC39, AC42-AC49 (R31, R36, AC28, AC34, AC40, AC41 withdrawn) | active (built; review and release build open) | [plans/m5-second-brain.md](plans/m5-second-brain.md) |
 | M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
 | M6 | Knowledge from sources: a library of raw sources, ideas that point to their passage, a known idea gaining a source, topics reused, action steps as items, reading by kind of source, briefings | S16-S19, R42-R50, AC50-AC58 | active: built and tried on book chapters; release build, unobserved criteria and the owner's judgement left | [plans/m6-knowledge-from-sources.md](plans/m6-knowledge-from-sources.md) |
+| M7 | The owner's own kinds of notes and types of source | R51, AC59 | done | none |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 

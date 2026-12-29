@@ -155,7 +155,7 @@ impl Reader<'_> {
         let text = |s: &str| (!s.is_empty()).then(|| PropValue::Text(s.to_string()));
         match Field::of(id, self.kind) {
             Field::Name => text(&entry.item.name),
-            Field::Kind => text(word(entry.item.kind)),
+            Field::Kind => text(entry.item.kind.word()),
             Field::Folder => text(vault::folder_of(&entry.item.path)),
             Field::Changed => chrono::DateTime::from_timestamp_millis(entry.mtime).map(|t| {
                 let local = t.with_timezone(&chrono::Local);
@@ -222,18 +222,6 @@ pub fn plain_spec(given: &serde_json::Value) -> Result<CollectionSpec> {
         "limit": pick(&given["limit"], json!(100)),
     }))
     .map_err(|e| AppError::invalid(format!("That is not a collection query: {e}.")))
-}
-
-fn word(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Source => "source",
-        Kind::Idea => "idea",
-        Kind::Concept => "concept",
-        Kind::Question => "question",
-        Kind::Journal => "journal",
-        Kind::Note => "note",
-        Kind::Board => "board",
-    }
 }
 
 /// The note a wikilink names; other text as it is.
@@ -410,7 +398,7 @@ fn label(id: &str) -> String {
 fn default_columns(kind: Option<Kind>) -> &'static [&'static str] {
     match kind {
         Some(Kind::Source) => &["name", "author", "kind", "created", "ideas"],
-        Some(Kind::Idea) => &["name", "importance", "source", "tags", "created"],
+        Some(Kind::Idea | Kind::Own(_)) => &["name", "importance", "source", "tags", "created"],
         Some(Kind::Concept) => &["name", "tags", "changed"],
         Some(Kind::Question) => &["name", "answered", "tags", "created"],
         Some(Kind::Journal) => &["name", "created", "changed"],
@@ -532,7 +520,14 @@ fn group_label(property: &str, kind: Option<Kind>, key: Option<&PropValue>) -> S
     }
 }
 
-fn check(spec: &CollectionSpec) -> Result<()> {
+fn check(index: &Index, spec: &CollectionSpec) -> Result<()> {
+    if let Some(Kind::Own(name)) = spec.kind
+        && !index.own_kinds().any(|k| k.name == name)
+    {
+        return Err(AppError::invalid(format!(
+            "\"{name}\" is not a kind of your second brain."
+        )));
+    }
     if spec.kind.is_none()
         && spec
             .topic
@@ -560,7 +555,7 @@ fn check(spec: &CollectionSpec) -> Result<()> {
 }
 
 pub fn query(index: &Index, spec: &CollectionSpec) -> Result<CollectionResult> {
-    check(spec)?;
+    check(index, spec)?;
     let columns = columns(index, spec);
     let used = columns
         .iter()

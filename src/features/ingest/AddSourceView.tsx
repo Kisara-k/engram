@@ -5,13 +5,13 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { BookOpenText, FileUp, LoaderCircle, Sparkles, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { api, type SourceKind, type SourcePreview } from "../../core/api";
+import { api, type SourcePreview } from "../../core/api";
+import { capitalised } from "../../core/kinds";
 import { useStore } from "../../core/store";
 import { loadRequests } from "../assistant/state";
 import { MarkdownInput } from "../notes/editor";
 import { ADD_SOURCE, ASSISTANT, openModels, useTaskProblem } from "../models/state";
 import { EXTENSIONS, fileName } from "./files";
-import { optionsOf } from "../../design/options";
 import { Chip } from "../../design/ui";
 import { Select } from "../../theme-kit/ui/Combobox";
 import "./ingest.css";
@@ -26,7 +26,7 @@ interface Draft {
   text: string;
   instruction: string;
   /** "" tells the kind from the source. */
-  kind: "" | SourceKind;
+  kind: string;
   /** Sections left out of a long source. */
   skipped: string[];
 }
@@ -39,14 +39,9 @@ const initial: Draft = {
   skipped: [],
 };
 
-const KINDS: Record<SourceKind, string> = {
-  book: "Book or chapter",
-  article: "Article",
-  transcript: "Transcript",
-  conversation: "Conversation",
-  journal: "Journal entry",
-  note: "Note",
-};
+/** Built-in types whose name alone says too little. */
+const LABELS: Record<string, string> = { book: "Book or chapter", journal: "Journal entry" };
+const typeLabel = (name: string) => LABELS[name] ?? capitalised(name);
 
 /** What the source holds, looked at shortly after it stops changing. */
 function usePreview(draft: Draft): SourcePreview | null {
@@ -74,6 +69,7 @@ const patch = (p: Partial<Draft>) => useDraft.setState(p);
 const fileStem = (path: string | null) => (path ? fileName(path).replace(/\.[^.]+$/, "") : "");
 
 export function AddSourceView() {
+  const types = useStore((s) => s.info?.settings.source_types) ?? [];
   const draft = useDraft();
   const sourceProblem = useTaskProblem(ADD_SOURCE);
   const assistantProblem = useTaskProblem(ASSISTANT);
@@ -232,15 +228,15 @@ export function AddSourceView() {
                 <Select
                   aria-label="Kind of source"
                   value={draft.kind}
-                  onChange={(kind) => patch({ kind: kind as Draft["kind"] })}
+                  onChange={(kind) => patch({ kind })}
                   options={[
                     {
                       value: "",
                       label: preview
-                        ? `Told from the source: ${KINDS[preview.kind]}`
+                        ? `Told from the source: ${typeLabel(preview.kind)}`
                         : "Told from the source",
                     },
-                    ...optionsOf(KINDS),
+                    ...types.map((t) => ({ value: t.name, label: typeLabel(t.name) })),
                   ]}
                 />
               </div>

@@ -247,7 +247,7 @@ fn sharing(index: &Index, concept: &NoteRec) -> HashSet<String> {
             .ties_of(&concept.path)
             .into_iter()
             .filter(|t| {
-                t.incoming && t.relation == Relation::Concept && t.other.kind_of() == Kind::Idea
+                t.incoming && t.relation == Relation::Concept && t.other.kind_of().like_idea()
             })
             .map(|t| t.other.path.clone()),
     );
@@ -284,7 +284,7 @@ fn related_ideas(index: &Index, path: &str) -> Vec<ItemRef> {
         .into_iter()
         .filter(|r| !r.linked && !tied.contains(r.path.as_str()))
         .filter_map(|r| index.get(&r.path))
-        .filter(|r| r.kind_of() == Kind::Idea)
+        .filter(|r| r.kind_of().like_idea())
         .take(RELATED)
         .map(item_ref)
         .collect()
@@ -321,7 +321,7 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
             page.ideas = ranked(index, ideas, &index.listed_ideas(rec));
             page.texts = texts_of(index, rec);
         }
-        Kind::Idea => {
+        Kind::Idea | Kind::Own(_) => {
             page.sources = index
                 .sources_of(rec)
                 .into_iter()
@@ -365,9 +365,8 @@ pub fn page(index: &Index, path: &str) -> Option<PageContext> {
     Some(page)
 }
 
-/// Where a kind stands on a topic's page: ideas first.
-const TOPIC_ORDER: [Kind; 7] = [
-    Kind::Idea,
+/// Where a kind stands on a topic's page, after the ideas and the owner's kinds.
+const TOPIC_ORDER: [Kind; 6] = [
     Kind::Source,
     Kind::Concept,
     Kind::Question,
@@ -385,8 +384,10 @@ pub fn topic_items(index: &Index, topic: &str) -> Vec<TopicItems> {
         .filter(|r| r.is_item())
         .collect();
     recs.sort_by_cached_key(|r| (weight(r.importance()), name_key(r)));
-    TOPIC_ORDER
-        .into_iter()
+    let own = index.own_kinds().map(|k| Kind::named(&k.name));
+    std::iter::once(Kind::Idea)
+        .chain(own)
+        .chain(TOPIC_ORDER)
         .filter_map(|kind| {
             let items: Vec<ItemRef> = recs
                 .iter()

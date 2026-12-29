@@ -153,7 +153,7 @@ impl Engine {
                 index
                     .resolve(name, "Ideas/x.md")
                     .and_then(|p| index.get(&p))
-                    .filter(|r| r.kind == "idea")
+                    .filter(|r| r.kind_of().like_idea())
             };
             let mut used = std::collections::HashSet::new();
             for pair in value["ideas"].as_array().into_iter().flatten() {
@@ -164,6 +164,7 @@ impl Engine {
                     continue;
                 };
                 if keep.path == other.path
+                    || keep.kind_of() != other.kind_of()
                     || used.contains(&keep.path)
                     || used.contains(&other.path)
                 {
@@ -220,7 +221,7 @@ impl Engine {
                 self.grouped(ctx, &label, |ctx| {
                     self.write(|ws| {
                         for path in [keep, other] {
-                            if !ws.index.get(path).is_some_and(|r| r.kind == "idea") {
+                            if !ws.index.get(path).is_some_and(|r| r.kind_of().like_idea()) {
                                 return Err(AppError::invalid(format!(
                                     "{path} is not an idea of your second brain."
                                 )));

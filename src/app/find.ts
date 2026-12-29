@@ -2,6 +2,7 @@
 // alias and text grouped by kind, with topics among them, then places, a new note and the question.
 import type { Listing, SearchHit } from "../core/api";
 import type { Kind } from "../core/api/knowledge";
+import { pluralOf } from "../core/kinds";
 import { isBoard, type Place } from "../core/store";
 import { fuzzyRank, titleOf } from "../core/text";
 
@@ -23,7 +24,7 @@ export interface FindRow {
   group: string;
   label: string;
   /** Set for an item or a topic: its dot. */
-  kind?: Kind | "topic";
+  kind?: Kind;
   /** A quiet note beside the name: the alias that matched, or the count of a topic. */
   hint?: string;
   /** Text around a match, with the search marks. */
@@ -31,7 +32,7 @@ export interface FindRow {
   action: FindAction;
 }
 
-const GROUPS: Record<Kind | "topic", string> = {
+const GROUPS: Record<string, string> = {
   idea: "Ideas",
   source: "Sources",
   concept: "Concepts",
@@ -125,9 +126,9 @@ export function matchItem(q: string, item: Item): { rank: number; hint?: string 
   return own === Infinity ? null : { rank: own };
 }
 
-const itemRow = (item: Item): FindRow => ({
+const rowOf = (item: Item, own: readonly string[]): FindRow => ({
   key: item.path,
-  group: GROUPS[item.kind] ?? "Notes",
+  group: GROUPS[item.kind] ?? (own.includes(item.kind) ? pluralOf(item.kind) : "Notes"),
   label: item.title,
   kind: item.kind,
   action: { do: "open", path: item.path },
@@ -175,7 +176,10 @@ export function findRows(
   listing: Listing,
   recent: readonly string[],
   hits: readonly SearchHit[],
+  /** The owner's kinds. */
+  own: readonly string[] = [],
 ): FindRow[] {
+  const itemRow = (item: Item) => rowOf(item, own);
   const q = query.trim();
   const all = items(listing);
   const byPath = new Map(all.map((i) => [i.path, i]));
@@ -229,7 +233,11 @@ export function findRows(
     if (rows.length < PER_GROUP) groups.set(row.group, [...rows, row]);
   }
   const out = [...groups.values()].flat();
-  for (const [label, action] of PLACES) {
+  const lists = own.map((kind): [string, FindAction] => [
+    pluralOf(kind),
+    { do: "go", place: { at: "collection", kind } },
+  ]);
+  for (const [label, action] of [...PLACES, ...lists]) {
     const rank = fuzzyRank(q, label);
     if (rank !== null && rank < 5) out.push({ key: `go:${label}`, group: "Go to", label, action });
   }

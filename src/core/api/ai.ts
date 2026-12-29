@@ -15,7 +15,6 @@ export interface ReviewLink {
   strength: Strength;
   ticked: boolean;
 }
-export type SourceKind = "book" | "article" | "transcript" | "conversation" | "journal" | "note";
 /** Where a conversation left a claim. */
 export type Stance = "stated" | "accepted" | "suggested" | "rejected";
 export interface ReviewStep {
@@ -36,6 +35,8 @@ export interface ReviewCite {
 }
 export interface ReviewIdea {
   id: number;
+  /** "idea" or one of the owner's kinds. */
+  kind: string;
   section: string;
   title: string;
   body: string;
@@ -90,6 +91,7 @@ export interface Review {
 }
 export interface IdeaPatch {
   id: number;
+  kind?: string;
   ticked?: boolean;
   importance?: Importance;
   title?: string;
@@ -112,7 +114,7 @@ export interface ReviewPatch {
 /** What a source holds before it is read. */
 export interface SourcePreview {
   title: string;
-  kind: SourceKind;
+  kind: string;
   sections: { title: string; words: number }[];
 }
 export interface Answer {

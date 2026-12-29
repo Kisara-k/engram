@@ -7,7 +7,7 @@ import type { Kind } from "./api/knowledge";
 /** What the main area shows. */
 export type Place =
   | { at: "home" | "assistant" | "topics" | "graph" | "history" | "health" | "add_source" }
-  | { at: "collection"; kind: "source" | "idea" | "note" | "board" }
+  | { at: "collection"; kind: Kind }
   /** Action steps and evidence, of everything or of one topic. */
   | { at: "actions"; topic?: string }
   /** What the second brain says about a topic or a question. */
@@ -412,7 +412,9 @@ export function kindColor(kind: string): string {
     case "missing":
       return "var(--app-kind-missing)";
     default:
-      return "var(--app-kind-note)";
+      return useStore.getState().info?.settings.kinds?.some((k) => k.name === kind)
+        ? "var(--app-kind-own)"
+        : "var(--app-kind-note)";
   }
 }
 
@@ -427,3 +429,5 @@ export const KIND_LABEL: Record<string, string> = {
   note: "Note",
   missing: "Not created yet",
 };
+
+export const kindLabel = (kind: string) => KIND_LABEL[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);

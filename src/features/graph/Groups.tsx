@@ -1,13 +1,12 @@
 // Colour groups by topic or kind, saved in the settings.
 import { X } from "lucide-react";
 import { api, type GraphGroup } from "../../core/api";
-import { KIND_LABEL, useStore } from "../../core/store";
+import { useNoteKinds } from "../../core/kinds";
+import { kindLabel, useStore } from "../../core/store";
 import { IconButton } from "../../design/ui";
 import { SavedColorMenu } from "../../theme-kit/ui/ColorPicker";
 import { Combobox } from "../../theme-kit/ui/Combobox";
 import { useAppearance } from "../../theme-kit/ui/useAppearance";
-
-const KINDS = ["idea", "source", "concept", "question", "journal", "note"];
 
 async function save(groups: GraphGroup[]) {
   try {
@@ -20,8 +19,9 @@ async function save(groups: GraphGroup[]) {
 
 export function Groups({ topics }: { topics: string[] }) {
   const groups = useStore((s) => s.info?.settings.graph_groups) ?? [];
+  const kinds = useNoteKinds();
   const accent = useAppearance().state?.settings.accent;
-  const nameOf = (g: GraphGroup) => (g.kind === "tag" ? `#${g.value}` : (KIND_LABEL[g.value] ?? g.value));
+  const nameOf = (g: GraphGroup) => (g.kind === "tag" ? `#${g.value}` : kindLabel(g.value));
   const add = (chosen: string) => {
     const [kind, value] = chosen.split(":") as [GraphGroup["kind"], string];
     if (value && accent) void save([...groups, { kind, value, color: accent }]);
@@ -55,7 +55,7 @@ export function Groups({ topics }: { topics: string[] }) {
           options={[
             { value: "", label: "Choose a topic or a kind" },
             ...topics.map((tag) => ({ value: `tag:${tag}`, label: `#${tag}` })),
-            ...KINDS.map((kind) => ({ value: `type:${kind}`, label: KIND_LABEL[kind] })),
+            ...kinds.map((kind) => ({ value: `type:${kind}`, label: kindLabel(kind) })),
           ]}
         />
       </div>

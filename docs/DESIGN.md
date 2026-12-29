@@ -105,7 +105,7 @@ Every colour in a style sheet is a token; raw colour values exist only in `src/d
 
 | Role | Token | Hues |
 |---|---|---|
-| Kinds (a dot only) | `--app-kind-*` | idea takes the accent; source amber, concept violet, question rose, journal blue, note grey, board cyan, missing dim grey |
+| Kinds (a dot only) | `--app-kind-*` | idea takes the accent; source amber, concept violet, question rose, journal blue, note grey, board cyan, the owner's own kinds lime, missing dim grey |
 | Callouts (left bar, icon, 6% tint) | `--app-callout-*` | tip cyan, question amber, example violet, quote grey; note and info, success, warning, danger and bug take the status tokens |
 | Canvas presets 1 to 6 | `--app-canvas-1` to `--app-canvas-6` | red, orange, yellow, green, cyan, purple |
 | Author's highlight (`==text==`), text selection | `--app-highlight`, `--app-selection` | amber; accent |
@@ -234,6 +234,8 @@ What the second brain holds, and how it is reached. Requirements: SPEC R37 to R4
   kind; Topics opens the topic tree; an item opens as its page in the same place, with a step back
   (Alt+Left) to where it was opened from. Concepts and questions have no rail entry: there are few
   of them and they are reached from ideas, from Home and by finding.
+- **The owner's own kinds** (Settings, Kinds) stand after Ideas in the rail, each opening its
+  collection, and are drawn like ideas everywhere: page, collection, review, topics, graph.
 - **Find or ask** (Ctrl+K, a field in the top bar): by name, alias or text across all kinds, or
   hand the words to the Assistant. It also searches the library (the full texts of sources), apart
   from notes and ideas; a passage opens the reading copy there.

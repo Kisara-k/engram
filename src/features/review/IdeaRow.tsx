@@ -1,6 +1,8 @@
 // One idea of a review: whether to keep it, how much it matters, where it goes and what it links to.
 import { memo, useState } from "react";
 import type { IdeaPatch, ReviewCite, ReviewIdea, ReviewStep, Strength } from "../../core/api";
+import { useOwnKinds } from "../../core/kinds";
+import { kindLabel } from "../../core/store";
 import { Markdown } from "../../design/Markdown";
 import { optionsOf } from "../../design/options";
 import { SuggestInput } from "../../design/SuggestInput";
@@ -120,6 +122,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
 }) {
   const { idea, newTopic, topics, onChange } = props;
   const { id } = idea;
+  const kinds = useOwnKinds();
   const known = idea.place.kind === "covered" ? noteName(idea.place.note) : null;
   const off = !idea.ticked;
   const [opened, setOpened] = useState(false);
@@ -157,6 +160,17 @@ export const IdeaRow = memo(function IdeaRow(props: {
           </button>
         </div>
         <div className="row">
+          {kinds.length > 0 && idea.place.kind === "new" && (
+            <Select
+              aria-label="Kind"
+              value={idea.kind}
+              onChange={(kind) => onChange({ id, kind })}
+              options={["idea", ...kinds.map((k) => k.name)].map((kind) => ({
+                value: kind,
+                label: kindLabel(kind),
+              }))}
+            />
+          )}
           <ToggleBar
             aria-label="Importance"
             options={IMPORTANCE}

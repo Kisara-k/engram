@@ -4,6 +4,7 @@ import { ordered, pickedCount, placeFrom, placeValue, reportText } from "./text"
 
 const idea = (id: number, patch: Partial<ReviewIdea>): ReviewIdea => ({
   id,
+  kind: "idea",
   section: "S",
   title: "T",
   body: "B",

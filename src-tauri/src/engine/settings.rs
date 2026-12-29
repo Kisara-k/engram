@@ -1,17 +1,27 @@
 //! Settings and the Models page. A settings change is recorded field by field, like a note; the
 //! models library keeps its own history.
 
-use super::{AppInfo, Engine};
+use super::{AppInfo, Engine, VaultChanged};
 use crate::changes::{Change, ChangeCtx};
 use crate::error::{AppError, Result};
 use crate::look;
 use crate::settings::{Appearance, GraphGroup, Settings};
+use crate::taxonomy::{self, KindDef, SourceType};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Default, Deserialize)]
 pub struct SettingsPatch {
     pub appearance: Option<Appearance>,
+}
+
+/// What the window may change. Only what is given changes.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct WindowPatch {
+    pub graph_groups: Option<Vec<GraphGroup>>,
+    pub kinds: Option<Vec<KindDef>>,
+    pub source_types: Option<Vec<SourceType>>,
 }
 
 /// The `settings-changed` payload.
@@ -111,6 +121,7 @@ impl Engine {
             fields
         };
         if !fields.is_empty() {
+            self.follow_kinds(&fields)?;
             self.emit(
                 "settings-changed",
                 SettingsChanged {
@@ -124,25 +135,53 @@ impl Engine {
     }
 
     pub fn settings_set(&self, ctx: &ChangeCtx, patch: SettingsPatch) -> Result<AppInfo> {
-        self.settings_set_with_groups(ctx, patch, None)
-    }
-
-    /// The same, with the graph's colour groups, which only the window sets.
-    pub fn settings_set_with_groups(
-        &self,
-        ctx: &ChangeCtx,
-        patch: SettingsPatch,
-        graph_groups: Option<Vec<GraphGroup>>,
-    ) -> Result<AppInfo> {
         self.update_settings(ctx, |s| {
             if let Some(appearance) = patch.appearance {
                 s.appearance = appearance;
             }
-            if let Some(groups) = graph_groups {
+        })?;
+        self.app_info()
+    }
+
+    /// What only the window sets.
+    pub fn settings_set_from_window(&self, ctx: &ChangeCtx, patch: WindowPatch) -> Result<AppInfo> {
+        let kinds = patch.kinds.map(taxonomy::checked_kinds).transpose()?;
+        let types = patch
+            .source_types
+            .map(taxonomy::checked_source_types)
+            .transpose()?;
+        self.update_settings(ctx, |s| {
+            if let Some(groups) = patch.graph_groups {
                 s.graph_groups = groups;
+            }
+            if let Some(kinds) = kinds {
+                s.kinds = kinds;
+            }
+            if let Some(types) = types {
+                s.source_types = types;
             }
         })?;
         self.app_info()
+    }
+
+    /// After a change of the settings: the open notes are sorted by the kinds as they are now.
+    pub(super) fn follow_kinds(&self, fields: &[String]) -> Result<()> {
+        if !fields.iter().any(|f| f == "kinds") {
+            return Ok(());
+        }
+        let kinds = self.settings()?.kinds;
+        if let Some(ws) = self.inner.workspace.lock().unwrap().as_mut() {
+            ws.index.set_kinds(kinds);
+        }
+        self.emit(
+            "vault-changed",
+            VaultChanged {
+                paths: Vec::new(),
+                full: true,
+                source: "app",
+            },
+        );
+        Ok(())
     }
 
     /// The Models page's commands, over the folder all the owner's apps share.

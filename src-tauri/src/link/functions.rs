@@ -1194,6 +1194,19 @@ impl Functions {
         Ok(json!({}))
     }
 
+    /// The owner's own kinds, as a sentence; nothing when there are none.
+    fn own_kinds(&self) -> Result<String> {
+        let lists = self.engine.lists()?;
+        let names: Vec<&str> = lists.own_kinds().map(|k| k.name.as_str()).collect();
+        Ok(match names.is_empty() {
+            true => String::new(),
+            false => format!(
+                " The owner also keeps kinds of their own: {}.",
+                names.join(", ")
+            ),
+        })
+    }
+
     async fn run(&self, name: &str, args: Value) -> Result<Value> {
         match name {
             "describe" => value(protocol::Describe {
@@ -1205,7 +1218,8 @@ impl Functions {
                      handed to Engram's Assistant with request; its changes are in the history and \
                      can be undone, and it asks the owner in Engram's window before a deletion of \
                      many notes."
-                        .into(),
+                        .to_string()
+                        + &self.own_kinds()?,
                 version: env!("CARGO_PKG_VERSION").into(),
                 read: read_kinds(),
                 workflows: workflows(),

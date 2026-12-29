@@ -1,4 +1,4 @@
-// Settings: the connection for agents, the location of the second brain, how the window looks and
+// Settings: the connection for agents, the location of the second brain, its kinds, how the window looks and
 // the Models page.
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../core/api";
@@ -8,11 +8,13 @@ import { AppearanceSettings } from "../../theme-kit/ui/AppearanceSettings";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { ModelsPanel } from "../models/ModelsPanel";
 import { type SettingsPart, useSettingsPart } from "../models/state";
+import { Kinds } from "./Kinds";
 import { Location } from "./Location";
 import "./settings.css";
 
 const PARTS: { value: SettingsPart; label: string }[] = [
   { value: "general", label: "General" },
+  { value: "kinds", label: "Kinds" },
   { value: "appearance", label: "Appearance" },
   { value: "models", label: "Models" },
 ];
@@ -81,6 +83,7 @@ export function SettingsDialog() {
         />
       </div>
       {part === "general" && <General />}
+      {part === "kinds" && <Kinds />}
       {part === "appearance" && <AppearanceSettings />}
       {part === "models" && <ModelsPanel />}
     </Dialog>

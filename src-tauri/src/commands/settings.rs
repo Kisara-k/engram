@@ -1,23 +1,11 @@
 use crate::changes::ChangeCtx;
-use crate::engine::{AppInfo, Engine, SettingsPatch};
+use crate::engine::{AppInfo, Engine, WindowPatch};
 use crate::error::Result;
-use crate::settings::GraphGroup;
-use serde::Deserialize;
 use tauri::State;
-
-/// What the window may change.
-#[derive(Deserialize)]
-pub struct WindowPatch {
-    graph_groups: Option<Vec<GraphGroup>>,
-}
 
 #[tauri::command]
 pub fn settings_set(engine: State<'_, Engine>, patch: WindowPatch) -> Result<AppInfo> {
-    engine.settings_set_with_groups(
-        &ChangeCtx::user("Change settings"),
-        SettingsPatch::default(),
-        patch.graph_groups,
-    )
+    engine.settings_set_from_window(&ChangeCtx::user("Change settings"), patch)
 }
 
 #[cfg(test)]

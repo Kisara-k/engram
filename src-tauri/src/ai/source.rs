@@ -12,6 +12,7 @@ use crate::lines::{self, ActionStep, Evidence, EvidenceKind, StepOrigin, StepSta
 use crate::markdown::{self, FmValue, PropValue};
 use crate::notes::{Workspace, Written};
 use crate::props;
+use crate::taxonomy::{self, Lists};
 use crate::vault;
 use agent_kit::models::{AnswerRequest, Message, Role, quote_untrusted};
 use futures_util::StreamExt;
@@ -184,9 +185,16 @@ pub struct Cite {
     pub passage: Option<u32>,
 }
 
+fn idea_word() -> String {
+    "idea".into()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewIdea {
     pub id: u32,
+    /// The kind of note it becomes: an idea, or one of the owner's kinds.
+    #[serde(default = "idea_word")]
+    pub kind: String,
     pub section: String,
     pub title: String,
     pub body: String,
@@ -325,6 +333,9 @@ pub struct Doc {
     /// For such a note, the heading each section stands under.
     #[serde(default)]
     pub anchors: Vec<Option<String>>,
+    /// The type was told by Engram, not named: the model may name one of the owner's instead.
+    #[serde(default)]
+    pub told: bool,
 }
 
 impl Doc {
@@ -403,6 +414,7 @@ impl Doc {
             read: Vec::new(),
             note: None,
             anchors: Vec::new(),
+            told: false,
         }
     }
 
@@ -446,6 +458,7 @@ impl Doc {
             read: Vec::new(),
             note: Some(path.to_string()),
             anchors,
+            told: false,
         }
     }
 
@@ -569,6 +582,10 @@ fn join_same(ideas: &mut Vec<(ReviewIdea, Vec<Note>)>, groups: &Value) {
         };
         // From the back, so that the positions before stay.
         for &i in rest.iter().rev() {
+            // A recipe is not the idea it illustrates.
+            if ideas[i].0.kind != ideas[first].0.kind {
+                continue;
+            }
             let (other, near) = ideas.remove(i);
             let (kept, kept_near) = &mut ideas[first];
             add_new(&mut kept.examples, other.examples);
@@ -873,10 +890,61 @@ Answer with one JSON object and nothing else."#;
 
 /// What one source asks of the extraction beyond the common form.
 #[derive(Debug, Clone, Copy)]
-struct Asked {
+struct Asked<'a> {
+    lists: &'a Lists,
+    /// The type of the source by name, and what Engram knows about it.
+    name: &'a str,
+    /// The type may be one of the owner's instead.
+    told: bool,
     kind: SourceKind,
     /// Open questions, when the instruction asks for them.
     questions: bool,
+}
+
+impl<'a> Asked<'a> {
+    fn own_kinds(self) -> Vec<&'a str> {
+        self.lists.own_kinds().map(|k| k.name.as_str()).collect()
+    }
+
+    /// The owner's types this source could turn out to be.
+    fn own_types(self) -> Vec<(&'a str, &'a str)> {
+        self.lists
+            .source_types
+            .iter()
+            .filter(|t| self.told && SourceKind::named(&t.name).is_none())
+            .map(|t| (t.name.as_str(), t.about.as_str()))
+            .collect()
+    }
+
+    /// What the owner's lists add to the prompt; empty when there is nothing of their own.
+    fn own_words(self) -> String {
+        let mut out = String::new();
+        let kinds = self
+            .lists
+            .own_kinds()
+            .map(|k| (k.name.as_str(), k.about.as_str()));
+        let kinds = taxonomy::listed(kinds);
+        if !kinds.is_empty() {
+            out.push_str(&format!(
+                "\n\nBesides ideas the reader keeps these kinds of notes:\n{kinds}\
+                 When the passage holds one, and the reader's instruction does not leave it out, \
+                 give it as an entry of \"ideas\" with its name as \"kind\"; every other entry has \
+                 \"kind\": \"idea\". For such an entry the title names the thing itself instead of \
+                 making a claim, and the explanation holds all the reader needs of it, as long as \
+                 that takes and with Markdown lists where they help."
+            ));
+        }
+        let types = taxonomy::listed(self.own_types().into_iter());
+        if !types.is_empty() {
+            out.push_str(&format!(
+                "\n\nThe source was taken for the type \"{}\". When it is clearly one of the \
+                 reader's own types instead, name that one as \"source_type\" and read it as its \
+                 words say; otherwise null:\n{types}",
+                self.name
+            ));
+        }
+        out
+    }
 }
 
 fn extraction_schema(asked: Asked) -> Value {
@@ -913,16 +981,31 @@ fn extraction_schema(asked: Asked) -> Value {
         fields["stance"] =
             json!({ "type": "string", "enum": ["stated", "accepted", "suggested", "rejected"] });
     }
+    let own = asked.own_kinds();
+    if !own.is_empty() {
+        let kinds: Vec<&str> = std::iter::once("idea").chain(own).collect();
+        fields["kind"] = json!({ "type": "string", "enum": kinds });
+    }
     let concept = object(json!({ "name": text, "definition": text }));
     let mut form =
         json!({ "summary": text, "ideas": array(object(fields)), "concepts": array(concept) });
     if asked.questions {
         form["questions"] = list;
     }
+    let types = asked.own_types();
+    if !types.is_empty() {
+        let names: Vec<Value> = types
+            .iter()
+            .map(|(name, _)| json!(name))
+            .chain([Value::Null])
+            .collect();
+        form["source_type"] = json!({ "type": ["string", "null"], "enum": names });
+    }
     object(form)
 }
 
 struct Found {
+    kind: String,
     title: String,
     body: String,
     examples: Vec<String>,
@@ -938,6 +1021,7 @@ struct Found {
 }
 
 struct Extracted {
+    source_type: String,
     summary: String,
     ideas: Vec<Found>,
     concepts: Vec<ConceptDef>,
@@ -957,6 +1041,7 @@ fn read_extraction(value: &Value) -> Result<Extracted> {
             continue;
         }
         ideas.push(Found {
+            kind: text_of(&item["kind"]),
             title,
             body,
             examples: strings(&item["examples"]),
@@ -997,6 +1082,7 @@ fn read_extraction(value: &Value) -> Result<Extracted> {
         ));
     }
     Ok(Extracted {
+        source_type: text_of(&value["source_type"]),
         summary,
         ideas,
         concepts,
@@ -1004,11 +1090,22 @@ fn read_extraction(value: &Value) -> Result<Extracted> {
     })
 }
 
+/// What one section gave.
+struct Read {
+    section: ReviewSection,
+    ideas: Vec<Found>,
+    concepts: Vec<ConceptDef>,
+    questions: Vec<String>,
+    /// One of the owner's types the source turned out to be; empty when none.
+    source_type: String,
+}
+
 /// One model request waiting its turn.
 type Job<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// What one run of the workflow needs besides the source.
 pub struct Run<'a> {
+    pub lists: &'a Lists,
     pub model: &'a dyn Model,
     pub notes: &'a dyn Notes,
     pub preset: Option<&'a str>,
@@ -1027,14 +1124,15 @@ impl Run<'_> {
         text: &str,
         concepts: &str,
         topics: &str,
-        asked: Asked,
-    ) -> Result<(ReviewSection, Vec<Found>, Vec<ConceptDef>, Vec<String>)> {
+        asked: Asked<'_>,
+    ) -> Result<Read> {
         let mut section = ReviewSection {
             title: title.into(),
             ..Default::default()
         };
         let (mut summaries, mut ideas, mut defs) = (Vec::new(), Vec::<Found>::new(), Vec::new());
         let mut questions = Vec::new();
+        let mut source_type = String::new();
         for passage in chunk(text, CHUNK_CHARS) {
             let extra = match asked.questions {
                 true => {
@@ -1043,11 +1141,12 @@ impl Run<'_> {
                 false => "",
             };
             let prompt = format!(
-                "The reader's instruction: {instruction}\n\n{}{extra}\n\nSource: {doc_title}\n\
+                "The reader's instruction: {instruction}\n\n{}{extra}{}\n\nSource: {doc_title}\n\
                  Section: {title}\nExisting concepts: {concepts}\n\
                  Existing topics (notes under each): {topics}\n\
                  At most {} ideas from this passage.\n\n{}",
-                kinds::guidance(asked.kind),
+                kinds::guidance(asked.name, asked.lists),
+                asked.own_words(),
                 idea_limit(&passage),
                 quote_untrusted(doc_title, &passage)
             );
@@ -1076,6 +1175,9 @@ impl Run<'_> {
                     }
                     defs.extend(found.concepts);
                     questions.extend(found.questions);
+                    if source_type.is_empty() {
+                        source_type = found.source_type;
+                    }
                 }
                 Err(e) if e.kind == "cancelled" => return Err(e),
                 Err(e) => {
@@ -1085,7 +1187,13 @@ impl Run<'_> {
             }
         }
         section.summary = summaries.join("\n\n");
-        Ok((section, ideas, defs, questions))
+        Ok(Read {
+            section,
+            ideas,
+            concepts: defs,
+            questions,
+            source_type,
+        })
     }
 
     /// Extracts, compares with the vault and ranks. Fails when no section could be read.
@@ -1114,8 +1222,12 @@ impl Run<'_> {
                 .join("; "),
         };
         let asked = Asked {
+            lists: self.lists,
+            name: &doc.kind,
+            told: doc.told,
             kind: doc.source_kind(),
-            questions: instruction.to_lowercase().contains("question"),
+            questions: self.lists.keeps_kind("question")
+                && instruction.to_lowercase().contains("question"),
         };
         let total = (0..doc.sections.len()).filter(|&i| doc.reads(i)).count();
         if total == 0 {
@@ -1183,7 +1295,21 @@ impl Run<'_> {
         // A proposal the reader turned down is left out unless the instruction asks for it.
         let keep_rejected = instruction.to_lowercase().contains("reject");
         let mut rejected: Vec<String> = Vec::new();
-        for (_, (section, ideas, concepts, asked)) in read {
+        let mut kind = doc.kind.clone();
+        for (_, read) in read {
+            let Read {
+                section,
+                ideas,
+                concepts,
+                questions: asked,
+                source_type,
+            } = read;
+            if doc.told
+                && kind == doc.kind
+                && let Some(own) = self.lists.source_type(&source_type)
+            {
+                kind = own.name.clone();
+            }
             for text in asked {
                 let id = questions.len() as u32 + 1;
                 if !questions.iter().any(|q| q.text.eq_ignore_ascii_case(&text)) {
@@ -1231,8 +1357,10 @@ impl Run<'_> {
                 let near = self
                     .notes
                     .similar(&format!("{} {}", f.title, f.body), CANDIDATES);
+                let own = self.lists.own_kinds().find(|k| k.name == f.kind);
                 let idea = ReviewIdea {
                     id: i as u32 + 1,
+                    kind: own.map_or_else(idea_word, |k| k.name.clone()),
                     section,
                     title: f.title,
                     body: f.body,
@@ -1289,7 +1417,7 @@ impl Run<'_> {
         Ok(Review {
             title: doc.title.clone(),
             author: doc.author.clone(),
-            kind: doc.kind.clone(),
+            kind,
             instruction: instruction.into(),
             sections,
             concepts: defs,
@@ -1462,8 +1590,10 @@ impl Run<'_> {
                     }
                 };
                 // The ticks are set by rule, never by the model. A known idea gaining a source only
-                // adds, whatever the model thought of its importance.
+                // adds, whatever the model thought of its importance; and a note of the owner's own
+                // kind was asked for by putting the kind on the list.
                 idea.ticked = idea.importance == Importance::High
+                    || idea.kind != "idea"
                     || matches!(idea.place, Place::Covered { .. });
                 ranked.push(((idea.importance == Importance::Low, rank, idea.id), idea));
             }
@@ -1973,7 +2103,7 @@ impl Writer<'_> {
         on: Option<i64>,
     ) -> Result<Option<i64>> {
         let content = self.ws.vault.read(path)?;
-        let Some(rec) = self.ws.index.get(path).filter(|r| r.kind == "idea") else {
+        let Some(rec) = self.ws.index.get(path).filter(|r| r.kind_of().like_idea()) else {
             return Ok(None);
         };
         let mut text = content.clone();
@@ -2267,6 +2397,18 @@ fn write(
     };
     let own = kinds::own_writing(doc.source_kind());
 
+    // The folder and the `type` of each: a kind taken off the list since gives an idea.
+    let homes: Vec<(String, String)> = picked
+        .iter()
+        .map(|i| {
+            let own = w.ws.index.own_kinds().find(|k| k.name == i.kind);
+            own.map_or_else(
+                || ("Ideas".to_string(), idea_word()),
+                |k| (k.plural.clone(), k.name.clone()),
+            )
+        })
+        .collect();
+
     // The name each picked idea is linked by: a new note's name, or the note it goes into.
     let mut taken: HashSet<String> = HashSet::new();
     let mut names: Vec<String> = Vec::new();
@@ -2280,7 +2422,7 @@ fn write(
             _ => None,
         })
         .collect();
-    for (idea, target) in picked.iter().zip(&targets) {
+    for ((idea, target), (folder, _)) in picked.iter().zip(&targets).zip(&homes) {
         if let Some(path) = target {
             names.push(w.ws.index.link_text_for(path, "Ideas/x.md"));
             continue;
@@ -2290,7 +2432,7 @@ fn write(
         let mut n = 2;
         while taken.contains(&name.to_lowercase())
             || w.ws.index.resolve(&name, "Ideas/x.md").is_some()
-            || w.ws.vault.exists(&format!("Ideas/{name}.md"))
+            || w.ws.vault.exists(&format!("{folder}/{name}.md"))
         {
             name = format!("{base} {n}");
             n += 1;
@@ -2416,10 +2558,11 @@ fn write(
     for (i, idea) in picked.iter().enumerate() {
         let root = match &targets[i] {
             None => {
-                let path = format!("Ideas/{}.md", names[i]);
+                let (folder, kind) = &homes[i];
+                let path = format!("{folder}/{}.md", names[i]);
                 let mut text = head_with_tags(
                     &[
-                        ("type", FmValue::Scalar("idea".into())),
+                        ("type", FmValue::Scalar(kind.clone())),
                         ("source", FmValue::Scalar(format!("[[{source_link}]]"))),
                         (
                             "importance",
@@ -2806,6 +2949,7 @@ mod tests {
         let cancel = CancellationToken::new();
         let run = Run {
             model: &model,
+            lists: &Lists::default(),
             notes: &Empty,
             preset: None,
             cancel: &cancel,
@@ -3185,6 +3329,7 @@ mod tests {
         let cancel = CancellationToken::new();
         let run = Run {
             model: &model,
+            lists: &Lists::default(),
             notes: &notes,
             preset: None,
             cancel: &cancel,

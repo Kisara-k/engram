@@ -1,10 +1,12 @@
 // The router: what the main area shows for the store's place, and the peek over it.
 import { type CollectionSpec } from "../core/api";
+import { useMemo } from "react";
+import { pluralOf } from "../core/kinds";
 import { useStore } from "../core/store";
 import { ActionsView } from "../features/actions/ActionsView";
 import { BriefingView } from "../features/briefing/BriefingView";
 import { AssistantView } from "../features/assistant/AssistantView";
-import { CollectionView, type CollectionKind } from "../features/collections/CollectionView";
+import { CollectionView } from "../features/collections/CollectionView";
 import { GraphView } from "../features/graph/GraphView";
 import { HealthView } from "../features/health/HealthView";
 import { HistoryView } from "../features/history/HistoryView";
@@ -15,7 +17,7 @@ import { TagsPane } from "../features/tags/TagsPane";
 import { ItemView } from "./ItemView";
 import { Peek } from "./Peek";
 
-const spec = (kind: CollectionKind): CollectionSpec => ({
+const spec = (kind: string): CollectionSpec => ({
   kind,
   topic: null,
   source: null,
@@ -26,12 +28,11 @@ const spec = (kind: CollectionKind): CollectionSpec => ({
   limit: null,
 });
 
-const COLLECTIONS: Record<CollectionKind, { title: string; spec: CollectionSpec }> = {
-  source: { title: "Sources", spec: spec("source") },
-  idea: { title: "Ideas", spec: spec("idea") },
-  note: { title: "Notes", spec: spec("note") },
-  board: { title: "Boards", spec: spec("board") },
-};
+/** One collection: the view queries again when its spec is another object. */
+function Collection({ kind }: { kind: string }) {
+  const own = useMemo(() => spec(kind), [kind]);
+  return <CollectionView title={pluralOf(kind)} spec={own} />;
+}
 
 function Shown() {
   const place = useStore((s) => s.place);
@@ -41,7 +42,7 @@ function Shown() {
     case "assistant":
       return <AssistantView />;
     case "collection":
-      return <CollectionView key={place.kind} {...COLLECTIONS[place.kind]} />;
+      return <Collection key={place.kind} kind={place.kind} />;
     case "actions":
       return <ActionsView key={place.topic ?? ""} topic={place.topic} />;
     case "briefing":
