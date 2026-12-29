@@ -7,6 +7,7 @@
 
 mod ask;
 mod briefing;
+mod decide;
 mod entries;
 pub(crate) mod gather;
 mod history;
@@ -27,6 +28,7 @@ mod upkeep;
 mod vault;
 
 pub use briefing::Briefing;
+pub use decide::{Decided, Decision, DecisionRow};
 pub use entries::{Entry, EntryQuery, What};
 pub use gather::SourceFile;
 pub use history::{HistoryQuery, NoteVersion};
