@@ -1,7 +1,7 @@
 // The page of one item, in the main view or in the peek: the note surface, the details line under
 // the title and the kind's sections after the text.
 import { useOwnKinds } from "../../core/kinds";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { api, errorMessage, type NoteDoc, type PageContext } from "../../core/api";
 import { useStore } from "../../core/store";
 import { ErrorState, LoadingRows } from "../../design/ui";
@@ -64,19 +64,32 @@ export function Sections(props: { doc: NoteDoc; loaded: Loaded }) {
   return <QuestionSections page={page} answered={answered} />;
 }
 
-function Page(props: { path: string; peek?: boolean; missing?: Set<string> }) {
+interface FrameProps {
+  path: string;
+  peek?: boolean;
+  missing?: Set<string>;
+  /** More buttons of the page's head. */
+  actions?: ReactNode;
+}
+
+function Page({ actions, ...props }: FrameProps) {
   const loaded = usePage(props.path);
   return (
     <NoteSurface
       {...props}
       header={(doc) => <DetailsLine doc={doc} page={loaded.page} />}
       below={(doc) => <Sections doc={doc} loaded={loaded} />}
-      actions={(doc) => <PutOnBoard path={doc.meta.path} />}
+      actions={(doc) => (
+        <>
+          <PutOnBoard path={doc.meta.path} />
+          {actions}
+        </>
+      )}
     />
   );
 }
 
-export function PageFrame(props: { path: string; peek?: boolean; missing?: Set<string> }) {
+export function PageFrame(props: FrameProps) {
   // A new path is a new view: its own text, save queue and editor.
   return <Page key={props.path} {...props} />;
 }

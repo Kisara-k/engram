@@ -1,18 +1,17 @@
-// What a source gave: its ideas in order of importance, what adding it changed, and its text.
-import { BookOpenText } from "lucide-react";
+// What a source gave: its text to read, its ideas in order of importance and what adding it changed.
 import { useEffect, useState } from "react";
 import { api, type Learned, type PageContext } from "../../../core/api";
 import { useStore } from "../../../core/store";
 import { learnedParts, many, when } from "../../history/text";
-import { noteName } from "../../review/text";
 import { SourceReferences } from "../../actions/IdeaEntries";
 import { IdeaRow, Section } from "../sections";
+import { ReadingSection } from "./ReadingSection";
 
 export function SourceSections(props: { page: PageContext }) {
   const { page } = props;
   const revision = useStore((s) => s.revision);
   const [changed, setChanged] = useState<Learned[]>([]);
-  const { showChanges, openPeek, ask, open } = useStore.getState();
+  const { showChanges, ask, open } = useStore.getState();
 
   useEffect(() => {
     let alive = true;
@@ -27,6 +26,7 @@ export function SourceSections(props: { page: PageContext }) {
 
   return (
     <>
+      <ReadingSection page={page} />
       <Section title="Ideas from this source">
         {page.ideas.length === 0 ? (
           <>
@@ -79,18 +79,6 @@ export function SourceSections(props: { page: PageContext }) {
               >
                 {entry.sources > 1 ? `Undo these ${entry.sources} sources` : "Undo this source"}
               </button>
-            </div>
-          ))}
-        </Section>
-      )}
-      {page.texts.length > 0 && (
-        <Section title="In the library">
-          {page.texts.map((text) => (
-            <div key={text.path} className="library-text">
-              <button type="button" className="btn ghost small" onClick={() => void openPeek(text.path)}>
-                <BookOpenText aria-hidden /> {page.texts.length > 1 ? noteName(text.path) : "Full text"}
-              </button>
-              {text.edited && <span className="page-secondary">Changed by hand since it was kept.</span>}
             </div>
           ))}
         </Section>

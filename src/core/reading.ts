@@ -36,3 +36,37 @@ export function keepReadingPlace(place: ReadingPlace) {
 export function dropReadingPlace(path: string) {
   write(readingPlaces().filter((p) => p.path !== path));
 }
+
+const READ_KEY = "engram.read";
+const READ_KEPT = 500;
+
+/** The texts read to their end, the latest first. */
+export function finishedTexts(): string[] {
+  try {
+    const stored: unknown = JSON.parse(globalThis.localStorage?.getItem(READ_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((p) => typeof p === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The end was reached: there is no place to go on at any more. */
+export function finishReading(path: string) {
+  dropReadingPlace(path);
+  const all = [path, ...finishedTexts().filter((p) => p !== path)].slice(0, READ_KEPT);
+  globalThis.localStorage?.setItem(READ_KEY, JSON.stringify(all));
+}
+
+/**
+ * Where to go on in a source of several texts, given in their order: the latest place, else the first
+ * text not read yet after the last one that was. Null when nothing was begun, or all is read.
+ */
+export function continueReading(paths: string[]): { path: string; place: ReadingPlace | null } | null {
+  const place = readingPlaces().find((p) => paths.includes(p.path));
+  if (place) return { path: place.path, place };
+  const finished = finishedTexts();
+  const last = finished.find((p) => paths.includes(p));
+  if (last === undefined) return null;
+  const next = paths.slice(paths.indexOf(last) + 1).find((p) => !finished.includes(p));
+  return next === undefined ? null : { path: next, place: null };
+}
