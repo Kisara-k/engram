@@ -39,6 +39,7 @@ export function Cards(props: { result: CollectionResult; headings: boolean; sele
                 return (
                   <li
                     key={path}
+                    data-row={path}
                     className={`item-card reveal-group${path === peeked ? " peeked" : ""}${chosen ? " chosen" : ""}`}
                     onMouseDown={(e) => e.shiftKey && e.preventDefault()}
                     onClickCapture={(e) => {

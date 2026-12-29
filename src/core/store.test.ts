@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type Listing } from "./api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, type AppInfo, type Listing } from "./api";
 import { lastItem, type Surface, useStore } from "./store";
 
 const note = (path: string) => ({
@@ -69,6 +69,62 @@ describe("store: places", () => {
     s.moved("A.md", "C.md");
     expect(useStore.getState().trail).toContainEqual(item("C.md"));
     expect(useStore.getState().peek).toEqual({ path: "C.md" });
+  });
+});
+
+describe("store: forward", () => {
+  it("goes forward again, until a new place is gone to", async () => {
+    const s = useStore.getState();
+    await s.open("A.md");
+    await s.open("B.md");
+    await s.back();
+    await s.back();
+    expect(useStore.getState().ahead).toEqual([item("A.md"), item("B.md")]);
+    await s.forward();
+    expect(useStore.getState().currentPath()).toBe("A.md");
+    expect(useStore.getState().trail).toEqual([{ at: "home" }]);
+    await s.go({ at: "graph" });
+    await s.forward();
+    expect(useStore.getState().place).toEqual({ at: "graph" });
+  });
+
+  it("skips what is gone and does not stay at the same place", async () => {
+    const s = useStore.getState();
+    useStore.setState({ place: item("A.md"), trail: [{ at: "graph" }, item("A.md"), item("Gone.md")] });
+    await s.back();
+    expect(useStore.getState().place).toEqual({ at: "graph" });
+    await s.forward();
+    expect(useStore.getState().currentPath()).toBe("A.md");
+  });
+});
+
+describe("store: the last place", () => {
+  const info = (root: string) =>
+    ({ brain: { root, notes: 2 }, settings: { kinds: [] } }) as unknown as AppInfo;
+  /** Leaves at a place and starts again. */
+  const restart = async (leave: () => Promise<void>, root = "C:\\B") => {
+    vi.spyOn(api, "list").mockResolvedValue(LISTING);
+    useStore.getState().setInfo(info("C:\\B"));
+    await leave();
+    useStore.setState({ ...initial, surfaces: new Map(), toasts: [] }, true);
+    useStore.getState().setInfo(info(root));
+    await vi.waitFor(() => expect(useStore.getState().listing).toBe(LISTING));
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens again after a restart, for the same second brain only", async () => {
+    await restart(() => useStore.getState().open("B.md"));
+    expect(useStore.getState().currentPath()).toBe("B.md");
+    await restart(() => useStore.getState().open("B.md"), "D:\\Other");
+    expect(useStore.getState().place).toEqual({ at: "home" });
+  });
+
+  it("falls back to Home when it is no longer there", async () => {
+    await restart(() => useStore.getState().open("Gone.md"));
+    await vi.waitFor(() => expect(useStore.getState().place).toEqual({ at: "home" }));
+    vi.spyOn(api, "reviewGet").mockRejectedValue(new Error("gone"));
+    await restart(() => useStore.getState().go({ at: "review", id: 9 }));
+    await vi.waitFor(() => expect(useStore.getState().place).toEqual({ at: "home" }));
   });
 });
 

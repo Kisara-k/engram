@@ -246,6 +246,7 @@ export function Table(props: Props) {
     const title = titleOf(name, kind);
     return (
       <tr
+        data-row={path}
         data-line={at}
         aria-rowindex={long ? at + 2 : undefined}
         aria-selected={selection.chosen.has(path)}

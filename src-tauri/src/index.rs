@@ -167,6 +167,14 @@ impl NoteRec {
     pub fn is_library(&self) -> bool {
         self.kind == "source-text"
     }
+    /// True when it names the newer idea that took its place.
+    pub fn replaced(&self) -> bool {
+        match self.prop("superseded_by") {
+            Some(PropValue::Text(newer)) => !newer.trim().is_empty(),
+            Some(PropValue::List(newer)) => !newer.is_empty(),
+            _ => false,
+        }
+    }
 
     /// A frontmatter value; names differing only in case are one.
     pub fn prop(&self, key: &str) -> Option<&PropValue> {
@@ -285,6 +293,9 @@ pub struct Section {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct NoteMeta {
+    /// A newer idea took its place (`superseded_by`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub replaced: bool,
     pub path: String,
     pub name: String,
     pub folder: String,
@@ -344,6 +355,28 @@ pub struct SearchHit {
     /// The passage of a reading copy the match is in (library search only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub block: Option<String>,
+    /// The heading the excerpt stands under.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    pub matched: Matched,
+    /// False when it holds only some of the words.
+    pub all_words: bool,
+    /// Found by words spelled nearly like those typed, because one of them is written nowhere.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub near: bool,
+    /// A newer idea took its place (`superseded_by`): listed after everything else.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub replaced: bool,
+}
+
+/// Where the words of a search stand in a note, the best place first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Matched {
+    Title,
+    Alias,
+    Heading,
+    Text,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -434,6 +467,10 @@ pub struct Index {
     ties_out: HashMap<String, Vec<(usize, String)>>,
     /// Per target, the ties coming in: the writing note and the place in its `ties`.
     ties_in: HashMap<String, Vec<(String, usize)>>,
+    /// Every longer word written in the notes, and in the library, with its `letters`, for typing
+    /// errors. Only grows:
+    /// whether a word is still there is asked of the full-text table.
+    vocabulary: [HashMap<String, u64>; 2],
     conn: Connection,
 }
 
@@ -481,6 +518,9 @@ const STOPWORDS: &[&str] = &[
     "source", "idea", "ideas", "concept", "concepts", "related", "type", "tags", "created", "http",
     "https",
 ];
+
+/// How much a match counts by its column: path, title, aliases, headings, body.
+const WEIGHTS: &str = "0.0, 6.0, 5.0, 3.0, 1.0";
 
 /// A tag as the tree compares it: empty levels dropped.
 fn tag_key(tag: &str) -> String {
@@ -543,6 +583,89 @@ fn words_of(query: &str) -> Vec<String> {
         .collect()
 }
 
+/// The letters a word may differ by and still be taken for the one typed.
+fn tolerance(word: &str) -> usize {
+    match word.chars().count() {
+        _ if word.chars().any(|c| c.is_ascii_digit()) => 0,
+        0..=3 => 0,
+        4..=5 => 1,
+        _ => 2,
+    }
+}
+
+/// The letters of a word as a set of bits: words that differ in more of them than a word may differ
+/// by need no closer look.
+fn letters(word: &str) -> u64 {
+    word.chars()
+        .fold(0, |set, c| set | 1 << (u32::from(c) % 64))
+}
+
+/// Typing errors between two words: letters missing, added, wrong or swapped with the next one.
+/// While the word is still being typed (`open`), only the best fitting beginning of `other` counts.
+fn typing_errors(typed: &[char], other: &[char], open: bool) -> usize {
+    let mut before: Vec<usize> = Vec::new();
+    let mut last: Vec<usize> = (0..=other.len()).collect();
+    for i in 1..=typed.len() {
+        let mut row = vec![i];
+        for j in 1..=other.len() {
+            let same = typed[i - 1] == other[j - 1];
+            let mut cost = (last[j - 1] + usize::from(!same))
+                .min(last[j] + 1)
+                .min(row[j - 1] + 1);
+            if i > 1 && j > 1 && typed[i - 1] == other[j - 2] && typed[i - 2] == other[j - 1] {
+                cost = cost.min(before[j - 2] + 1);
+            }
+            row.push(cost);
+        }
+        before = std::mem::replace(&mut last, row);
+    }
+    if open {
+        last.into_iter().min().unwrap_or_default()
+    } else {
+        last[other.len()]
+    }
+}
+
+/// Around the first match of a marked line, at most `EXCERPT` characters.
+fn cropped(line: &str) -> String {
+    const EXCERPT: usize = 180;
+    const LEAD: usize = 60;
+    let chars: Vec<char> = line.trim().chars().collect();
+    if chars.len() <= EXCERPT {
+        return chars.into_iter().collect();
+    }
+    let [open, close] = [MARK_OPEN, MARK_CLOSE].map(|m| m.chars().next().unwrap_or_default());
+    let first = chars.iter().position(|c| *c == open).unwrap_or(0);
+    let mut start = first.saturating_sub(LEAD);
+    if start > 0 {
+        // At the beginning of a word.
+        start = (start..first)
+            .find(|i| chars[*i].is_whitespace())
+            .map_or(first, |i| i + 1);
+    }
+    let mut end = (start + EXCERPT).min(chars.len());
+    if end < chars.len() {
+        end = (first + 1..end)
+            .rev()
+            .find(|i| chars[*i].is_whitespace())
+            .unwrap_or(end);
+    }
+    let shown = &chars[start..end];
+    let count = |mark: char| shown.iter().filter(|c| **c == mark).count();
+    let mut out = String::new();
+    if start > 0 {
+        out.push('…');
+    }
+    out.extend(shown);
+    if count(open) > count(close) {
+        out.push(close);
+    }
+    if end < chars.len() {
+        out.push('…');
+    }
+    out
+}
+
 /// How a note's `type` is shown: a built-in kind that is off the list reads as a plain note.
 fn shown_word(word: &str, kinds: &[KindDef]) -> String {
     let off = taxonomy::REMOVABLE.contains(&word) && !kinds.iter().any(|k| k.name == word);
@@ -583,7 +706,7 @@ impl Index {
     pub fn new() -> Result<Index> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(
-            "CREATE VIRTUAL TABLE fts USING fts5(path UNINDEXED, title, body, library UNINDEXED, tokenize='porter unicode61');",
+            "CREATE VIRTUAL TABLE fts USING fts5(path UNINDEXED, title, aliases, headings, body, library UNINDEXED, tokenize='porter unicode61');",
         )?;
         Ok(Index {
             notes: BTreeMap::new(),
@@ -592,6 +715,7 @@ impl Index {
             kinds: taxonomy::default_kinds(),
             ties_out: HashMap::new(),
             ties_in: HashMap::new(),
+            vocabulary: Default::default(),
             conn,
         })
     }
@@ -680,12 +804,27 @@ impl Index {
             stem: stem.clone(),
             ties,
         };
-        self.conn
-            .execute("DELETE FROM fts WHERE path = ?1", params![path])?;
+        // Looks through every row, so only for a note that has one.
+        if self.notes.contains_key(path) {
+            self.conn
+                .execute("DELETE FROM fts WHERE path = ?1", params![path])?;
+        }
+        let aliases = rec.aliases.join("\n");
+        let headings: Vec<&str> = rec.headings.iter().map(|h| h.text.as_str()).collect();
+        let body = markdown::body(content);
         self.conn.execute(
-            "INSERT INTO fts(path, title, body, library) VALUES (?1, ?2, ?3, ?4)",
-            params![path, stem, markdown::body(content), library],
+            "INSERT INTO fts(path, title, aliases, headings, body, library) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![path, stem, aliases, headings.join("\n"), body, library],
         )?;
+        let known = &mut self.vocabulary[usize::from(library)];
+        for text in [stem.as_str(), &aliases, body] {
+            let text = text.to_lowercase();
+            for word in text.split(|c: char| !c.is_alphanumeric()) {
+                if (4..=40).contains(&word.len()) && !known.contains_key(word) {
+                    known.insert(word.to_string(), letters(word));
+                }
+            }
+        }
         self.notes.insert(path.to_string(), rec);
         Ok(())
     }
@@ -986,6 +1125,7 @@ impl Index {
 
     fn meta_of(rec: &NoteRec) -> NoteMeta {
         NoteMeta {
+            replaced: rec.replaced(),
             path: rec.path.clone(),
             name: rec.stem.clone(),
             folder: vault::folder_of(&rec.path).to_string(),
@@ -1281,7 +1421,7 @@ impl Index {
     /// is told from the other inside the query, so the other never takes a place under the limit.
     fn fts_query(&self, query: &str, limit: usize, library: bool) -> Vec<(String, String)> {
         let sql = format!(
-            "SELECT path, snippet(fts, 2, '{MARK_OPEN}', '{MARK_CLOSE}', '…', 18) FROM fts WHERE fts MATCH ?1 AND library = ?3 ORDER BY bm25(fts, 0.0, 6.0, 1.0) LIMIT ?2"
+            "SELECT path, snippet(fts, 4, '{MARK_OPEN}', '{MARK_CLOSE}', '…', 18) FROM fts WHERE fts MATCH ?1 AND library = ?3 ORDER BY bm25(fts, {WEIGHTS}) LIMIT ?2"
         );
         let Ok(mut stmt) = self.conn.prepare(&sql) else {
             return Vec::new();
@@ -1293,7 +1433,7 @@ impl Index {
         .unwrap_or_default()
     }
 
-    fn hit(&self, path: &str, snippet: String) -> Option<SearchHit> {
+    fn hit(&self, path: &str, snippet: String, matched: Matched) -> Option<SearchHit> {
         let rec = self.notes.get(path)?;
         Some(SearchHit {
             path: rec.path.clone(),
@@ -1301,92 +1441,297 @@ impl Index {
             kind: rec.kind.clone(),
             snippet,
             block: None,
+            section: None,
+            matched,
+            all_words: false,
+            near: false,
+            replaced: rec.replaced(),
         })
     }
 
-    /// Search as the user types: names containing the query first, then notes containing every word.
+    /// Search as the user types, the best first: the title, an alias, a heading, then the text with
+    /// every word, in any form and order; then what holds only some of the words. A word written
+    /// nowhere is read as the nearest ones that are. Replaced ideas come last.
     pub fn search(&self, query: &str, limit: usize) -> Vec<SearchHit> {
         self.search_in(query, limit, false)
     }
 
     /// The same over the library's reading copies only; a match in the text names its passage.
     pub fn search_library(&self, query: &str, limit: usize) -> Vec<SearchHit> {
-        let mut hits = self.search_in(query, limit, true);
-        let words = words_of(query);
-        for hit in &mut hits {
-            hit.block = self.passage_of(&hit.path, &words);
-        }
-        hits
+        self.search_in(query, limit, true)
     }
 
-    /// The block id of the first paragraph of a reading copy that holds every word, or else the
-    /// first word of the query.
-    fn passage_of(&self, rel: &str, words: &[String]) -> Option<String> {
-        let body = self.body_of(rel);
-        let holds = |line: &str, all: bool| {
-            let line = line.to_lowercase();
-            let mut found = words.iter().map(|w| line.contains(w.as_str()));
-            if all {
-                found.all(|f| f)
-            } else {
-                found.any(|f| f)
-            }
+    /// Paths and rows matching a full-text expression, best first.
+    fn matches(&self, query: &str, limit: usize, library: bool) -> Vec<(String, i64)> {
+        let sql = format!(
+            "SELECT path, rowid FROM fts WHERE fts MATCH ?1 AND library = ?3 ORDER BY bm25(fts, {WEIGHTS}) LIMIT ?2"
+        );
+        let Ok(mut stmt) = self.conn.prepare_cached(&sql) else {
+            return Vec::new();
         };
-        let lines: Vec<&str> = body.lines().collect();
-        let at = lines
+        stmt.query_map(params![query, limit as i64, library], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .map(|rows| rows.flatten().collect())
+        .unwrap_or_default()
+    }
+
+    fn written(&self, query: &str, library: bool) -> bool {
+        self.conn
+            .prepare_cached("SELECT 1 FROM fts WHERE fts MATCH ?1 AND library = ?2 LIMIT 1")
+            .and_then(|mut stmt| stmt.exists(params![query, library]))
+            .unwrap_or(false)
+    }
+
+    /// The written words nearest to one that is written nowhere, the fewest typing errors only.
+    fn nearest(&self, word: &str, open: bool, library: bool) -> Vec<String> {
+        const MOST: usize = 8;
+        let allowed = tolerance(word);
+        let typed: Vec<char> = word.chars().collect();
+        let wanted = letters(word);
+        let mut near: Vec<(usize, usize, &str)> =
+            self.vocabulary[usize::from(library)]
+                .iter()
+                .filter(|(_, has)| (wanted & !*has).count_ones() as usize <= allowed)
+                .filter_map(|(known, _)| {
+                    let other: Vec<char> = known.chars().collect();
+                    if other.len() + allowed < typed.len()
+                        || (!open && other.len() > typed.len() + allowed)
+                    {
+                        return None;
+                    }
+                    let errors = typing_errors(&typed, &other, open);
+                    // Two errors and another first letter is mostly another word.
+                    (errors <= allowed && (errors < 2 || typed.first() == other.first()))
+                        .then_some((errors, other.len(), known.as_str()))
+                })
+                .collect();
+        near.sort_unstable();
+        let mut out: Vec<String> = Vec::new();
+        let mut fewest = allowed;
+        for (errors, _, known) in near {
+            if out.len() == MOST || errors > fewest {
+                break;
+            }
+            if self.written(&format!("\"{known}\""), library) {
+                fewest = errors;
+                out.push(known.to_string());
+            }
+        }
+        out
+    }
+
+    /// The line of a note that says best why it was found, with the matches marked, the heading it
+    /// stands under and the passage id that follows it. `None` when the text holds no match.
+    fn found_line(
+        &self,
+        rec: &NoteRec,
+        row: i64,
+        query: &str,
+        matched: Matched,
+    ) -> Option<(String, Option<String>, Option<String>)> {
+        let marked: String = self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT highlight(fts, 4, '{MARK_OPEN}', '{MARK_CLOSE}') FROM fts WHERE fts MATCH ?1 AND rowid = ?2"
+            ))
+            .and_then(|mut stmt| stmt.query_row(params![query, row], |r| r.get(0)))
+            .ok()?;
+        let lines: Vec<&str> = marked.lines().collect();
+        let is_heading = |at: usize| rec.headings.iter().any(|h| h.line == rec.body_line + at);
+        let mut best: Option<(usize, usize)> = None;
+        for (at, line) in lines.iter().enumerate() {
+            let words: HashSet<String> = line
+                .split(MARK_OPEN)
+                .skip(1)
+                .filter_map(|part| part.split(MARK_CLOSE).next())
+                .map(str::to_lowercase)
+                .collect();
+            if words.is_empty() || (matched == Matched::Heading && !is_heading(at)) {
+                continue;
+            }
+            if best.is_none_or(|(most, _)| words.len() > most) {
+                best = Some((words.len(), at));
+            }
+        }
+        let (_, at) = best?;
+        let id = markdown::block_id_of(lines[at]);
+        let line = match id {
+            Some(id) => lines[at].trim_end().trim_end_matches(&format!("^{id}")),
+            None => lines[at],
+        };
+        let section = rec
+            .headings
             .iter()
-            .position(|l| holds(l, true))
-            .or_else(|| lines.iter().position(|l| holds(l, false)))?;
+            .rev()
+            .find(|h| h.line < rec.body_line + at)
+            .filter(|_| !is_heading(at))
+            .map(|h| h.text.clone());
         // The id ends the paragraph, or stands on its own line after a table or a code block.
-        lines[at..]
-            .iter()
-            .find_map(|l| markdown::block_id_of(l))
-            .map(str::to_string)
+        let block = lines[at..].iter().find_map(|l| markdown::block_id_of(l));
+        Some((cropped(line), section, block.map(str::to_string)))
     }
 
     fn search_in(&self, query: &str, limit: usize, library: bool) -> Vec<SearchHit> {
         let needle = query.trim().to_lowercase();
-        if needle.is_empty() {
+        let mut words = words_of(&needle);
+        words.truncate(16);
+        if words.is_empty() || limit == 0 {
             return Vec::new();
         }
-        let mut hits: Vec<SearchHit> = Vec::new();
-        let mut seen: HashSet<String> = HashSet::new();
-        let mut by_name: Vec<&NoteRec> = self
-            .notes
-            .values()
-            .filter(|n| n.is_library() == library)
-            .filter(|n| {
-                n.stem.to_lowercase().contains(&needle)
-                    || n.aliases.iter().any(|a| a.to_lowercase().contains(&needle))
-            })
-            .collect();
-        by_name.sort_by_key(|n| (!n.stem.to_lowercase().starts_with(&needle), n.stem.len()));
-        for rec in by_name.into_iter().take(limit) {
-            seen.insert(rec.path.clone());
-            hits.push(SearchHit {
-                path: rec.path.clone(),
-                name: rec.stem.clone(),
-                kind: rec.kind.clone(),
-                snippet: rec.excerpt.clone(),
-                block: None,
-            });
-        }
-        let words = words_of(&needle);
-        if !words.is_empty() {
-            let mut parts: Vec<String> = words.iter().map(|w| format!("\"{w}\"")).collect();
-            if let Some(last) = parts.last_mut() {
-                last.push('*');
-            }
-            for (path, snippet) in self.fts_query(&parts.join(" "), limit, library) {
-                if seen.insert(path.clone())
-                    && let Some(hit) = self.hit(&path, snippet)
-                {
-                    hits.push(hit);
+
+        // Each word as an expression: in names any beginning of a word will do, in the text only
+        // of the word still being typed.
+        let (mut in_names, mut in_text) = (Vec::new(), Vec::new());
+        let mut near = false;
+        for (i, word) in words.iter().enumerate() {
+            let open = i + 1 == words.len();
+            let begins = format!("\"{word}\"*");
+            let loose = open || word.chars().count() >= 3;
+            let one = if loose {
+                begins.clone()
+            } else {
+                format!("\"{word}\"")
+            };
+            if tolerance(word) > 0 && !self.written(&one, library) {
+                let known = self.nearest(word, open, library);
+                if !known.is_empty() {
+                    near = true;
+                    let any = format!("({})", fts_or(&known));
+                    in_names.push(any.clone());
+                    in_text.push(any);
+                    continue;
                 }
             }
+            in_text.push(if open { begins } else { format!("\"{word}\"") });
+            in_names.push(one);
         }
-        hits.truncate(limit);
-        hits
+
+        struct Found {
+            row: Option<i64>,
+            matched: Matched,
+            all_words: bool,
+            near: bool,
+        }
+        let mut order: Vec<String> = Vec::new();
+        let mut found: HashMap<String, Found> = HashMap::new();
+        let mut add = |rows: Vec<(String, i64)>, matched, all_words| {
+            for (path, row) in rows {
+                match found.get_mut(&path) {
+                    Some(known) => known.row = Some(row),
+                    None => {
+                        order.push(path.clone());
+                        let near = near && all_words;
+                        found.insert(
+                            path,
+                            Found {
+                                row: Some(row),
+                                matched,
+                                all_words,
+                                near,
+                            },
+                        );
+                    }
+                }
+            }
+        };
+        let names = in_names.join(" AND ");
+        for (column, matched) in [
+            ("title", Matched::Title),
+            ("aliases", Matched::Alias),
+            ("headings", Matched::Heading),
+        ] {
+            let query = format!("{{{column}}} : ({names})");
+            add(self.matches(&query, limit, library), matched, true);
+        }
+        let every = in_text.join(" AND ");
+        add(self.matches(&every, limit, library), Matched::Text, true);
+        let telling: Vec<&str> = words
+            .iter()
+            .zip(&in_text)
+            .filter(|(w, _)| w.chars().count() >= 3 && !STOPWORDS.contains(&w.as_str()))
+            .map(|(_, expression)| expression.as_str())
+            .collect();
+        if words.len() > 1 && !telling.is_empty() {
+            let some = telling.join(" OR ");
+            add(self.matches(&some, limit, library), Matched::Text, false);
+        }
+        // Inside a word of a name, which the full-text table does not find.
+        for rec in self.notes.values().filter(|n| n.is_library() == library) {
+            let matched = if rec.stem.to_lowercase().contains(&needle) {
+                Matched::Title
+            } else if rec
+                .aliases
+                .iter()
+                .any(|a| a.to_lowercase().contains(&needle))
+            {
+                Matched::Alias
+            } else {
+                continue;
+            };
+            let known = found.entry(rec.path.clone()).or_insert_with(|| {
+                order.push(rec.path.clone());
+                Found {
+                    row: None,
+                    matched,
+                    all_words: true,
+                    near: false,
+                }
+            });
+            known.matched = known.matched.min(matched);
+            (known.all_words, known.near) = (true, false);
+        }
+
+        // Stable: within a place the order of the full-text table holds.
+        let joined = words.join(" ");
+        let rank = |path: &String| {
+            let hit = &found[path];
+            let rec = &self.notes[path];
+            let names: Vec<String> = match hit.matched {
+                _ if !hit.all_words => Vec::new(),
+                Matched::Title => vec![rec.stem.to_lowercase()],
+                Matched::Alias => rec.aliases.iter().map(|a| a.to_lowercase()).collect(),
+                _ => Vec::new(),
+            };
+            let fit = |name: &String| match name {
+                n if *n == needle || words_of(n).join(" ") == joined => 0,
+                n if n.starts_with(&needle) => 1,
+                n if n.contains(&needle) => 2,
+                _ => 3,
+            };
+            (
+                rec.replaced(),
+                !hit.all_words,
+                hit.near,
+                hit.matched,
+                names.iter().map(fit).min().unwrap_or(4),
+                names.iter().map(String::len).min().unwrap_or(0),
+            )
+        };
+        order.retain(|path| self.notes.contains_key(path));
+        order.sort_by_cached_key(rank);
+        order.truncate(limit);
+
+        let marks = in_text.join(" OR ");
+        order
+            .iter()
+            .filter_map(|path| {
+                let known = &found[path];
+                let rec = self.notes.get(path)?;
+                let line = known
+                    .row
+                    .and_then(|row| self.found_line(rec, row, &marks, known.matched));
+                let mut hit = self.hit(path, rec.excerpt.clone(), known.matched)?;
+                if let Some((snippet, section, block)) = line {
+                    hit.snippet = snippet;
+                    hit.section = section;
+                    hit.block = block.filter(|_| library);
+                }
+                hit.all_words = known.all_words;
+                hit.near = known.near;
+                Some(hit)
+            })
+            .collect()
     }
 
     /// Notes that contain any of the terms, best first. For retrieval, not for the search box.
@@ -1396,7 +1741,7 @@ impl Index {
         }
         self.fts_query(&fts_or(terms), limit, false)
             .into_iter()
-            .filter_map(|(path, snippet)| self.hit(&path, snippet))
+            .filter_map(|(path, snippet)| self.hit(&path, snippet, Matched::Text))
             .collect()
     }
 
@@ -1884,6 +2229,93 @@ mod tests {
         assert!(index.search("  ", 10).is_empty());
     }
 
+    fn paths(hits: &[SearchHit]) -> Vec<&str> {
+        hits.iter().map(|h| h.path.as_str()).collect()
+    }
+
+    #[test]
+    fn search_ranks_by_where_the_words_stand_and_puts_replaced_ideas_last() {
+        let (_d, _v, index) = fixture(&[
+            (
+                "Text.md",
+                "Some of it is about how sleep helps memory settle.",
+            ),
+            ("Heading.md", "# How memory needs sleep\n\nWords."),
+            ("Alias.md", "---\naliases: [Memory in sleep]\n---\nWords."),
+            ("Why memory wants sleep.md", "Words."),
+            ("Sleep memory games.md", "Words."),
+            ("Sleep memory.md", "Words."),
+            ("Some.md", "Nothing but sleep."),
+            (
+                "Old sleep memory.md",
+                "---\nsuperseded_by: \"[[Sleep memory]]\"\n---\nWords.",
+            ),
+        ]);
+        let hits = index.search("sleep memory", 10);
+        assert_eq!(
+            paths(&hits),
+            [
+                "Sleep memory.md",
+                "Sleep memory games.md",
+                "Why memory wants sleep.md",
+                "Alias.md",
+                "Heading.md",
+                "Text.md",
+                "Some.md",
+                "Old sleep memory.md",
+            ]
+        );
+        assert!(hits[7].replaced && !hits[0].replaced);
+        assert!(hits[5].all_words && !hits[6].all_words);
+        assert_eq!(hits[3].matched, Matched::Alias);
+        assert_eq!(
+            hits[4].snippet,
+            format!("# How {MARK_OPEN}memory{MARK_CLOSE} needs {MARK_OPEN}sleep{MARK_CLOSE}")
+        );
+    }
+
+    #[test]
+    fn search_reads_typing_errors_and_word_forms() {
+        let (_d, _v, index) = fixture(&[
+            ("Spacing effect.md", "Practice spread over days."),
+            ("Memories.md", "Forgetting curves."),
+            ("Rocket travel.md", "Far away."),
+        ]);
+        for typed in ["spacng", "spcaing", "sapcing effect", "spacing efect"] {
+            let hits = index.search(typed, 10);
+            assert_eq!(hits[0].path, "Spacing effect.md", "{typed}");
+            assert!(hits[0].near, "{typed}");
+        }
+        assert_eq!(paths(&index.search("memory", 10)), ["Memories.md"]);
+        assert!(!index.search("memory", 10)[0].near);
+        assert_eq!(
+            paths(&index.search("practicing", 10)),
+            ["Spacing effect.md"]
+        );
+        assert_eq!(paths(&index.search("forgettin", 10)), ["Memories.md"]);
+        // What is written as typed is not read as something else, nor are short words.
+        assert_eq!(paths(&index.search("travel", 10)), ["Rocket travel.md"]);
+        assert!(index.search("dyas", 10).iter().all(|h| h.near));
+        assert!(index.search("dya", 10).is_empty());
+    }
+
+    #[test]
+    fn search_shows_the_line_and_the_section_of_the_match() {
+        let long = "word ".repeat(80);
+        let body = format!(
+            "Sleep comes up here.\n\n## Evidence\n\n{long}and sleep settles memory {long}\n"
+        );
+        let (_d, _v, index) = fixture(&[("Night.md", body.as_str())]);
+        let hit = index.search("sleep memory", 5).remove(0);
+        assert_eq!(hit.section.as_deref(), Some("Evidence"));
+        assert!(hit.snippet.starts_with('…') && hit.snippet.ends_with('…'));
+        assert!(
+            hit.snippet
+                .contains(&format!("{MARK_OPEN}memory{MARK_CLOSE}"))
+        );
+        assert!(hit.snippet.chars().count() < 200);
+    }
+
     #[test]
     fn connections_backlinks_mentions_related() {
         let (_d, _v, index) = fixture(&[
@@ -2083,6 +2515,12 @@ mod tests {
                 body.push_str(words[(i * 7 + j * 3) % words.len()]);
                 body.push(' ');
             }
+            // Words of its own, 40,000 in all, for a typing error to be looked up in.
+            for j in 0..20 {
+                let word =
+                    (0..4).map(|k| (b'a' + ((i * 20 + j) / 26usize.pow(k) % 26) as u8) as char);
+                body.push_str(&format!("tel{} ", word.collect::<String>()));
+            }
             body.push_str(&format!(
                 "[[Note {}]] [[Note {}]] #tag{}",
                 (i + 1) % 2000,
@@ -2100,19 +2538,24 @@ mod tests {
         let hits = index.search("feedback pattern", 20);
         let searched = start.elapsed();
         let start = std::time::Instant::now();
+        let misspelled = index.search("feedbakc patern", 20);
+        let corrected = start.elapsed();
+        assert_eq!(misspelled.len(), 20);
+        let start = std::time::Instant::now();
         let c = index.connections("Folder 1/Note 1.md").unwrap();
         let connected = start.elapsed();
         let start = std::time::Instant::now();
         let g = index.graph();
         let graphed = start.elapsed();
         println!(
-            "build 2000 notes: {built:?}; search: {searched:?} ({} hits); connections: {connected:?} ({} backlinks); graph: {graphed:?} ({} edges)",
+            "build 2000 notes: {built:?}; search: {searched:?} ({} hits), misspelled: {corrected:?}; connections: {connected:?} ({} backlinks); graph: {graphed:?} ({} edges)",
             hits.len(),
             c.backlinks.len(),
             g.edges.len()
         );
         assert!(built.as_secs_f32() < 5.0);
         assert!(searched.as_millis() < 100);
+        assert!(corrected.as_millis() < 100);
     }
 
     const SPACED: &str = include_str!("../../scripts/sample-vault/Concepts/Spaced repetition.md");

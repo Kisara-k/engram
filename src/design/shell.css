@@ -308,6 +308,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ui-space-3xs);
   }
+  .palette-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2xs);
+    padding: var(--ui-space-sm) var(--app-edge) 0;
+  }
   .palette-group {
     padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-2xs);
     color: var(--t-text-2);
@@ -333,6 +339,61 @@
   }
   .palette-item[aria-selected="true"] {
     background: var(--t-accent-subtle);
+  }
+  .palette-found {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .palette-why {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--t-text-2);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+  }
+  .palette-within {
+    color: var(--t-text-3);
+    margin-right: var(--ui-space-2xs);
+  }
+  .palette-keys {
+    display: flex;
+    gap: var(--ui-space-lg);
+    padding: var(--ui-space-sm) var(--app-edge);
+    border-top: var(--ui-border-width) solid var(--t-line);
+    color: var(--t-text-2);
+    font-size: var(--ui-text-sm);
+    line-height: var(--app-line-sm);
+  }
+  .shortcuts {
+    columns: 2;
+    column-gap: var(--ui-space-xl);
+  }
+  .shortcuts section {
+    break-inside: avoid;
+    margin-bottom: var(--ui-space-lg);
+  }
+  .shortcuts h3 {
+    margin: 0 0 var(--ui-space-2xs);
+  }
+  .shortcuts dl {
+    display: grid;
+    gap: var(--ui-space-2xs);
+    margin: 0;
+  }
+  .shortcuts dl > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--ui-space-sm);
+  }
+  .shortcuts dd {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ui-space-2xs);
+    margin: 0;
   }
   .palette-item .sub {
     color: var(--t-text-3);

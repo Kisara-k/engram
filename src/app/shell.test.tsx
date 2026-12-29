@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type AppInfo } from "../core/api";
 import { useStore } from "../core/store";
 import { PromptDialog } from "../design/ui";
-import { shortcut } from "./App";
+import { mouseButton, shortcut } from "./App";
 import { insideBrain } from "./BoardView";
 import { FirstRun } from "./FirstRun";
 import { Rail, railEntry } from "./Rail";
+import { SHORTCUTS } from "./shortcuts";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 
 const info = (over: Partial<AppInfo> = {}): AppInfo => ({
   settings: {
@@ -98,6 +100,41 @@ describe("shortcuts", () => {
     expect(useStore.getState().panels.right).toBe(false);
     press("k", { ctrlKey: true });
     expect(useStore.getState().paletteOpen).toBe(true);
+  });
+});
+
+describe("back, forward and the list of shortcuts", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useStore.setState({ info: info({ brain: { root: "C:\\b", notes: 0 } }) });
+  });
+  const place = () => useStore.getState().place.at;
+  const mouse = (button: number) => mouseButton(new MouseEvent("mouseup", { button }));
+
+  it("goes back and forward by keys and by the mouse", async () => {
+    await useStore.getState().go({ at: "graph" });
+    press("ArrowLeft", { altKey: true });
+    await waitFor(() => expect(place()).toBe("home"));
+    press("ArrowRight", { altKey: true });
+    await waitFor(() => expect(place()).toBe("graph"));
+    mouse(3);
+    await waitFor(() => expect(place()).toBe("home"));
+    mouse(4);
+    await waitFor(() => expect(place()).toBe("graph"));
+  });
+
+  it("opens the list with ? outside fields only, and shows every shortcut", () => {
+    render(<input aria-label="Field" />);
+    window.addEventListener("keydown", shortcut);
+    fireEvent.keyDown(screen.getByLabelText("Field"), { key: "?", shiftKey: true });
+    expect(useStore.getState().shortcutsOpen).toBe(false);
+    fireEvent.keyDown(document.body, { key: "?", shiftKey: true });
+    window.removeEventListener("keydown", shortcut);
+    expect(useStore.getState().shortcutsOpen).toBe(true);
+    render(<ShortcutsDialog />);
+    expect(document.querySelectorAll(".shortcuts dt")).toHaveLength(SHORTCUTS.length);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(useStore.getState().shortcutsOpen).toBe(false);
   });
 });
 
