@@ -196,13 +196,11 @@ impl Store {
     }
 
     /// The request of one vault that has waited longest.
-    pub fn next_waiting(&self, vault: &str) -> Result<Option<Request>> {
-        Ok(self
-            .many(
-                "SELECT data FROM requests WHERE vault = ?1 COLLATE NOCASE AND state = 'waiting' \
-                 ORDER BY queued LIMIT 1",
-                params![vault],
-            )?
-            .pop())
+    pub fn waiting(&self, vault: &str) -> Result<Vec<Request>> {
+        self.many(
+            "SELECT data FROM requests WHERE vault = ?1 COLLATE NOCASE AND state = 'waiting' \
+             ORDER BY queued",
+            params![vault],
+        )
     }
 }

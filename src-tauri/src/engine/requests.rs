@@ -20,7 +20,7 @@ use crate::lines::StepState;
 use crate::markdown;
 use crate::markdown::PropValue;
 use crate::notes::{NoteDoc, RenameReport, Workspace};
-use crate::requests::{Failure, NewRequest, Request, RequestView, State, Store, now};
+use crate::requests::{Failure, NewRequest, Request, RequestView, Running, State, Store, now};
 use crate::vault;
 use agent_kit::history::{RequestId, RequestState};
 use serde_json::json;
@@ -31,6 +31,8 @@ use tokio_util::sync::CancellationToken;
 
 /// How often an idle runner looks whether the vault of a waiting request was opened.
 const IDLE_CHECK: Duration = Duration::from_secs(1);
+/// Sources being added at the same time. Their model requests share the provider's limit.
+const SOURCES_AT_ONCE: usize = 3;
 
 /// The kind of the error an operation gives when another vault is open by now.
 pub const VAULT_GONE: &str = "vault_gone";
@@ -523,7 +525,10 @@ impl Engine {
             return Err(AppError::invalid("Type what you want done."));
         }
         let vault = self.with_ws(|ws| Ok(ws.vault.root().display().to_string()))?;
-        self.inner.model.available(model::ASSISTANT)?;
+        self.inner.model.available(match new.options.is_source() {
+            true => model::ADD_SOURCE,
+            false => model::ASSISTANT,
+        })?;
         let at = now();
         let request = self.request_store()?.insert(Request {
             id: 0,
@@ -600,8 +605,8 @@ impl Engine {
     pub fn request_cancel(&self, id: i64) -> Result<RequestView> {
         // Held so that the runner cannot take the request up meanwhile.
         let current = self.inner.requests.current.lock().unwrap();
-        if let Some((_, cancel)) = current.as_ref().filter(|(running, _)| *running == id) {
-            cancel.cancel();
+        if let Some(running) = current.iter().find(|r| r.id == id) {
+            running.cancel.cancel();
             drop(current);
             return self.request_get(id);
         }
@@ -655,14 +660,25 @@ impl Engine {
         }
     }
 
-    /// Takes up the request that has waited longest, if the open vault has one.
+    /// Takes up the request that has waited longest of those that may run now: the Assistant does
+    /// one thing after the other, sources are added beside it.
     fn claim(&self) -> Result<Option<(i64, CancellationToken)>> {
         let Some(vault) = self.open_vault().filter(|_| !self.moving()) else {
             return Ok(None);
         };
         let store = self.request_store()?;
         let mut current = self.inner.requests.current.lock().unwrap();
-        let Some(next) = store.next_waiting(&vault)? else {
+        let sources = current.iter().filter(|r| r.source).count();
+        let busy = current.len() > sources;
+        let mut next = None;
+        for request in store.waiting(&vault)? {
+            let source = request.options.is_source() || self.source_pending(request.id)?;
+            if (source && sources < SOURCES_AT_ONCE) || (!source && !busy) {
+                next = Some((request, source));
+                break;
+            }
+        }
+        let Some((next, source)) = next else {
             return Ok(None);
         };
         self.request_update(next.id, |r| {
@@ -671,18 +687,26 @@ impl Engine {
             Ok(())
         })?;
         let cancel = CancellationToken::new();
-        *current = Some((next.id, cancel.clone()));
+        current.push(Running {
+            id: next.id,
+            cancel: cancel.clone(),
+            source,
+        });
         Ok(Some((next.id, cancel)))
     }
 
-    /// Carries out the next waiting request. False when there was none.
-    async fn run_next(&self) -> bool {
-        let Ok(Some((id, cancel))) = self.claim() else {
-            return false;
-        };
+    /// Says that a request has nothing left to do but add its source, so the Assistant is free.
+    pub(crate) fn only_a_source(&self, id: i64) {
+        let mut current = self.inner.requests.current.lock().unwrap();
+        for running in current.iter_mut().filter(|r| r.id == id) {
+            running.source = true;
+        }
+        self.inner.requests.wake.notify_one();
+    }
+
+    async fn carry_out(&self, id: i64, cancel: CancellationToken) {
         let model = self.inner.model.clone();
         let outcome = assistant::run(self, model.as_ref(), id, cancel).await;
-        *self.inner.requests.current.lock().unwrap() = None;
         if let Err(e) = outcome {
             let _ = self.request_update(id, |r| {
                 r.state = State::Failed;
@@ -693,20 +717,25 @@ impl Engine {
                 Ok(())
             });
         }
-        true
+        let mut current = self.inner.requests.current.lock().unwrap();
+        current.retain(|r| r.id != id);
     }
 }
 
 async fn run_queue(weak: Weak<Inner>) {
+    // Dropped with the runner, which stops what it runs.
+    let mut running = tokio::task::JoinSet::new();
     loop {
         let Some(inner) = weak.upgrade() else { return };
         let engine = Engine { inner };
         let wake = engine.inner.requests.wake.clone();
-        if engine.run_next().await {
-            continue;
+        while let Ok(Some((id, cancel))) = engine.claim() {
+            let engine = engine.clone();
+            running.spawn(async move { engine.carry_out(id, cancel).await });
         }
         drop(engine);
         tokio::select! {
+            Some(_) = running.join_next() => {}
             () = wake.notified() => {}
             () = tokio::time::sleep(IDLE_CHECK) => {}
         }

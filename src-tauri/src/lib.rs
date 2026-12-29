@@ -181,7 +181,6 @@ pub fn run() {
             commands::item_save,
             commands::item_create,
             commands::knowledge_page,
-            commands::original_open,
             commands::entries_list,
             commands::step_set,
             commands::step_add,

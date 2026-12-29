@@ -64,8 +64,6 @@ pub struct PageContext {
 #[derive(Debug, Clone, Serialize)]
 pub struct SourceText {
     pub path: String,
-    /// The original file kept with it.
-    pub original: Option<String>,
     /// Its text is no longer what it was written as.
     pub edited: bool,
 }
@@ -88,17 +86,12 @@ fn texts_of(index: &Index, source: &NoteRec) -> Vec<SourceText> {
                     .is_some_and(|s| s.path == source.path)
         })
         .collect();
-    found.sort_by_key(|r| (r.ctime, r.path.clone()));
+    // The chapters of a book in their order, whenever each was added.
+    found.sort_by_key(|r| (crate::library::part_of(r), r.ctime, r.path.clone()));
     found
         .into_iter()
         .map(|r| SourceText {
             path: r.path.clone(),
-            original: match r.prop("original") {
-                Some(PropValue::Text(name)) if !name.is_empty() => {
-                    Some(format!("{}/{name}", crate::library::ORIGINALS))
-                }
-                _ => None,
-            },
             edited: index.edited(&r.path),
         })
         .collect()

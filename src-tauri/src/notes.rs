@@ -33,8 +33,8 @@ pub struct Written {
     path: String,
     record: i64,
     before: Option<String>,
-    /// A kept original rather than a note.
-    original: bool,
+    /// A picture rather than a note.
+    picture: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -296,12 +296,12 @@ impl Workspace {
             path: rel.to_string(),
             record,
             before: None,
-            original: false,
+            picture: false,
         })
     }
 
-    /// Keeps an original file: copied byte for byte to a free place under `Library/files`. The
-    /// journal records its path and hash, not its bytes.
+    /// Keeps a picture: copied byte for byte to a free place in the library. The journal records
+    /// its path and hash, not its bytes.
     pub fn keep_file(&mut self, ctx: &ChangeCtx, from: &Path, rel: &str) -> Result<Written> {
         let hash = vault::hash_of(from)?;
         let record = self.record(ctx, "file", rel, None, Some(&hash))?;
@@ -311,7 +311,7 @@ impl Workspace {
             path: rel.to_string(),
             record,
             before: None,
-            original: true,
+            picture: true,
         })
     }
 
@@ -325,7 +325,7 @@ impl Workspace {
             path: rel.to_string(),
             record,
             before,
-            original: false,
+            picture: false,
         })
     }
 
@@ -341,7 +341,7 @@ impl Workspace {
             if restored.is_ok() {
                 self.log.retract(write.record);
             }
-            if !write.original {
+            if !write.picture {
                 let _ = self.index.update_file(&self.vault, &write.path);
             }
         }

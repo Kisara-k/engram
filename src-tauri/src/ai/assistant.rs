@@ -8,9 +8,9 @@ use crate::ai::readers;
 use crate::ai::source;
 use crate::changes::{ChangeCtx, Origin};
 use crate::collections;
+use crate::engine::gather::{self, Gathered};
 use crate::engine::{
     Engine, EntryQuery, SettingsPatch, UpkeepAction, VAULT_GONE, kind_named, plain_value,
-    source_doc,
 };
 use crate::error::{AppError, Result};
 use crate::index::{MARK_CLOSE, MARK_OPEN};
@@ -23,7 +23,6 @@ use agent_kit::models::{Limits, Message, Role, RunOutcome, RunRequest, Stop, quo
 use agent_kit::{ToolDef, ToolHost, ToolResult};
 use serde_json::{Value, json};
 use std::future::Future;
-use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
@@ -322,12 +321,13 @@ pub fn tools() -> Vec<ToolDef> {
         tool(
             "add_source",
             "Adds a source to the second brain: extracts ideas following the instruction, compares them \
-             with the notes and lets the user review them. Give an attached file, the text itself, \
-             or note: the path of a note or journal entry to read where it is, unchanged. kind is \
-             one of the user's types of source and is told apart by itself when left out; \
-             sections names the sections to read of a long source. Ends the request.",
-            json!({ "instruction": s(), "file": s(), "text": s(), "title": s(), "note": s(),
-                    "kind": s(), "sections": list(),
+             with the notes and lets the user review them. Reads every attached file, or those named \
+             in files; or give the text itself, or note: the path of a note or journal entry to \
+             read where it is, unchanged. together: the files are parts of one source, named by \
+             title. kind is one of the user's types of source and is told apart by itself when \
+             left out; sections names the sections to read of a long source. Ends the request.",
+            json!({ "instruction": s(), "files": list(), "text": s(), "title": s(), "note": s(),
+                    "kind": s(), "sections": list(), "together": { "type": "boolean" },
                     "review": { "type": "string", "enum": ["auto", "ask", "skip"] } }),
             &["instruction"],
         ),
@@ -1150,69 +1150,68 @@ impl Host {
         let title = given("title").map(str::trim);
         let lists = self.engine.lists()?;
         let kind = kind_named(request.options.kind.as_deref().or(given("kind")), &lists)?;
-        // Only the user's own words skip a review; the model's "review" cannot.
-        let skips = |own: &str| match request.options.review {
-            Review::Skip => true,
-            Review::Ask => false,
-            Review::Auto => source::skips_review(own),
-        };
         if let Some(note) = given("note") {
             let own = request.user_words.clone();
             let instruction = own_instruction(&own, &instruction);
             self.engine
-                .source_prepare_note(self.id, note, instruction, skips(&own))?;
+                .source_prepare_note(self.id, note, instruction, skips(&request, &own))?;
             self.halt(Halt::Source);
             return Ok(json!({ "reading": "The note is being read. Stop here." }).to_string());
         }
-        // A file with its text beside it is one source: the text is read, the file is the original.
-        let pair = match request.files.as_slice() {
-            [a, b] if self.engine.is_pasted(a) != self.engine.is_pasted(b) => {
-                Some(match self.engine.is_pasted(a) {
-                    true => (a.clone(), b.clone()),
-                    false => (b.clone(), a.clone()),
-                })
+        let mut named = list_arg(args, "files");
+        named.extend(given("file").map(str::to_string));
+        let inline = given("text");
+        let files = match (named.is_empty(), inline) {
+            (false, _) => named
+                .iter()
+                .map(|file| self.attached(&request, file))
+                .collect::<Result<Vec<_>>>()?,
+            (true, Some(_)) => Vec::new(),
+            (true, None) if request.files.is_empty() => {
+                return Err(AppError::invalid("Give \"files\" or \"text\"."));
             }
-            _ => None,
-        };
-        let mut original = None;
-        let inline = given("text").filter(|_| pair.is_none());
-        let read = if let Some((text, file)) = pair {
-            original = Some(file.clone());
-            read_off(text).await.map(|mut read| {
-                if read.kind == "text" && is_book(&file) {
-                    read.kind = "book".into();
-                }
-                read
-            })?
-        } else {
-            match (given("file"), inline) {
-                (file, None) => {
-                    // With one file attached there is nothing to choose.
-                    let file = match (file, request.files.as_slice()) {
-                        (Some(file), _) => self.attached(&request, file)?,
-                        (None, [one]) => one.clone(),
-                        (None, _) => return Err(AppError::invalid("Give \"file\" or \"text\".")),
-                    };
-                    original = Some(file.clone());
-                    read_off(file).await?
-                }
-                (_, Some(text)) => readers::from_text(title.unwrap_or_default(), text),
-            }
+            (true, None) => request.files.clone(),
         };
         let chosen = match request.options.sections.is_empty() {
             true => list_arg(args, "sections"),
             false => request.options.sections.clone(),
         };
-        let doc = source_doc(read, title, kind, &chosen, &lists)?;
+        let text = inline.map(|t| readers::from_text(title.unwrap_or_default(), t));
+        let together = args["together"].as_bool().unwrap_or_default();
+        let (named, wanted) = (title.map(str::to_string), kind.clone());
+        // Reading files takes a while, so it is done off the async threads.
+        let sources = tokio::task::spawn_blocking(move || {
+            let mut sources = Vec::new();
+            if let Some(text) = text {
+                sources.push(Gathered::new(
+                    text,
+                    None,
+                    None,
+                    wanted.clone(),
+                    &[],
+                    &lists,
+                )?);
+            }
+            let title = named.as_deref();
+            let kind = wanted.as_deref();
+            sources.extend(gather::gather(&files, title, kind, &chosen, &lists)?);
+            if together && sources.len() > 1 {
+                let title = title.map_or(sources[0].doc.title.clone(), str::to_string);
+                sources = vec![gather::join_parts(&title, sources)?];
+            }
+            Ok::<_, AppError>(sources)
+        })
+        .await
+        .map_err(|e| AppError::new("io", format!("The files could not be read: {e}")))??;
         // Words the user typed, without those of a source pasted in with them.
         let own = match inline {
             Some(pasted) => without_quoted(&request.user_words, pasted),
             None => request.user_words.clone(),
         };
-        let skip = skips(&own);
+        let skip = skips(&request, &own);
         let instruction = own_instruction(&own, &instruction);
         self.engine
-            .source_prepare(self.id, instruction, doc, skip, original)?;
+            .source_prepare(self.id, instruction, sources, skip)?;
         self.halt(Halt::Source);
         Ok(json!({ "reading": "The source is being read. Stop here." }).to_string())
     }
@@ -1229,16 +1228,13 @@ fn own_instruction(own: &str, told: &str) -> String {
     }
 }
 
-fn is_book(file: &str) -> bool {
-    let file = file.to_lowercase();
-    file.ends_with(".pdf") || file.ends_with(".epub")
-}
-
-/// Reading a file takes a while, so it is done off the async threads.
-async fn read_off(file: String) -> Result<readers::SourceDoc> {
-    tokio::task::spawn_blocking(move || Ok(readers::read_file(Path::new(&file))?.swap_remove(0)))
-        .await
-        .map_err(|e| AppError::new("io", format!("The file could not be read: {e}")))?
+/// Whether the review is skipped. Only the user's own words do that; the model's "review" cannot.
+fn skips(request: &Request, own: &str) -> bool {
+    match request.options.review {
+        Review::Skip => true,
+        Review::Ask => false,
+        Review::Auto => source::skips_review(own),
+    }
 }
 
 /// `words` without the lines and sentences that are part of `source`.
@@ -1489,18 +1485,19 @@ pub async fn run(
     if engine.source_pending(id)? && !cancel.is_cancelled() {
         return engine.source_run(id, cancel).await;
     }
-    // Reading a note where it is needs no Assistant: the request says what to read.
-    if let Some(note) = &request.options.note
-        && !cancel.is_cancelled()
-    {
+    // The request says what to read: a note where it is, or the sources chosen in the window.
+    if request.options.is_source() && !cancel.is_cancelled() {
         let words = request.user_words.clone();
-        let skip = match request.options.review {
-            Review::Skip => true,
-            Review::Ask => false,
-            Review::Auto => source::skips_review(&words),
-        };
+        let skip = skips(&request, &words);
         engine.model_ready(model::ADD_SOURCE)?;
-        engine.source_prepare_note(id, note, words, skip)?;
+        if let Some(note) = &request.options.note {
+            engine.source_prepare_note(id, note, words, skip)?;
+        } else {
+            let (reader, request) = (engine.clone(), request.clone());
+            tokio::task::spawn_blocking(move || reader.source_prepare_picks(&request, words, skip))
+                .await
+                .map_err(|e| AppError::new("io", format!("The files could not be read: {e}")))??;
+        }
         return engine.source_run(id, cancel).await;
     }
     let host = Arc::new(Host {
@@ -1575,6 +1572,7 @@ pub async fn run(
     };
     let halt = *host.halt.lock().unwrap();
     if halt == Some(Halt::Source) && !cancel.is_cancelled() {
+        engine.only_a_source(id);
         return engine.source_run(id, cancel).await;
     }
     settle(engine, id, halt, cancel.is_cancelled(), outcome)

@@ -4,6 +4,8 @@
 //! The numbers a model sees are the block ids of the reading copy (`^p12`), so a quote it names by
 //! number and words is found the same way while reviewing and while saving.
 
+use crate::index::NoteRec;
+use crate::markdown::PropValue;
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
@@ -11,8 +13,17 @@ use unicode_normalization::UnicodeNormalization;
 
 /// Where the reading copies are.
 pub const FOLDER: &str = "Library";
-/// Where the original files are. Nothing in it is a note.
-pub const ORIGINALS: &str = "Library/files";
+/// Where the pictures of the reading copies are. Nothing in it is a note.
+pub const PICTURES: &str = "Library/pictures";
+
+/// Which section of a long source a reading copy holds, from 1; `None` for the whole source.
+pub fn part_of(copy: &NoteRec) -> Option<usize> {
+    match copy.prop("part")? {
+        PropValue::Number(n) => Some(*n as usize),
+        PropValue::Text(n) => n.parse().ok(),
+        _ => None,
+    }
+}
 
 /// A paragraph longer than this is cut at sentence ends, so that a passage stays readable.
 const BLOCK_CHARS: usize = 1_200;
@@ -69,7 +80,9 @@ fn is_list_line(t: &str) -> bool {
 /// Which kind of block a line belongs to: lines of one kind stay together.
 fn group_of(line: &str) -> u8 {
     let t = line.trim_start();
-    if t.starts_with('|') {
+    if t.starts_with("![[") {
+        4
+    } else if t.starts_with('|') {
         1
     } else if t.starts_with('>') {
         2
@@ -255,10 +268,18 @@ impl Layout {
         out.join("\n\n")
     }
 
-    /// The body of the reading copy: headings as the source has them, one block each.
-    pub fn body(&self) -> String {
+    /// The body of a reading copy of these sections: headings as the source has them, one block
+    /// each. A block has the same number whatever else is in the copy.
+    pub fn body(&self, holds: impl Fn(usize) -> bool) -> String {
         let mut out: Vec<String> = Vec::new();
+        let mut section = None;
         for part in &self.parts {
+            if matches!(part, Part::Heading(text) if text.starts_with("## ")) {
+                section = Some(section.map_or(0, |s: usize| s + 1));
+            }
+            if !section.is_some_and(&holds) {
+                continue;
+            }
             out.push(match part {
                 Part::Heading(text) => text.clone(),
                 Part::Page(page) => page_mark(*page),
@@ -377,7 +398,7 @@ mod tests {
             "%%p. 4%%\n\n### Inner\n\nLast.",
         ]));
         assert_eq!(
-            layout.body(),
+            layout.body(|_| true),
             "## Part 1\n\nFirst line\nsame paragraph. ^p1\n\n- one\n- two\n  more\n\n^p2\n\n\
              After the list. ^p3\n\n```\ncode\n\nmore code\n```\n\n^p4\n\n| a |\n| - |\n\n^p5\n\n\
              ## Part 2\n\n%%p. 4%%\n\n### Inner\n\nLast. ^p6\n"

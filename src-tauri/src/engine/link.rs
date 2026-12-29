@@ -12,7 +12,7 @@ use serde_json::Value;
 use std::path::Path;
 
 /// Where the files handed over with a request are copied to, inside the config folder.
-const FILES: &str = "request-files";
+pub(super) const FILES: &str = "request-files";
 
 impl Engine {
     pub fn has_vault(&self) -> bool {
@@ -105,8 +105,10 @@ impl Engine {
                 "This request waits for its review. Open the review in Engram to change or save it.",
             ));
         }
+        // A source that was added is finished: more about it is a request of its own.
+        let added = earlier.state == State::Done && self.source_pending(id)?;
         let extended = self.request_update(id, |r| {
-            if r.state == State::Running {
+            if r.state == State::Running || added {
                 return Ok(false);
             }
             r.text

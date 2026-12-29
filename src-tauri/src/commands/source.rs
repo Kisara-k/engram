@@ -1,4 +1,4 @@
-use crate::engine::{Engine, ReviewPatch, ReviewView, SourcePreview};
+use crate::engine::{Engine, ReviewPatch, ReviewView, SourceFile};
 use crate::error::Result;
 use tauri::State;
 
@@ -10,13 +10,13 @@ pub fn attach_text(engine: State<'_, Engine>, title: String, text: String) -> Re
 #[tauri::command]
 pub async fn source_preview(
     engine: State<'_, Engine>,
-    file: Option<String>,
+    files: Vec<String>,
     text: Option<String>,
     title: String,
-) -> Result<SourcePreview> {
+) -> Result<Vec<SourceFile>> {
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine.source_preview(file.as_deref(), text.as_deref(), &title)
+        engine.source_preview(&files, text.as_deref(), &title)
     })
     .await
     .map_err(|e| crate::error::AppError::new("io", format!("The source could not be read: {e}")))?
