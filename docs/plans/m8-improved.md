@@ -6,7 +6,8 @@ updated: 2026-12-29
 
 # The improved version, on a branch of its own
 
-State: built, waiting for the owner's comparison. All twelve streams are merged into `feat/improved`. What
+State: built and in `main` since 2026-12-29, without the extraction rules that lowered the notes
+([record](../history/records/2026-12-29-improved-version-into-main.md)). What follows was the plan. All twelve streams are merged into `feat/improved`. What
 was built differently, what is weak and what was not tried is in the
 [record](../history/records/2026-12-29-exploratory-improved-version.md).
 

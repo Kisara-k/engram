@@ -20,7 +20,7 @@ go in [plans/](plans/README.md); finished ones move to `plans/archive/`. Complet
 | M3 | Better recall: embeddings for related notes and Ask retrieval, if M2 shows lexical matching misses | R7, R13 | planned | none |
 | M6 | Knowledge from sources: a library of raw sources, ideas that point to their passage, a known idea gaining a source, topics reused, action steps as items, reading by kind of source, briefings | S16-S19, R42-R50, AC50-AC58 | active: built and tried on book chapters; release build, unobserved criteria and the owner's judgement left | [plans/m6-knowledge-from-sources.md](plans/m6-knowledge-from-sources.md) |
 | M7 | The owner's own kinds of notes and types of source | R51, AC59 | done | none |
-| M8 | An improved version on a branch of its own: talking with Engram, extraction, review, Home, reading, finding, connections, changing many, capture, deciding, remembering, briefings | R53-R60 and the refinements dated 2026-12-29, AC61-AC74 | built on `feat/improved`, not merged; waiting for the owner's comparison | [plans/m8-improved.md](plans/m8-improved.md) |
+| M8 | An improved version on a branch of its own: talking with Engram, extraction, review, Home, reading, finding, connections, changing many, capture, deciding, remembering, briefings | R53-R60 and the refinements dated 2026-12-29, AC61-AC74 | built and in `main` since 2026-12-29, without its extraction rules | [plans/m8-improved.md](plans/m8-improved.md) |
 
 Status: `planned`, `active`, `done`. Each milestone leaves the repository working and demonstrable.
 

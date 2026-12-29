@@ -6,7 +6,6 @@ use crate::ai::check;
 use crate::ai::kinds::{self, SourceKind, Stance};
 use crate::ai::model::{self, Model};
 use crate::ai::readers::Section;
-use crate::ai::weigh::{self, Judged};
 use crate::ai::writing;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
@@ -1106,7 +1105,7 @@ fn read_steps(value: &Value) -> Vec<Step> {
         .collect()
 }
 
-fn read_cites(value: &Value, passage: &str) -> Vec<Cite> {
+fn read_cites(value: &Value) -> Vec<Cite> {
     let items = value.as_array().into_iter().flatten();
     items
         .filter_map(|item| {
@@ -1115,10 +1114,7 @@ fn read_cites(value: &Value, passage: &str) -> Vec<Cite> {
                 // The owner's own experience never comes from a source.
                 .filter(|k| *k != EvidenceKind::Experience)?;
             let text = text_of(&item["text"]);
-            let fits = item
-                .get("named")
-                .is_none_or(|named| check::is_of_its_kind(kind, &text, named, passage));
-            (!text.is_empty() && fits).then(|| Cite {
+            (!text.is_empty()).then(|| Cite {
                 kind,
                 text,
                 quote: quote_of(&item["quote"]),
@@ -1168,11 +1164,11 @@ Follow the reader's instruction: it says what to extract and what to concentrate
   - "title": the idea as a short statement that makes a claim, not a topic label. At most 12 words, no trailing period.
   - "explanation": 2 to 5 sentences in plain words that make sense without the source. Do not write "the author says".
   - "examples": concrete examples of the idea from the passage, when the instruction asks for examples; otherwise empty.
-  - "actions": specific action steps or recommendations, when the instruction asks for action steps; otherwise empty. At most 3, each doing something different from the others: never one step in two wordings. Give the steps the passage states, in its own terms and with its own details. Only when it states none for this idea, draw one from what it says, or give none. Each has "text"; "stated": true when the passage itself says to do it, false when you draw it from what it says; "quote" and "paragraph": the words of the passage it rests on, copied word for word, and their paragraph number, or null.
-  - "evidence": what the passage gives in support of the idea: each has "kind" ("study" for research or an experiment, "figure" for a number or statistic the passage states, never a claim without one, "quote" for words the passage puts in quotation marks and gives to a named person, "reference" for one book, paper or person the passage points to by name, never a list of advice), "named" (for a quote who said it, for a reference the work or person, written as in the passage; null when the passage does not name them, and for the other kinds), "text" (for a quote, only the words between the quotation marks, copied exactly, with no name and no description; otherwise what was found or said, complete enough to be understood on its own), and "quote" and "paragraph" as above. Empty when the passage gives none. Never add evidence the passage does not contain.
-  - "quote": one short sentence copied word for word from a paragraph of the passage that supports the idea, or null. A program looks every quote up: one with a changed, added or left out word is thrown away.
+  - "actions": specific action steps or recommendations, when the instruction asks for action steps; otherwise empty. At most 3, each doing something different from the others: never one step in two wordings. Draw a step the passage does not state only when it states none for this idea. Each has "text"; "stated": true when the passage itself says to do it, false when you draw it from what it says; "quote" and "paragraph": the words of the passage it rests on, copied word for word, and their paragraph number, or null.
+  - "evidence": what the passage gives in support of the idea: each has "kind" ("study" for research or an experiment, "figure" for a number or statistic, "quote" for words the passage puts in quotation marks and gives to a named person, "reference" for a book, paper or person the passage points to), "text" (for a quote, only the words between the quotation marks, copied exactly, with no name and no description; otherwise what was found or said, complete enough to be understood on its own), and "quote" and "paragraph" as above. Empty when the passage gives none. Never add evidence the passage does not contain.
+  - "quote": one short sentence copied word for word from a paragraph of the passage that supports the idea, or null.
   - "paragraph": the number in [brackets] before the paragraph the quote is copied from, or null.
-  - "topic": the one topic the idea belongs under: the subject it is about, in everyday words someone would use whatever they read it in, never a term one author coined, a title or a name. Take an existing topic when the idea is about that subject, spelled as listed: a new topic is the exception. Ideas of one passage on one subject share their topic. Do not put an idea under a topic only because it came from the same kind of source. Otherwise a new short one: lowercase, words joined with hyphens, written "subject/aspect" so that ideas on different aspects of one subject stay apart.
+  - "topic": the one topic the idea belongs under: the subject it is about, in everyday words someone would use whatever they read it in, never a term one author coined, a title or a name. Take an existing topic when the idea is about that subject, spelled as listed; do not put an idea under a topic only because it came from the same kind of source. Otherwise a new short one: lowercase, words joined with hyphens, written "subject/aspect" so that ideas on different aspects of one subject stay apart.
   - "topic_reason": for a new topic only, one sentence saying why no existing one fits; otherwise null.
   - "tags": 0 to 2 further topics the idea also belongs under, written the same way; usually none.
   - "concepts": 1 to 4 key concepts, people or works, as short names in Title Case and singular form. Reuse a name from the existing concepts list when it means the same thing.
@@ -1259,7 +1255,6 @@ fn extraction_schema(asked: Asked) -> Value {
         "actions": array(object(step)),
         "evidence": array(object(json!({
             "kind": { "type": "string", "enum": ["study", "figure", "quote", "reference"] },
-            "named": { "type": ["string", "null"] },
             "text": text,
             "quote": { "type": ["string", "null"] },
             "paragraph": { "type": ["integer", "null"] },
@@ -1322,8 +1317,7 @@ struct Extracted {
     questions: Vec<String>,
 }
 
-/// Reads the answer about a passage; what it gives as evidence is held against the passage.
-fn read_extraction(value: &Value, passage: &str) -> Result<Extracted> {
+fn read_extraction(value: &Value) -> Result<Extracted> {
     let mut ideas = Vec::new();
     for item in value["ideas"].as_array().into_iter().flatten() {
         let title = text_of(&item["title"]).trim_end_matches('.').to_string();
@@ -1341,7 +1335,7 @@ fn read_extraction(value: &Value, passage: &str) -> Result<Extracted> {
             body,
             examples: strings(&item["examples"]),
             actions: read_steps(&item["actions"]),
-            evidence: read_cites(&item["evidence"], passage),
+            evidence: read_cites(&item["evidence"]),
             quote: Some(text_of(&item["quote"])).filter(|q| !q.is_empty()),
             paragraph: item["paragraph"]
                 .as_u64()
@@ -1446,7 +1440,7 @@ impl Run<'_> {
     ) -> Result<Extracted> {
         let key = passage.key();
         if let Some(kept) = self.parts.get(&key) {
-            return read_extraction(kept, &passage.text);
+            return read_extraction(kept);
         }
         let extra = match asked.questions {
             true => "\nAlso give \"questions\": the questions the passage raises and leaves open.",
@@ -1490,7 +1484,7 @@ impl Run<'_> {
             self.cancel,
         )
         .await?;
-        let read = read_extraction(&value, &passage.text)?;
+        let read = read_extraction(&value)?;
         (self.keep_part)(&key, &value);
         Ok(read)
     }
@@ -1806,37 +1800,7 @@ impl Run<'_> {
                 rejected.join("; ")
             ));
         }
-        let in_use = self.topics();
-        let prompt = {
-            let mut all: Vec<&mut ReviewIdea> = ideas.iter_mut().map(|(idea, _)| idea).collect();
-            weigh::one_spelling(&mut all, &in_use);
-            (all.len() > BATCH || weigh::too_many_topics(&all, &in_use))
-                .then(|| Run::weigh_prompt(instruction, &all, &topics_text(&in_use)))
-        };
-        // Beside the comparison, so that it takes no time of its own.
-        let (judged, weighed) = tokio::join!(self.judge(ideas, instruction), async {
-            match prompt {
-                Some(prompt) => Some(self.weigh(prompt).await),
-                None => None,
-            }
-        });
-        let mut judged = judged?;
-        let weighed = match weighed.transpose() {
-            Ok(weighed) => weighed,
-            Err(e) if e.kind == "cancelled" => return Err(e),
-            Err(e) => {
-                notices.push(format!(
-                    "The ideas were ranked in groups, not all against each other: {}",
-                    e.message
-                ));
-                None
-            }
-        };
-        if let Some(weighed) = &weighed {
-            let mut all: Vec<&mut ReviewIdea> = judged.iter_mut().map(|j| &mut j.idea).collect();
-            weigh::file_under(&mut all, &weighed.topics, &in_use);
-        }
-        let mut ideas = weigh::rank(judged, weighed.as_ref().map(|w| w.order.as_slice()));
+        let mut ideas = self.judge(ideas, instruction).await?;
         // Reading again for more: what the reader has from this source is not offered again.
         ideas.retain(|idea| {
             let copy = docs[idea.source].copy.as_ref();
@@ -1996,7 +1960,7 @@ impl Run<'_> {
         &self,
         ideas: Vec<(ReviewIdea, Vec<Note>)>,
         instruction: &str,
-    ) -> Result<Vec<Judged>> {
+    ) -> Result<Vec<ReviewIdea>> {
         if ideas.is_empty() {
             return Ok(Vec::new());
         }
@@ -2046,7 +2010,8 @@ impl Run<'_> {
             return Err(e.clone());
         }
 
-        let mut judged: Vec<Judged> = Vec::new();
+        // (high first, the model's rank, the order found)
+        let mut ranked: Vec<((bool, u64, u32), ReviewIdea)> = Vec::new();
         for (_, batch, answer) in answers {
             let (value, failed) = match answer {
                 Ok(value) => (value, None),
@@ -2071,14 +2036,18 @@ impl Run<'_> {
                         u64::MAX
                     }
                 };
-                judged.push(Judged {
-                    idea,
-                    rank,
-                    compared: said.is_some(),
-                });
+                ranked.push(((idea.importance == Importance::Low, rank, idea.id), idea));
             }
         }
-        Ok(judged)
+        ranked.sort_by_key(|(key, _)| *key);
+        Ok(ranked
+            .into_iter()
+            .enumerate()
+            .map(|(i, (_, mut idea))| {
+                idea.rank = i as u32 + 1;
+                idea
+            })
+            .collect())
     }
 
     /// Takes over what the model said, dropping every note the vault does not have.
@@ -2089,6 +2058,10 @@ impl Run<'_> {
             self.notes.resolve(name)
         };
         idea.reason = text_of(&said["reason"]);
+        idea.importance = match said["importance"].as_str() {
+            Some("high") => Importance::High,
+            _ => Importance::Low,
+        };
         let takes = |v: &Value| note(v).filter(|path| self.notes.may_take(path));
         idea.place = match (said["place"].as_str(), takes(&said["note"])) {
             (Some("add_to"), Some(note)) => Place::AddTo { note },
@@ -2188,8 +2161,9 @@ pub(crate) fn first_sentence(body: &str) -> String {
 const JUDGE: &str = r#"You compare new ideas from a source with the notes the reader already has.
 
 For every idea, given by its "id", answer:
-- "rank": its order of importance among these ideas, 1 is the most important: first the ideas that would change what the reader does or believes and add something the notes do not hold. No two ideas share a rank.
-- "reason": one sentence naming what makes it matter, or not, for this reader: what they could do or see differently with it, and what their notes have on it already (name the note when one is close). Never only that it is important, useful or central.
+- "importance": "high" only for the ideas that would change what the reader does or believes and add something the notes do not hold, at most about half of the ideas given; otherwise "low".
+- "rank": its order of importance among these ideas, 1 is the most important.
+- "reason": one sentence saying why, referring to what the reader's notes already have (name the note when one is close).
 - "place": "covered" when an existing note already makes this claim; "add_to" when it makes this claim and the idea only brings it an example, a figure or a step; otherwise "new". The test: could the existing note's title be this idea's title with nothing lost and nothing added? A note that is merely related, broader, narrower, a cause or a consequence of the idea, or on the same subject, is not the same claim: the idea is then "new" with a link. When in doubt, "new".
 - "note": the exact name of that existing note for "add_to" and "covered"; null for "new".
 - "links": connections to existing notes, each with "note" (exact name), "relation" ("supports", "contradicts", "example_of" or "applies_to", read as: the new idea ... the note) and "strength" ("strong", "medium" or "weak"). Only real connections; empty when none.
@@ -2207,6 +2181,7 @@ fn judge_schema() -> Value {
     }));
     let idea = object(json!({
         "id": { "type": "integer" },
+        "importance": one_of(&["high", "low"]),
         "rank": { "type": "integer" },
         "reason": text,
         "place": one_of(&["new", "add_to", "covered"]),
@@ -2424,12 +2399,6 @@ fn topics_text(topics: &[(String, usize)]) -> String {
         .map(|(topic, count)| format!("{topic} ({count})"))
         .collect::<Vec<_>>()
         .join("; ")
-}
-
-/// Whether two topics are the same words, whatever their order, number and marks.
-pub(super) fn same_topic(a: &str, b: &str) -> bool {
-    let words = topic_words(a);
-    !words.is_empty() && words == topic_words(b)
 }
 
 /// The words of a topic, a plural read as its singular.
@@ -4372,7 +4341,7 @@ mod tests {
         let mut right = [0; 3];
         let mut total = [0; 3];
         let mut contradicts = 0;
-        for Judged { idea, .. } in judged {
+        for idea in judged {
             let pair = &PAIRS[idea.id as usize - 1];
             let note = format!("Ideas/{}.md", pair.0);
             let joined = match &idea.place {

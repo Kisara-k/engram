@@ -177,13 +177,14 @@ describe("what needs a look", () => {
       idea(5, { topic: "sleep", topic_reason: "Nothing on sleep yet." }),
     ]);
     const group = within(screen.getByRole("region", { name: "Needs a look" }));
-    expect(group.getAllByRole("article")).toHaveLength(4);
+    expect(group.getAllByRole("article")).toHaveLength(3);
     expect(group.getByText(/not found word for word/)).toBeTruthy();
     expect(group.getByText("Added to Rest. It adds a case.")).toBeTruthy();
     expect(group.getByText("The source only hints at it.")).toBeTruthy();
-    expect(group.getByText("Nothing on sleep yet.")).toBeTruthy();
     const rest = within(screen.getByRole("region", { name: "High importance" }));
-    expect(rest.getAllByRole("article")).toHaveLength(1);
+    // A new topic alone is no reason to look twice; the idea still says why it opens one.
+    expect(rest.getAllByRole("article")).toHaveLength(2);
+    expect(rest.getByText("Nothing on sleep yet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "By importance" }));
     expect(screen.queryByRole("region", { name: "Needs a look" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tick all high" }));

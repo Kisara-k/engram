@@ -113,7 +113,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
 | `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
-| `ai::source`, `ai::check`, `ai::weigh`, `ai::readers`, `ai::plain`, `ai::kinds` | Add a source (chunk, extract, compare, review, write in the conventions above); quotes, kinds of evidence and doubt checked by code; all ideas of a review ranked together and new topics limited; files to text; headings and tables of a copied chat answer back to Markdown, no word changed. | `src-tauri/src/ai/` |
+| `ai::source`, `ai::check`, `ai::readers`, `ai::plain`, `ai::kinds` | Add a source (chunk, extract, compare, review, write in the conventions above); quotes, the origin of steps and doubt checked by code; files to text; headings and tables of a copied chat answer back to Markdown, no word changed. | `src-tauri/src/ai/` |
 | `ai::readers::address` | One web page by its address: which addresses are allowed, redirects, limits, the article of the page. The only network access of Engram's own code. | `src-tauri/src/ai/readers/address.rs` |
 | `ai::ask` | Pure: what is told apart in search results, the check of citations, the notice above an answer, questions to start with. | `src-tauri/src/ai/ask.rs` |
 | `ai::decide`, `ai::remember` | The requests for a decision's points and for a question on an idea, with the checks of their answers. | `src-tauri/src/ai/` |
@@ -245,8 +245,7 @@ reason), steps and evidence. One shortlist request then holds all new ideas and 
 idea's name and first sentence, the closest by keywords first, within the budget of the preset's
 provider: Claude 400,000 characters, Ollama 25,000, else 200,000) and
 returns up to 8 existing names per idea and the new ideas that say the same, which are joined. The
-names are merged with the keyword hits and judged in batches; `ai::weigh` ranks the ideas of all batches together (the best third is high)
-and maps new topics onto those in use. The answer is `new`, `add_to` or `covered` (the
+names are merged with the keyword hits and judged in batches, each of which says what is high and gives a rank. The answer is `new`, `add_to` or `covered` (the
 existing idea gains the source line, passage, steps and evidence). If the shortlist fails, the
 keyword hits are used and the review says so. Saving writes the source note, the reading copies,
 the pictures and the ideas as one request. Source notes and journal entries never take an idea and are
@@ -407,7 +406,7 @@ files to Add a source.
 | D14 | Built-in collections per kind, no saved view files | accepted (agent) | [2026-12-22-collections-replace-view-files](history/records/2026-12-22-collections-replace-view-files.md) |
 | D15 | Live preview, source and reading are one note surface on CodeMirror; the board is React Flow under an own model | accepted (agent) | [2026-12-22-live-preview-on-codemirror](history/records/2026-12-22-live-preview-on-codemirror.md), [2026-12-22-canvas-on-xyflow](history/records/2026-12-22-canvas-on-xyflow.md) |
 | D16 | A debug build is always a dev profile | accepted (agent) | [2026-12-22-debug-builds-are-dev-profiles](history/records/2026-12-22-debug-builds-are-dev-profiles.md) |
-| D17 | The exploratory version of `feat/improved`: reading view, deciding, remembering, capture, web pages, changing many | proposed (agent), not merged | [2026-12-29-exploratory-improved-version](history/records/2026-12-29-exploratory-improved-version.md) |
+| D17 | The improved version: reading view, deciding, remembering, capture, web pages, changing many; without its extraction rules | accepted (owner) | [2026-12-29-improved-version-into-main](history/records/2026-12-29-improved-version-into-main.md) |
 
 ## Risks and open questions
 - Lexical relatedness misses paraphrases. Trigger to add embeddings: related notes or the Assistant's

@@ -1172,9 +1172,8 @@ mod tests {
             order,
             [
                 (2, 1, Importance::High, true),
-                (1, 2, Importance::Low, false),
-                // What a note says already only gains the source.
-                (3, 3, Importance::Low, true),
+                (1, 2, Importance::High, true),
+                (3, 3, Importance::High, true),
                 (4, 4, Importance::Low, false),
             ]
         );
@@ -1224,7 +1223,7 @@ mod tests {
                 review.counts.high,
                 review.counts.ticked
             ),
-            (4, 1, 2)
+            (4, 3, 3)
         );
 
         // It survives closing the app.

@@ -44,20 +44,19 @@ export function doubtOf(idea: ReviewIdea): string | null {
 export const opensTopic = (idea: ReviewIdea, topics: Set<string>) =>
   idea.topic !== "" && !topics.has(idea.topic.toLowerCase());
 
-/** An idea to look at before saving: doubtful, about a note that is there, or opening a topic. */
-export function needsLook(idea: ReviewIdea, topics: Set<string>): boolean {
+/** An idea to look at before saving: doubtful, or about a note that is there. */
+export function needsLook(idea: ReviewIdea): boolean {
   if (doubtOf(idea)) return true;
-  // One that repeats another idea of the review has no place or topic of its own.
-  if (idea.same_as !== null) return false;
-  return idea.place.kind !== "new" || opensTopic(idea, topics);
+  // One that repeats another idea of the review has no place of its own.
+  return idea.same_as === null && idea.place.kind !== "new";
 }
 
 export type Arrangement = "look" | "importance";
 
 /** The ideas in the order they are shown, as ids under their headings. */
-export function arranged(ideas: ReviewIdea[], by: Arrangement, topics: Set<string>) {
+export function arranged(ideas: ReviewIdea[], by: Arrangement) {
   const sorted = ordered(ideas);
-  const look = by === "look" ? sorted.filter((i) => needsLook(i, topics)) : [];
+  const look = by === "look" ? sorted.filter((i) => needsLook(i)) : [];
   const rest = sorted.filter((i) => !look.includes(i));
   const group = (title: string, of: ReviewIdea[]) => ({ title, ids: of.map((i) => i.id) });
   return [

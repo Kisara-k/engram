@@ -328,22 +328,6 @@ impl Layout {
         })
     }
 
-    /// The blocks that hold these words set in quotation marks or in a quoted block.
-    pub fn quotes(&self, words: &str) -> bool {
-        let Some(wanted) = Wanted::of(words) else {
-            return false;
-        };
-        let start: String = wanted.0[0].chars().take(QUOTE_CHARS).collect();
-        self.blocks()
-            .zip(self.plain())
-            .any(|(block, (_, _, text))| {
-                wanted.is_in(text)
-                    && (text.contains('"')
-                        || text.contains(&format!("'{start}"))
-                        || block.text.trim_start().starts_with('>'))
-            })
-    }
-
     pub fn blocks(&self) -> impl Iterator<Item = &Block> {
         self.parts.iter().filter_map(|p| match p {
             Part::Block(block) => Some(block),
@@ -604,8 +588,6 @@ mod tests {
         );
         assert!(layout.says("Sleep keeps what was studied"));
         assert!(!layout.says("Sleep loses what was studied"));
-        assert!(layout.quotes("the friend of memory"));
-        assert!(!layout.quotes("as many trials show"));
 
         let (read, copy) = Layout::of_copy(&layout.body(|_| true));
         assert_eq!(copy.parts, layout.parts);

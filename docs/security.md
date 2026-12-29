@@ -135,8 +135,8 @@ Instructions and sources:
 - A caller's `review: skip` skips the review whenever owner words come with it; Engram cannot tell
   whether those words asked for it.
 
-Web pages, capture and the notification area (2026-12-29, only on `feat/improved`; derived from the code,
-not yet told to the owner):
+Web pages, capture and the notification area (2026-12-29; derived from the code; the owner has
+been told of the main ones, and none is accepted):
 - The site and the network see this computer's address and which page was opened. An address that
   carries a private token is requested as it is and stays in the source note as `url`.
 - A page can hold hidden instructions for the model, as any source can. A page over http can be changed on

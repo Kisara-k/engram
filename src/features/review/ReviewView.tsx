@@ -175,9 +175,9 @@ export function ReviewView() {
   const save = () => {
     if (review && canSave) void finish(() => api.reviewApply(review.id));
   };
-  const look = useMemo(() => placed.filter((i) => needsLook(i, topics)).length, [placed, topics]);
+  const look = useMemo(() => placed.filter((i) => needsLook(i)).length, [placed]);
   const by = chosen ?? (look > 0 && look < placed.length ? "look" : "importance");
-  const groups = useMemo(() => arranged(placed, by, topics), [placed, by, topics]);
+  const groups = useMemo(() => arranged(placed, by), [placed, by]);
   const many = (review?.sources.length ?? 0) > 1;
   const sourceTitle = (at: number) => review?.sources[at]?.title ?? "";
   const byId = new Map<number, ReviewIdea>(review?.ideas.map((i) => [i.id, i]));
