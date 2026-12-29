@@ -33,6 +33,10 @@ The agent's, not confirmed by the owner:
 - At once: three sources, six Claude requests, eight OpenRouter, two Ollama. Comparing and saving stay
   one after the other, so two sources do not add one idea twice.
 - About 60 ideas at most from one request, so that a book's review can be read.
+- Windows itself reads text in pictures and draws PDF pages; nothing is installed for it. The release
+  build unwinds on a panic, because the PDF library panics on some files and one bad file must not
+  end the app.
+- A drawing in a PDF is kept from 16 strokes, or from 3 on a page that names a figure.
 
 ## Options considered
 - Keeping PDF, EPUB and HTML files because a reader can lose something: refused by the owner; the
@@ -41,5 +45,9 @@ The agent's, not confirmed by the owner:
 
 ## Consequences
 - What a reader misses is gone once the owner deletes the file. The source note names the file.
+- Known losses: columns and tables of a PDF come out as plain lines, letters without a code in a PDF
+  show as a replacement sign, a page-size picture behind 120 words or more is dropped, spreadsheet
+  formulas (their values stay), EMF and WMF pictures, branches of a ChatGPT chat off the shown path.
+  Sound and video are refused. None accepted by the owner.
 - Kept originals of earlier versions in `Library/files/` are no longer known to Engram.
 - The limits per provider are estimates, not measured.

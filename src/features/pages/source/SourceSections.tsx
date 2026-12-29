@@ -3,7 +3,7 @@ import { BookOpenText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Learned, type PageContext } from "../../../core/api";
 import { useStore } from "../../../core/store";
-import { learnedParts, when } from "../../history/text";
+import { learnedParts, many, when } from "../../history/text";
 import { noteName } from "../../review/text";
 import { SourceReferences } from "../../actions/IdeaEntries";
 import { IdeaRow, Section } from "../sections";
@@ -49,6 +49,9 @@ export function SourceSections(props: { page: PageContext }) {
           {changed.map((entry) => (
             <div key={entry.request} className="learned-entry">
               <p>{learnedParts(entry)}</p>
+              {entry.sources > 1 && (
+                <p className="page-secondary">Together with {many(entry.sources - 1, "other source")}</p>
+              )}
               {entry.added_to.length > 0 && (
                 <p className="page-secondary">
                   Added to{" "}
@@ -74,7 +77,7 @@ export function SourceSections(props: { page: PageContext }) {
                 className="btn ghost small page-action"
                 onClick={() => void showChanges([entry.request])}
               >
-                Undo this source
+                {entry.sources > 1 ? `Undo these ${entry.sources} sources` : "Undo this source"}
               </button>
             </div>
           ))}

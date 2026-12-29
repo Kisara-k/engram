@@ -275,7 +275,7 @@ over the content.
   "High" chip where it applies, its topics as pills and the number of its connections in faint; low
   ones follow the high ones. Then "What this changed": the same account as on Home for this source
   (new ideas, additions to existing notes with their names, concepts created, connections), with
-  "Undo this source" as a quiet button that leads to the request in History. Empty: "No ideas were kept from this source" and
+  "Undo this source" ("Undo these 4 sources" when they were added together, which the entry also says) as a quiet button that leads to the request in History. Empty: "No ideas were kept from this source" and
   "Add ideas from it" (hands the source to the Assistant). After the ideas, "References it cites";
   last "In the library": the kept text, read: "Full text" for one, the chapters by name, in order,
   for several. A reading copy always opens in reading mode.

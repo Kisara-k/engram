@@ -121,7 +121,7 @@ export function followMoves(path: string, undone: ChangeRow[]): string {
     }, path);
 }
 
-const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 /** "5 new ideas, 2 added to existing notes, 7 connections": what a request added to the knowledge. */
 export function learnedParts(entry: Learned): string {

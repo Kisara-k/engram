@@ -1045,7 +1045,7 @@ fn idea_limit(passage: &str, passages: usize) -> usize {
 const EXTRACT: &str = r#"You turn a passage of a source into notes for the reader's personal knowledge base of atomic notes.
 
 Follow the reader's instruction: it says what to extract and what to concentrate on.
-- "summary": 3 to 6 sentences saying what the passage argues or explains.
+- "summary": 3 to 6 sentences with what the passage argues or explains, said directly: the content itself, never "the passage", its paragraph numbers or what you did with it. Shorter when it says little.
 - "ideas": only the distinct ideas worth remembering for that instruction, never more than the limit given with the passage; fewer is better. One idea takes in its own examples and steps: do not list a habit, its schedule and its illustration as separate ideas. No two ideas may make the same claim in other words or from the other side: before answering, join any two that the same evidence would support. Skip filler and repetition. Each idea has:
   - "title": the idea as a short statement that makes a claim, not a topic label. At most 12 words, no trailing period.
   - "explanation": 2 to 5 sentences in plain words that make sense without the source. Do not write "the author says".

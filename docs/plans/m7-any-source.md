@@ -1,6 +1,6 @@
 # Any source, one form, side by side
 
-Status: in progress (2026-12-29). Requirements: R9, R42, R43, R47 in [SPEC](../SPEC.md).
+Status: done (2026-12-29). Requirements: R9, R42, R43, R47 in [SPEC](../SPEC.md).
 
 ## What the owner decided
 - Whatever is given (pasted text, any file, several files) ends in the same form: the source page

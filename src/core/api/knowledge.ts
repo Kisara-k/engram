@@ -68,6 +68,8 @@ export interface Learned {
   when: number;
   who: "user" | "assistant" | "agent";
   source: ItemRef | null;
+  /** How many sources it added. */
+  sources: number;
   new_ideas: number;
   added_to: ItemRef[];
   concepts: number;

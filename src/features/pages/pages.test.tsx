@@ -60,6 +60,7 @@ describe("pages", () => {
         when: 0,
         who: "user",
         source: null,
+        sources: 0,
         new_ideas: 5,
         added_to: [item("B"), item("C")],
         concepts: 0,
