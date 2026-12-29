@@ -1,7 +1,7 @@
 //! The briefing and the upkeep proposal.
 
 use crate::changes::ChangeCtx;
-use crate::engine::{Briefing, Engine, Upkeep, UpkeepAction};
+use crate::engine::{AtHand, Briefing, Engine, Upkeep, UpkeepAction};
 use crate::error::{AppError, Result};
 use tauri::State;
 
@@ -20,6 +20,17 @@ pub async fn briefing(
         },
         (None, None) => Err(AppError::invalid("Choose a topic or ask a question.")),
     }
+}
+
+#[tauri::command]
+pub fn at_hand(
+    engine: State<'_, Engine>,
+    path: String,
+    text: String,
+    linked: Vec<String>,
+    hidden: Vec<String>,
+) -> Result<Vec<AtHand>> {
+    engine.at_hand(&path, &text, &linked, &hidden)
 }
 
 #[tauri::command]

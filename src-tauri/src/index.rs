@@ -168,6 +168,12 @@ impl NoteRec {
         self.kind == "source-text"
     }
 
+    /// A note Engram wrote from other notes, such as a kept briefing. It is never evidence and
+    /// never a source.
+    pub fn by_engram(&self) -> bool {
+        matches!(self.prop("written_by"), Some(PropValue::Text(s)) if s.eq_ignore_ascii_case("engram"))
+    }
+
     /// A frontmatter value; names differing only in case are one.
     pub fn prop(&self, key: &str) -> Option<&PropValue> {
         self.props
@@ -793,8 +799,9 @@ impl Index {
     pub fn sources_of<'a>(&'a self, rec: &'a NoteRec) -> Vec<(&'a NoteRec, Vec<&'a str>)> {
         let mut out: Vec<(&NoteRec, Vec<&str>)> = Vec::new();
         // A journal entry or a note read where it is is a source of its ideas too.
-        let is_source =
-            |r: &NoteRec| matches!(r.kind_of(), Kind::Source | Kind::Journal | Kind::Note);
+        let is_source = |r: &NoteRec| {
+            matches!(r.kind_of(), Kind::Source | Kind::Journal | Kind::Note) && !r.by_engram()
+        };
         if let Some(first) = self.linked_by(rec, "source")
             && is_source(first)
         {
@@ -1196,7 +1203,7 @@ impl Index {
             .collect()
     }
 
-    fn body_of(&self, rel: &str) -> String {
+    pub(crate) fn body_of(&self, rel: &str) -> String {
         self.conn
             .query_row("SELECT body FROM fts WHERE path = ?1", params![rel], |r| {
                 r.get(0)
@@ -1336,6 +1343,29 @@ impl Index {
         }
         hits.truncate(limit);
         hits
+    }
+
+    /// The notes that hold a word in any of its forms; `None` when there are more than `most`.
+    pub fn notes_with_word(&self, word: &str, most: usize) -> Option<Vec<String>> {
+        let query = fts_or(&[word.to_string()]);
+        let mut found = Vec::new();
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT path FROM fts WHERE fts MATCH ?1")
+            .ok()?;
+        for path in stmt
+            .query_map(params![query], |r| r.get::<_, String>(0))
+            .ok()?
+            .flatten()
+        {
+            if self.notes.get(&path).is_some_and(NoteRec::is_item) {
+                if found.len() == most {
+                    return None;
+                }
+                found.push(path);
+            }
+        }
+        Some(found)
     }
 
     /// Notes that contain any of the terms, best first. For retrieval, not for the search box.

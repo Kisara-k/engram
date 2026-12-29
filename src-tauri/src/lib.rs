@@ -185,6 +185,7 @@ pub fn run() {
             commands::step_set,
             commands::step_add,
             commands::briefing,
+            commands::at_hand,
             commands::upkeep_propose,
             commands::upkeep_apply,
             commands::topic_items,

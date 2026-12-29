@@ -29,6 +29,13 @@ export interface Briefing {
   passages: SearchHit[];
   said: string | null;
 }
+export interface AtHandIdea {
+  idea: ItemRef;
+  /** What a link to it from this note is written as. */
+  link: string;
+  /** Why it is shown. */
+  reason: string;
+}
 export interface Upkeep {
   ideas: { keep: ItemRef; other: ItemRef; reason: string }[];
   topics: { from: string; to: string; reason: string }[];
@@ -44,6 +51,9 @@ export const briefingApi = {
   /** `ideas` reads a question's briefing again without asking the model. */
   briefing: (about: { topic?: string; question?: string; ideas?: string[] }) =>
     invoke<Briefing>("briefing", about),
+  /** At most two ideas that bear on a paragraph of the note at `path`; usually none. */
+  atHand: (path: string, text: string, linked: string[], hidden: string[]) =>
+    invoke<AtHandIdea[]>("at_hand", { path, text, linked, hidden }),
   upkeepPropose: () => invoke<Upkeep>("upkeep_propose"),
   upkeepApply: (action: UpkeepAction) => invoke<number>("upkeep_apply", { action }),
 };

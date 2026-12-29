@@ -6,6 +6,7 @@
 //! Every method that writes takes a `ChangeCtx` saying who asked.
 
 mod ask;
+mod athand;
 mod briefing;
 mod entries;
 pub(crate) mod gather;
@@ -26,6 +27,7 @@ mod tests;
 mod upkeep;
 mod vault;
 
+pub use athand::AtHand;
 pub use briefing::Briefing;
 pub use entries::{Entry, EntryQuery, What};
 pub use gather::SourceFile;
