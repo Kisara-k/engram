@@ -29,7 +29,7 @@ export function IdeaEntries(props: { path: string }) {
   const evidence = useEntries({
     what: "evidence",
     idea: path,
-    kinds: ["study", "figure", "quote", "reference"],
+    kinds: ["study", "figure", "quote", "reference", "experience"],
   });
   const [adding, setAdding] = useState("");
   const add = async () => {
