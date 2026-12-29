@@ -1,5 +1,5 @@
 // What a source gave: its ideas in order of importance, what adding it changed, and its text.
-import { BookOpenText, FileText } from "lucide-react";
+import { BookOpenText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Learned, type PageContext } from "../../../core/api";
 import { useStore } from "../../../core/store";
@@ -12,7 +12,7 @@ export function SourceSections(props: { page: PageContext }) {
   const { page } = props;
   const revision = useStore((s) => s.revision);
   const [changed, setChanged] = useState<Learned[]>([]);
-  const { showChanges, openPeek, ask, open, fail } = useStore.getState();
+  const { showChanges, openPeek, ask, open } = useStore.getState();
 
   useEffect(() => {
     let alive = true;
@@ -87,15 +87,6 @@ export function SourceSections(props: { page: PageContext }) {
               <button type="button" className="btn ghost small" onClick={() => void openPeek(text.path)}>
                 <BookOpenText aria-hidden /> {page.texts.length > 1 ? noteName(text.path) : "Full text"}
               </button>
-              {text.original && (
-                <button
-                  type="button"
-                  className="btn ghost small"
-                  onClick={() => void api.openOriginal(text.original!).catch(fail)}
-                >
-                  <FileText aria-hidden /> Open the original
-                </button>
-              )}
               {text.edited && <span className="page-secondary">Changed by hand since it was kept.</span>}
             </div>
           ))}
