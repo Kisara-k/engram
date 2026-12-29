@@ -321,6 +321,8 @@ mod tests {
             )
         );
 
+        let every = serde_json::from_value(json!({ "tick_all": true })).unwrap();
+        f.engine.review_update(review.id, every).unwrap();
         f.engine.review_apply(review.id).unwrap();
         f.engine
             .agent_access_set(&ChangeCtx::user("Change settings"), false)

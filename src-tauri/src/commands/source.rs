@@ -1,4 +1,4 @@
-use crate::engine::{Engine, ReviewPatch, ReviewView, SourceFile};
+use crate::engine::{Engine, ReviewPatch, ReviewView, SourceFile, SourceRead};
 use crate::error::Result;
 use tauri::State;
 
@@ -20,6 +20,12 @@ pub async fn source_preview(
     })
     .await
     .map_err(|e| crate::error::AppError::new("io", format!("The source could not be read: {e}")))?
+}
+
+/// What was read of a source, by section, and how many ideas each gave.
+#[tauri::command]
+pub fn source_read(engine: State<'_, Engine>, path: String) -> Result<SourceRead> {
+    engine.source_read(&path)
 }
 
 #[tauri::command]

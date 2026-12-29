@@ -15,7 +15,7 @@ use crate::error::{AppError, Result};
 use crate::index::{NoteRec, TagNode, key_terms};
 use crate::markdown;
 use crate::notes::{self, Workspace};
-use crate::requests::{Failure, Request, Requester, State};
+use crate::requests::{Depth, Failure, Request, Requester, State};
 use crate::taxonomy::Lists;
 use crate::vault;
 use agent_kit::history::{Filter, RequestId};
@@ -29,18 +29,18 @@ const EXCERPT_CHARS: usize = 600;
 
 /// What is saved for a request that adds a source.
 #[derive(Serialize, Deserialize)]
-struct SourceJob {
-    instruction: String,
+pub(super) struct SourceJob {
+    pub instruction: String,
     /// Empty once they are saved.
     #[serde(default)]
-    docs: Vec<Doc>,
+    pub docs: Vec<Doc>,
     /// The one source of a job saved before there could be several.
     #[serde(default, skip_serializing)]
-    doc: Option<Doc>,
+    pub doc: Option<Doc>,
     /// The user's words said to add without a review.
-    skip: bool,
+    pub skip: bool,
     /// `None` until the source has been read and compared.
-    review: Option<Review>,
+    pub review: Option<Review>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -180,7 +180,7 @@ fn find_passages(docs: &[Doc], review: &mut Review) {
     }
 }
 
-fn open_in(ws: &Workspace, vault: &str) -> Result<()> {
+pub(super) fn open_in(ws: &Workspace, vault: &str) -> Result<()> {
     if ws
         .vault
         .root()
@@ -347,7 +347,7 @@ impl Engine {
             .map(|review| (review.title, review.ideas.len())))
     }
 
-    fn source_job(&self, id: i64) -> Result<Option<SourceJob>> {
+    pub(super) fn source_job(&self, id: i64) -> Result<Option<SourceJob>> {
         self.request_store()?
             .review(id)?
             .map(|data| {
@@ -367,7 +367,7 @@ impl Engine {
             .transpose()
     }
 
-    fn save_source_job(&self, id: i64, job: &SourceJob) -> Result<()> {
+    pub(super) fn save_source_job(&self, id: i64, job: &SourceJob) -> Result<()> {
         let data = serde_json::to_string(job)
             .map_err(|e| AppError::new("requests", format!("The review was not saved: {e}")))?;
         self.request_store()?.save_review(id, &data)
@@ -588,6 +588,7 @@ impl Engine {
         if job.review.is_none() {
             self.with_ws(|ws| open_in(ws, &request.vault))?;
             let model = self.inner.model.clone();
+            let store = self.request_store()?;
             let notes = VaultNotes {
                 engine: self,
                 vault: &request.vault,
@@ -607,6 +608,19 @@ impl Engine {
                 preset: request.options.preset.as_deref(),
                 cancel,
                 progress: &progress,
+                depth: match request.options.deeper {
+                    Some(_) => Depth::Thorough,
+                    None => request.options.depth,
+                },
+                parts: store
+                    .parts(id)?
+                    .into_iter()
+                    .filter_map(|(part, said)| Some((part, serde_json::from_str(&said).ok()?)))
+                    .collect(),
+                // One that cannot be kept is only read again.
+                keep_part: &|part, said| {
+                    let _ = store.save_part(id, part, &said.to_string());
+                },
             };
             let reading = run.read(&job.docs, &job.instruction).await?;
             _turn = self.inner.requests.comparing.lock().await;
@@ -625,7 +639,25 @@ impl Engine {
             review.status = Status::Open;
         }
         let (status, title, ideas) = (review.status, review.title.clone(), review.ideas.len());
+        if let ([doc], [], []) = (&job.docs[..], &review.ideas[..], &review.questions[..])
+            && let Some(copy) = &doc.copy
+        {
+            // Nothing to decide, but the page of the source says that it was looked at.
+            review.status = Status::Applied;
+            review.report = Some(Report {
+                source: copy.source.clone(),
+                sources: vec![copy.source.clone()],
+                read: source::sections_read(review, doc, &copy.source),
+                ..Report::default()
+            });
+            job.docs.clear();
+            self.save_source_job(id, &job)?;
+            self.request_store()?.clear_parts(id)?;
+            let summary = format!("Nothing new was found in this part of \"{title}\".");
+            return self.source_settle(id, State::Done, Some(summary), None);
+        }
         self.save_source_job(id, &job)?;
+        self.request_store()?.clear_parts(id)?;
         self.request_update(id, |r| {
             r.review_ref = Some(id.to_string());
             Ok(())
@@ -895,7 +927,7 @@ mod tests {
     use crate::engine::UpkeepAction;
     use crate::library::Layout;
     use crate::markdown::PropValue;
-    use crate::requests::SourcePick;
+    use crate::requests::{Deeper, SourcePick};
     use crate::requests::{NewRequest, Options, RequestView, Review as ReviewOption};
     use serde_json::{Value, json};
     use std::fs;
@@ -1063,6 +1095,16 @@ mod tests {
             self.engine.review_get(id).unwrap()
         }
 
+        /// The review with these ideas made important and ticked, as the owner may do.
+        fn high(&self, review: i64, ids: &[u32]) -> ReviewView {
+            let ideas: Vec<Value> = ids
+                .iter()
+                .map(|id| json!({ "id": id, "importance": "high", "ticked": true }))
+                .collect();
+            let patch = serde_json::from_value(json!({ "ideas": ideas })).unwrap();
+            self.engine.review_update(review, patch).unwrap()
+        }
+
         /// The change that created or first touched this idea.
         fn root(&self, history: i64, path: &str, label: &str) -> i64 {
             self.engine
@@ -1113,8 +1155,9 @@ mod tests {
             order,
             [
                 (2, 1, Importance::High, true),
-                (1, 2, Importance::High, true),
-                (3, 3, Importance::High, true),
+                (1, 2, Importance::Low, false),
+                // What a note says already only gains the source.
+                (3, 3, Importance::Low, true),
                 (4, 4, Importance::Low, false),
             ]
         );
@@ -1164,7 +1207,7 @@ mod tests {
                 review.counts.high,
                 review.counts.ticked
             ),
-            (4, 3, 3)
+            (4, 1, 2)
         );
 
         // It survives closing the app.
@@ -1174,6 +1217,7 @@ mod tests {
         let again = f.engine.review_get(review.id).unwrap();
         assert_eq!(again.review, review.review);
 
+        f.high(review.id, &[1, 3]);
         let saved = f.engine.review_apply(review.id).unwrap();
         let report = saved.review.report.unwrap();
         assert_eq!(report.new_notes, [NEW_NOTE]);
@@ -1295,17 +1339,31 @@ mod tests {
         assert_eq!(ideas[1].topic_reason, "Nothing there is about money.");
 
         let patch = serde_json::from_value::<ReviewPatch>(json!({ "ideas": [
-            { "id": 2, "topic": "", "concepts": ["Memory"], "quote": "naps HELP memory" }
+            { "id": 2, "topic": "", "concepts": ["Memory"], "quote": "naps HELP memory", "ticked": true }
         ] }))
         .unwrap();
         let changed = f.engine.review_update(review.id, patch).unwrap();
         assert_eq!(changed.review.ideas[1].topic, "");
+        let doubts: Vec<Option<&str>> = changed
+            .review
+            .ideas
+            .iter()
+            .map(|i| i.doubt.as_deref())
+            .collect();
+        assert_eq!(
+            doubts,
+            [
+                Some("It quotes nothing from the source."),
+                Some("The words it quotes are not in the source, so they will not be saved.")
+            ]
+        );
         f.engine.review_apply(review.id).unwrap();
         let first = f.read("Ideas/Testing helps.md").unwrap();
         assert!(first.contains("\ntags: [learning/memory]\n"), "{first}");
         let second = f.read("Ideas/Charge more.md").unwrap();
         assert!(second.contains("\ntags: []\n"), "{second}");
         assert!(second.contains("- Concepts: [[Memory]]"), "{second}");
+        assert!(!second.contains("naps HELP"), "{second}");
         assert!(!f.all().iter().any(|(_, text)| text.contains("business")));
     }
 
@@ -1590,7 +1648,8 @@ mod tests {
     async fn source_notes_are_in_the_frozen_form_and_read_back_typed() {
         let f = Fixture::new(script("auto")).await;
         let review = f.reviewed().await;
-        // The owner turns the order round in the review: the added idea stays high.
+        // The owner turns the order round in the review.
+        f.high(review.id, &[1, 3]);
         let patch = serde_json::from_value::<ReviewPatch>(json!({ "ideas": [
             { "id": 2, "importance": "low" }
         ] }))
@@ -1674,6 +1733,7 @@ mod tests {
         let f = Fixture::new(replies).await;
         for _ in 0..2 {
             let review = f.reviewed().await;
+            f.high(review.id, &[1]);
             f.engine.review_apply(review.id).unwrap();
         }
         let source = f.read("Sources/Study.md").unwrap();
@@ -1793,6 +1853,7 @@ mod tests {
     async fn history_applying_a_review_is_one_request_and_one_idea_can_be_undone() {
         let f = Fixture::new(script("auto")).await;
         let review = f.reviewed().await;
+        f.high(review.id, &[1]);
         f.engine.review_apply(review.id).unwrap();
         let done = f.engine.request_get(review.id).unwrap();
         let history = f.engine.history_requests(10).unwrap();
@@ -2294,6 +2355,7 @@ mod tests {
             "{review:?}"
         );
 
+        f.high(id, &[2]);
         f.engine.review_apply(id).unwrap();
         let copy = f.read("Library/Chat (text).md").unwrap();
         assert!(
@@ -2747,6 +2809,147 @@ mod tests {
             .history_undo_request(&ChangeCtx::user("Undo"), history)
             .unwrap();
         assert_eq!(f.all(), before);
+    }
+
+    fn long_part(name: &str) -> String {
+        format!(
+            "# {name}\n{name} opens with its own words. {}\n\n",
+            "Words that fill a chapter and say nothing of note at all. ".repeat(130)
+        )
+    }
+
+    /// A long reading that fails or is stopped keeps the parts it has; trying again reads the rest.
+    #[tokio::test]
+    async fn source_a_failed_long_reading_goes_on_from_the_parts_it_has() {
+        let none = || {
+            Ok(Reply::Structured(
+                json!({ "summary": "s", "ideas": [], "concepts": [] }),
+            ))
+        };
+        let limit = || Err(AppError::ai("The limit is reached."));
+        let f = Fixture::new(vec![none(), none(), limit(), limit(), none(), none()]).await;
+        let book: String = ["One", "Two", "Three", "Four"].map(long_part).concat();
+        let file = f.engine.attach_text("Book", &book).unwrap();
+        let id = f.adds("Key ideas", vec![pick(&file, 0)], None);
+        let stopped = f.settled(id).await;
+        assert_eq!(stopped.state, State::Failed, "{stopped:?}");
+        let why = stopped.error.unwrap().message;
+        assert!(
+            why.starts_with("2 of 4 parts could not be read: The limit"),
+            "{why}"
+        );
+        f.engine.request_retry(id).unwrap();
+        let done = f.settled(id).await;
+        assert_eq!(done.state, State::NeedsReview, "{done:?}");
+        assert!(
+            done.progress
+                .iter()
+                .any(|l| l.starts_with("Going on: 2 of 4"))
+        );
+        assert_eq!(f.model.requests.lock().unwrap().len(), 6);
+        let store = f.engine.request_store().unwrap();
+        assert!(store.parts(id).unwrap().is_empty());
+    }
+
+    /// The page of a source says what each section gave, and one section is read again for more: its
+    /// new idea joins the source and its text, and what the reader has is not offered again.
+    #[tokio::test]
+    async fn source_coverage_is_told_and_a_section_is_read_again_for_more() {
+        let book = format!("{}{}", long_part("One"), long_part("Two"));
+        let first = json!({ "summary": "About one.", "concepts": [],
+            "ideas": [quoting("Spacing matters", "One opens with its own words", 1)] });
+        let none = json!({ "summary": "Nothing.", "ideas": [], "concepts": [] });
+        // The quote stands in the other section than the one it was read from.
+        let more = json!({ "summary": "Again.", "concepts": [], "ideas": [
+            quoting("Openings have their own words", "Two opens with its own words", 1),
+            quoting("Spacing, again", "Words that fill a chapter", 1)] });
+        let shortlist = || Ok(Reply::Structured(json!({ "ideas": [], "same": [] })));
+        let known = json!({ "id": 2, "rank": 2, "reason": "r", "place": "covered",
+            "note": "Spacing matters", "links": [] });
+        let f = Fixture::new(vec![
+            Ok(Reply::Structured(first)),
+            Ok(Reply::Structured(none.clone())),
+            shortlist(),
+            Ok(Reply::Structured(
+                json!({ "ideas": [judged("new", Value::Null)] }),
+            )),
+            Ok(Reply::Structured(more)),
+            shortlist(),
+            Ok(Reply::Structured(
+                json!({ "ideas": [judged("new", Value::Null), known] }),
+            )),
+            Ok(Reply::Structured(none)),
+        ])
+        .await;
+        let file = f.engine.attach_text("Book", &book).unwrap();
+        let id = f.adds("Just add the ideas", vec![pick(&file, 0)], None);
+        assert_eq!(f.settled(id).await.state, State::Done);
+        let report = f.engine.review_get(id).unwrap().review.report.unwrap();
+        let gave: Vec<(&str, usize, usize)> = report
+            .read
+            .iter()
+            .map(|r| (r.title.as_str(), r.found, r.saved))
+            .collect();
+        assert_eq!(gave, [("One", 1, 1), ("Two", 0, 0)]);
+
+        let source = "Sources/Book.md";
+        let told = || {
+            let read = f.engine.source_read(source).unwrap();
+            assert_eq!(read.unplaced, 0);
+            let sections = read.sections.into_iter();
+            sections
+                .map(|s| (s.title, s.ideas, s.found))
+                .collect::<Vec<_>>()
+        };
+        let row = |title: &str, ideas, found| (title.to_string(), ideas, found);
+        assert_eq!(told(), [row("One", 1, Some(1)), row("Two", 0, Some(0))]);
+
+        let copy = f.engine.source_read(source).unwrap().sections[1]
+            .text
+            .clone();
+        let library = f.read(&copy).unwrap();
+        let deeper = || {
+            f.engine
+                .request_submit(NewRequest {
+                    text: "Look deeper into it".into(),
+                    options: Options {
+                        deeper: Some(Deeper {
+                            source: source.into(),
+                            text: copy.clone(),
+                            at: 1,
+                        }),
+                        ..Options::default()
+                    },
+                    ..NewRequest::default()
+                })
+                .unwrap()
+                .id
+        };
+        let id = deeper();
+        assert_eq!(f.settled(id).await.state, State::NeedsReview);
+        let asked = f.model.request_text(4);
+        assert!(asked.contains("- Spacing matters\n"), "{asked}");
+        assert!(asked.contains("Two opens") && !asked.contains("One opens"));
+        let ideas = f.engine.review_get(id).unwrap().review.ideas;
+        assert_eq!(
+            ideas.len(),
+            1,
+            "the one the reader has is left out: {ideas:?}"
+        );
+        assert_eq!((ideas[0].ticked, &ideas[0].doubt), (true, &None));
+        f.engine.review_apply(id).unwrap();
+        assert_eq!(f.read(&copy).unwrap(), library, "the text stays as it is");
+        let note = f.read("Ideas/Openings have their own words.md").unwrap();
+        assert!(note.contains("[[Book (text)#^p"), "{note}");
+        let page = f.read(source).unwrap();
+        assert!(page.contains("- [[Openings have their own words]]"));
+        assert!(!page.contains("Again."), "{page}");
+        assert_eq!(told(), [row("One", 1, Some(1)), row("Two", 1, Some(1))]);
+
+        // Nothing more is there: said, with nothing to decide.
+        let done = f.settled(deeper()).await;
+        assert_eq!(done.state, State::Done, "{done:?}");
+        assert!(done.summary.unwrap().starts_with("Nothing new"));
     }
 
     /// A drawing of a page is kept where it stood, shown by its text, and undone with it.

@@ -8,7 +8,7 @@ use crate::index::NoteRec;
 use crate::markdown::PropValue;
 use regex::Regex;
 use sha2::{Digest, Sha256};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 use unicode_normalization::UnicodeNormalization;
 
 /// Where the reading copies are.
@@ -54,6 +54,8 @@ enum Part {
 #[derive(Debug, Clone, Default)]
 pub struct Layout {
     parts: Vec<Part>,
+    /// Number, section and normalised words of every block, made for the first quote looked up.
+    plain: OnceLock<Vec<(u32, usize, String)>>,
 }
 
 /// The page mark a PDF reader writes before the text of a page.
@@ -235,7 +237,111 @@ impl Layout {
             b.flush();
             b.group = 0;
         }
-        Layout { parts: b.parts }
+        Layout {
+            parts: b.parts,
+            plain: OnceLock::new(),
+        }
+    }
+
+    /// Reads the body of a reading copy back: its sections as `(title, text)`, the text with its
+    /// block ids, and the layout with the numbers those ids give.
+    pub fn of_copy(body: &str) -> (Vec<(String, String)>, Layout) {
+        let mut sections: Vec<(String, String)> = Vec::new();
+        let mut parts = Vec::new();
+        let mut lines: Vec<&str> = Vec::new();
+        let mut page = None;
+        for line in body.lines() {
+            // Between blocks: every block ends in its id, so nothing inside one is read as a mark.
+            let between = lines.iter().all(|l| l.trim().is_empty());
+            if between && let Some(title) = line.strip_prefix("## ") {
+                sections.push((title.trim().to_string(), String::new()));
+                parts.push(Part::Heading(line.to_string()));
+                lines.clear();
+                continue;
+            }
+            let Some((_, text)) = sections.last_mut() else {
+                continue;
+            };
+            text.push_str(line);
+            text.push('\n');
+            if between && let Some(at) = page_of(line) {
+                page = Some(at);
+                parts.push(Part::Page(at));
+                continue;
+            }
+            if between && line.starts_with("###") {
+                parts.push(Part::Heading(line.to_string()));
+                continue;
+            }
+            let id = line.rsplit_once("^p").and_then(|(before, n)| {
+                let own_line = before.is_empty();
+                (own_line || before.ends_with(' ')).then_some(())?;
+                Some((before, n.trim_end().parse::<u32>().ok()?, own_line))
+            });
+            let Some((before, n, own_line)) = id else {
+                lines.push(line);
+                continue;
+            };
+            lines.push(before);
+            let text = lines.join("\n").trim_matches('\n').trim_end().to_string();
+            lines.clear();
+            parts.push(Part::Block(Block {
+                n,
+                section: sections.len() - 1,
+                text,
+                own_line,
+                page,
+            }));
+        }
+        let plain = OnceLock::new();
+        (sections, Layout { parts, plain })
+    }
+
+    fn plain(&self) -> &[(u32, usize, String)] {
+        self.plain.get_or_init(|| {
+            self.blocks()
+                .map(|b| (b.n, b.section, normalise(&b.text)))
+                .collect()
+        })
+    }
+
+    /// Whether these words stand anywhere in the source, be it in several places.
+    pub fn says(&self, quote: &str) -> bool {
+        let Some(wanted) = Wanted::of(quote) else {
+            return false;
+        };
+        let plain = self.plain();
+        plain.iter().any(|(_, _, text)| wanted.is_in(text))
+            || plain
+                .windows(2)
+                .any(|pair| wanted.is_in(&format!("{} {}", pair[0].2, pair[1].2)))
+    }
+
+    /// Whether these words stand in a section, be it in several places.
+    pub fn says_in(&self, section: usize, quote: &str) -> bool {
+        Wanted::of(quote).is_some_and(|wanted| {
+            let plain = self.plain();
+            let inside = |of: usize| of == section;
+            plain
+                .iter()
+                .any(|(_, of, text)| inside(*of) && wanted.is_in(text))
+        })
+    }
+
+    /// The blocks that hold these words set in quotation marks or in a quoted block.
+    pub fn quotes(&self, words: &str) -> bool {
+        let Some(wanted) = Wanted::of(words) else {
+            return false;
+        };
+        let start: String = wanted.0[0].chars().take(QUOTE_CHARS).collect();
+        self.blocks()
+            .zip(self.plain())
+            .any(|(block, (_, _, text))| {
+                wanted.is_in(text)
+                    && (text.contains('"')
+                        || text.contains(&format!("'{start}"))
+                        || block.text.trim_start().starts_with('>'))
+            })
     }
 
     pub fn blocks(&self) -> impl Iterator<Item = &Block> {
@@ -296,17 +402,12 @@ impl Layout {
     /// quote may run on into the next block and then names the first. `None` when the words are
     /// nowhere, or in several places and not in the claimed one: a passage is never guessed.
     pub fn find_quote(&self, section: usize, claimed: Option<u32>, quote: &str) -> Option<u32> {
-        let wanted = normalise(quote);
-        let wanted = wanted
-            .trim_matches(['"', '\'', ' '])
-            .trim_end_matches(['.', ',', ';', ':', ' ']);
-        if wanted.chars().count() < QUOTE_CHARS {
-            return None;
-        }
-        let blocks: Vec<(u32, String)> = self
-            .blocks()
-            .filter(|b| b.section == section)
-            .map(|b| (b.n, normalise(&b.text)))
+        let wanted = Wanted::of(quote)?;
+        let blocks: Vec<(u32, &str)> = self
+            .plain()
+            .iter()
+            .filter(|(_, of, _)| *of == section)
+            .map(|(n, _, text)| (*n, text.as_str()))
             .collect();
         let pick = |found: Vec<u32>| -> Option<Option<u32>> {
             match found.as_slice() {
@@ -318,7 +419,7 @@ impl Layout {
         };
         let within = blocks
             .iter()
-            .filter(|(_, text)| text.contains(wanted))
+            .filter(|(_, text)| wanted.is_in(text))
             .map(|(n, _)| *n)
             .collect();
         if let Some(found) = pick(within) {
@@ -326,10 +427,42 @@ impl Layout {
         }
         let spanning = blocks
             .windows(2)
-            .filter(|pair| format!("{} {}", pair[0].1, pair[1].1).contains(wanted))
+            .filter(|pair| wanted.is_in(&format!("{} {}", pair[0].1, pair[1].1)))
             .map(|pair| pair[0].0)
             .collect();
         pick(spanning).flatten()
+    }
+}
+
+/// The words of a quote as they are looked for: the pieces between its ellipses, in their order.
+struct Wanted(Vec<String>);
+
+impl Wanted {
+    fn of(quote: &str) -> Option<Wanted> {
+        let quote = normalise(quote).replace("[...]", "...");
+        let pieces: Vec<String> = quote
+            .split("...")
+            .map(|piece| {
+                piece
+                    .trim_matches(['"', '\'', ' '])
+                    .trim_end_matches(['.', ',', ';', ':', ' '])
+                    .to_string()
+            })
+            .filter(|piece| !piece.is_empty())
+            .collect();
+        let short = |piece: &String| piece.chars().count() < QUOTE_CHARS;
+        (!pieces.is_empty() && !pieces.iter().any(short)).then_some(Wanted(pieces))
+    }
+
+    fn is_in(&self, text: &str) -> bool {
+        let mut rest = text;
+        self.0.iter().all(|piece| match rest.find(piece) {
+            Some(at) => {
+                rest = &rest[at + piece.len()..];
+                true
+            }
+            None => false,
+        })
     }
 }
 
@@ -452,6 +585,35 @@ mod tests {
             .find_quote(0, None, "sentence that runs over into the next"),
             Some(1)
         );
+    }
+
+    #[test]
+    fn library_a_shortened_quote_is_found_and_a_copy_is_read_back_as_it_was_numbered() {
+        let given = sections(&[
+            "Sleep keeps what was studied, as many trials show, for weeks.\n\n\
+             He called it \u{201c}the friend of memory\u{201d} once.",
+            "%%p. 4%%\n\n### Inner\n\n- one\n- two\n\n```\n## not a heading\n\ncode\n```\n\nSleep keeps what was studied.",
+        ]);
+        let layout = Layout::new(&given);
+        let short = "Sleep keeps what was studied, \u{2026} trials show, for weeks.";
+        assert_eq!(layout.find_quote(0, Some(2), short), Some(1));
+        assert_eq!(
+            layout.find_quote(0, None, "trials show, for weeks ... Sleep keeps what"),
+            None,
+            "the order counts"
+        );
+        assert!(layout.says("Sleep keeps what was studied"));
+        assert!(!layout.says("Sleep loses what was studied"));
+        assert!(layout.quotes("the friend of memory"));
+        assert!(!layout.quotes("as many trials show"));
+
+        let (read, copy) = Layout::of_copy(&layout.body(|_| true));
+        assert_eq!(copy.parts, layout.parts);
+        assert_eq!(read[1].0, "Part 2");
+        // One section kept alone keeps its numbers.
+        let (read, copy) = Layout::of_copy(&layout.body(|s| s == 1));
+        assert_eq!(read.len(), 1);
+        assert_eq!(copy.numbered(0), layout.numbered(1));
     }
 
     #[test]

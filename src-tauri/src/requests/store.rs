@@ -33,7 +33,9 @@ impl Store {
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY AUTOINCREMENT, \
              vault TEXT NOT NULL, state TEXT NOT NULL, queued INTEGER NOT NULL, data TEXT NOT NULL); \
-             CREATE TABLE IF NOT EXISTS reviews (request INTEGER PRIMARY KEY, data TEXT NOT NULL);",
+             CREATE TABLE IF NOT EXISTS reviews (request INTEGER PRIMARY KEY, data TEXT NOT NULL); \
+             CREATE TABLE IF NOT EXISTS read_parts (request INTEGER NOT NULL, part TEXT NOT NULL, \
+             data TEXT NOT NULL, PRIMARY KEY (request, part));",
         )
         .map_err(broken)?;
         let store = Store { db: Mutex::new(db) };
@@ -185,6 +187,36 @@ impl Store {
             })
             .optional()
             .map_err(broken)
+    }
+
+    /// Saves what the model said about one part of a source, so that a stopped reading goes on.
+    pub fn save_part(&self, id: i64, part: &str, data: &str) -> Result<()> {
+        self.lock()
+            .execute(
+                "INSERT OR REPLACE INTO read_parts (request, part, data) VALUES (?1, ?2, ?3)",
+                params![id, part, data],
+            )
+            .map_err(broken)?;
+        Ok(())
+    }
+
+    /// The saved parts of a request, by name.
+    pub fn parts(&self, id: i64) -> Result<Vec<(String, String)>> {
+        let db = self.lock();
+        let mut statement = db
+            .prepare("SELECT part, data FROM read_parts WHERE request = ?1")
+            .map_err(broken)?;
+        let rows = statement
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(broken)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(broken)
+    }
+
+    pub fn clear_parts(&self, id: i64) -> Result<()> {
+        self.lock()
+            .execute("DELETE FROM read_parts WHERE request = ?1", [id])
+            .map_err(broken)?;
+        Ok(())
     }
 
     /// The requests of one vault, newest first.

@@ -95,12 +95,37 @@ pub struct Options {
     pub sources: Vec<SourcePick>,
     /// Set: the sources are parts of one, with this title.
     pub together: Option<String>,
+    /// How much to take from the sources.
+    pub depth: Depth,
+    /// A section of a source in the library to read again for more.
+    pub deeper: Option<Deeper>,
+}
+
+/// How much is taken from a source.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Depth {
+    /// Few ideas, only the strongest.
+    Key,
+    #[default]
+    Normal,
+    Thorough,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Deeper {
+    /// The path of the source note.
+    pub source: String,
+    /// The path of the reading copy.
+    pub text: String,
+    /// The position of the section in it.
+    pub at: usize,
 }
 
 impl Options {
     /// The request says all there is to know about what to read, so the Assistant is not asked.
     pub fn is_source(&self) -> bool {
-        self.note.is_some() || !self.sources.is_empty()
+        self.note.is_some() || self.deeper.is_some() || !self.sources.is_empty()
     }
 }
 

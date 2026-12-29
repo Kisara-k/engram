@@ -7,6 +7,7 @@
 
 mod ask;
 mod briefing;
+mod coverage;
 mod entries;
 pub(crate) mod gather;
 mod history;
@@ -27,6 +28,7 @@ mod upkeep;
 mod vault;
 
 pub use briefing::Briefing;
+pub use coverage::SourceRead;
 pub use entries::{Entry, EntryQuery, What};
 pub use gather::SourceFile;
 pub use history::{HistoryQuery, NoteVersion};

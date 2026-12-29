@@ -60,6 +60,8 @@ export interface ReviewIdea {
   importance: Importance;
   rank: number;
   reason: string;
+  /** Why to look twice before believing it: no words of the source support it. Null when some do. */
+  doubt: string | null;
   place: Place;
   links: ReviewLink[];
   ticked: boolean;
@@ -77,6 +79,36 @@ export interface ReviewReport {
   added_to: string[];
   concepts_created: string[];
   links: number;
+  /** Every section that was read; missing in a review of an earlier version. */
+  read?: SectionRead[];
+}
+export interface SectionRead {
+  /** The path of the source note. */
+  source: string;
+  /** Tells the text of the source from every other. */
+  whole: string;
+  title: string;
+  /** Ideas found in it, and how many of them were saved. */
+  found: number;
+  saved: number;
+  error: string | null;
+}
+/** What was read of a source, by section. */
+export interface SourceRead {
+  sections: {
+    /** The text in the library, and the position of the section in it. */
+    text: string;
+    at: number;
+    title: string;
+    words: number;
+    /** Ideas in the second brain that name a passage of it. */
+    ideas: number;
+    /** Ideas found when it was read; null when not known for this section alone. */
+    found: number | null;
+    error: string | null;
+  }[];
+  /** Ideas of the source that name no passage of these sections. */
+  unplaced: number;
 }
 /** What was found in a source, named by the id of its request. */
 export interface Review {
@@ -88,7 +120,14 @@ export interface Review {
   instruction: string;
   /** What was read: one entry for one source. */
   sources: { title: string; kind: string; author: string | null }[];
-  sections: { source: number; title: string; summary: string; error: string | null }[];
+  sections: {
+    source: number;
+    title: string;
+    summary: string;
+    error: string | null;
+    /** How many ideas of the review came from it; missing in a review of an earlier version. */
+    ideas?: number;
+  }[];
   ideas: ReviewIdea[];
   /** Open questions of the source, when the instruction asked for them. */
   questions: { id: number; source: number; text: string; ticked: boolean }[];
@@ -127,7 +166,8 @@ export interface FoundSource {
   title: string;
   kind: string;
   pictures: number;
-  sections: { title: string; words: number }[];
+  /** `parts`: into how many parts a section is cut for reading. */
+  sections: { title: string; words: number; parts: number }[];
 }
 /** A file (or the pasted text, with file null): what it holds, or why it cannot be read. */
 export interface SourceFile {
@@ -149,6 +189,7 @@ export const aiApi = {
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
   sourcePreview: (files: string[], text: string | null, title: string) =>
     invoke<SourceFile[]>("source_preview", { files, text, title }),
+  sourceRead: (path: string) => invoke<SourceRead>("source_read", { path }),
   attachText: (title: string, text: string) => invoke<string>("attach_text", { title, text }),
   reviewGet: (id: number) => invoke<Review>("review_get", { id }),
   reviewUpdate: (id: number, patch: ReviewPatch) => invoke<Review>("review_update", { id, patch }),

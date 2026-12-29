@@ -36,6 +36,8 @@ pub struct FoundSource {
 pub struct SectionPreview {
     pub title: String,
     pub words: usize,
+    /// Into how many parts it is cut for reading.
+    pub parts: usize,
 }
 
 /// A source as read, with its pictures still to be kept aside.
@@ -254,9 +256,11 @@ impl Engine {
                                 .doc
                                 .sections
                                 .iter()
-                                .map(|(title, text)| SectionPreview {
+                                .zip(one.doc.parts())
+                                .map(|((title, text), parts)| SectionPreview {
                                     title: title.clone(),
                                     words: text.split_whitespace().count(),
+                                    parts,
                                 })
                                 .collect(),
                         })

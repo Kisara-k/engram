@@ -1492,6 +1492,8 @@ pub async fn run(
         engine.model_ready(model::ADD_SOURCE)?;
         if let Some(note) = &request.options.note {
             engine.source_prepare_note(id, note, words, skip)?;
+        } else if let Some(deeper) = &request.options.deeper {
+            engine.source_prepare_deeper(id, deeper, words, skip)?;
         } else {
             let (reader, request) = (engine.clone(), request.clone());
             tokio::task::spawn_blocking(move || reader.source_prepare_picks(&request, words, skip))
