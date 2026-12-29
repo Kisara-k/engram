@@ -727,6 +727,76 @@ fn add_new(into: &mut Vec<String>, more: Vec<String>) {
     }
 }
 
+/// The text in pieces of at most `max` bytes.
+fn cut_at(mut text: &str, max: usize) -> Vec<&str> {
+    let mut out = Vec::new();
+    while text.len() > max {
+        let (piece, rest) = text.split_at(text.floor_char_boundary(max));
+        out.push(piece);
+        text = rest;
+    }
+    out.push(text);
+    out
+}
+
+/// Cuts sections that are longer than a text of the library should be (a data table, a book
+/// without chapters) into parts. A table's head and a code block's fence are repeated.
+pub fn in_parts(sections: Vec<(String, String)>) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (title, text) in sections {
+        if text.len() <= LONG_CHARS + LONG_CHARS / 4 {
+            out.push((title, text));
+            continue;
+        }
+        let mut parts: Vec<String> = Vec::new();
+        let mut current = String::new();
+        let mut head = String::new();
+        let mut fence: Option<&str> = None;
+        let mut lines = text.lines().peekable();
+        while let Some(line) = lines.next() {
+            let t = line.trim_start();
+            let table = fence.is_none() && t.starts_with('|');
+            if t.starts_with("```") || t.starts_with("~~~") {
+                fence = match fence {
+                    Some(open) if t.starts_with(&open.trim_start()[..3]) => None,
+                    Some(open) => Some(open),
+                    None => Some(line),
+                };
+            } else if !table {
+                head.clear();
+            } else if head.is_empty() {
+                let rule = lines.peek().filter(|l| l.trim_start().starts_with("|"));
+                head = format!("{line}\n{}\n", rule.unwrap_or(&""));
+            }
+            // At a paragraph's end when one comes soon, else at a line's.
+            let ends = (t.is_empty() || table) && current.len() > LONG_CHARS;
+            if ends || current.len() > LONG_CHARS + LONG_CHARS / 8 {
+                if let Some(open) = fence.filter(|open| *open != line) {
+                    current.push_str(&open.trim_start()[..3]);
+                    parts.push(std::mem::replace(&mut current, format!("{open}\n")));
+                } else {
+                    let next = if table { head.clone() } else { String::new() };
+                    parts.push(std::mem::replace(&mut current, next));
+                }
+            }
+            current.push_str(line);
+            current.push('\n');
+        }
+        if !current.trim().is_empty() {
+            parts.push(current);
+        }
+        let all = parts.len();
+        for (i, part) in parts.into_iter().enumerate() {
+            let name = match all {
+                1 => title.clone(),
+                _ => format!("{title} (part {})", i + 1),
+            };
+            out.push((name, part));
+        }
+    }
+    out
+}
+
 /// Splits text into chunks of at most `max` characters at paragraph boundaries.
 pub fn chunk(text: &str, max: usize) -> Vec<String> {
     let mut chunks = Vec::new();
@@ -740,12 +810,20 @@ pub fn chunk(text: &str, max: usize) -> Vec<String> {
             chunks.push(std::mem::take(&mut current));
         }
         if para.len() > max {
-            // A single huge paragraph is cut at sentence ends.
-            for sentence in para.split_inclusive(". ") {
-                if !current.is_empty() && current.len() + sentence.len() > max {
+            if !current.is_empty() {
+                chunks.push(std::mem::take(&mut current));
+            }
+            // A single huge paragraph or table is cut at line and sentence ends, and data without
+            // either wherever it must be.
+            for piece in para
+                .split_inclusive('\n')
+                .flat_map(|line| line.split_inclusive(". "))
+                .flat_map(|sentence| cut_at(sentence, max))
+            {
+                if !current.is_empty() && current.len() + piece.len() > max {
                     chunks.push(std::mem::take(&mut current));
                 }
-                current.push_str(sentence);
+                current.push_str(piece);
             }
         } else {
             if !current.is_empty() {
@@ -3277,6 +3355,38 @@ mod tests {
         assert_eq!(review.sections[0].summary, "All.");
         assert_eq!(review.ideas.len(), 1);
         assert_eq!(review.ideas[0].passage, Some(3));
+    }
+
+    #[test]
+    fn long_data_is_cut_into_parts_and_passages_without_losing_any() {
+        let rows: String = (0..6000)
+            .map(|i| format!("| {i} | value number {i} |\n"))
+            .collect();
+        let table = format!("| Id | Value |\n| --- | --- |\n{rows}");
+        let parts = in_parts(vec![("Data".into(), table)]);
+        assert!(parts.len() > 1 && parts[1].0 == "Data (part 2)");
+        for (_, part) in &parts {
+            assert!(part.starts_with("| Id | Value |\n| --- | --- |\n| "));
+            assert_eq!(part.matches("| Id |").count(), 1);
+            assert!(
+                chunk(part, CHUNK_CHARS)
+                    .iter()
+                    .all(|c| c.len() <= CHUNK_CHARS)
+            );
+        }
+        let all: String = parts.iter().map(|(_, text)| text.as_str()).collect();
+        assert!((0..6000).all(|i| all.contains(&format!("| {i} | value number {i} |\n"))));
+
+        let code = format!(
+            "Before.\n\n```js\n{}```\n\nAfter.",
+            "let a = 1;\n".repeat(9000)
+        );
+        let parts = in_parts(vec![("Code".into(), code)]);
+        assert!(parts.iter().all(|(_, p)| p.matches("```").count() % 2 == 0));
+        let lines = |t: &str| t.matches("let a = 1;").count();
+        assert_eq!(parts.iter().map(|(_, p)| lines(p)).sum::<usize>(), 9000);
+        let blob = "é".repeat(30_000);
+        assert_eq!(chunk(&blob, CHUNK_CHARS).concat(), blob);
     }
 
     #[test]

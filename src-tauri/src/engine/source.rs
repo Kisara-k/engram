@@ -98,6 +98,7 @@ pub(crate) fn source_doc(
     let known = SourceKind::named(&kind).unwrap_or(SourceKind::Article);
     let sections = kinds::sections(known, &title, &read.raw, read.sections);
     let mut doc = Doc::new(title, read.author, kind, sections);
+    doc.sections = source::in_parts(doc.sections);
     doc.told = told;
     if !chosen.is_empty() {
         let found = |wanted: &String| {

@@ -9,7 +9,7 @@ import { useStore } from "../../core/store";
 import { IconButton } from "../../design/ui";
 import { loadRequests } from "../assistant/state";
 import { MarkdownInput } from "../notes/editor";
-import { ADD_SOURCE, ASSISTANT, openModels, useTaskProblem } from "../models/state";
+import { ADD_SOURCE, openModels, useTaskProblem } from "../models/state";
 import {
   addFiles,
   changeFile,
@@ -43,9 +43,7 @@ function usePastedPreview(draft: Draft) {
 
 export function AddSourceView() {
   const draft = useDraft();
-  const sourceProblem = useTaskProblem(ADD_SOURCE);
-  const assistantProblem = useTaskProblem(ASSISTANT);
-  const problem = assistantProblem ?? sourceProblem;
+  const problem = useTaskProblem(ADD_SOURCE);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const { fail, go } = useStore.getState();
