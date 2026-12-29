@@ -33,7 +33,7 @@ const source = (at: number, title: string, sections = 1): FoundSource => ({
   title,
   kind: "article",
   pictures: 0,
-  sections: Array.from({ length: sections }, (_, i) => ({ title: `Part ${i + 1}`, words: 100 })),
+  sections: Array.from({ length: sections }, (_, i) => ({ title: `Part ${i + 1}`, words: 100, parts: 1 })),
 });
 const holding = (file: string | null, ...sources: FoundSource[]): SourceFile => ({
   file,
@@ -165,6 +165,25 @@ describe("add a source", () => {
         together: "The whole",
       },
     ]);
+  });
+
+  it("says how many parts of a long source are read and passes on how much to take", async () => {
+    const book = source(0, "Book", 3);
+    book.sections = book.sections.map((s, i) => ({ ...s, words: 4000, parts: i + 1 }));
+    reading({ "a.epub": holding("a.epub", book), "b.md": holding("b.md", source(0, "Short", 5)) });
+    const submit = submitting();
+    render(<AddSourceView />);
+    await drop("b.md");
+    await screen.findByText("Article, 500 words, 5 sections");
+    expect(screen.queryByText(/parts will be read/)).toBeNull();
+    await drop("a.epub");
+    await screen.findByText(/^About 7 parts will be read/);
+    fireEvent.click(within(screen.getByRole("group", { name: "a.epub" })).getByLabelText("Part 3"));
+    expect(screen.getByText(/^About 4 parts will be read/)).toBeTruthy();
+    fireEvent.click(add("Thorough"));
+    fireEvent.click(add("Add 2 sources"));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][2]?.depth).toBe("thorough");
   });
 
   it("drops an answer for text that has changed since", async () => {
