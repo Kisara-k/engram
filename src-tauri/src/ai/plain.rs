@@ -1,6 +1,7 @@
 //! Headings and tables that a text lost when it was copied out of a rendered page, a chat answer
-//! above all: a table arrives as lines with tabs, a heading as a bare numbered line. Only marks and
-//! blank lines are added; no word is changed, moved or left out. Pure; no I/O.
+//! above all: a table arrives as lines with tabs, a heading as a bare numbered line, commands
+//! without their code block. Only marks and blank lines are added; no word is changed, moved or
+//! left out. Pure; no I/O.
 
 use std::borrow::Cow;
 
@@ -12,17 +13,34 @@ const PARAGRAPH_CHARS: usize = 140;
 /// The text as Markdown.
 pub fn to_markdown(text: &str) -> Cow<'_, str> {
     let lines: Vec<&str> = text.lines().collect();
-    let code = fenced(&lines);
+    let mut code = fenced(&lines);
+    let commands: Vec<bool> = (0..lines.len())
+        .map(|i| !code[i] && is_command(lines[i]))
+        .collect();
+    // A command is code: nothing in it is a heading or a table.
+    for (inside, command) in code.iter_mut().zip(&commands) {
+        *inside |= command;
+    }
     let levels = headings(&lines, &code);
     let flat = levels.iter().any(Option::is_some);
     let paragraphs = flat && lines.iter().any(|l| l.chars().count() > PARAGRAPH_CHARS);
-    if !flat && !lines.iter().any(|l| l.contains('\t')) {
+    if !flat && !commands.contains(&true) && !lines.iter().any(|l| l.contains('\t')) {
         return Cow::Borrowed(text);
     }
     let mut out: Vec<String> = Vec::new();
     let mut at = 0;
     while at < lines.len() {
         let line = lines[at];
+        if commands[at] {
+            let run = commands[at..].iter().take_while(|c| **c).count();
+            apart(&mut out);
+            out.push("```sh".into());
+            out.extend(lines[at..at + run].iter().map(|l| l.to_string()));
+            out.push("```".into());
+            out.push(String::new());
+            at += run;
+            continue;
+        }
         let rows = if code[at] {
             0
         } else {
@@ -61,6 +79,69 @@ pub fn to_markdown(text: &str) -> Cow<'_, str> {
     let mut text = out.join("\n");
     text.push('\n');
     Cow::Owned(text)
+}
+
+/// The programs whose command lines are told apart from prose, and the words that may follow.
+const COMMANDS: &[(&str, &str)] = &[
+    ("npx", ""),
+    (
+        "npm",
+        "i install ci run test start build init exec publish update add uninstall config login link",
+    ),
+    (
+        "pnpm",
+        "i install run test start build init exec publish update add remove dlx create",
+    ),
+    (
+        "yarn",
+        "install run test start build init add remove dlx create",
+    ),
+    ("pip", "install uninstall freeze list show download wheel"),
+    ("pip3", "install uninstall freeze list show download wheel"),
+    (
+        "git",
+        "add bisect branch checkout cherry-pick clean clone commit config diff fetch init log merge pull push rebase remote reset restore revert rm show stash status switch tag worktree",
+    ),
+    (
+        "cargo",
+        "add bench build check clean clippy doc fmt init install new publish remove run test update",
+    ),
+    (
+        "docker",
+        "build compose exec images logs ps pull push rm rmi run stop",
+    ),
+    ("winget", "install search upgrade uninstall list"),
+    ("claude", "mcp plugin config update"),
+];
+
+/// A line that is a shell command and nothing else.
+fn is_command(line: &str) -> bool {
+    let mut words = line.split_whitespace();
+    let (Some(program), Some(next)) = (words.next(), words.next()) else {
+        return false;
+    };
+    // Indented and listed lines have their form; a sentence ends like one.
+    if line.starts_with([' ', '\t'])
+        || line.len() > 200
+        || line.trim_end().ends_with([':', ',', '?', '!'])
+        || line.trim_end().ends_with('.') && !line.trim_end().ends_with(" .")
+    {
+        return false;
+    }
+    COMMANDS.iter().any(|(name, known)| {
+        program == *name
+            && match known.is_empty() {
+                // `npx` takes a package or a flag.
+                true => {
+                    !next.starts_with(char::is_uppercase)
+                        && ![
+                            "is", "and", "or", "will", "can", "lets", "runs", "was", "to",
+                        ]
+                        .contains(&next)
+                }
+                false => next.starts_with('-') || known.split(' ').any(|k| k == next),
+            }
+    })
 }
 
 /// Ends the block before with a blank line.
@@ -205,6 +286,23 @@ mod tests {
         assert_eq!(to_markdown(&text), expected);
         // Done twice changes nothing more.
         assert_eq!(to_markdown(&expected), expected);
+    }
+
+    #[test]
+    fn plain_commands_get_their_code_block() {
+        let text = "Install it:\nnpm install -g thing\nnpx thing init\nThen run git push.\n";
+        let expected = "Install it:\n\n```sh\nnpm install -g thing\nnpx thing init\n```\n\nThen run git push.\n";
+        assert_eq!(to_markdown(text), expected);
+        assert_eq!(to_markdown(expected), expected);
+        for prose in [
+            "git is a tool.\n",
+            "npx is handy\n",
+            "npm makes this easy\n",
+            "- git commit -m x\n",
+            "cargo ships with Rust.\n",
+        ] {
+            assert_eq!(to_markdown(prose), prose);
+        }
     }
 
     #[test]
