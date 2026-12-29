@@ -39,10 +39,12 @@ export function reportText(report: ReviewReport): string {
   if (report.concepts_created.length > 0)
     parts.push(count(report.concepts_created.length, "new concept note"));
   if (report.links > 0) parts.push(count(report.links, "link"));
-  return `Saved the source note, ${parts.join(", ")}.`;
+  const notes = report.sources.length > 1 ? `${report.sources.length} source notes` : "the source note";
+  return `Saved ${notes}, ${parts.join(", ")}.`;
 }
 
 export function countsText(review: Review): string {
   const high = review.ideas.filter((i) => i.importance === "high").length;
-  return `${count(review.ideas.length, "idea")}, ${high} of high importance`;
+  const from = review.sources.length > 1 ? `, from ${review.sources.length} sources` : "";
+  return `${count(review.ideas.length, "idea")}, ${high} of high importance${from}`;
 }

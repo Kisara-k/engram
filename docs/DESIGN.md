@@ -277,8 +277,8 @@ over the content.
   (new ideas, additions to existing notes with their names, concepts created, connections), with
   "Undo this source" as a quiet button that leads to the request in History. Empty: "No ideas were kept from this source" and
   "Add ideas from it" (hands the source to the Assistant). After the ideas, "References it cites";
-  last "In the library": the full text, read, and "Open the original". A reading copy always opens in
-  reading mode.
+  last "In the library": the kept text, read: "Full text" for one, the chapters by name, in order,
+  for several. A reading copy always opens in reading mode.
 - **Idea page.** Details line: source (a chip that opens the source), importance (changed in
   place), date, topics as pills. Text: the idea in the owner's words, then "Examples" as the note
   carries it. Then "Action steps" (a state select, the words changed on click, origin and passage in
@@ -310,8 +310,20 @@ over the content.
   an accept button and "Leave as it is"; an accepted row says "Done" with "Show and undo".
 - **Note and journal entry as a source.** Under the text: "Ideas from this" when there are any, and
   a quiet "Extract ideas".
-- **Add a source** also has "Kind of source" (told from the source unless chosen), a collapsed list
-  of sections when there is more than one, and the pasted text beside a chosen file.
+- **Add a source.** One column: the drop area (any files, several at once, "Choose files"; it says
+  that the formatted text is kept and not the file, and of a long source only the chapters read), one
+  card per file, the pasted text as one more source, then the instruction. A card shows the file's
+  name with its remove button and what was found: kind, words, sections and pictures, a title field,
+  "Kind of source" (told from the source unless chosen) and a collapsed list of sections when there
+  is more than one. While it is read it says so; a file that cannot be read shows why in its place.
+  A file with several sources (a chat export) lists its conversations in a box that scrolls, with
+  All, None and, above ten, a filter; then none is chosen at first. A chosen one opens its title,
+  kind and sections with "Edit". With more than one source chosen, a switch "These are parts of one
+  source" with a title field appears, and the primary button counts the sources.
+- **Review of several sources.** The summary is grouped by source (title, kind, author); each idea
+  says which source it is from, and each question too. An idea that repeats one of another source
+  names it and says that saving adds its source there; it has no place, kind or topic of its own.
+  After saving, every source note is linked under "Source notes". One source shows none of this.
 - **Action steps.** One column of rows. A segmented choice (Action steps, Evidence) and filters:
   topic, state (planned and suggested by default), origin, or kind. A row: the state select or the
   kind, the words, then origin, idea, sources and passage, and in faint why it stands this high. A

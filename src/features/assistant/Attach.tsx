@@ -1,4 +1,4 @@
-// Attaching a source to an instruction: a file, or text pasted into a dialog.
+// Attaching sources to an instruction: files, or text pasted into a dialog.
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { ClipboardPaste, Paperclip } from "lucide-react";
 import { useState } from "react";
@@ -6,10 +6,11 @@ import { api } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Chip, Dialog } from "../../design/ui";
 import { MarkdownInput } from "../notes/editor";
-import { EXTENSIONS, fileName } from "../ingest/files";
+import { fileName } from "../ingest/files";
 import { useAssistant } from "./state";
 
-const add = (path: string) => useAssistant.setState((s) => ({ files: [...new Set([...s.files, path])] }));
+const add = (...paths: string[]) =>
+  useAssistant.setState((s) => ({ files: [...new Set([...s.files, ...paths])] }));
 
 export function AttachButtons() {
   const [pasting, setPasting] = useState(false);
@@ -17,8 +18,8 @@ export function AttachButtons() {
   const [text, setText] = useState("");
 
   const choose = async () => {
-    const path = await pickFile({ multiple: false, filters: [{ name: "Sources", extensions: EXTENSIONS }] });
-    if (typeof path === "string") add(path);
+    const paths = await pickFile({ multiple: true });
+    if (paths) add(...paths);
   };
   const attach = async () => {
     try {
@@ -36,8 +37,8 @@ export function AttachButtons() {
       <button
         type="button"
         className="btn ghost icon"
-        aria-label="Attach a file"
-        title="Attach a file"
+        aria-label="Attach files"
+        title="Attach files"
         onClick={() => void choose()}
       >
         <Paperclip aria-hidden />
