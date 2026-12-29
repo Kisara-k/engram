@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { api, errorMessage, type NoteDoc, type PageContext } from "../../core/api";
 import { useStore } from "../../core/store";
 import { ErrorState, LoadingRows } from "../../design/ui";
+import { isKept, KeptBriefing } from "../briefing/KeptBriefing";
 import { NoteSurface } from "../notes/NoteSurface";
 import { DetailsLine } from "./DetailsLine";
 import { PutOnBoard } from "./menu/PutOnBoard";
@@ -46,6 +47,8 @@ export function Sections(props: { doc: NoteDoc; loaded: Loaded }) {
   const own = useOwnKinds();
   const kind = doc.meta.kind;
   if (kind === "board") return null;
+  // A kept briefing is no source of ideas.
+  if (isKept(doc)) return null;
   if (kind === "note" || kind === "journal")
     return (
       <>
@@ -91,6 +94,7 @@ function Page({ actions, ...props }: FrameProps) {
         <>
           {loaded.page && <Replaced page={loaded.page} />}
           <DetailsLine doc={doc} page={loaded.page} />
+          {isKept(doc) && <KeptBriefing path={doc.meta.path} />}
         </>
       )}
       below={(doc) => <Sections doc={doc} loaded={loaded} />}

@@ -6,6 +6,7 @@ import { Compartment } from "@codemirror/state";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { useStore } from "../../../core/store";
 import { hidePreview, showPreview } from "../../../design/linkPreview";
+import { atHandInEditor } from "../../athand/editor.ts";
 import { drawnBy } from "./blocks.tsx";
 import { notePath } from "./pictureWidget.tsx";
 import { noteCompletion } from "./completion.ts";
@@ -85,6 +86,7 @@ export function NoteEditor(props: NoteEditorProps) {
         drawing.current.of(drawnBy.of(live.current.props.drawn ?? "")),
         noteCompletion(() => live.current.names),
         followLinks(follow, (note, at) => (note ? showPreview(note, path, at) : hidePreview())),
+        atHandInEditor(path),
         EditorView.updateListener.of((update) => {
           const current = session.current;
           if (!current || !update.docChanged) return;

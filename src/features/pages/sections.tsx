@@ -168,13 +168,20 @@ export function QuestionSections(props: { page: PageContext; answered: boolean }
   const { page, answered } = props;
   if (!answered)
     return (
-      <div className="page-section">
+      <div className="page-section row">
         <button
           type="button"
           className="btn primary page-action"
           onClick={() => void useStore.getState().ask(page.item.name)}
         >
           Ask Engram
+        </button>
+        <button
+          type="button"
+          className="btn page-action"
+          onClick={() => void useStore.getState().go({ at: "briefing", question: page.item.name })}
+        >
+          Brief me on this
         </button>
       </div>
     );

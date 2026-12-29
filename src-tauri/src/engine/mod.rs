@@ -6,6 +6,7 @@
 //! Every method that writes takes a `ChangeCtx` saying who asked.
 
 mod ask;
+mod athand;
 mod attention;
 mod briefing;
 mod bulk;
@@ -15,6 +16,7 @@ pub(crate) mod gather;
 mod highlight;
 mod history;
 mod items;
+mod kept;
 mod learned;
 mod link;
 mod notes;
@@ -37,13 +39,15 @@ mod vault;
 #[cfg(test)]
 mod writing_tests;
 
-pub use briefing::Briefing;
+pub use athand::AtHand;
+pub use briefing::{About, Briefing, Sentence};
 pub use bulk::{BulkAction, BulkDone};
 pub use decide::{Decided, Decision, DecisionRow};
 pub use entries::{Entry, EntryQuery, StepDraft, What};
 pub use gather::SourceFile;
 pub use highlight::{IdeaDraft, Selected};
 pub use history::{HistoryQuery, NoteVersion};
+pub use kept::{KeptSentence, Since};
 pub use notes::Listing;
 pub use remember::{Recall, Recalled};
 pub use requests::VAULT_GONE;
