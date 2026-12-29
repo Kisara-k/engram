@@ -1236,7 +1236,7 @@ fn is_book(file: &str) -> bool {
 
 /// Reading a file takes a while, so it is done off the async threads.
 async fn read_off(file: String) -> Result<readers::SourceDoc> {
-    tokio::task::spawn_blocking(move || readers::read_file(Path::new(&file)))
+    tokio::task::spawn_blocking(move || Ok(readers::read_file(Path::new(&file))?.swap_remove(0)))
         .await
         .map_err(|e| AppError::new("io", format!("The file could not be read: {e}")))?
 }

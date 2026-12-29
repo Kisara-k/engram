@@ -25,6 +25,18 @@ pub struct SourceDoc {
     /// The text before it was cut into sections.
     #[serde(skip)]
     pub raw: String,
+    /// The pictures its text shows. One stands in the text as a line of its own,
+    /// `![[<name>]]` or `![[<name>|<caption>]]`.
+    #[serde(skip)]
+    pub pictures: Vec<Picture>,
+}
+
+/// A picture of a source, as an image file the window can show.
+#[derive(Debug, Clone)]
+pub struct Picture {
+    /// Unique in its source, with the extension of its type: `1.png`.
+    pub name: String,
+    pub bytes: Vec<u8>,
 }
 
 const MAX_BYTES: u64 = 80 * 1024 * 1024;
@@ -333,6 +345,7 @@ fn read_epub(path: &Path) -> Result<SourceDoc> {
             .collect::<Vec<_>>()
             .join("\n\n"),
         sections,
+        pictures: Vec::new(),
     })
 }
 
@@ -393,10 +406,16 @@ fn in_sections(title: &str, text: &str) -> SourceDoc {
         kind: "text".into(),
         sections: split_sections(text, title),
         raw: text.to_string(),
+        pictures: Vec::new(),
     }
 }
 
-pub fn read_file(path: &Path) -> Result<SourceDoc> {
+/// Every source a file holds: one, or the conversations of a chat export. Never empty.
+pub fn read_file(path: &Path) -> Result<Vec<SourceDoc>> {
+    Ok(vec![read_one(path)?])
+}
+
+fn read_one(path: &Path) -> Result<SourceDoc> {
     let ext = path
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
@@ -435,6 +454,7 @@ pub fn read_file(path: &Path) -> Result<SourceDoc> {
                     text: spoken.clone(),
                 }],
                 raw: spoken,
+                pictures: Vec::new(),
             }
         }
         "html" | "htm" => {
@@ -534,7 +554,7 @@ mod tests {
             zip.write_all(content.as_bytes()).unwrap();
         }
         zip.finish().unwrap();
-        let doc = read_file(&path).unwrap();
+        let doc = read_one(&path).unwrap();
         assert_eq!(doc.title, "The Test Book");
         assert_eq!(doc.author.as_deref(), Some("A. Writer"));
         assert_eq!(
@@ -555,7 +575,7 @@ mod tests {
         assert_eq!(read_file(&path).unwrap_err().kind, "invalid");
         let md = dir.path().join("n.md");
         std::fs::write(&md, format!("---\ntitle: x\n---\n{PARA}")).unwrap();
-        let doc = read_file(&md).unwrap();
+        let doc = read_one(&md).unwrap();
         assert!(doc.sections[0].text.starts_with("Attention"));
     }
 }

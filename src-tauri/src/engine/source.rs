@@ -456,7 +456,7 @@ impl Engine {
         title: &str,
     ) -> Result<SourcePreview> {
         let read = match (file, text) {
-            (Some(file), _) => readers::read_file(Path::new(file))?,
+            (Some(file), _) => readers::read_file(Path::new(file))?.swap_remove(0),
             (None, Some(text)) => readers::from_text(title, text),
             (None, None) => return Err(AppError::invalid("Give a file or a text.")),
         };
