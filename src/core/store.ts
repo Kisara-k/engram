@@ -139,8 +139,7 @@ const samePlace = (a: Place, b: Place) =>
   (a.at !== "topic" || a.topic === (b as typeof a).topic) &&
   (a.at !== "review" || a.id === (b as typeof a).id) &&
   (a.at !== "briefing" || (a.topic === (b as typeof a).topic && a.question === (b as typeof a).question)) &&
-  (a.at !== "decisions" ||
-    (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
+  (a.at !== "decisions" || (a.path === (b as typeof a).path && a.question === (b as typeof a).question)) &&
   (a.at !== "item" || a.path === (b as typeof a).path);
 
 /** The file most recently on screen: the current one, else the last one stepped away from. */
@@ -335,7 +334,9 @@ export const useStore = create<Store>((set, get) => {
 
     moved: (from, to) => {
       const follow = (place: Place): Place =>
-        place.at === "item" && place.path === from ? { ...place, path: to } : place;
+        (place.at === "item" || place.at === "decisions") && place.path === from
+          ? { ...place, path: to }
+          : place;
       set((s) => ({
         place: follow(s.place),
         trail: s.trail.map(follow),
