@@ -168,9 +168,33 @@ static CLOSED: LazyLock<Regex> =
 
 fn markdown(html: &str) -> Result<String> {
     converter()
-        .convert(CLOSED.replace_all(html, "").as_ref())
+        .convert(drawings(&CLOSED.replace_all(html, "")))
         .map(|md| md.replace('\u{a0}', " "))
         .map_err(|e| AppError::invalid(format!("This page could not be read: {e}")))
+}
+
+static DRAWING: LazyLock<Regex> = LazyLock::new(|| re(r"(?is)<svg\b[^>]*>.*?</svg>"));
+
+/// Drawings written into a page as pictures of it. One without words or much to draw is an icon.
+fn drawings(html: &str) -> String {
+    let as_picture = |found: &regex::Captures| {
+        let drawing = &found[0];
+        let words = drawing.to_lowercase();
+        // A frame around a picture, as books have for their covers: the picture is read.
+        if words.contains("<image") {
+            return drawing.to_string();
+        }
+        if drawing.len() < 1_500 && !words.contains("<text") {
+            return String::new();
+        }
+        let whole = match words.contains("xmlns=") {
+            true => drawing.to_string(),
+            false => format!("<svg xmlns=\"http://www.w3.org/2000/svg\"{}", &drawing[4..]),
+        };
+        let body = base64::engine::general_purpose::STANDARD.encode(whole);
+        format!("<img src=\"data:image/svg+xml;base64,{body}\">")
+    };
+    DRAWING.replace_all(html, as_picture).into_owned()
 }
 
 fn data_uri(address: &str) -> Option<Vec<u8>> {

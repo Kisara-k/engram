@@ -2743,6 +2743,48 @@ mod tests {
         assert_eq!(f.all(), before);
     }
 
+    /// A drawing of a page is kept where it stood, shown by its text, and undone with it.
+    #[tokio::test]
+    async fn library_keeps_the_pictures_a_source_shows() {
+        let none = json!({ "summary": "s", "ideas": [], "concepts": [] });
+        let f = Fixture::new(vec![Ok(Reply::Structured(none))]).await;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Page.html");
+        let drawing = "<svg width='200' height='100'><text x='5' y='20'>Cache</text></svg>";
+        let page = format!("<h1>Page</h1><p>Before it.</p>{drawing}<p>After it.</p>");
+        fs::write(&file, page).unwrap();
+        let before = f.all();
+        let picks = vec![pick(file.to_str().unwrap(), 0)];
+        let id = f.adds("Just add the ideas", picks, None);
+        let done = f.settled(id).await;
+        assert_eq!(done.state, State::Done, "{done:?}");
+        let copy = f.read("Library/Page (text).md").unwrap();
+        let shown = copy.lines().find(|l| l.starts_with("![[")).unwrap();
+        let path = shown
+            .trim_start_matches("![[")
+            .split(['|', ']'])
+            .next()
+            .unwrap();
+        assert!(path.starts_with("Library/pictures/Page "), "{copy}");
+        assert!(f.read(path).unwrap().contains("Cache"));
+        assert!(
+            copy.find("Before it.") < copy.find(path) && copy.find(path) < copy.find("After it.")
+        );
+        assert!(!format!("{:?}", f.engine.health().unwrap().unresolved).contains("pictures"));
+        assert!(
+            !f.config
+                .path()
+                .join("source-pictures")
+                .join(id.to_string())
+                .exists()
+        );
+        f.engine
+            .history_undo_request(&ChangeCtx::user("Undo"), done.history_ids[0])
+            .unwrap();
+        assert_eq!(f.all(), before);
+        assert_eq!(f.read(path), None);
+    }
+
     #[tokio::test]
     async fn parts_of_one_source_become_its_sections() {
         let none = json!({ "summary": "s", "ideas": [], "concepts": [] });

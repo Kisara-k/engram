@@ -38,13 +38,11 @@ pub struct SourceDoc {
     /// The pictures its text shows. One stands in the text as a line of its own,
     /// `![[<name>]]` or `![[<name>|<caption>]]`.
     #[serde(skip)]
-    #[allow(dead_code)]
     pub pictures: Vec<Picture>,
 }
 
 /// A picture of a source, as an image file the window can show.
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct Picture {
     /// Unique in its source, with the extension of its type: `1.png`.
     pub name: String,
@@ -52,14 +50,6 @@ pub struct Picture {
 }
 
 const MAX_BYTES: u64 = 256 * 1024 * 1024;
-
-/// The usual types, for a file dialog's hint. No file is refused for its extension. Programs and
-/// scripts are left out: this list also says which kept originals the system may open.
-pub const SUPPORTED: &[&str] = &[
-    "txt", "md", "markdown", "srt", "vtt", "html", "htm", "epub", "pdf", "docx", "pptx", "xlsx",
-    "xls", "ods", "odt", "odp", "rtf", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml", "toml",
-    "ini", "log", "zip", "png", "jpg", "jpeg", "webp", "bmp", "gif",
-];
 
 /// The pictures of one source as they are collected; the same picture is kept once.
 #[derive(Default)]
