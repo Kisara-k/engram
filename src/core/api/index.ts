@@ -19,6 +19,7 @@ import { tiesApi } from "./ties";
 import { decideApi } from "./decide";
 import { readerApi } from "./reader";
 import { outsideApi, outsideEvents } from "./outside";
+import { bulkApi } from "./bulk";
 
 export * from "./app";
 export * from "./notes";
@@ -40,6 +41,7 @@ export * from "./ties";
 export * from "./decide";
 export * from "./reader";
 export * from "./outside";
+export * from "./bulk";
 
 export const api = {
   ...briefingApi,
@@ -62,6 +64,7 @@ export const api = {
   ...tiesApi,
   ...readerApi,
   ...outsideApi,
+  ...bulkApi,
 };
 
 export const events = {

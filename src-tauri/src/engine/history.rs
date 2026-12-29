@@ -314,7 +314,9 @@ impl Engine {
         let journals = self.journals()?;
         let outcome = self.write(|ws| {
             let journal = journals.vault()?;
-            Ok(operation(&journal, &VaultApplier(RefCell::new(ws)))?)
+            let outcome = operation(&journal, &VaultApplier(RefCell::new(&mut *ws)));
+            ws.index.resolve_names();
+            Ok(outcome?)
         });
         self.history_changed();
         outcome

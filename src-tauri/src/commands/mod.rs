@@ -4,6 +4,7 @@
 mod ask;
 mod brain;
 mod briefing;
+mod bulk;
 pub mod capture;
 mod collections;
 mod decide;
@@ -31,6 +32,7 @@ pub mod tray;
 pub use ask::*;
 pub use brain::*;
 pub use briefing::*;
+pub use bulk::*;
 pub use collections::*;
 pub use decide::*;
 pub use entries::*;

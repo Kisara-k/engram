@@ -8,6 +8,7 @@
 mod ask;
 mod attention;
 mod briefing;
+mod bulk;
 mod decide;
 mod entries;
 pub(crate) mod gather;
@@ -37,6 +38,7 @@ mod vault;
 mod writing_tests;
 
 pub use briefing::Briefing;
+pub use bulk::{BulkAction, BulkDone};
 pub use decide::{Decided, Decision, DecisionRow};
 pub use entries::{Entry, EntryQuery, StepDraft, What};
 pub use gather::SourceFile;
@@ -50,7 +52,7 @@ use settings::SettingsChanged;
 pub use settings::{SettingsPatch, WindowPatch};
 pub(crate) use source::kind_named;
 pub use source::{ReviewPatch, ReviewView};
-pub use tags::TagRename;
+pub use tags::{TagPreview, TagRename};
 pub use ties::{Disagreement, Outcome, TieSuggestions};
 pub use upkeep::{Upkeep, UpkeepAction};
 pub use vault::AppInfo;

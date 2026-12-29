@@ -3,6 +3,7 @@
 use super::Engine;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
+use crate::knowledge::{self, ItemRef};
 use crate::markdown::{self, PropValue};
 use crate::notes::Workspace;
 use crate::props;
@@ -18,8 +19,17 @@ pub struct TagRename {
     pub request: i64,
 }
 
+/// What a tag rename would do.
+#[derive(Debug, Serialize)]
+pub struct TagPreview {
+    /// The items that would change.
+    pub items: Vec<ItemRef>,
+    /// The new name is a tag already, so the two become one.
+    pub joins: bool,
+}
+
 /// The new name as it will be written, without `#`.
-fn new_name(to: &str) -> Result<&str> {
+pub(super) fn new_name(to: &str) -> Result<&str> {
     let to = to.trim().trim_start_matches('#');
     let level = |part: &str| {
         !part.is_empty()
@@ -42,7 +52,7 @@ fn new_name(to: &str) -> Result<&str> {
 
 /// The note with the tag and those below it renamed, in the frontmatter and in the text. A tag the
 /// list already has is not listed twice.
-fn renamed(content: &str, from: &str, to: &str) -> Result<String> {
+pub(super) fn renamed(content: &str, from: &str, to: &str) -> Result<String> {
     let parsed = markdown::parse(content);
     let hit = |tag: &String| markdown::renamed_tag(tag, from, to).is_some();
     let mut out = content.to_string();
@@ -77,9 +87,9 @@ fn renamed(content: &str, from: &str, to: &str) -> Result<String> {
     Ok(markdown::rewrite_body_tags(&out, from, to).unwrap_or(out))
 }
 
-/// Renames in every note that has the tag. Every new text is made before the first write, so that a
-/// note that cannot be changed stops the rename with nothing written.
-fn rename_all(ws: &mut Workspace, ctx: &ChangeCtx, from: &str, to: &str) -> Result<usize> {
+/// The new text of every note that has the tag. A note that cannot be changed stops the rename
+/// before anything is written.
+fn plan(ws: &Workspace, from: &str, to: &str) -> Result<Vec<(String, String)>> {
     let mut planned = Vec::new();
     for path in ws.index.notes_with_tag(from) {
         let content = ws.vault.read(&path)?;
@@ -90,34 +100,49 @@ fn rename_all(ws: &mut Workspace, ctx: &ChangeCtx, from: &str, to: &str) -> Resu
             planned.push((path, new));
         }
     }
-    let mut written = Vec::new();
-    for (path, content) in &planned {
-        let outcome = ws.replace_file(ctx, path, content).and_then(|write| {
-            written.push(write);
-            ws.index.update_file(&ws.vault, path).map(|_| ())
-        });
-        if let Err(e) = outcome {
-            ws.revert(written);
-            return Err(e);
-        }
+    Ok(planned)
+}
+
+/// The tag to rename as the index writes it, and its new name.
+fn names<'a>(from: &str, to: &'a str) -> Result<(String, &'a str)> {
+    let from = markdown::clean_tag(from);
+    if from.is_empty() {
+        return Err(AppError::invalid("Choose a tag to rename."));
     }
-    Ok(planned.len())
+    Ok((from, new_name(to)?))
 }
 
 impl Engine {
     /// Renames a tag, and those nested under it, as one request. Renaming to a tag that exists
     /// merges the two.
     pub fn tag_rename(&self, ctx: &ChangeCtx, from: &str, to: &str) -> Result<TagRename> {
-        let from = markdown::clean_tag(from);
-        if from.is_empty() {
-            return Err(AppError::invalid("Choose a tag to rename."));
-        }
-        let to = new_name(to)?;
+        let (from, to) = names(from, to)?;
         let text = format!("Renamed topic #{from} to #{to}");
         self.grouped(ctx, &text, |ctx| {
             Ok(TagRename {
-                notes: self.write(|ws| rename_all(ws, ctx, &from, to))?,
+                notes: self.write(|ws| {
+                    let planned = plan(ws, &from, to)?;
+                    ws.replace_files(ctx, &planned)?;
+                    Ok(planned.len())
+                })?,
                 request: ctx.request.unwrap_or_default(),
+            })
+        })
+    }
+
+    /// What `tag_rename` would do. Nothing is changed.
+    pub fn tag_rename_preview(&self, from: &str, to: &str) -> Result<TagPreview> {
+        let (from, to) = names(from, to)?;
+        self.with_ws(|ws| {
+            let new = markdown::clean_tag(to);
+            let inside = new == from || new.starts_with(&format!("{from}/"));
+            Ok(TagPreview {
+                joins: !inside && !ws.index.notes_with_tag(&new).is_empty(),
+                items: plan(ws, &from, to)?
+                    .iter()
+                    .filter_map(|(path, _)| ws.index.get(path))
+                    .map(knowledge::item_ref)
+                    .collect(),
             })
         })
     }
@@ -170,6 +195,29 @@ mod tests {
         for (path, content) in NOTES {
             assert_eq!(f.read(path), content, "{path}");
         }
+    }
+
+    #[tokio::test]
+    async fn tags_a_preview_names_what_the_rename_changes_and_writes_nothing() {
+        let f = Fixture::new(&NOTES).await;
+        let e = &f.engine;
+        let seen = |to: &str| {
+            let found = e.tag_rename_preview("a", to).unwrap();
+            let names: Vec<String> = found.items.into_iter().map(|i| i.name).collect();
+            (
+                names.len(),
+                names.contains(&"Other".to_string()),
+                found.joins,
+            )
+        };
+        assert_eq!(seen("c"), (4, false, true));
+        assert_eq!(seen("x/a"), (4, false, false));
+        // Below itself nothing is joined, though "a/b" exists.
+        assert_eq!(seen("a/b"), (4, false, false));
+        assert!(e.tag_rename_preview("a", "two words").is_err());
+        assert_eq!(f.changes(), 0);
+        assert_eq!(e.tag_rename(&ctx(), "a", "x/a").unwrap().notes, 4);
+        assert!(f.read("Inline.md").starts_with("#x/a and #x/a/b, not #ab"));
     }
 
     #[tokio::test]

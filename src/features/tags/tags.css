@@ -43,6 +43,49 @@
   .topic-row:hover {
     background: var(--t-raised);
   }
+  .topic-tree {
+    user-select: none;
+  }
+  .topic-tree.dragging .topic-row {
+    cursor: grabbing;
+  }
+  .topic-row.dragged {
+    opacity: 0.5;
+  }
+  .topic-row.drop,
+  .topic-tree.drop {
+    background: var(--t-accent-subtle);
+  }
+  .alike-topics {
+    display: grid;
+    margin: 0;
+    padding: var(--ui-space-sm) var(--app-edge) 0;
+    list-style: none;
+  }
+  .alike-topics li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+  }
+  .topic-preview {
+    display: grid;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+  }
+  .topic-preview ul {
+    max-height: 180px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+  .topic-preview li {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-width: 0;
+  }
   .topic-twist {
     display: grid;
     place-items: center;

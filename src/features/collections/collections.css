@@ -22,11 +22,18 @@
     overflow: auto;
     padding: 0 var(--app-edge) var(--app-edge);
   }
+  /* A row that takes the focus does not end up under the header. */
+  .table-scroll {
+    scroll-padding-top: var(--ui-control-height);
+  }
   .collection-table {
     width: 100%;
     border-collapse: collapse;
     font-size: var(--ui-text-md);
     line-height: var(--app-line-md);
+  }
+  .collection-table.fixed {
+    table-layout: fixed;
   }
   .collection-table th,
   .collection-table td {
@@ -85,7 +92,7 @@
     color: var(--t-text);
     cursor: pointer;
   }
-  .collection-table td:has(input, .combobox) {
+  .collection-table td:has(input:not(.reveal), .combobox) {
     padding-block: 0;
     overflow: visible;
   }
@@ -98,15 +105,18 @@
   .collection-table td.wrap .row {
     flex-wrap: wrap;
   }
-  .collection-table tbody tr:not(.group-row):hover {
+  .collection-table .row-gap td {
+    padding: 0;
+  }
+  .collection-table tbody tr:not(.group-row, .row-gap):hover {
     background: var(--t-raised);
   }
-  /* The item open in the peek. */
-  .collection-table tbody tr[aria-selected="true"],
-  .item-card.peeked {
+  /* The selected items, and the one open in the peek. */
+  .collection-table tbody tr:is([aria-selected="true"], [aria-current]),
+  .item-card:is(.peeked, .chosen) {
     background: var(--t-accent-subtle);
   }
-  .collection-table tr[aria-selected="true"] .name-cell {
+  .collection-table tr[aria-current] .name-cell {
     font-weight: var(--ui-weight-medium);
   }
   .collection-table td:focus-visible {
@@ -115,6 +125,41 @@
   .collection-table .group-row th {
     padding-top: var(--ui-space-xl);
     font-weight: var(--ui-weight-medium);
+  }
+  /* The checkbox lies over the kind's dot, so nothing moves when it appears. */
+  .pick-dot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .pick-dot input {
+    position: absolute;
+  }
+  .pick-dot input:checked {
+    opacity: 1;
+  }
+  .reveal-group:is(:hover, :focus-within) .pick-dot .dot,
+  .pick-dot:has(:checked) .dot {
+    visibility: hidden;
+  }
+  .selection-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2xs);
+    padding: var(--ui-space-sm) var(--app-edge);
+    border-top: var(--ui-border-width) solid var(--t-line);
+    color: var(--t-text-2);
+    font-size: var(--ui-text-md);
+    line-height: var(--app-line-md);
+    user-select: none;
+  }
+  .card-head-row {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-width: 0;
   }
   .name-value,
   .card-name {

@@ -1,6 +1,14 @@
 // The items of one kind, or of one topic: a table or cards over `collection_query`, arranged by the
 // user and remembered per collection. No view files, formulas or rollups.
-import { type ComponentProps, useCallback, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   api,
   type CollectionResult,
@@ -13,7 +21,11 @@ import { pluralOf, useNoteKinds } from "../../core/kinds";
 import { useStore } from "../../core/store";
 import { EmptyState, ErrorState, LoadingRows, PromptDialog } from "../../design/ui";
 import { trySetProperty } from "../notes/properties/set";
+import { BulkConflict, SelectionBar } from "./bulk/SelectionBar";
+import { useBulk } from "./bulk/useBulk";
 import { Cards } from "./cards/Cards";
+import { conditionsOf, hasReplaced, quickFor } from "./quick";
+import { useSelection } from "./selection";
 import { type Arrangement, keep, load } from "./state";
 import { Table } from "./Table";
 import { fieldsOf, Toolbar } from "./Toolbar";
@@ -36,11 +48,17 @@ export function CollectionView(props: {
   const [attempt, setAttempt] = useState(0);
   const [naming, setNaming] = useState(false);
   const revision = useStore((s) => s.revision);
-  const { where, sort, group, columns } = arrangement;
+  const { where, sort, group, columns, quick, replaced } = arrangement;
+  const root = useRef<HTMLElement>(null);
+  const bulk = useBulk();
 
   useEffect(() => {
     let live = true;
-    Promise.all([api.collectionQuery({ ...spec, where, sort, group, columns }), api.propertiesCatalogue()])
+    const conditions = conditionsOf(spec, { where, quick, replaced });
+    Promise.all([
+      api.collectionQuery({ ...spec, where: conditions, sort, group, columns }),
+      api.propertiesCatalogue(),
+    ])
       .then(([found, properties]) => {
         if (!live) return;
         setResult(found);
@@ -51,7 +69,7 @@ export function CollectionView(props: {
     return () => {
       live = false;
     };
-  }, [spec, where, sort, group, columns, revision, attempt]);
+  }, [spec, where, quick, replaced, sort, group, columns, revision, attempt]);
 
   const arrange = (next: Partial<Arrangement>) => {
     const to = { ...arrangement, ...next };
@@ -104,8 +122,9 @@ export function CollectionView(props: {
 
   const total = result?.total ?? 0;
   // In a source collection `kind` is the source's own property, not the item's kind.
+  const byKind = group?.property === "kind" && spec.kind !== "source";
   let shown = result;
-  if (result && group?.property === "kind" && spec.kind !== "source") {
+  if (result && byKind) {
     const groups = result.groups.map((g) => ({
       ...g,
       label: g.key ? pluralOf(String(g.key.value)) : g.label,
@@ -114,6 +133,36 @@ export function CollectionView(props: {
     if (spec.kind === null) groups.sort((a, b) => rank(a.key) - rank(b.key));
     shown = { ...result, groups };
   }
+  const rows = shown?.groups;
+  const order = (rows ?? []).map((g) => g.label).join("\n");
+  // By the result and the order of its groups: `rows` is new on every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const paths = useMemo(() => (rows ?? []).flatMap((g) => g.rows.map((r) => r.item.path)), [result, order]);
+  const selection = useSelection(paths);
+  const latest = useRef(selection);
+  latest.current = selection;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector(".dialog")) return;
+      const at = e.target as HTMLElement;
+      if (at !== document.body && !root.current?.contains(at)) return;
+      // A field has its own meaning for both.
+      if (at.closest('input:not([type="checkbox"]), textarea, select, [role="combobox"], [popover]')) return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a")
+        latest.current.all();
+      else if (e.key === "Escape" && latest.current.chosen.size > 0) latest.current.clear();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const quicks = quickFor(spec.kind);
+  const filtered = where.length > 0 || quicks.some((q) => quick.includes(q.id));
+  const someReplaced = hasReplaced(spec.kind, catalogue);
+  const fields = result ? fieldsOf(result.columns, catalogue, spec.kind) : [];
+
   // The one group a default grouping can give needs no heading of its own.
   const headings = group !== null && (result?.groups.length ?? 0) > 1;
 
@@ -127,10 +176,16 @@ export function CollectionView(props: {
       />
     );
   else if (!result || !shown) body = <LoadingRows />;
-  else if (total === 0 && where.length > 0)
+  else if (total === 0 && filtered)
     body = (
-      <EmptyState action={{ label: "Clear filters", onClick: () => arrange({ where: [] }) }}>
+      <EmptyState action={{ label: "Clear filters", onClick: () => arrange({ where: [], quick: [] }) }}>
         Nothing matches these filters.
+      </EmptyState>
+    );
+  else if (total === 0 && someReplaced && !replaced)
+    body = (
+      <EmptyState action={{ label: "Show them", onClick: () => arrange({ replaced: true }) }}>
+        Everything here was replaced by a newer idea.
       </EmptyState>
     );
   else if (total === 0)
@@ -139,7 +194,8 @@ export function CollectionView(props: {
     ) : (
       <EmptyState action={content.action}>{content.text}</EmptyState>
     );
-  else if (arrangement.layout === "cards") body = <Cards result={shown} headings={headings} />;
+  else if (arrangement.layout === "cards")
+    body = <Cards result={shown} headings={headings} selection={selection} />;
   else
     body = (
       <Table
@@ -147,30 +203,49 @@ export function CollectionView(props: {
         arrangement={arrangement}
         label={title}
         headings={headings}
+        selection={selection}
         onArrange={arrange}
         onEdit={edit}
       />
     );
 
-  const toolbar = result && (total > 0 || where.length > 0) && (
+  const toolbar = result && (total > 0 || filtered || someReplaced) && (
     <Toolbar
-      fields={fieldsOf(result.columns, catalogue, spec.kind)}
+      fields={fields}
+      quick={quicks}
+      hasReplaced={someReplaced}
       shown={result.columns.map((c) => c.id)}
       arrangement={arrangement}
       onArrange={arrange}
     />
   );
 
+  const bar = (
+    <>
+      <SelectionBar
+        selection={selection}
+        kind={spec.kind}
+        topic={spec.topic}
+        fields={fields}
+        properties={new Set(catalogue.map((p) => p.key))}
+        run={bulk.run}
+        busy={bulk.busy}
+      />
+      <BulkConflict undo={bulk.undo} />
+    </>
+  );
+
   if (embedded)
     return (
-      <div className="collection embedded">
+      <div ref={root as RefObject<HTMLDivElement>} className="collection embedded">
         {toolbar}
         {body}
+        {bar}
       </div>
     );
   return (
     <div className="main single">
-      <section className="panel glass collection" aria-label={title}>
+      <section ref={root} className="panel glass collection" aria-label={title}>
         <header className="view-head">
           <h2 className="view-title">
             {title} {result && <span className="faint">{total}</span>}
@@ -194,6 +269,7 @@ export function CollectionView(props: {
         </header>
         {toolbar}
         {body}
+        {bar}
       </section>
       {naming && (
         <PromptDialog
