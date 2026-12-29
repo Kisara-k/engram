@@ -1,0 +1,169 @@
+// What Add a source holds: the files and pasted text given, what was found in each and what of it is
+// chosen. Kept outside the view, so it survives switching views and reading goes on meanwhile.
+import { create } from "zustand";
+import { api, errorMessage, type FoundSource, type SourceChoice, type SourceFile } from "../../core/api";
+
+/** A file holding more sources than this starts with none of them chosen. */
+export const CHOOSE_ALL_UP_TO = 10;
+
+const INSTRUCTION =
+  "Extract the key insights with relevant examples and action steps, and add them to my second brain.";
+
+/** What the owner changed about one found source. */
+export interface Edit {
+  /** Null keeps the found title. */
+  title: string | null;
+  /** "" tells the kind from the source. */
+  kind: string;
+  /** Positions of the sections left out. */
+  skipped: number[];
+}
+export const UNCHANGED: Edit = { title: null, kind: "", skipped: [] };
+
+export interface Reading {
+  /** Null while it is being read. */
+  found: SourceFile | null;
+  /** Positions of the chosen sources. */
+  chosen: number[];
+  edits: Record<number, Edit>;
+}
+export interface FileEntry extends Reading {
+  path: string;
+  /** Tells an answer for this entry from one for an earlier entry of the same path. */
+  token: number;
+}
+
+export interface Draft {
+  files: FileEntry[];
+  title: string;
+  text: string;
+  /** What was found in the pasted text, and for which text and title. */
+  pasted: (Reading & { key: string }) | null;
+  instruction: string;
+  together: boolean;
+  wholeTitle: string;
+}
+
+export const initialDraft: Draft = {
+  files: [],
+  title: "",
+  text: "",
+  pasted: null,
+  instruction: INSTRUCTION,
+  together: false,
+  wholeTitle: "",
+};
+
+export const useDraft = create<Draft>(() => initialDraft);
+
+export const textKey = (draft: Pick<Draft, "text" | "title">) => JSON.stringify([draft.text, draft.title]);
+
+const failed = (file: string | null, error: string): SourceFile => ({ file, sources: [], error });
+
+const answer = (file: string | null, list: SourceFile[]): SourceFile => {
+  const found = list[0];
+  return found && (found.error || found.sources.length > 0)
+    ? found
+    : failed(file, "Nothing was found in it.");
+};
+
+const reading = (found: SourceFile): Reading => ({
+  found,
+  chosen: found.sources.length > CHOOSE_ALL_UP_TO ? [] : found.sources.map((s) => s.at),
+  edits: {},
+});
+
+let tokens = 0;
+
+/** Adds files and reads them side by side. A file already there stays, unless it could not be read. */
+export function addFiles(paths: string[]) {
+  const have = useDraft.getState().files;
+  const fresh = [...new Set(paths)]
+    .filter((path) => !have.some((f) => f.path === path && !f.found?.error))
+    .map((path): FileEntry => ({ path, token: ++tokens, found: null, chosen: [], edits: {} }));
+  if (fresh.length === 0) return;
+  useDraft.setState({
+    files: [...have.filter((f) => !fresh.some((n) => n.path === f.path)), ...fresh],
+  });
+  for (const { path, token } of fresh) {
+    const done = (found: SourceFile) =>
+      useDraft.setState((s) => ({
+        files: s.files.map((f) => (f.token === token ? { ...f, ...reading(found) } : f)),
+      }));
+    api.sourcePreview([path], null, "").then(
+      (list) => done(answer(path, list)),
+      (e) => done(failed(path, errorMessage(e))),
+    );
+  }
+}
+
+export const removeFile = (path: string) =>
+  useDraft.setState((s) => ({ files: s.files.filter((f) => f.path !== path) }));
+
+export function changeFile(path: string, patch: Partial<Reading>) {
+  useDraft.setState((s) => ({ files: s.files.map((f) => (f.path === path ? { ...f, ...patch } : f)) }));
+}
+
+export function changePasted(patch: Partial<Reading>) {
+  useDraft.setState((s) => (s.pasted ? { pasted: { ...s.pasted, ...patch } } : {}));
+}
+
+/** Choices are by position, so they are kept only while the text splits the same way. */
+const shape = (found: SourceFile | null) =>
+  JSON.stringify(found?.sources.map((s) => [s.at, s.sections.map((x) => x.title)]));
+
+export function readPasted() {
+  const { text, title } = useDraft.getState();
+  const key = textKey({ text, title });
+  const done = (found: SourceFile) => {
+    // An answer for text that has changed since is dropped.
+    if (textKey(useDraft.getState()) !== key) return;
+    useDraft.setState(({ pasted }) => ({
+      pasted:
+        pasted && shape(pasted.found) === shape(found)
+          ? { ...pasted, key, found }
+          : { key, ...reading(found) },
+    }));
+  };
+  api.sourcePreview([], text, title).then(
+    (list) => done(answer(null, list)),
+    (e) => done(failed(null, errorMessage(e))),
+  );
+}
+
+export interface Picked {
+  /** Null for the pasted text. */
+  file: string | null;
+  source: FoundSource;
+  edit: Edit;
+}
+
+/** The chosen sources: those of the files in their order, then those of the pasted text. */
+export function picked(draft: Draft): Picked[] {
+  const of = (file: string | null, entry: Reading): Picked[] =>
+    (entry.found && !entry.found.error ? entry.found.sources : [])
+      .filter((source) => entry.chosen.includes(source.at))
+      .map((source) => ({ file, source, edit: entry.edits[source.at] ?? UNCHANGED }));
+  return [
+    ...draft.files.flatMap((f) => of(f.path, f)),
+    ...(draft.text.trim() && draft.pasted ? of(null, draft.pasted) : []),
+  ];
+}
+
+/** Something given has not been read yet. */
+export const stillReading = (draft: Draft) =>
+  draft.files.some((f) => !f.found) || (draft.text.trim() !== "" && draft.pasted?.key !== textKey(draft));
+
+/** What the request says about one chosen source; `file` is where it was saved for pasted text. */
+export function choiceOf({ source, edit }: Picked, file: string): SourceChoice {
+  const title = edit.title?.trim();
+  return {
+    file,
+    at: source.at,
+    ...(title && title !== source.title && { title }),
+    ...(edit.kind && { kind: edit.kind }),
+    ...(edit.skipped.length > 0 && {
+      sections: source.sections.map((_, at) => at).filter((at) => !edit.skipped.includes(at)),
+    }),
+  };
+}
