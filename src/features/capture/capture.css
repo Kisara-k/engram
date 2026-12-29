@@ -1,0 +1,36 @@
+/* The capture window fills its small frame: the text takes what the rest leaves. */
+@layer app {
+  .capture-window {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-sm);
+    height: 100vh;
+    padding: var(--ui-space-sm) var(--ui-space-lg) var(--ui-space-lg);
+    background: var(--ui-panel-bg);
+  }
+  .capture-window.over {
+    background: var(--t-accent-subtle);
+  }
+  .capture-window h1 {
+    color: var(--t-text-2);
+    user-select: none;
+  }
+  textarea.input.capture-text {
+    flex: 1;
+    min-height: 0;
+    resize: none;
+  }
+  .capture-files {
+    flex-wrap: wrap;
+    max-height: 64px;
+    overflow-y: auto;
+  }
+  .capture-offer {
+    align-self: flex-start;
+    max-width: 100%;
+  }
+  .capture-window footer .error-text {
+    max-height: 64px;
+    overflow-y: auto;
+  }
+}

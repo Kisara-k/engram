@@ -10,5 +10,7 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
   },
+  // The capture window is a page of its own, so that it stays small.
+  build: { rolldownOptions: { input: ["index.html", "capture.html"] } },
   test: { environment: "node", include: ["src/**/*.test.{ts,tsx}"], setupFiles: ["src/testing.ts"] },
 });

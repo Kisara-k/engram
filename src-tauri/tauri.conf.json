@@ -22,6 +22,22 @@
         "decorations": false,
         "resizable": true,
         "dragDropEnabled": true
+      },
+      {
+        "label": "capture",
+        "create": false,
+        "url": "capture.html",
+        "title": "Capture",
+        "width": 560,
+        "height": 272,
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "dragDropEnabled": true
       }
     ],
     "security": {

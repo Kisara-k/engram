@@ -19,7 +19,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 agent-kit = { path = "crates/agent-kit" }
 theme-kit = { path = "crates/theme_kit" }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -46,7 +48,7 @@ calamine = { version = "0.41", features = ["chrono"] }
 csv = "1.4.0"
 encoding_rs = "0.8.44"
 chardetng = "1.0.0"
-windows = { version = "0.62", features = ["Data_Pdf", "Storage_Streams", "Media_Ocr", "Graphics_Imaging", "Globalization", "Foundation"] }
+windows = { version = "0.62", features = ["Data_Pdf", "Storage_Streams", "Media_Ocr", "Graphics_Imaging", "Globalization", "Foundation", "Win32_Foundation", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 lopdf = "0.42"
 rayon = "1.12.0"
 base64 = "0.22"

@@ -22,6 +22,8 @@ pub struct WindowPatch {
     pub graph_groups: Option<Vec<GraphGroup>>,
     pub kinds: Option<Vec<KindDef>>,
     pub source_types: Option<Vec<SourceType>>,
+    pub keep_running: Option<bool>,
+    pub notify_finished: Option<bool>,
 }
 
 /// The `settings-changed` payload.
@@ -160,7 +162,15 @@ impl Engine {
             if let Some(types) = types {
                 s.source_types = types;
             }
+            s.keep_running = patch.keep_running.or(s.keep_running);
+            s.notify_finished = patch.notify_finished.unwrap_or(s.notify_finished);
         })?;
+        self.app_info()
+    }
+
+    /// Keeps a shortcut that Windows has accepted.
+    pub fn capture_shortcut_set(&self, ctx: &ChangeCtx, shortcut: &str) -> Result<AppInfo> {
+        self.update_settings(ctx, |s| s.capture_shortcut = shortcut.to_string())?;
         self.app_info()
     }
 

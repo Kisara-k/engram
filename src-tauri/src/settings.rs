@@ -56,6 +56,13 @@ pub struct Settings {
     /// Whether a connected agent can reach Engram.
     #[serde(alias = "franziska_access")]
     pub agent_access: bool,
+    /// Whether closing the window leaves Engram running in the tray; `None` until the owner was
+    /// asked, the first time they close it.
+    pub keep_running: Option<bool>,
+    /// Whether Windows tells of finished work while Engram is not in front.
+    pub notify_finished: bool,
+    /// Opens the capture window from any program (`outside::shortcut`).
+    pub capture_shortcut: String,
     pub graph_groups: Vec<GraphGroup>,
     /// The kinds of notes beside the ones that are always there (R51).
     pub kinds: Vec<KindDef>,
@@ -68,6 +75,9 @@ impl Default for Settings {
             location: None,
             appearance: Appearance::default(),
             agent_access: true,
+            keep_running: None,
+            notify_finished: true,
+            capture_shortcut: crate::outside::shortcut::DEFAULT.into(),
             graph_groups: Vec::new(),
             kinds: taxonomy::default_kinds(),
             source_types: taxonomy::default_source_types(),

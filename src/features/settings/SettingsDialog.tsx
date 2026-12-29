@@ -10,6 +10,7 @@ import { ModelsPanel } from "../models/ModelsPanel";
 import { type SettingsPart, useSettingsPart } from "../models/state";
 import { Kinds } from "./Kinds";
 import { Location } from "./Location";
+import { Outside } from "./Outside";
 import "./settings.css";
 
 const PARTS: { value: SettingsPart; label: string }[] = [
@@ -49,6 +50,7 @@ function General() {
           </p>
         )}
       </div>
+      <Outside />
       <Location />
     </>
   );

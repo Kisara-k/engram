@@ -4,6 +4,7 @@
 mod ask;
 mod brain;
 mod briefing;
+pub mod capture;
 mod collections;
 mod entries;
 mod health;
@@ -11,6 +12,7 @@ mod history;
 mod items;
 mod knowledge;
 mod learned;
+pub mod leave;
 mod models;
 mod notes;
 mod properties;
@@ -20,6 +22,7 @@ mod settings;
 mod source;
 mod tags;
 mod theme;
+pub mod tray;
 
 pub use ask::*;
 pub use brain::*;
@@ -40,6 +43,7 @@ pub use settings::*;
 pub use source::*;
 pub use tags::*;
 pub use theme::*;
+pub use tray::show_main;
 
 use crate::engine::EventSink;
 use tauri::{AppHandle, Emitter};

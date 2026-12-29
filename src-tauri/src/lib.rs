@@ -17,6 +17,7 @@ mod link;
 mod look;
 mod markdown;
 mod notes;
+mod outside;
 mod props;
 mod requests;
 mod settings;
@@ -24,23 +25,22 @@ mod taxonomy;
 mod vault;
 mod watch;
 
+use commands::{capture, leave, show_main, tray};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tauri::{AppHandle, Listener, Manager, RunEvent};
+use tauri::{AppHandle, Listener, Manager, RunEvent, WindowEvent};
 
-fn show_main(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
-}
-
-/// Ends the application the way closing its window does.
-fn quit(app: &AppHandle) {
-    match app.get_webview_window("main") {
-        Some(window) if window.close().is_ok() => {}
-        _ => app.exit(0),
+/// Closing a window never ends the application by itself: the main one is asked first, for it may
+/// hold unsaved text; the capture window hides itself (`commands::capture`).
+fn hold_windows(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let app = app.clone();
+        main.on_window_event(move |event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                leave::close(&app);
+            }
+        });
     }
 }
 
@@ -115,11 +115,15 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if link::asks_to_quit(&args) {
-                quit(app);
-            } else if link::shows_window(&args) {
+                return leave::quit(app);
+            }
+            if link::shows_window(&args) {
                 show_main(app);
             }
+            tray::take_files(app, args);
         }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol(assets::SCHEME, assets::protocol)
@@ -138,21 +142,46 @@ pub fn run() {
                 Arc::new(move || show_main(&window)),
             ));
             app.manage(link.clone());
+            app.manage(leave::Leaving::default());
+            app.manage(tray::Waiting::default());
+            app.manage(capture::Capture::default());
             for config in app.config().app.windows.clone() {
-                commands::open_window(app.handle(), &config)?;
+                // Made later, when nothing waits for it.
+                if config.label != capture::WINDOW {
+                    commands::open_window(app.handle(), &config)?;
+                }
             }
+            hold_windows(app.handle());
             commands::follow_look(app.handle());
+            // Without it Engram works all the same; starting it again shows a hidden window.
+            if let Err(e) = tray::tray(app.handle()) {
+                eprintln!("The tray icon was not made: {e}");
+            }
+            tray::follow_requests(app.handle());
+            tray::take_files(
+                app.handle(),
+                std::env::args_os()
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect(),
+            );
+            capture::follow_shortcut(app.handle());
+            capture::prepare(app.handle());
             // The switch can also change by an undo.
             let switched = link.clone();
+            let shortcut = app.handle().clone();
             app.listen("settings-changed", move |_| {
+                let app = shortcut.clone();
+                std::thread::spawn(move || capture::follow_shortcut(&app));
                 let link = switched.clone();
                 tauri::async_runtime::spawn(async move { link.sync().await });
             });
+            let handle = app.handle().clone();
             // Inside the async runtime, which the runner's task needs.
             tauri::async_runtime::spawn(async move {
                 engine.start_requests();
                 // A connected agent's first call should find the last vault open, window or not.
                 let _ = engine.app_start().await;
+                tray::say_what_waits(&handle);
                 link.sync().await;
             });
             Ok(())
@@ -205,6 +234,16 @@ pub fn run() {
             commands::source_preview,
             commands::page_fetch,
             commands::page_discard,
+            commands::tray::source_handed,
+            commands::tray::send_to_get,
+            commands::tray::send_to_set,
+            commands::capture::capture_shortcut_problem,
+            commands::capture::capture_shortcut_set,
+            commands::capture::clipboard_offer,
+            commands::capture::capture_hide,
+            commands::leave::leave_heard,
+            commands::leave::leave_go,
+            commands::leave::leave_stay,
             commands::review_get,
             commands::review_update,
             commands::review_apply,
