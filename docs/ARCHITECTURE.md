@@ -105,7 +105,7 @@ Nothing is enforced: a file without a `type` is a note.
 | `requests` | The saved queue: states, questions, transcripts, reviews. One SQLite file. Runs nothing. | `src-tauri/src/requests/` |
 | `ai::model` | The only seam to models: the `Model` trait, the two tasks, a scripted model for tests. | `src-tauri/src/ai/model.rs` |
 | `ai::assistant` | The Assistant: system text, tools over the engine, one request's run, the guard before destructive calls. | `src-tauri/src/ai/assistant.rs` |
-| `ai::source`, `ai::readers`, `ai::kinds`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; retrieval for answers. | `src-tauri/src/ai/` |
+| `ai::source`, `ai::readers`, `ai::plain`, `ai::kinds`, `ai::ask` | Add a source (chunk, extract, compare, review, write in the conventions above); files to text; headings and tables of a copied chat answer back to Markdown, no word changed; retrieval for answers. | `src-tauri/src/ai/` |
 | `engine` | State and every operation, one file per area (`entries.rs`: the one list of steps and evidence and the change of a step). Emits events through an `EventSink`. Knows nothing of Tauri. | `src-tauri/src/engine/` |
 | `link` | The connection for agents, its registration, and whether a launch shows the window. | `src-tauri/src/link/` |
 | `commands`, `lib.rs` | Thin Tauri commands and event sink; the dev profile rule. | `src-tauri/src/commands/`, `lib.rs` |
@@ -182,7 +182,8 @@ there are any: an entry of `ideas` then carries its `kind`, and a source whose t
 be given one of the owner's (`source_type`). A new note of an own kind goes to the folder named by
 its plural, with the kind as `type`. A file whose `type` is not on the list is read as a plain note.
 
-The text is cut into sections of at most 20,000 characters with numbered paragraphs; each gives
+A source of up to 12,000 characters is read whole; a longer one is cut into sections of at most
+20,000 characters. Paragraphs are numbered; each request gives
 ideas with quote, paragraph, one main topic (from the topic tree in the prompt, or a new one with a
 reason), steps and evidence. One shortlist request then holds all new ideas and the catalogue (every
 idea's name and first sentence, the closest by keywords first, within the budget of the preset's

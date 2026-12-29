@@ -26,6 +26,9 @@ use tokio_util::sync::CancellationToken;
 
 /// About 5,000 tokens of source per request: small enough for local models, large enough for context.
 pub const CHUNK_CHARS: usize = 20_000;
+/// A source up to this length (about 2,000 words) is read in one request whatever its headings: its
+/// short sections alone each gave thin ideas that said the same in other words.
+const WHOLE_CHARS: usize = 12_000;
 /// Ideas judged against the vault in one request.
 const BATCH: usize = 8;
 /// Notes offered to the judge for one idea.
@@ -358,8 +361,8 @@ impl Doc {
         )
     }
 
-    /// The paragraph these words are in: in the section the idea was read from, or for a note read
-    /// whole, in any of its parts.
+    /// The paragraph these words are in: in the section the idea was read from, or for a source read
+    /// whole, in any of its parts, the one with the claimed paragraph first.
     fn find(
         &self,
         layout: &Layout,
@@ -367,10 +370,17 @@ impl Doc {
         claimed: Option<u32>,
         quote: &str,
     ) -> Option<u32> {
-        if self.note.is_some() {
-            return (0..self.sections.len()).find_map(|i| layout.find_quote(i, claimed, quote));
+        if let Some(at) = self
+            .section_at(section)
+            .filter(|_| self.note.is_none() && section != self.title)
+        {
+            return layout.find_quote(at, claimed, quote);
         }
-        layout.find_quote(self.section_at(section)?, claimed, quote)
+        let named = claimed.and_then(|n| layout.block(n)).map(|b| b.section);
+        named
+            .into_iter()
+            .chain(0..self.sections.len())
+            .find_map(|i| layout.find_quote(i, claimed, quote))
     }
 
     /// Looks every quote of an idea up: its own, its steps' and its evidence's.
@@ -1248,9 +1258,10 @@ impl Run<'_> {
             .filter(|&i| doc.reads(i))
             .map(|i| (doc.sections[i].0.clone(), layout.numbered(i)))
             .collect();
-        // A note read where it is goes to the model whole: its headings are only where its
-        // passages lie.
-        if doc.note.is_some() && numbered.len() > 1 {
+        // A note read where it is and a short source go to the model whole: their headings are only
+        // where their passages lie.
+        let short = numbered.iter().map(|(_, text)| text.len()).sum::<usize>() <= WHOLE_CHARS;
+        if (doc.note.is_some() || short) && numbered.len() > 1 {
             let whole = numbered
                 .iter()
                 .map(|(title, text)| format!("## {title}\n\n{text}"))
@@ -2539,7 +2550,8 @@ fn write(
                 link_of(b.n),
                 match doc.note {
                     Some(_) => "passage".to_string(),
-                    None => passage_label(section, &review.title, b.page),
+                    // Of a source read whole, the section the passage stands in.
+                    None => passage_label(&doc.sections[b.section].0, &review.title, b.page),
                 }
             ),
             None if section.is_empty() || *section == review.title => String::new(),
@@ -2944,7 +2956,10 @@ mod tests {
             "S".into(),
             None,
             "text".into(),
-            vec![section("Part", "FIRST"), section("Part", "SECOND")],
+            vec![
+                section("Part", &"FIRST words. ".repeat(500)),
+                section("Part", &"SECOND words. ".repeat(500)),
+            ],
         );
         let cancel = CancellationToken::new();
         let run = Run {
@@ -2968,6 +2983,48 @@ mod tests {
             run.review(&doc, "Key ideas").await.unwrap_err().kind,
             "cancelled"
         );
+    }
+
+    #[tokio::test]
+    async fn source_a_short_one_is_read_in_one_request() {
+        // One answer for both sections: a second request for the passage would find none.
+        let model = Scripted::matching(vec![
+            (
+                "## Later",
+                Ok(r#"{"summary": "All.", "ideas": [{"title": "A claim", "explanation": "Why.", "quote": "The same words stand in both.", "paragraph": 3}]}"#.into()),
+            ),
+            (
+                "New ideas",
+                Ok(r#"{"ideas": [{"id": 1, "importance": "high", "rank": 1, "reason": "New.", "place": "new", "links": []}]}"#.into()),
+            ),
+        ]);
+        let section = |title: &str, text: &str| Section {
+            title: title.into(),
+            text: text.into(),
+        };
+        // A section named like the source does not hold the search for a quote to itself.
+        let doc = Doc::new(
+            "S".into(),
+            None,
+            "text".into(),
+            vec![
+                section("S", "The same words stand in both.\n\nMore."),
+                section("Later", "The same words stand in both."),
+            ],
+        );
+        let run = Run {
+            model: &model,
+            lists: &Lists::default(),
+            notes: &Empty,
+            preset: None,
+            cancel: &CancellationToken::new(),
+            progress: &|_| {},
+        };
+        let review = run.review(&doc, "Key ideas").await.unwrap();
+        assert_eq!(review.sections.len(), 1);
+        assert_eq!(review.sections[0].summary, "All.");
+        assert_eq!(review.ideas.len(), 1);
+        assert_eq!(review.ideas[0].passage, Some(3));
     }
 
     #[test]

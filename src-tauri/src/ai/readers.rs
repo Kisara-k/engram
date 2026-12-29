@@ -1,5 +1,6 @@
 //! Source files to plain text and sections. No model involved.
 
+use crate::ai::plain;
 use crate::error::{AppError, Result};
 use crate::library::page_mark;
 use regex::Regex;
@@ -374,7 +375,13 @@ fn pages_to_text(pages: &[String]) -> String {
     out
 }
 
+/// Text as it was pasted or written: a chat answer copied without its marks gets them back.
 pub fn from_text(title: &str, text: &str) -> SourceDoc {
+    in_sections(title, &plain::to_markdown(text))
+}
+
+/// Text a reader has given its form already.
+fn in_sections(title: &str, text: &str) -> SourceDoc {
     let title = if title.trim().is_empty() {
         "Untitled source"
     } else {
@@ -406,7 +413,8 @@ pub fn read_file(path: &Path) -> Result<SourceDoc> {
     }
     let stem = path
         .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
+        .map(|s| s.to_string_lossy().trim_end_matches(['.', ' ']).to_string())
+        .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "Source".into());
     let read_text =
         || -> Result<String> { Ok(String::from_utf8_lossy(&std::fs::read(path)?).into_owned()) };
@@ -414,7 +422,7 @@ pub fn read_file(path: &Path) -> Result<SourceDoc> {
         "epub" => read_epub(path)?,
         "pdf" => SourceDoc {
             kind: "book".into(),
-            ..from_text(&stem, &read_pdf(path)?)
+            ..in_sections(&stem, &read_pdf(path)?)
         },
         "srt" | "vtt" => {
             let spoken = subtitles_to_text(&read_text()?);
@@ -434,7 +442,7 @@ pub fn read_file(path: &Path) -> Result<SourceDoc> {
             let title = tag_text(&html, "title").unwrap_or_else(|| stem.clone());
             SourceDoc {
                 kind: "article".into(),
-                ..from_text(&title, &html_to_text(&html))
+                ..in_sections(&title, &html_to_text(&html))
             }
         }
         _ => {
