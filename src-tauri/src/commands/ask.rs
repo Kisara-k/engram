@@ -1,26 +1,17 @@
-use crate::ai::ask::Answer;
 use crate::changes::ChangeCtx;
 use crate::engine::Engine;
 use crate::error::Result;
 use tauri::State;
 
+/// Keeps an answer of a request as a question note: the latest, or an earlier one of its
+/// conversation by position.
 #[tauri::command]
-pub async fn ask(
-    engine: State<'_, Engine>,
-    id: String,
-    question: String,
-    history: Vec<(String, String)>,
-) -> Result<Answer> {
-    engine.ask(&id, &question, &history).await
+pub fn answer_save(engine: State<'_, Engine>, id: i64, turn: Option<usize>) -> Result<String> {
+    engine.request_save_answer(&ChangeCtx::user("Save answer"), id, turn)
 }
 
-/// Keeps the answer of a request as a question note.
+/// Questions to start with, from the owner's own notes.
 #[tauri::command]
-pub fn answer_save(engine: State<'_, Engine>, id: i64) -> Result<String> {
-    engine.request_save_answer(&ChangeCtx::user("Save answer"), id)
-}
-
-#[tauri::command]
-pub fn ask_cancel(engine: State<'_, Engine>, id: String) -> Result<()> {
-    engine.ask_cancel(&id)
+pub fn assistant_starters(engine: State<'_, Engine>) -> Result<Vec<String>> {
+    engine.assistant_starters()
 }

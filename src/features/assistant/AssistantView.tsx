@@ -1,7 +1,7 @@
 // The instruction box: say what you want done or ask a question, and follow the requests below,
 // newest first.
 import { ArrowUp } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, events, subscribe } from "../../core/api";
 import { useStore } from "../../core/store";
 import "./assistant.css";
@@ -9,13 +9,7 @@ import { ASSISTANT, openModels, useTaskProblem } from "../models/state";
 import { MarkdownInput } from "../notes/editor";
 import { AttachButtons, AttachedFiles } from "./Attach";
 import { RequestCard } from "./RequestCard";
-import { loadRequests, showOlder, useAssistant } from "./state";
-
-const STARTERS = [
-  "What are the main ideas in my notes about learning?",
-  "Which notes disagree with each other?",
-  "Summarise what I know about attention.",
-];
+import { loadRequests, showOlder, showWriting, useAssistant } from "./state";
 
 export function AssistantView() {
   const draft = useAssistant((s) => s.draft);
@@ -25,6 +19,8 @@ export function AssistantView() {
   const problem = useTaskProblem(ASSISTANT);
   const ready = problem === null;
   const sending = useRef(false);
+  const empty = requests?.length === 0;
+  const [starters, setStarters] = useState<string[]>([]);
 
   const handed = useStore((s) => s.handed);
   useEffect(() => {
@@ -37,9 +33,26 @@ export function AssistantView() {
     useAssistant.setState({ requests: null });
     void loadRequests();
     const reload = () => void loadRequests();
-    const stops = [subscribe(events.requestsChanged(reload)), subscribe(events.historyChanged(reload))];
+    const stops = [
+      subscribe(events.requestsChanged(reload)),
+      subscribe(events.historyChanged(reload)),
+      subscribe(events.requestWriting(showWriting)),
+    ];
     return () => stops.forEach((stop) => stop());
   }, [root]);
+
+  useEffect(() => {
+    if (!empty) return;
+    let live = true;
+    // Only a help to begin with: without them the box above is all there is.
+    api.assistantStarters().then(
+      (found) => live && setStarters(found),
+      () => live && setStarters([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [empty, root]);
 
   const send = async (text: string) => {
     if (!text.trim() || !ready || sending.current) return;
@@ -101,15 +114,15 @@ export function AssistantView() {
         </div>
         <div className="assistant-scroll">
           <div className="assistant-inner">
-            {requests?.length === 0 && (
+            {empty && (
               <div className="state">
                 <p className="secondary">
                   No requests yet. Answers name the notes they used, and what gets done is listed here with an
                   Undo.
                 </p>
-                {ready && (
+                {ready && starters.length > 0 && (
                   <div className="row">
-                    {STARTERS.map((q) => (
+                    {starters.map((q) => (
                       <button key={q} type="button" className="chip" onClick={() => void send(q)}>
                         {q}
                       </button>
@@ -119,7 +132,7 @@ export function AssistantView() {
               </div>
             )}
             {requests?.map((request, at) => (
-              <RequestCard key={request.id} request={request} newest={at === 0} />
+              <RequestCard key={request.id} request={request} newest={at === 0} ready={ready} />
             ))}
             {requests && requests.length >= limit && (
               <button type="button" className="btn ghost" onClick={showOlder}>

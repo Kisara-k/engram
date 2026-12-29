@@ -93,9 +93,8 @@ async fn every_prompt(style: Option<&str>) {
         ),
         form(json!({ "ideas": [], "same": [] })),
         form(json!({ "ideas": [] })),
-        // The Assistant, a question, connections, a briefing, upkeep.
+        // The Assistant, connections, a briefing, upkeep.
         said("Done."),
-        said("A cue. [[Habits need a cue]]"),
         said("{\"connections\": []}"),
         form(json!({ "ideas": [], "phrases": [] })),
         form(json!({ "ideas": [], "topics": [] })),
@@ -118,7 +117,6 @@ async fn every_prompt(style: Option<&str>) {
         ..NewRequest::default()
     };
     run(&engine, asked).await;
-    engine.ask("a", "What starts a habit?", &[]).await.unwrap();
     engine.suggest_connections("Notes.md").await.unwrap();
     engine
         .briefing_question("What starts a habit?")
@@ -131,8 +129,7 @@ async fn every_prompt(style: Option<&str>) {
         "You turn a passage",
         "You compare new ideas",
         "You are the Assistant",
-        "You answer questions",
-        "You help a reader connect",
+        "You find real connections",
         "You tidy a reader's",
     ];
     for start in written {
@@ -188,8 +185,20 @@ async fn writing_the_assistant_changes_the_guidelines_and_it_is_undone() {
     };
     run(&engine, asked).await;
     assert_eq!(engine.writing_style(), "Use short words.");
-    engine.ask("a", "What starts a habit?", &[]).await.unwrap();
-    assert!(system(&model, "You answer questions").ends_with("\n\nUse short words."));
+    let next = NewRequest {
+        text: "What starts a habit?".into(),
+        ..NewRequest::default()
+    };
+    run(&engine, next).await;
+    let last = model
+        .requests
+        .lock()
+        .unwrap()
+        .last()
+        .unwrap()
+        .system
+        .clone();
+    assert!(last.ends_with("\n\nUse short words."), "{last}");
     let changed = engine.history_requests(10).unwrap();
     engine
         .history_undo_request(&ChangeCtx::user("Undo"), changed[0].id.0)

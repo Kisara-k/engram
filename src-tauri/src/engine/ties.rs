@@ -5,6 +5,7 @@
 use super::Engine;
 use crate::ai::model;
 use crate::ai::source::append_under_heading;
+use crate::ai::writing;
 use crate::changes::ChangeCtx;
 use crate::error::{AppError, Result};
 use crate::index::{self, Index, NoteRec};
@@ -473,7 +474,8 @@ impl Engine {
         }
         let asked = async {
             self.inner.model.available(model::ASSISTANT)?;
-            let request = judge_request(&name, &text, &near);
+            let mut request = judge_request(&name, &text, &near);
+            request.system = writing::guided(&request.system, &self.writing_style());
             let answer = self.inner.model.answer(model::ASSISTANT, request).await?;
             let value = answer.structured.or_else(|| {
                 let (from, to) = (answer.text.find('{')?, answer.text.rfind('}')?);

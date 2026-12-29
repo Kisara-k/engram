@@ -206,13 +206,7 @@ async fn assistant_answers_a_question_and_names_the_notes() {
         vec![play(seen.clone(), |results| match results.len() {
             0 => turn("search_notes", json!({ "query": "memory" })),
             1 => turn("read_note", json!({ "path": "Sleep.md" })),
-            2 => turn(
-                "finish",
-                json!({ "summary": "Answered from one note.",
-                        "answer": "Sleep consolidates it [[Sleep]].",
-                        "notes_used": ["Sleep", "Invented"] }),
-            ),
-            _ => Turn::Say(String::new()),
+            _ => Turn::Say("Sleep consolidates it [[Sleep]], says [[Invented]].".into()),
         })],
     )
     .await;
@@ -221,30 +215,27 @@ async fn assistant_answers_a_question_and_names_the_notes() {
     assert_eq!(done.state, State::Done, "{done:?}");
     assert_eq!(
         done.answer.as_deref(),
-        Some("Sleep consolidates it [[Sleep]].")
+        Some("Sleep consolidates it [[Sleep]], says Invented (no such note was found).")
     );
     assert_eq!(done.notes_used, ["Sleep.md"]);
     assert_eq!((done.changes, done.history_ids.len()), (0, 0));
     assert!(f.history().is_empty());
     assert!(seen.lock().unwrap()[0].contains("Sleep.md"));
+    assert!(f.model.request(0).schema.is_none());
 }
 
 #[tokio::test]
 async fn assistant_answer_saved_as_a_note_stays_known_while_the_note_exists() {
-    let answered = || {
-        let args = json!({ "summary": "Answered.", "answer": "Sleep keeps it [[Sleep]].",
-                           "notes_used": ["Sleep"] });
-        tools(vec![call("finish", args)], "")
-    };
-    let mut f = Fixture::new(&[("Sleep.md", "Sleep keeps memory.")], vec![answered()]).await;
+    let answered = tools(vec![], "Sleep keeps it [[Sleep]].");
+    let mut f = Fixture::new(&[("Sleep.md", "Sleep keeps memory.")], vec![answered]).await;
     let user = ChangeCtx::user("Save answer");
     let id = f.submit("What keeps memory?");
     assert_eq!(f.settled(id).await.saved_as, None);
-    let path = f.engine.request_save_answer(&user, id).unwrap();
+    let path = f.engine.request_save_answer(&user, id, None).unwrap();
     assert_eq!(path, "Questions/What keeps memory.md");
     assert!(f.read(&path).unwrap().contains("- [[Sleep]]"));
     // A second press makes no second note.
-    assert_eq!(f.engine.request_save_answer(&user, id).unwrap(), path);
+    assert_eq!(f.engine.request_save_answer(&user, id, None).unwrap(), path);
     assert_eq!(f.history().len(), 1);
 
     f.restart(Vec::new()).await;
@@ -273,12 +264,174 @@ async fn assistant_answer_saved_as_a_note_stays_known_while_the_note_exists() {
         .history_undo_request(&user, kept.unwrap().id.0)
         .unwrap();
     assert_eq!(saved(&f), None);
-    assert_eq!(f.engine.request_save_answer(&user, id).unwrap(), path);
+    assert_eq!(f.engine.request_save_answer(&user, id, None).unwrap(), path);
     assert_eq!(saved(&f), Some(path));
 }
 
+fn reply(text: &str) -> NewRequest {
+    NewRequest {
+        text: text.into(),
+        ..NewRequest::default()
+    }
+}
+
 #[tokio::test]
-async fn assistant_answer_in_plain_text_counts_the_notes_it_read() {
+async fn assistant_a_reply_goes_on_with_the_conversation() {
+    let make = |title: &str| call("create_note", json!({ "title": title, "content": "c" }));
+    let f = Fixture::new(
+        &[("Sleep.md", "Sleep keeps memory.")],
+        vec![
+            tools(vec![], "Sleep keeps it [[Sleep]]."),
+            tools(vec![make("Rest"), finish("Made Rest.")], ""),
+            tools(vec![make("Rest 2"), finish("Made Rest 2.")], ""),
+            tools(vec![], "Eight hours [[Sleep]]."),
+        ],
+    )
+    .await;
+    let id = f.submit("What keeps memory?");
+    f.settled(id).await;
+    for text in ["Make a note of it", "Another one"] {
+        assert_eq!(f.engine.request_follow_up(id, reply(text)).unwrap().id, id);
+        assert_eq!(f.settled(id).await.state, State::Done);
+    }
+    // Each exchange has its own entry in the history, and all are listed for the one Undo.
+    let done = f.engine.request_get(id).unwrap();
+    assert_eq!((f.history().len(), done.history_ids.len()), (2, 2));
+    f.engine.request_follow_up(id, reply("How much?")).unwrap();
+    let done = f.settled(id).await;
+    assert_eq!(done.text, "How much?");
+    assert_eq!(done.answer.as_deref(), Some("Eight hours [[Sleep]]."));
+    assert_eq!((done.turns.len(), done.changes), (3, 2));
+    assert_eq!(
+        done.turns[0].answer.as_deref(),
+        Some("Sleep keeps it [[Sleep]].")
+    );
+    assert_eq!(done.turns[1].summary.as_deref(), Some("Made Rest."));
+
+    // The model gets the question, the answer with its notes, and what was changed.
+    let sent = f.model.request(3).messages;
+    assert_eq!(sent.len(), 7);
+    assert_eq!(sent[0].1, "What keeps memory?");
+    assert!(sent[1].1.contains("[[Sleep]]") && sent[1].1.contains("- Sleep.md"));
+    assert!(sent[3].1.contains("Made Rest.") && sent[3].1.contains("create_note"));
+    assert_eq!(sent[6].1, "How much?");
+
+    // An earlier answer can be kept too, and the later one says what it followed.
+    let user = ChangeCtx::user("Save answer");
+    let first = f.engine.request_save_answer(&user, id, Some(0)).unwrap();
+    assert_eq!(first, "Questions/What keeps memory.md");
+    let last = f.engine.request_save_answer(&user, id, None).unwrap();
+    let text = f.read(&last).unwrap();
+    assert!(text.contains("> Asked after: Another one") && text.contains("Written by Engram"));
+    let view = f.engine.request_get(id).unwrap();
+    assert_eq!(view.turns[0].saved_as, Some(first));
+    assert_eq!(
+        (&view.turns[1].saved_as, view.saved_as),
+        (&None, Some(last))
+    );
+}
+
+#[tokio::test]
+async fn assistant_an_answer_is_shown_while_written_and_kept_when_stopped() {
+    let f = Fixture::new(&[("Sleep.md", "Sleep keeps memory.")], vec![]).await;
+    let long = play(Arc::default(), |results| match results.len() {
+        0 => turn("read_note", json!({ "path": "Sleep" })),
+        _ => Turn::Say("Sleep keeps it [[Sleep]].".into()),
+    });
+    f.model.script.lock().unwrap().push_back(long);
+    let id = f.submit("What keeps memory?");
+    f.settled(id).await;
+    let written = |f: &Fixture| -> Vec<String> {
+        let events = f.events.0.lock().unwrap();
+        events
+            .iter()
+            .filter(|(name, _)| name == "request-writing")
+            .map(|(_, payload)| {
+                assert_eq!(payload["id"], id);
+                payload["text"].as_str().unwrap().to_string()
+            })
+            .collect()
+    };
+    assert_eq!(written(&f), ["", "Sleep keeps it [[Sleep]]."]);
+
+    // Stopped in the middle of a sentence: what was written stays, and can be replied to.
+    let engine = f.engine.clone();
+    let stopped = play(Arc::default(), move |_| {
+        engine.request_cancel(id).unwrap();
+        Turn::Say("Naps help [[Sleep]] and".into())
+    });
+    f.model.script.lock().unwrap().push_back(stopped);
+    f.model
+        .script
+        .lock()
+        .unwrap()
+        .push_back(tools(vec![], "Shorter."));
+    f.engine.request_follow_up(id, reply("And naps?")).unwrap();
+    let view = f.settled(id).await;
+    assert_eq!(view.state, State::Cancelled);
+    assert_eq!(view.answer.as_deref(), Some("Naps help [[Sleep]] and"));
+    f.engine.request_follow_up(id, reply("Shorter")).unwrap();
+    let view = f.settled(id).await;
+    assert_eq!((view.state, view.turns.len()), (State::Done, 2));
+}
+
+#[tokio::test]
+async fn assistant_an_answer_on_nothing_or_on_a_replaced_note_says_so() {
+    let look = |query: &str| call("search_notes", json!({ "query": query }));
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let f = Fixture::new(
+        &[
+            (
+                "Ideas/Cramming.md",
+                "---\ntype: idea\nsuperseded_by: \"[[Spacing]]\"\n---\nCramming for a test.\n",
+            ),
+            (
+                "Ideas/Spacing.md",
+                "---\ntype: idea\n---\nSpacing for a test.\n\n## In my words\n\nIt works for me.\n",
+            ),
+        ],
+        vec![
+            tools(vec![look("zebra")], "Your notes do not say."),
+            play(seen.clone(), |results| match results.len() {
+                0 => turn("search_notes", json!({ "query": "test" })),
+                1 => turn("read_note", json!({ "path": "Spacing" })),
+                _ => Turn::Say("Space it [[Spacing]], before [[Cramming]].".into()),
+            }),
+        ],
+    )
+    .await;
+    let none = f.settled(f.submit("What about zebras?")).await;
+    assert_eq!(
+        none.notice.as_deref(),
+        Some("Nothing in your notes matches this.")
+    );
+    let searched = none.searched.unwrap();
+    assert_eq!(
+        (searched.terms, searched.found),
+        (vec!["zebra".to_string()], Some(0))
+    );
+
+    let done = f.settled(f.submit("How do I prepare for a test?")).await;
+    assert_eq!(done.notice, None);
+    assert_eq!(done.notes_used, ["Ideas/Spacing.md", "Ideas/Cramming.md"]);
+    assert_eq!(done.replaced["Ideas/Cramming.md"], "Ideas/Spacing.md");
+    let searched = done.searched.unwrap();
+    assert_eq!((searched.found, searched.read), (Some(2), 1));
+    let results = seen.lock().unwrap();
+    let (own, old) = (
+        results[0]
+            .find("Spacing.md (holds the user's own view")
+            .unwrap(),
+        results[0]
+            .find("Cramming.md (replaced by Spacing)")
+            .unwrap(),
+    );
+    assert!(own < old);
+    assert!(results[1].contains("holds the user's own view"));
+}
+
+#[tokio::test]
+async fn assistant_answer_uses_the_notes_it_names() {
     let f = Fixture::new(
         &[("Sleep.md", "Sleep consolidates memory.")],
         vec![tools(

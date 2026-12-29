@@ -9,8 +9,10 @@ mod tests;
 
 pub use store::{Store, now};
 
+use crate::ai::ask::Searched;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
@@ -153,6 +155,12 @@ pub struct Step {
     /// `None` while the call runs, and for good when the app closed during it.
     pub result: Option<String>,
     pub is_error: bool,
+    /// The paths of the notes it showed, for a tool that looks for or reads notes.
+    #[serde(default)]
+    pub found: Option<Vec<String>>,
+    /// What it found only shares words with what was looked for.
+    #[serde(default)]
+    pub loose: bool,
 }
 
 /// A call held back until the user says yes.
@@ -179,6 +187,24 @@ pub struct Guard {
     pub declined: bool,
 }
 
+/// An earlier exchange of a request that was gone on with: what was said and what came of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Turn {
+    pub text: String,
+    pub user_words: String,
+    pub origin: Requester,
+    pub answer: Option<String>,
+    pub notice: Option<String>,
+    pub notes_used: Vec<String>,
+    pub replaced: BTreeMap<String, String>,
+    pub summary: Option<String>,
+    pub history_id: Option<i64>,
+    pub settings_history_id: Option<i64>,
+    pub answer_history_id: Option<i64>,
+    pub questions: Vec<Question>,
+    pub steps: Vec<Step>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Request {
     pub id: i64,
@@ -199,8 +225,15 @@ pub struct Request {
     pub progress: Vec<String>,
     #[serde(default)]
     pub answer: Option<String>,
+    /// What is said above an answer that rests on little.
+    #[serde(default)]
+    pub notice: Option<String>,
+    /// The notes the answer cites, by path.
     #[serde(default)]
     pub notes_used: Vec<String>,
+    /// Of those, the replaced ones, each with the path of the newer note.
+    #[serde(default)]
+    pub replaced: BTreeMap<String, String>,
     #[serde(default)]
     pub summary: Option<String>,
     /// The request in the vault's history that groups its changes.
@@ -228,6 +261,9 @@ pub struct Request {
     pub guard: Guard,
     #[serde(default)]
     pub pending: Option<Pending>,
+    /// What was said before in this conversation, oldest first.
+    #[serde(default)]
+    pub turns: Vec<Turn>,
 }
 
 impl Request {
@@ -236,6 +272,61 @@ impl Request {
             .then(|| self.questions.iter().rev().find(|q| q.answer.is_none()))
             .flatten()
     }
+
+    /// Over, with something to go on from: a finished request, or an answer stopped partway.
+    pub fn answered(&self) -> bool {
+        self.state == State::Done || (self.state == State::Cancelled && self.answer.is_some())
+    }
+
+    /// Drops what the last run came to, before the next one.
+    pub fn clear_outcome(&mut self) {
+        self.answer = None;
+        self.notice = None;
+        self.notes_used.clear();
+        self.replaced.clear();
+        self.summary = None;
+        self.error = None;
+    }
+
+    /// Goes on with the conversation: what was said is kept, and the new words start with a clean
+    /// record of their own, also for undo and for what may be deleted without asking.
+    pub fn next_turn(&mut self, text: String, user_words: String, origin: Requester) {
+        self.turns.push(Turn {
+            text: std::mem::replace(&mut self.text, text),
+            user_words: std::mem::replace(&mut self.user_words, user_words),
+            origin: std::mem::replace(&mut self.origin, origin),
+            answer: self.answer.take(),
+            notice: self.notice.take(),
+            notes_used: std::mem::take(&mut self.notes_used),
+            replaced: std::mem::take(&mut self.replaced),
+            summary: self.summary.take(),
+            history_id: self.history_id.take(),
+            settings_history_id: self.settings_history_id.take(),
+            answer_history_id: self.answer_history_id.take(),
+            questions: std::mem::take(&mut self.questions),
+            steps: std::mem::take(&mut self.steps),
+        });
+        self.clear_outcome();
+        self.progress.clear();
+        self.guard = Guard::default();
+        self.pending = None;
+        self.state = State::Waiting;
+    }
+}
+
+/// An earlier exchange as callers see it.
+#[derive(Debug, Clone, Serialize)]
+pub struct TurnView {
+    pub text: String,
+    pub user_words: String,
+    pub origin: Requester,
+    pub answer: Option<String>,
+    pub notice: Option<String>,
+    pub searched: Option<Searched>,
+    pub notes_used: Vec<String>,
+    pub replaced: BTreeMap<String, String>,
+    pub summary: Option<String>,
+    pub saved_as: Option<String>,
 }
 
 /// A request as callers see it: the transcript and the guard stay inside.
@@ -250,10 +341,18 @@ pub struct RequestView {
     pub state: State,
     pub progress: Vec<String>,
     pub steps_done: usize,
+    /// What was said before in this conversation, oldest first.
+    pub turns: Vec<TurnView>,
     pub answer: Option<String>,
+    /// What is said above an answer that rests on little.
+    pub notice: Option<String>,
+    /// What was looked for and read for the answer.
+    pub searched: Option<Searched>,
     /// The note the answer is saved as, while there is one.
     pub saved_as: Option<String>,
     pub notes_used: Vec<String>,
+    /// The replaced notes among those used, each with the path of the newer one.
+    pub replaced: BTreeMap<String, String>,
     pub summary: Option<String>,
     /// The history requests to undo: the settings' and the vault's.
     pub history_ids: Vec<i64>,

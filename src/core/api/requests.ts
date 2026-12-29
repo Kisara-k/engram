@@ -37,22 +37,33 @@ export interface Question {
   options: string[];
   answer: string | null;
 }
-/** A request to the Assistant. */
-export interface AssistantRequest {
-  id: number;
+/** One exchange of a request: what was said and what came of it. */
+export interface Exchange {
   text: string;
   user_words: string;
   origin: "user" | AgentOrigin;
+  answer: string | null;
+  /** Said above an answer that rests on little. */
+  notice: string | null;
+  /** What was looked for, how many notes that brought (null when not kept) and how many were read. */
+  searched: { terms: string[]; found: number | null; read: number } | null;
+  /** The notes the answer cites, by path. */
+  notes_used: string[];
+  /** Of those, the replaced ones, each with the path of the newer note. */
+  replaced: Record<string, string>;
+  summary: string | null;
+  /** The note the answer is saved as, while there is one. */
+  saved_as: string | null;
+}
+/** A request to the Assistant. Its own words and answer are the latest; `turns` came before. */
+export interface AssistantRequest extends Exchange {
+  id: number;
+  turns: Exchange[];
   files: string[];
   options: { review: "auto" | "ask" | "skip"; preset: string | null };
   state: RequestState;
   progress: string[];
   steps_done: number;
-  answer: string | null;
-  /** The note the answer is saved as, while there is one. */
-  saved_as: string | null;
-  notes_used: string[];
-  summary: string | null;
   /** The history requests that hold its changes: the settings' and the vault's. */
   history_ids: number[];
   changes: number;
@@ -67,6 +78,8 @@ export interface AssistantRequest {
 export const requestsApi = {
   requestSubmit: (text: string, files: string[] = [], options: RequestOptions = {}) =>
     invoke<AssistantRequest>("request_submit", { text, files, options }),
+  /** Goes on with a request; answers with it, or with a new one when it cannot be gone on with. */
+  requestFollowUp: (id: number, text: string) => invoke<AssistantRequest>("request_follow_up", { id, text }),
   requestsList: (limit: number) => invoke<AssistantRequest[]>("requests_list", { limit }),
   requestGet: (id: number) => invoke<AssistantRequest>("request_get", { id }),
   requestAnswer: (id: number, questionId: string, answer: string) =>
@@ -77,4 +90,7 @@ export const requestsApi = {
 
 export const requestsEvents = {
   requestsChanged: (fn: () => void): Promise<UnlistenFn> => listen("requests-changed", () => fn()),
+  /** How far the answer of a running request is written. */
+  requestWriting: (fn: (e: { id: number; text: string }) => void): Promise<UnlistenFn> =>
+    listen<{ id: number; text: string }>("request-writing", (e) => fn(e.payload)),
 };

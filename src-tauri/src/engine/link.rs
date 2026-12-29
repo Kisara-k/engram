@@ -1,11 +1,10 @@
 //! What the connection for agents needs from the engine beyond what the UI's commands use:
-//! follow-ups, its settings changes as one history request, copies of the files it hands over,
+//! its settings changes as one history request, copies of the files it hands over,
 //! the switch that allows the connection, and the place where saved reviews will be read.
 
 use super::{Engine, SettingsPatch};
 use crate::changes::{ChangeCtx, Origin};
 use crate::error::{AppError, Result};
-use crate::requests::{NewRequest, Options, RequestView, Requester, Review, State};
 use agent_kit::connect::caller;
 use agent_kit::history::{RequestId, RequestState};
 use serde_json::Value;
@@ -83,69 +82,6 @@ impl Engine {
             kept.push(copy.display().to_string());
         }
         Ok(kept)
-    }
-
-    /// Adds to an earlier request. A finished or stopped one is taken up again, a waiting one is
-    /// extended, and one being carried out is followed by a new request that says what it follows.
-    pub fn request_follow_up(
-        &self,
-        id: i64,
-        text: &str,
-        user_words: &str,
-        files: Vec<String>,
-        options: Options,
-    ) -> Result<RequestView> {
-        let text = text.trim();
-        if text.is_empty() {
-            return Err(AppError::invalid("Say what to add."));
-        }
-        let earlier = self.request_get(id)?;
-        if earlier.state == State::NeedsReview {
-            return Err(AppError::invalid(
-                "This request waits for its review. Open the review in Engram to change or save it.",
-            ));
-        }
-        // A source that was added is finished: more about it is a request of its own.
-        let added = earlier.state == State::Done && self.source_pending(id)?;
-        let extended = self.request_update(id, |r| {
-            if r.state == State::Running || added {
-                return Ok(false);
-            }
-            r.text
-                .push_str(&format!("\n\nFollow-up, said after the above: {text}"));
-            r.user_words.push('\n');
-            r.user_words.push_str(user_words);
-            r.files.extend(files.iter().cloned());
-            if options.review != Review::Auto {
-                r.options.review = options.review;
-            }
-            if options.preset.is_some() {
-                r.options.preset.clone_from(&options.preset);
-            }
-            if matches!(r.state, State::Done | State::Failed | State::Cancelled) {
-                r.state = State::Waiting;
-                r.summary = None;
-                r.answer = None;
-                r.notes_used.clear();
-                r.error = None;
-            }
-            Ok(true)
-        })?;
-        if extended.1 {
-            self.inner.requests.wake.notify_one();
-            return self.request_get(id);
-        }
-        self.request_submit(NewRequest {
-            text: format!(
-                "A follow-up to an earlier request, which is carried out before this one.\n\
-                 The earlier request: {}\n\nThe follow-up: {text}",
-                earlier.text
-            ),
-            user_words: Some(user_words.to_string()),
-            origin: Requester::Agent(caller()),
-            files,
-            options,
-        })
     }
 
     /// A saved review in full, for `read`. A review has the id of its request.

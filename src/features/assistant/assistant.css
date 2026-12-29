@@ -44,6 +44,13 @@
     display: grid;
     gap: var(--ui-space-sm);
   }
+  /* An earlier exchange of the same conversation, closed off from the next one. */
+  .assistant-turn {
+    display: grid;
+    gap: var(--ui-space-sm);
+    padding-bottom: var(--ui-space-lg);
+    border-bottom: var(--ui-border-width) solid var(--ui-panel-border-color);
+  }
   .assistant-asked {
     color: var(--t-text-2);
     overflow-wrap: anywhere;

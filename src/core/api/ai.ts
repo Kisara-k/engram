@@ -1,7 +1,6 @@
 // Models, questions, sources and their review. Part of the typed client in ./index.ts.
 import type { EvidenceKind, StepOrigin, StepState } from "./entries";
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { RequestState } from "./requests";
 
 export type Importance = "high" | "low";
@@ -159,11 +158,6 @@ export interface SourceFile {
   sources: FoundSource[];
   error: string | null;
 }
-export interface Answer {
-  answer: string;
-  sources: { path: string; name: string; kind: string }[];
-}
-
 export const aiApi = {
   modelsUi: (cmd: string, args: object) => invoke<unknown>("models_ui", { cmd, args }),
   sourcePreview: (files: string[], text: string | null, title: string) =>
@@ -176,14 +170,9 @@ export const aiApi = {
   reviewPassage: (id: number, idea: number) => invoke<ReviewPassage>("review_passage", { id, idea }),
   reviewApply: (id: number) => invoke<Review>("review_apply", { id }),
   reviewDiscard: (id: number) => invoke<Review>("review_discard", { id }),
-  ask: (id: string, question: string, history: [string, string][]) =>
-    invoke<Answer>("ask", { id, question, history }),
-  askCancel: (id: string) => invoke<void>("ask_cancel", { id }),
-  /** Keeps a request's answer as a question note with the notes it used. Answers with its path. */
-  answerSave: (id: number) => invoke<string>("answer_save", { id }),
-};
-
-export const aiEvents = {
-  askDelta: (fn: (e: { id: string; text: string }) => void): Promise<UnlistenFn> =>
-    listen<{ id: string; text: string }>("ask-delta", (e) => fn(e.payload)),
+  /** Keeps an answer of a request as a question note with the notes it cites: the latest, or that of an
+   * earlier turn. Answers with its path. */
+  answerSave: (id: number, turn: number) => invoke<string>("answer_save", { id, turn }),
+  /** Up to three questions to start with, from the owner's topics and open questions. */
+  assistantStarters: () => invoke<string[]>("assistant_starters"),
 };
