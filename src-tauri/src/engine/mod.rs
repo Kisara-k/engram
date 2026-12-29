@@ -6,6 +6,7 @@
 //! Every method that writes takes a `ChangeCtx` saying who asked.
 
 mod ask;
+mod attention;
 mod briefing;
 mod decide;
 mod entries;
@@ -35,7 +36,7 @@ mod writing_tests;
 
 pub use briefing::Briefing;
 pub use decide::{Decided, Decision, DecisionRow};
-pub use entries::{Entry, EntryQuery, What};
+pub use entries::{Entry, EntryQuery, StepDraft, What};
 pub use gather::SourceFile;
 pub use highlight::{IdeaDraft, Selected};
 pub use history::{HistoryQuery, NoteVersion};

@@ -42,6 +42,29 @@
   .entry-input {
     width: 100%;
   }
+  /* The fixed words of a plan recede, so that the moment and the step are read. */
+  .plan-word {
+    color: var(--t-text-2);
+  }
+  .plan-form {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: var(--ui-space-2xs) var(--ui-space-sm);
+    padding-bottom: var(--ui-space-2xs);
+  }
+  .plan-form label {
+    display: contents;
+    color: var(--t-text-2);
+  }
+  .plan-actions {
+    display: flex;
+    gap: var(--ui-space-2xs);
+    grid-column: 2;
+  }
+  .step-group + .step-group {
+    margin-top: var(--ui-space-xl);
+  }
   .entry-facts {
     display: flex;
     flex-wrap: wrap;

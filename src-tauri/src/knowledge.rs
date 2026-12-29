@@ -4,10 +4,11 @@
 pub use crate::index::{Importance, ItemRef, Kind};
 pub use crate::markdown::{Relation, Strength};
 
-use crate::index::{Index, NoteRec};
+use crate::index::{Connected, Index, NoteRec, key_terms};
 use crate::markdown::PropValue;
 use crate::vault;
-use serde::Serialize;
+use chrono::{DateTime, Datelike, Local, NaiveDate};
+use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -568,17 +569,289 @@ pub fn topic_items(index: &Index, topic: &str) -> Vec<TopicItems> {
         .collect()
 }
 
-/// Ideas worth coming back to: of high importance, the longest unchanged first.
-pub fn revisit(index: &Index, limit: usize) -> Vec<IdeaRef> {
-    let mut recs: Vec<&NoteRec> = index
+/// A day of the owner's calendar, counted from the start of the common era.
+pub type Day = i32;
+
+pub fn today() -> Day {
+    Local::now().date_naive().num_days_from_ce()
+}
+
+fn day_of(millis: i64) -> Day {
+    DateTime::from_timestamp_millis(millis).map_or(0, |at| {
+        at.with_timezone(&Local).date_naive().num_days_from_ce()
+    })
+}
+
+/// The day an item came in: its `created`, else the earliest time its file knows.
+fn added(rec: &NoteRec) -> Day {
+    match rec.prop("created") {
+        Some(PropValue::Date(day) | PropValue::DateTime(day) | PropValue::Text(day)) => day
+            .get(..10)
+            .and_then(|day| day.parse::<NaiveDate>().ok())
+            .map(|day| day.num_days_from_ce()),
+        _ => None,
+    }
+    .unwrap_or_else(|| day_of(rec.ctime.min(rec.mtime)))
+}
+
+/// The topics of an item.
+pub fn topics_of(rec: &NoteRec) -> impl Iterator<Item = &String> {
+    rec.tags.iter().filter(|t| *t != "source")
+}
+
+/// An idea opened or seen is not offered again for this long.
+const SEEN_DAYS: Day = 30;
+/// How long "Less like this" holds.
+const LESS_DAYS: Day = 180;
+/// Declined this often in one way, nothing of the sort is offered.
+const LESS_MOST: usize = 3;
+/// An addition is recent for less than a week, so that a weekday names its day.
+const RECENT_DAYS: Day = 7;
+/// An important idea untouched this long has gone quiet.
+const DORMANT_DAYS: Day = 90;
+
+/// Why an idea is offered, the most telling first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    /// It bears on a question still open.
+    Question,
+    /// It is connected with something just added.
+    Recent,
+    /// It matters and was not looked at for months.
+    Dormant,
+    /// Much was just added on its topic.
+    Topic,
+}
+
+/// An offer the owner wanted fewer of.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Less {
+    pub path: String,
+    pub topics: Vec<String>,
+    pub why: Why,
+    pub on: Day,
+}
+
+/// What the owner did with the ideas, as far as the app saw it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Regard {
+    opened: BTreeMap<String, Day>,
+    seen: BTreeMap<String, Day>,
+    pub less: Vec<Less>,
+}
+
+impl Regard {
+    pub fn opened(&mut self, path: &str, today: Day) {
+        self.opened.insert(path.to_string(), today);
+    }
+
+    pub fn seen(&mut self, path: &str, today: Day) {
+        self.seen.insert(path.to_string(), today);
+    }
+
+    /// Forgets what no longer counts.
+    pub fn tidy(&mut self, index: &Index, today: Day) {
+        self.opened.retain(|path, _| index.get(path).is_some());
+        self.seen
+            .retain(|path, day| today - *day < SEEN_DAYS && index.get(path).is_some());
+        self.less.retain(|less| today - less.on < LESS_DAYS);
+    }
+
+    fn resting(&self, path: &str, today: Day) -> bool {
+        let lately = |days: &BTreeMap<String, Day>| {
+            days.get(path).is_some_and(|day| today - day < SEEN_DAYS)
+        };
+        lately(&self.opened) || lately(&self.seen) || self.less.iter().any(|l| l.path == path)
+    }
+
+    /// How often offers like this one were declined.
+    fn declined(&self, rec: &NoteRec, why: Why) -> usize {
+        self.less
+            .iter()
+            .map(|less| {
+                let topic = topics_of(rec).any(|t| less.topics.contains(t));
+                usize::from(topic) + usize::from(less.why == why)
+            })
+            .sum()
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Revisit {
+    #[serde(flatten)]
+    pub idea: IdeaRef,
+    pub why: Why,
+    /// The same in a few words.
+    pub reason: String,
+}
+
+/// A day of the last week in words.
+fn day_word(day: Day, today: Day) -> String {
+    match (today - day, NaiveDate::from_num_days_from_ce_opt(day)) {
+        (1, _) => "yesterday".into(),
+        (2.., Some(day)) => format!("on {}", day.format("%A")),
+        _ => "today".into(),
+    }
+}
+
+/// How an idea stands to something just added, with its rank; `None` for a tie that says nothing.
+fn tie_reason(tie: &Connected, today: Day) -> Option<(i32, String)> {
+    let new = format!(
+        "\"{}\", added {}",
+        tie.other.stem,
+        day_word(added(tie.other), today)
+    );
+    Some(match (tie.relation, tie.incoming) {
+        (Relation::Contradicts, _) => (0, format!("Contradicts {new}")),
+        (Relation::Supports, false) => (1, format!("Supports {new}")),
+        (Relation::Supports, true) => (1, format!("Supported by {new}")),
+        (Relation::AppliesTo, false) => (2, format!("Applies to {new}")),
+        (Relation::AppliesTo, true) => (2, format!("Can use {new}")),
+        (Relation::ExampleOf, false) => (3, format!("An example of {new}")),
+        (Relation::ExampleOf, true) => (3, format!("Has a new example, {new}")),
+        (Relation::Source | Relation::Concept, _) => return None,
+    })
+}
+
+/// The open question an idea bears on: one is linked with the other, or they share enough words, or
+/// a word and a topic. With its rank.
+fn question_reason(
+    index: &Index,
+    rec: &NoteRec,
+    questions: &[(&NoteRec, HashSet<String>)],
+) -> Option<(i32, String)> {
+    let links = |from: &NoteRec, to: &str| {
+        let mut all = from.links.iter();
+        all.any(|l| index.resolve(&l.target, &from.path).as_deref() == Some(to))
+    };
+    let mut words = key_terms(&rec.stem);
+    words.extend(key_terms(&rec.excerpt));
+    let words: HashSet<String> = words.into_iter().collect();
+    questions
+        .iter()
+        .filter_map(|(question, asked)| {
+            let shared = asked.intersection(&words).count() as i32;
+            let topic = topics_of(question).any(|t| rec.tags.contains(t));
+            let rank = if links(question, &rec.path) || links(rec, &question.path) {
+                0
+            } else if shared >= 2 || shared == 1 && topic {
+                10 - shared.min(9)
+            } else {
+                return None;
+            };
+            Some((rank, question))
+        })
+        .min_by_key(|(rank, question)| (*rank, name_key(question)))
+        .map(|(rank, question)| {
+            (
+                rank,
+                format!("Bears on your question \"{}\"", question.stem),
+            )
+        })
+}
+
+/// An important idea long untouched. It says "opened" only where the app saw it opened before.
+fn dormant_reason(rec: &NoteRec, regard: &Regard, today: Day) -> Option<(i32, String)> {
+    let changed = day_of(rec.mtime).max(added(rec));
+    let (last, not) = match regard.opened.get(&rec.path) {
+        Some(opened) if *opened >= changed => (*opened, "opened"),
+        _ => (changed, "changed"),
+    };
+    let days = today - last;
+    let long = match days {
+        ..DORMANT_DAYS => return None,
+        DORMANT_DAYS..365 => format!("for {} months", days / 30),
+        _ => "for over a year".to_string(),
+    };
+    Some((-days, format!("Marked high, not {not} {long}")))
+}
+
+/// At most `limit` ideas worth coming back to, each with a real reason. Reasons of different kinds
+/// come before several of one kind; what the owner declined ranks last. An idea opened, seen or
+/// declined lately, one just added and one replaced by a newer one are not offered.
+pub fn revisit(index: &Index, regard: &Regard, today: Day, limit: usize) -> Vec<Revisit> {
+    let replaced = |r: &NoteRec| r.prop("superseded_by").is_some_and(|v| !v.is_empty());
+    let recent = |r: &NoteRec| today - added(r) < RECENT_DAYS;
+    let questions: Vec<(&NoteRec, HashSet<String>)> = index
         .records()
-        .filter(|r| r.kind_of() == Kind::Idea && r.importance() == Some(Importance::High))
+        .filter(|r| r.kind_of() == Kind::Question && !answered(r))
+        .map(|r| (r, key_terms(&r.stem).into_iter().collect()))
         .collect();
-    recs.sort_by_cached_key(|r| (r.mtime, name_key(r)));
-    recs.into_iter()
-        .take(limit)
-        .map(|r| idea_ref(index, r))
-        .collect()
+    let mut news: HashMap<&String, usize> = HashMap::new();
+    let mut all: Vec<&NoteRec> = Vec::new();
+    for rec in index
+        .records()
+        .filter(|r| r.kind_of().like_idea() && !replaced(r))
+    {
+        if recent(rec) {
+            for topic in topics_of(rec) {
+                *news.entry(topic).or_default() += 1;
+            }
+        } else if !regard.resting(&rec.path, today) {
+            all.push(rec);
+        }
+    }
+
+    let mut offers: Vec<(usize, Why, i32, &NoteRec, String)> = Vec::new();
+    for rec in all {
+        let mut offer = |why: Why, found: Option<(i32, String)>| {
+            let declined = regard.declined(rec, why);
+            if let Some((rank, reason)) = found
+                && declined < LESS_MOST
+            {
+                offers.push((declined, why, rank, rec, reason));
+            }
+        };
+        offer(Why::Question, question_reason(index, rec, &questions));
+        let ties = index.ties_of(&rec.path);
+        let new = ties
+            .iter()
+            .filter(|t| t.other.kind_of().like_idea() && recent(t.other) && !replaced(t.other))
+            .filter_map(|t| tie_reason(t, today))
+            .min();
+        offer(Why::Recent, new);
+        if rec.importance() == Some(Importance::High) {
+            offer(Why::Dormant, dormant_reason(rec, regard, today));
+            let topic = topics_of(rec)
+                .filter_map(|t| news.get(t).map(|n| (*n, t)))
+                .filter(|(n, _)| *n > 1)
+                .max();
+            offer(
+                Why::Topic,
+                topic.map(|(n, topic)| {
+                    let words = format!("On {topic}, where you added {n} ideas this week");
+                    (-(n as i32), words)
+                }),
+            );
+        }
+    }
+    offers.sort_by_cached_key(|(declined, why, rank, rec, _)| {
+        (*declined, *why, *rank, name_key(rec))
+    });
+
+    let mut kinds = HashSet::new();
+    let mut taken = HashSet::new();
+    let mut chosen = Vec::new();
+    for one_of_each in [true, false] {
+        for (declined, why, _, rec, reason) in &offers {
+            if chosen.len() == limit {
+                return chosen;
+            }
+            if taken.contains(&rec.path) || one_of_each && (*declined > 0 || kinds.contains(why)) {
+                continue;
+            }
+            taken.insert(&rec.path);
+            kinds.insert(*why);
+            chosen.push(Revisit {
+                idea: idea_ref(index, rec),
+                why: *why,
+                reason: reason.clone(),
+            });
+        }
+    }
+    chosen
 }
 
 fn answered(rec: &NoteRec) -> bool {
@@ -871,26 +1144,136 @@ mod tests {
         assert!(topic_items(&index, "nothing").is_empty());
     }
 
+    /// Notes with a day each, and the ideas offered of them.
+    fn offered(notes: &[(&str, String)], regard: &Regard) -> Vec<(String, String)> {
+        let notes: Vec<(&str, &str)> = notes.iter().map(|(p, c)| (*p, c.as_str())).collect();
+        let (_d, _v, index) = fixture(&notes);
+        revisit(&index, regard, today(), 3)
+            .into_iter()
+            .map(|r| (r.idea.item.name, r.reason))
+            .collect()
+    }
+
+    fn day(ago: Day) -> String {
+        let day = NaiveDate::from_num_days_from_ce_opt(today() - ago).unwrap();
+        day.format("%Y-%m-%d").to_string()
+    }
+
+    fn idea(ago: Day, more: &str, body: &str) -> String {
+        let created = day(ago);
+        format!("---\ntype: idea\ncreated: {created}\n{more}\n---\n{body}\n")
+    }
+
+    /// One idea for each reason, and some that have none.
+    fn library() -> Vec<(&'static str, String)> {
+        let tied = |line: &str| format!("x\n\n## Connections\n- {line} (strong)");
+        vec![
+            (
+                "Questions/How to sleep.md",
+                "---\ntype: question\nanswered: false\n---\nSee [[Naps]].\n".into(),
+            ),
+            ("Ideas/Naps.md", idea(50, "", "x")),
+            (
+                "Ideas/Cues.md",
+                idea(50, "", &tied("Supports: [[Routines]]")),
+            ),
+            ("Ideas/Routines.md", idea(1, "tags: [habits]", "x")),
+            ("Ideas/Streaks.md", idea(0, "tags: [habits]", "x")),
+            (
+                "Ideas/Identity.md",
+                idea(50, "tags: [habits]\nimportance: high", "x"),
+            ),
+            ("Ideas/Plain.md", idea(50, "", "x")),
+            (
+                "Ideas/Old.md",
+                idea(
+                    50,
+                    "superseded_by: \"[[Routines]]\"",
+                    &tied("Supports: [[Routines]]"),
+                ),
+            ),
+        ]
+    }
+
     #[test]
-    fn knowledge_worth_revisiting_is_important_and_longest_unchanged() {
-        let (_d, vault, _) = fixture(SAMPLE);
-        let set = |path: &str, seconds: u64| {
-            std::fs::File::options()
-                .write(true)
-                .open(vault.abs(path).unwrap())
-                .unwrap()
-                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds))
-                .unwrap();
+    fn knowledge_worth_revisiting_has_a_real_reason() {
+        let own = |found: &[(String, String)]| -> Vec<String> {
+            found.iter().map(|(n, r)| format!("{n}: {r}")).collect()
         };
-        set("Ideas/Mixing kinds of problems.md", 1_000);
-        set(GAPS, 2_000);
-        set(TESTING, 3_000);
-        let index = Index::build(&vault).unwrap();
-        let found = revisit(&index, 2);
+        let found = offered(&library(), &Regard::default());
         assert_eq!(
-            names(found.iter().map(|i| &i.item)),
-            vec!["Mixing kinds of problems", "Gaps should grow"]
+            own(&found),
+            [
+                "Naps: Bears on your question \"How to sleep\"",
+                "Cues: Supports \"Routines\", added yesterday",
+                "Identity: On habits, where you added 2 ideas this week",
+            ]
         );
+
+        // Opened or seen, an idea rests; after a while it may come again.
+        let mut regard = Regard::default();
+        regard.opened("Ideas/Naps.md", today() - 5);
+        regard.seen("Ideas/Cues.md", today());
+        assert_eq!(offered(&library(), &regard).len(), 1);
+        regard.opened("Ideas/Naps.md", today() - 60);
+        assert_eq!(offered(&library(), &regard).len(), 2);
+    }
+
+    #[test]
+    fn knowledge_less_like_this_changes_what_comes_next() {
+        let mut notes = library();
+        notes.push(("Ideas/Second.md", {
+            idea(
+                50,
+                "",
+                "x\n\n## Connections\n- Contradicts: [[Routines]] (weak)",
+            )
+        }));
+        let less = |path: &str| Less {
+            path: path.into(),
+            topics: Vec::new(),
+            why: Why::Recent,
+            on: today(),
+        };
+        let first = |regard: &Regard| -> Vec<String> {
+            offered(&notes, regard)
+                .into_iter()
+                .map(|(n, _)| n)
+                .collect()
+        };
+        assert_eq!(first(&Regard::default()), ["Naps", "Second", "Identity"]);
+        let mut regard = Regard::default();
+        regard.less.push(less("Ideas/Second.md"));
+        // The other idea with that reason comes last now.
+        assert_eq!(first(&regard), ["Naps", "Identity", "Cues"]);
+        regard.less.extend([less("Ideas/a.md"), less("Ideas/b.md")]);
+        assert_eq!(first(&regard), ["Naps", "Identity"]);
+    }
+
+    #[test]
+    fn knowledge_an_important_idea_gone_quiet_says_how_it_knows() {
+        let (_d, vault, _) = fixture(&[("Ideas/A.md", &idea(200, "importance: high", "x"))]);
+        let at = std::time::SystemTime::now() - std::time::Duration::from_secs(100 * 86_400);
+        let file = vault.abs("Ideas/A.md").unwrap();
+        let file = std::fs::File::options().write(true).open(file).unwrap();
+        file.set_modified(at).unwrap();
+        let index = Index::build(&vault).unwrap();
+        let reason = |regard: &Regard| {
+            let found = revisit(&index, regard, today(), 3);
+            found.first().map(|r| r.reason.clone())
+        };
+        let mut regard = Regard::default();
+        assert_eq!(
+            reason(&regard).as_deref(),
+            Some("Marked high, not changed for 3 months")
+        );
+        regard.opened("Ideas/A.md", today() - 95);
+        assert_eq!(
+            reason(&regard).as_deref(),
+            Some("Marked high, not opened for 3 months")
+        );
+        regard.opened("Ideas/A.md", today() - 40);
+        assert_eq!(reason(&regard), None);
     }
 
     #[test]

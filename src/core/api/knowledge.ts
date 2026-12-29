@@ -1,6 +1,7 @@
 // What pages, topics and Home show of the knowledge. Part of the typed client in ./index.ts.
 import { invoke } from "@tauri-apps/api/core";
 import type { Strength } from "./ai";
+import type { Entry } from "./entries";
 
 /** A built-in kind, or the name of one of the owner's. */
 export type Kind = "source" | "idea" | "concept" | "question" | "journal" | "note" | "board" | (string & {});
@@ -87,6 +88,12 @@ export interface Learned {
   concepts: number;
   connections: number;
 }
+export type Why = "question" | "recent" | "dormant" | "topic";
+/** An idea worth coming back to, and why in a few words. */
+export interface Revisit extends IdeaRef {
+  why: Why;
+  reason: string;
+}
 export interface Home {
   waiting: {
     request: number;
@@ -96,8 +103,12 @@ export interface Home {
     review: number | null;
     ideas: number | null;
   }[];
+  /** Planned steps, at most three. */
+  trying: Entry[];
+  /** The one step whose outcome may be asked today. */
+  ask: Entry | null;
   learned: Learned[];
-  revisit: IdeaRef[];
+  revisit: Revisit[];
   open_questions: ItemRef[];
   counts: Record<Kind, number>;
 }
@@ -108,6 +119,8 @@ export const knowledgeApi = {
   /** With a `path`: the requests that created or changed that source and its ideas. */
   learned: (path: string | null, limit: number) => invoke<Learned[]>("learned", { path, limit }),
   knowledgeHome: () => invoke<Home>("knowledge_home"),
+  /** An offered idea was seen; with `less`, fewer offers for that reason are wanted. */
+  revisitAnswer: (path: string, less: Why | null) => invoke<void>("revisit_answer", { path, less }),
   /** Appends a line to today's journal entry, creating it. Answers with the entry's path. */
   journalAdd: (text: string) => invoke<string>("journal_add", { text }),
 };

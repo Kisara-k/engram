@@ -1,6 +1,6 @@
 // What the second brain says to do, and what supports it: everything, or one topic.
 import { useState } from "react";
-import type { EntryQuery, EvidenceKind, StepOrigin, StepState } from "../../core/api";
+import type { Entry, EntryQuery, EvidenceKind, StepOrigin, StepState } from "../../core/api";
 import { useStore } from "../../core/store";
 import { optionsOf, wordsOf } from "../../design/options";
 import { EmptyState, LoadingRows } from "../../design/ui";
@@ -31,6 +31,24 @@ const STATE_OPTIONS = optionsOf({
 });
 const ORIGIN_OPTIONS = [{ value: "", label: "From anyone" }, ...optionsOf(ORIGINS)];
 const KIND_OPTIONS = [{ value: "", label: "Every kind" }, ...optionsOf(KINDS)];
+
+/** The steps in their order, each run of one state under its name. */
+function StepLists(props: { entries: Entry[] }) {
+  const { entries } = props;
+  const states = [...new Set(entries.map((e) => e.state ?? "suggested"))];
+  return states.map((state) => (
+    <section key={state} className="step-group" aria-label={STATES[state]}>
+      {states.length > 1 && <h3 className="section-label">{STATES[state]}</h3>}
+      <ul className="entry-list">
+        {entries
+          .filter((e) => (e.state ?? "suggested") === state)
+          .map((entry) => (
+            <StepRow key={`${entry.path}:${entry.line}`} entry={entry} idea />
+          ))}
+      </ul>
+    </section>
+  ));
+}
 
 export function ActionsView(props: { topic?: string }) {
   const tags = useStore((s) => s.listing.tags);
@@ -92,15 +110,13 @@ export function ActionsView(props: { topic?: string }) {
                   ? "No action steps here. Add a source and ask for them, or write one on an idea."
                   : "No evidence here yet. It comes with the sources you add."}
               </EmptyState>
+            ) : what === "steps" ? (
+              <StepLists entries={entries} />
             ) : (
               <ul className="entry-list">
-                {entries.map((entry) =>
-                  what === "steps" ? (
-                    <StepRow key={`${entry.path}:${entry.line}`} entry={entry} idea />
-                  ) : (
-                    <EvidenceRow key={`${entry.path}:${entry.line}`} entry={entry} idea />
-                  ),
-                )}
+                {entries.map((entry) => (
+                  <EvidenceRow key={`${entry.path}:${entry.line}`} entry={entry} idea />
+                ))}
               </ul>
             )}
           </div>
