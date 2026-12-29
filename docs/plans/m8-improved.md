@@ -6,6 +6,10 @@ updated: 2026-12-29
 
 # The improved version, on a branch of its own
 
+State: built, waiting for the owner's comparison. All twelve streams are merged into `feat/improved`. What
+was built differently, what is weak and what was not tried is in the
+[record](../history/records/2026-12-29-exploratory-improved-version.md).
+
 The owner asked for research into similar apps and their users' complaints, for everything highly
 useful found to be built in parallel, and for the result on a separate branch and build, to compare
 with the existing app and decide. Nothing here is merged into `main` without them. What was chosen
@@ -67,6 +71,12 @@ Left out, with why: YouTube transcripts (each change of the site breaks them), w
 Franziska exists), editing embedded text in place, a whole-library graph.
 
 ## Integration
+- [x] Twelve streams merged.
+- [x] Unit tests of the merged branch pass (2026-12-29: `cargo test --lib`, `pnpm test`).
+- [ ] Type check, lint, format and clippy on the final state (`pnpm verify`).
+- [ ] Walked in the app (AC74).
+- [ ] Release build made and compared by the owner.
+
 Each stream has a branch `improved/sN` from the base commit. They are merged into `feat/improved` as they
 finish, checked together, walked in the app, and built there with
 `pnpm tauri build --no-bundle --config src-tauri/tauri.improved.conf.json`. That build has its own

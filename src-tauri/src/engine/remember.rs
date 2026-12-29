@@ -414,7 +414,7 @@ impl Engine {
             return false;
         };
         let model = self.inner.model.as_ref();
-        let Some(text) = ask::write(model, &about, &refused).await else {
+        let Some(text) = ask::write(model, &about, &refused, &self.writing_style()).await else {
             return false;
         };
         self.with_book(|ws, book| {

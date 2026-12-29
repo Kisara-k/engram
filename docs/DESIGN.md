@@ -157,7 +157,7 @@ toasts with an action.
 - **Rail**: the one navigation, on the left of the window, 200px (48px with icons only below
   1100px, the name as a tooltip). Rows of 28px at `--ui-text-md`, regular, `--t-text-2`;
   the current one tinted, `--t-text`, medium. Two groups 24px apart: Home, Assistant, Sources, Ideas,
-  Topics, Notes, Boards, Graph; then History, Health, Settings at the bottom. In the narrow rail
+  Topics, Action steps, Decisions, Notes, Boards, Graph; then History, Health, Settings at the bottom. In the narrow rail
   the name shows beside the icon on hover and keyboard focus. "Add a source" is a
   soft button above the first group (the primary button of Home and of Add a source itself). Counts
   are not shown in the rail.
@@ -191,13 +191,27 @@ toasts with an action.
   count in `--t-text-3`. Cards: `--app-card-bg` fill, `--t-radius-sm`, the name at medium, up to four properties
   below in `--t-text-2`, 240px wide in a wrapping grid. A click opens the peek; Enter on a focused row
   does the same; a double click or Ctrl+Enter opens the page.
+- **Quick filters**: a row of toggle chips under the toolbar with the usual cuts of the kind ("High",
+  "Several sources", "Without topic"). They add to the filters, which stay for everything else.
+- **Selection bar**: a dot before each row or card picks it (revealed by hover, focus or once something is
+  picked); Space, Shift+arrows, Ctrl+A and Escape do the same. While something is picked a bar says "3 selected"
+  and offers Topic, Importance, Property, Connect to, Put on a board, Move to trash and Clear. The
+  result is one toast with one Undo.
+- **Topic menu**: Rename (F2), Merge into another topic, Nest under another topic; dragging a topic onto
+  another nests it. Each opens the same dialog, which lists what changes before its button does it.
+  Topics that look the same are a quiet line above the tree with "Merge" and "Not the same".
+- **An offer** (an idea at hand, one worth revisiting, a suggested connection): the item's name, the reason
+  in `--t-text-2` under it, and a quiet way to decline. At most three at once, five for connections asked for. No count of what is
+  due, no red, no streak.
 - **Canvas cards**: `--app-card-bg` fill, `--t-radius-sm`, a `--ui-panel-border-color` border that takes the card's colour;
   resize handles and connection points appear on hover and selection; the grid is `--t-line` dots.
 - **Dialogs and "Find or ask"**: on `--ui-backdrop`, close with Escape, return focus to the opener. Find or
-  ask (Ctrl+K) lists results under kind headings (`--ui-text-sm`, muted) with the kind dot before each
-  name, at most six a group, topics among them, an excerpt for a match in the text (not the idea's
-  source), places under "Go to" once something is typed, "New note" when nothing has that name, and
-  always last "Ask Engram: <what was typed>". Empty, it shows what was opened recently.
+  ask (Ctrl+K) lists the best six results without a heading, then the rest under kind headings
+  (`--ui-text-sm`, muted), at most six a group, the texts of sources after the owner's own, then places and
+  actions, "New note" when nothing has that name, and always last "Ask Engram: <what was typed>". Each has its
+  kind dot and one line that says why it matched, the words marked. Chips above the list narrow it to one
+  kind (Tab, or typed as `idea: sleep`). Ctrl+Enter opens beside the page. Empty, it shows what was opened
+  lately, what changed lately and the actions.
 - **Put on a board**: a page's header button, beside "Show in folder", opens a dialog that picks a
   board or makes one.
 - **Menus and the link preview**: glass, `--t-radius-sm`, 13px rows of 28px; the preview shows the
@@ -228,11 +242,11 @@ What the second brain holds, and how it is reached. Requirements: SPEC R37 to R4
 | Topic | A tag; nests with `/` | tags of any item | Topics; every tag pill |
 | Connection | A link between two items with a relation and a strength | a line under "Connections" | The connections of each end; the graph |
 
-- **Rail** (the only navigation): Home, Assistant, Sources, Ideas, Topics, Action steps, Notes,
-  Boards, Graph;
+- **Rail** (the only navigation): Home, Assistant, Sources, Ideas, Topics, Action steps, Decisions,
+  Notes, Boards, Graph;
   apart: History, Health, Settings. Sources, Ideas, Notes and Boards open the collection of that
   kind; Topics opens the topic tree; an item opens as its page in the same place, with a step back
-  (Alt+Left) to where it was opened from. Concepts and questions have no rail entry: there are few
+  and forward (Alt+Left, Alt+Right, the mouse's side buttons) that keeps the scroll place and the row. Concepts and questions have no rail entry: there are few
   of them and they are reached from ideas, from Home and by finding.
 - **The owner's own kinds** (Settings, Kinds) stand after Ideas in the rail, each opening its
   collection, and are drawn like ideas everywhere: page, collection, review, topics, graph.
@@ -263,14 +277,17 @@ over the content.
 - **Home.** One column, 700px, on the pane's left edge. Top: a line with today's date (muted) and
   the heading "Home". Then, in this order, only the sections that have something: "Waiting for
   you" (reviews to decide and questions the Assistant asked; each a row with its request and one
-  button); "Learned lately" (one entry per request that added knowledge: the source's title at
+  button); "How did it turn out?" (one decision due); "What you are trying" (up to three planned steps, one
+  of them with "Did it work?" and Worked, Didn't, Not yet, Drop); "Continue reading" (up to three, with how
+  far); the card to recall an idea; "Worth revisiting" (up to three, each with its reason, "Seen" and "Less
+  like this"); "Learned lately" (one entry per request that added knowledge: the source's title at
   medium, a muted line "5 new ideas, 2 added to existing notes, 7 connections", when, Undo on
-  hover and on the newest); "Worth revisiting" (up to five idea titles with their source in
-  muted); "Open questions". Last: the capture line "Jot something down" (compact input), which
+  hover and on the newest; three, then "Show more"); "Open questions" (three). Last: the capture line "Jot something down" (compact input), which
   adds to today's journal entry and confirms with a toast that links to it. Empty (nothing learned
   yet): one sentence and the primary button "Add a source"; the capture line stays. Loading:
   skeleton rows per section.
-- **Source page.** Details line: author, kind, date added. Text: the summary. Then "Ideas from
+- **Source page.** Details line: author, kind, date added. Text: the summary. Then "Read it" (the primary
+  "Read the text" or "Continue reading", chapters with how far each was read). Then "Ideas from
   this source": the ranked list, the page's reason to exist: each row an idea title at medium, the
   "High" chip where it applies, its topics as pills and the number of its connections in faint; low
   ones follow the high ones. Then "What this changed": the same account as on Home for this source
@@ -278,10 +295,20 @@ over the content.
   "Undo this source" ("Undo these 4 sources" when they were added together, which the entry also says) as a quiet button that leads to the request in History. Empty: "No ideas were kept from this source" and
   "Add ideas from it" (hands the source to the Assistant). After the ideas, "References it cites";
   last "In the library": the kept text, read: "Full text" for one, the chapters by name, in order,
-  for several. A reading copy always opens in reading mode.
-- **Idea page.** Details line: source (a chip that opens the source), importance (changed in
-  place), date, topics as pills. Text: the idea in the owner's words, then "Examples" as the note
-  carries it. Then "Action steps" (a state select, the words changed on click, origin and passage in
+  for several. "What was read" is folded: per section what it gave, with "Look deeper". A reading copy
+  opens in the reading view.
+- **Reading view.** The text in the readable column, one chapter at a time, with a "Chapter 3 of 12" menu,
+  previous and next. Ideas taken from a passage stand beside it. Selected text gets a small bar: Highlight,
+  Make an idea, Ask about this. A passage opened from an idea is lit for a moment, with "Back to where you were".
+- **Decisions.** The question field with "Gather what I know", then the lists Open and Made. A decision:
+  the options side by side as cards, each with For and Against ("Nothing noted." where empty), then where
+  the notes disagree and what is missing, and last the owner's own choice. Nothing is marked as better.
+- **Disagreements.** The two claims side by side, equal in weight, each with its passages; under them the
+  ways to settle it.
+- **Idea page.** An idea that was replaced says so first, with the newer one and "It still stands". Details
+  line: source (a chip that opens the source), importance (changed in place), date, topics as pills, "Keep in
+  mind". Text: the idea, then "Examples" as the note
+  carries it. Then "In my words", or a quiet field to say it. Then "Action steps" (a state select, the words changed on click, origin and passage in
   muted, a field to add one) and "Evidence" (kind in muted, words, passage); in write and read mode
   the page draws these from the note instead of the text, source mode shows the lines. Then
   "Connections": grouped by relation (Supports, Contradicts, Example of, Applies to; then Concepts),
@@ -302,10 +329,17 @@ over the content.
 - **Topic page.** Title: the topic's name, its parents as a quiet path above it. Under it the
   nested topics as chips with counts. Then the topic's collection: everything under the topic,
   grouped by kind with ideas first, in the arrangement last used.
-- **Briefing.** One reading column: main ideas (title, chips of its sources, first sentence), then
-  "Do next", "Planned", "Done", "Open questions", "Contradictions", evidence by kind and, only when
-  no idea answers, passages of the sources. Reached from a topic page and from Find or ask ("Brief
-  me on", offered for two words or more).
+- **Briefing.** One reading column: "In short" (each sentence with chips of its ideas), then "Sources agree",
+  "Sources disagree", "Only one source says", what is missing or weak, the steps (what to do, planned, done), evidence by kind and,
+  only when no idea answers, passages of the sources. The notes' part shows at once, the joined text
+  when it is written. "Keep as a note". Reached from a topic, a question, a source and from Find or ask
+  ("Brief me on").
+- **Assistant, a card.** The conversation stays in its card: earlier exchanges above, the newest answer
+  as text while it is written, then what it rests on as chips, "What was searched" folded, and the reply field.
+  A notice stands above an answer that rests on little; what is not from the notes is a callout.
+- **Capture window.** 560x272, no frame, on top: one field, the clipboard's text as an offer, and two buttons
+  with their keys, "Add as a source" (Ctrl+Enter) and the primary one for the journal (Enter). Escape hides it and keeps
+  the text.
 - **Tidy up** (on Health). One card: a button that looks, then one row per proposal with its reason,
   an accept button and "Leave as it is"; an accepted row says "Done" with "Show and undo".
 - **Note and journal entry as a source.** Under the text: "Ideas from this" when there are any, and
@@ -320,6 +354,9 @@ over the content.
   All, None and, above ten, a filter; then none is chosen at first. A chosen one opens its title,
   kind and sections with "Edit". With more than one source chosen, a switch "These are parts of one
   source" with a title field appears, and the primary button counts the sources.
+- **Review.** Three groups: "Needs a look" with the reason on each row, "High importance", "Low importance".
+  The current row is moved with J and K; Space ticks, H and L set the importance, E edits, Enter shows the
+  passage beside it, Ctrl+Enter saves, Ctrl+Z takes back. "Show what X gains" draws the note with its new lines marked.
 - **Review of several sources.** The summary is grouped by source (title, kind, author); each idea
   says which source it is from, and each question too. An idea that repeats one of another source
   names it and says that saving adds its source there; it has no place, kind or topic of its own.
@@ -346,11 +383,15 @@ not text, it is focal by size and position.
 | View | It is for | Focal element | Recedes |
 |---|---|---|---|
 | First run | Saying where the second brain lives, once | "Start" as the primary button under the page title | The path, "Choose another folder" |
-| Home | Seeing what needs me and what my second brain took in | The first section that has something: "Waiting for you", else "Learned lately" (titles at medium); empty: "Add a source" | Dates, counts, Undo (hover reveal), the capture line |
+| Home | Seeing what needs me and what my second brain took in | The first section that has something (titles at medium); empty: "Add a source" | Dates, counts, Undo (hover reveal), the capture line |
 | Assistant | Saying what should be done and seeing it done | The instruction box (40px, `--ui-text-lg`), then the newest request | Earlier requests, their details until opened |
 | Sources, Ideas, Notes, Boards (collections) | Finding and comparing the items of a kind | The items; the name column | Title and count, the toolbar, column headers, group counts |
 | Source page | Seeing what a source gave me | The ranked ideas (titles at medium) under the title | Details line, "What this changed", full text |
 | Idea page | Understanding one idea and where it leads | The idea's own text; the title is the only semibold UI text | Details line, strength bars, contexts, related ideas |
+| Reading view | Reading a source | The text | Chapter menu, ideas beside it |
+| Decisions, a decision | Weighing what I know | The question field; the options | Passages, "Look again" |
+| Disagreements | Settling two claims | The two claims | Their passages, the outcomes |
+| Capture window | Catching one thought | The field | The offer, the hints |
 | Action steps | Deciding what to do next | The words of the rows | Filters, origin, links, reasons |
 | Concept page | Seeing which ideas meet in a concept | The ideas that share it | Sources of those ideas, related concepts |
 | Question page | Getting or reading an answer | Open: "Ask Engram"; answered: the answer's text | Notes used |
@@ -367,7 +408,7 @@ not text, it is focal by size and position.
 | History | Seeing and undoing what changed | The newest requests; Undo visible on the newest and on hover for the rest | Who, when (`--ui-text-sm`, muted) |
 | Settings | Changing one setting | The fields in one column | Explanations in `--t-text-2` under each field; the location with "Show in folder" and "Move" as quiet buttons |
 | Models | Choosing what each task runs on | The library's page, the same in every app | |
-| Find or ask | Getting to an item by name, or asking | The input and the first result (tinted) | Kind headings, sources of ideas in `--t-text-3`, hints |
+| Find or ask | Getting to an item by name, or asking | The input and the first result (tinted) | Kind chips and headings, why it matched, hints |
 | Rail | Moving between the parts of the second brain | The current entry (tinted, medium) | Every other entry (`--t-text-2`) |
 
 ## Checks

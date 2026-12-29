@@ -1,3 +1,4 @@
+import { plain } from "../core/text";
 // What "Find or ask" lists for the words typed: recent items when there are none; else the best
 // matches by name, alias, heading and text, the rest by kind, the texts of sources, then places and
 // actions, a new note and the question. Names are matched here, at once; texts come from the index.
@@ -169,16 +170,6 @@ export function matchItem(
   const best = aliases.sort((a, b) => a.rank - b.rank).at(0);
   return best ? { ...best, marked: item.title } : null;
 }
-
-/** An excerpt as words: the marks of the Markdown around them are left out. */
-export const plain = (snippet: string) =>
-  snippet
-    .replace(/(^|\s)\^[\w-]+\s*$/, "")
-    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
-    .replace(/(^|\s)(?:#{1,6}|>|-)(?=\s)/g, "$1")
-    .replace(/\*\*|__|==|%%|`/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
 
 /** The kinds that can be shown alone: those there is something of, ideas first. */
 export function filtersOf(listing: Listing, own: readonly string[]): Filter[] {

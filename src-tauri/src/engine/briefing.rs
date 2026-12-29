@@ -582,7 +582,7 @@ impl Engine {
             "additionalProperties": false
         });
         let request = AnswerRequest {
-            system: WRITE.into(),
+            system: crate::ai::writing::guided(WRITE, &self.writing_style()),
             messages: vec![Message {
                 role: Role::User,
                 content: format!(

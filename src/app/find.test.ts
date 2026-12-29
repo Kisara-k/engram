@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Listing, NoteMeta, SearchHit } from "../core/api";
 import { MARK_CLOSE, MARK_OPEN, titleOf } from "../core/text";
-import { type Asked, filtersOf, findRows, matchItem, noteItems, plain, readFilter } from "./find";
+import { type Asked, filtersOf, findRows, matchItem, noteItems, readFilter } from "./find";
+import { plain } from "../core/text";
 import { fit } from "./match";
 
 const note = (path: string, kind: string, more: Partial<NoteMeta> = {}): NoteMeta => ({

@@ -23,7 +23,9 @@ export function PassagePanel(props: { review: number; idea: number; onClose: () 
       live = false;
     };
   }, [review, idea, attempt]);
-  useEffect(() => here.current?.scrollIntoView({ block: "center" }), [passage]);
+  useEffect(() => {
+    here.current?.scrollIntoView({ block: "center" });
+  }, [passage]);
 
   const place = passage && [
     passage.section !== passage.source && passage.section,

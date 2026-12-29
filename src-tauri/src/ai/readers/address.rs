@@ -4,6 +4,7 @@
 
 use super::{SourceDoc, detect, pdf, re, web, word_count};
 use crate::error::{AppError, Result};
+use dom_smoothie::{Readability, dom_query::Document};
 use encoding_rs::Encoding;
 use regex::Regex;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
@@ -342,7 +343,9 @@ impl Page {
             Kind::Html => {
                 let source =
                     super::text::decode(&self.bytes).ok_or_else(|| AppError::invalid(NO_TEXT))?;
-                let doc = web::page(&source, &main_part(&source), &self.address, &stem)?;
+                let (title, body) = main_text(&source, &self.address);
+                let mut doc = web::page(&source, &body, &self.address, &stem)?;
+                doc.title = title.unwrap_or(doc.title);
                 if word_count(&doc.raw) < ENOUGH {
                     return Err(AppError::invalid(match PASSWORD.is_match(&source) {
                         true => LOGIN,
@@ -402,6 +405,38 @@ fn elements(html: &str, name: &str) -> Vec<Range<usize>> {
 
 fn words(html: &str) -> usize {
     word_count(&TAG.replace_all(html, " "))
+}
+
+/// What stands in the text of a page and is not part of it: ways around the site, buttons, and the
+/// marks and lists of references.
+const CLUTTER: &str = "script, style, noscript, template, nav, aside, footer, button, dialog, form, \
+    [role=navigation], [role=menu], [role=search], [hidden], .noprint, .ambox, .navbox, .mw-editsection, \
+    .mw-jump-link, .interlanguage-link, .hatnote, sup.reference, .reflist, .references, .refbegin, \
+    .mw-references-wrap";
+
+/// The title and the text of a page, without what surrounds it.
+fn main_text(source: &str, address: &Url) -> (Option<String>, String) {
+    let marked = main_part(source);
+    let document = Document::from(source);
+    document.select(CLUTTER).remove();
+    // A picture that leads somewhere is a picture.
+    for link in document.select("a:has(img)").iter() {
+        link.replace_with_html(link.inner_html());
+    }
+    let article = Readability::with_document(document, Some(address.as_str()), None)
+        .and_then(|mut page| page.parse())
+        .ok();
+    match article {
+        // What finds the article can also take a small part of the page for it.
+        Some(found) if words(&found.content) * 3 >= words(&marked).max(ENOUGH) => {
+            let title = found.title.trim().to_string();
+            (
+                Some(title).filter(|t| !t.is_empty()),
+                found.content.to_string(),
+            )
+        }
+        _ => (None, marked),
+    }
 }
 
 /// The part of a page that is its text: the article or main element when the page marks one that
@@ -647,6 +682,24 @@ mod tests {
         // A small article beside a long text is not the page.
         let html = format!("<article>{PARA}</article><p>{}</p>", [PARA; 5].join(" "));
         assert_eq!(page(&html).read().unwrap().raw.matches(PARA).count(), 6);
+    }
+
+    #[test]
+    fn address_page_leaves_out_what_surrounds_its_text() {
+        let html = format!(
+            "<html><head><title>Focus - Wikipedia</title></head><body><div id=content><h1>Focus</h1>\
+            <div class=lang><ul><li class=interlanguage-link><a href=/de>Deutsch</a></li></ul></div>\
+            <p>{PARA}<sup class=reference>[1]</sup></p><h2>History<span class=mw-editsection>[edit]</span></h2>\
+            <p>{PARA}</p><p>{PARA}</p><h2>References</h2><ol class=references><li>Lovelace, 1843</li></ol>\
+            </div></body></html>"
+        );
+        let doc = page(&html).read().unwrap();
+        assert!(doc.title.starts_with("Focus"));
+        assert_eq!(doc.raw.matches(PARA).count(), 3, "{}", doc.raw);
+        assert!(doc.raw.contains("History"));
+        for part in ["Deutsch", "[1]", "[edit]", "Lovelace"] {
+            assert!(!doc.raw.contains(part), "{part} in {}", doc.raw);
+        }
     }
 
     #[test]

@@ -91,3 +91,8 @@
     padding-right: 0;
   }
 }
+
+/* What is asked here is something, though Home itself holds nothing yet. */
+.home-column:has(.decide-due, .remember) .state {
+  display: none;
+}

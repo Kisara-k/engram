@@ -1,8 +1,8 @@
 ---
 updated: 2026-12-29
-branch: main
-history: [2026-12-29-any-source-one-form, 2026-12-29-pasted-chat-answers, 2026-12-29-kinds-and-types-are-the-owners, 2026-12-27-density-text-size-and-zoom, 2026-12-25-saved-answer-in-history, 2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
-plan: docs/plans/m6-knowledge-from-sources.md
+branch: feat/improved
+history: [2026-12-29-exploratory-improved-version, 2026-12-29-any-source-one-form, 2026-12-29-pasted-chat-answers, 2026-12-29-kinds-and-types-are-the-owners, 2026-12-27-density-text-size-and-zoom, 2026-12-25-saved-answer-in-history, 2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+plan: docs/plans/m8-improved.md
 ---
 
 # Handoff
@@ -15,6 +15,23 @@ go to `docs/history/`, not here.
 Deliver what [SPEC.md](SPEC.md) specifies. M5 (the second brain by kind: one location, pages,
 collections, topics, boards, live preview, Home, Find or ask) is built, and the findings of the
 independent visual review are fixed. Left: release build, criteria not yet observed.
+
+## This branch: the improved version, built, not merged
+`feat/improved` holds twelve streams on top of `main` ([plan](plans/m8-improved.md),
+[record with weak and untested points](history/records/2026-12-29-exploratory-improved-version.md)). The
+choices are the agent's; the owner compares it with `main` and decides. Do not merge it before that.
+It has a build of its own: `pnpm tauri build --no-bundle --config src-tauri/tauri.improved.conf.json`,
+with its own settings, history and registration.
+
+Verified 2026-12-29: `cargo test --lib` (344 passed, 8 ignored), `pnpm test` (393 passed). Not run for this
+handoff: `pnpm verify` as a whole, the build. Not observed: AC74.
+
+Next on this branch:
+1. `pnpm verify`, then the walk of AC74 and the build above.
+2. The writing guidelines for a briefing's short text and for the questions of kept ideas (R52).
+3. The owner's comparison.
+
+What follows was written for `main` and still holds.
 
 ## M6, knowledge from sources: built
 Stages 1 to 7 of [plans/m6-knowledge-from-sources.md](plans/m6-knowledge-from-sources.md). AC50 to
@@ -47,9 +64,9 @@ Settings, Kinds (R51): own kinds are extracted, reviewed, filed and shown like i
 
 ## State
 The look comes from theme-kit since 2026-12-24
-([record](history/records/2026-12-24-shared-look.md)), on `main`. Two finished branches are not merged:
+([record](history/records/2026-12-24-shared-look.md)), on `main`. Two finished branches are not merged into `main`:
 `design/look-and-feel` (its style sheets are superseded; its graph motion, review editing and Home
-layout are not) and `feat/writing-style` (touches the look little). The owner decides on both.
+layout are not) and `feat/writing-style` (touches the look little; it is part of `feat/improved`). The owner decides on both.
 
 Density, font, text size and zoom came with theme-kit 5.2.2 on 2026-12-27
 ([record](history/records/2026-12-27-density-text-size-and-zoom.md)).
@@ -92,7 +109,6 @@ quality risks of M5 (details in the plan, "Open questions and risks"):
 - The kinds, the rail, Home's sections, collections and the word "second brain" are the agent's
   reading of the owner's words.
 - Connections depend on the shape of a list line; a reworded line silently becomes a plain link.
-- "Worth revisiting" is a plain rule; ideas without importance rank last.
 - Notes brought in from elsewhere lose their folder tree in the interface.
 - Live preview, the compact input and reading mode are two renderers that can drift; IME input is
   not tested.
@@ -113,7 +129,7 @@ quality risks of M5 (details in the plan, "Open questions and risks"):
 ## Run and verify
 Commands: [../AGENTS.md](../AGENTS.md). Walk steps: "Runtime and UI verification" in
 [DEVELOPMENT.md](DEVELOPMENT.md).
-Last verification, 2026-12-27: `pnpm verify` exit 0 (267 UI tests; 216 Rust tests; 2 benchmarks and 1
+Last verification of `main`, 2026-12-27: `pnpm verify` exit 0 (267 UI tests; 216 Rust tests; 2 benchmarks and 1
 live model test ignored). Ticks AC24 to AC31, AC37 and AC42 to AC45 rest on
 their named checks passing, without a clause-by-clause audit of the tests. Benchmarks
 (`cargo test bench_ -- --ignored --nocapture`): 2,000 notes indexed in 1.34 s, search 4.5 ms, a

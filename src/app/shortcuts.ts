@@ -15,7 +15,6 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: ["Ctrl+D"], does: "Today's journal entry", where: "Everywhere" },
   { keys: ["Alt+Left"], does: "Back, also with the mouse button", where: "Everywhere" },
   { keys: ["Alt+Right"], does: "Forward, also with the mouse button", where: "Everywhere" },
-  { keys: ["Ctrl+Alt+E"], does: "Capture, in any program (change it in Settings)", where: "Everywhere" },
   { keys: ["Ctrl+Alt+Left"], does: "Show or hide the navigation", where: "Everywhere" },
   { keys: ["Ctrl+Alt+Right"], does: "Show or hide the connections", where: "Everywhere" },
   { keys: ["?"], does: "This list", where: "Everywhere" },

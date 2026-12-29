@@ -132,7 +132,7 @@ describe("back, forward and the list of shortcuts", () => {
     window.removeEventListener("keydown", shortcut);
     expect(useStore.getState().shortcutsOpen).toBe(true);
     render(<ShortcutsDialog />);
-    expect(document.querySelectorAll(".shortcuts dt")).toHaveLength(SHORTCUTS.length);
+    expect(document.querySelectorAll(".shortcuts dt")).toHaveLength(SHORTCUTS.length + 1);
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(useStore.getState().shortcutsOpen).toBe(false);
   });

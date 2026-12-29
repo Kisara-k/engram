@@ -17,7 +17,7 @@ import {
 import { useStore } from "../../core/store";
 import { Chip, ErrorState, ImportanceChip, LoadingRows } from "../../design/ui";
 import { EvidenceRow, StepRow } from "../actions/EntryRows";
-import { plain } from "../../app/find";
+import { plain } from "../../core/text";
 import { askedFor, basis, keepAsked } from "./state";
 import "../pages/pages.css";
 import "./briefing.css";

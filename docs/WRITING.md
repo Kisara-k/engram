@@ -44,10 +44,12 @@ reference (`Doc::find_passages`).
 
 Extraction (summary, titles, explanations, examples, action steps, evidence wording, concept
 definitions), the comparison with the notes (its reasons), the Assistant (answers and the notes it
-writes), questions from the notes, connection suggestions and upkeep reasons. The shortlist and the
+writes), a decision's points, a plan's draft, the title of a passage, connection suggestions and upkeep
+reasons. The shortlist and the
 request behind a question's briefing answer with names, ids and search words only, so they get none.
-A briefing on screen is put together from the notes' own words: the guidelines shaped those words
-when they were written and do not rewrite them.
+The lists of a briefing are the notes' own words: the guidelines shaped those words when they were
+written and do not rewrite them. Its short text and the question for an idea kept in mind are written
+by the model without the guidelines so far (R52 asks for them).
 
 ## Why each rule is there
 

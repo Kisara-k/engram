@@ -172,13 +172,17 @@ fn read(answer: &Answer, about: &About, refused: &[String]) -> Option<String> {
 
 /// Asks for a question, and once more when the first will not do. `None` when there is no good one
 /// or the model fails: a plain one does then.
-pub async fn write(model: &dyn Model, about: &About, refused: &[String]) -> Option<String> {
+pub async fn write(
+    model: &dyn Model,
+    about: &About,
+    refused: &[String],
+    style: &str,
+) -> Option<String> {
     let mut refused = refused.to_vec();
     for _ in 0..2 {
-        let answer = model
-            .answer(model::ASSISTANT, request(about, &refused))
-            .await
-            .ok()?;
+        let mut request = request(about, &refused);
+        request.system = crate::ai::writing::guided(&request.system, style);
+        let answer = model.answer(model::ASSISTANT, request).await.ok()?;
         if let Some(question) = read(&answer, about, &refused) {
             return Some(question);
         }
@@ -238,11 +242,11 @@ mod tests {
             (&long, BASIS),
         ] {
             let model = Scripted::with(vec![reply(question, basis), reply(GOOD, BASIS)]);
-            let asked = write(&model, &about(), &[]).await;
+            let asked = write(&model, &about(), &[], "").await;
             assert_eq!(asked.as_deref(), Some(GOOD), "{question}");
         }
         let model = Scripted::with(vec![reply(GOOD, BASIS)]);
-        assert!(write(&model, &about(), &[]).await.is_some());
+        assert!(write(&model, &about(), &[], "").await.is_some());
         assert_eq!(model.requests.lock().unwrap().len(), 1);
     }
 
@@ -250,10 +254,10 @@ mod tests {
     async fn a_refused_question_does_not_come_back_and_a_failure_gives_none() {
         let refused = [GOOD.to_string()];
         let model = Scripted::with(vec![reply(GOOD, BASIS), reply(GOOD, BASIS)]);
-        assert_eq!(write(&model, &about(), &refused).await, None);
+        assert_eq!(write(&model, &about(), &refused, "").await, None);
         assert!(model.request_text(0).contains(GOOD));
         let model = Scripted::with(vec![Err(AppError::ai("Down."))]);
-        assert_eq!(write(&model, &about(), &[]).await, None);
+        assert_eq!(write(&model, &about(), &[], "").await, None);
     }
 
     #[test]

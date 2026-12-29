@@ -17,10 +17,16 @@ and says so. Nothing switches to another model by itself. There is no telemetry.
 | OpenRouter | `https://openrouter.ai/api/v1` and the model provider it routes to | HTTPS with the stored key; requests carry `provider.data_collection = "deny"`. The address cannot be changed from the shared file. |
 | Ollama | The Ollama server at the configured address, by default `http://127.0.0.1:11434` | HTTP, no key. Text stays on this computer only while that address is local. |
 
+**Web pages.** When the owner asks for a page by its address, Engram's own code requests it from that site
+(rules below). Nothing of the second brain is sent with it.
+
 What a model receives: the request text, the note text and search results the Assistant reads with
 its tools, and for an added source the passages of the source, the list of topics, the name and first
 sentence of every idea in the second brain (up to 400,000 characters by provider, so that a known idea is
 recognised; a question's briefing and an upkeep proposal send the same list, upkeep also the topics) and the candidate notes it is compared with. The change history is never given to a model as knowledge.
+On the same two tasks, smaller requests send the ideas concerned with their text: a decision (with the
+list of ideas), the short text of a briefing (when it is opened), connection suggestions, a plan's draft, the
+title of a selected passage, and the question for an idea kept in mind (written in the background).
 The writing guidelines go out with each request that writes for the owner, as part of its system
 text, so they carry the weight of an instruction. They are the built-in text or what the owner set;
 the Assistant (when a request asks for it) and Franziska can change them, each change is in History
@@ -61,8 +67,18 @@ checks that neither the token nor a key appears in what the functions return.
   cannot check that they are the owner's.
 
 ## Rules in the code
-- **Paths.** Every path is relative to the location, normalized and refused when it leaves it,, including through a link (`vault.rs`; `cargo test path_`). An added source reads only the
+- **Paths.** Every path is relative to the location, normalized and refused when it leaves it, including through a link (`vault.rs`; `cargo test path_`). An added source reads only the
   files attached to its request (`source_reads_only_attached_files`).
+- **Web pages** (`ai/readers/address.rs`; `cargo test address_`). Only http and https, without a user name or
+  password in the address. Local, private and special ranges and names without a public domain are
+  refused; the answers of the name lookup are filtered and the connection goes to exactly those. At most 5
+  redirects, each checked the same way. No proxy, cookies or referrer; 10 seconds to connect, 30 in all,
+  15 MB; HTML, PDF and plain text only; no script runs and pictures stay links. Only a command of
+  Engram's window starts a fetch: the Assistant, a connected agent and text in a source cannot.
+- **Clipboard.** Read when the capture window opens, for the offer; kept only when the owner takes it. Text
+  that a program marked as private is not read (`outside/clipboard.rs`).
+- **The capture page** has a capability of its own: events and dragging the window.
+- **Handed files.** `--add-source` only fills Add a source; nothing is added until the owner presses the button.
 - **The Assistant's reach.** Its tools read and write items inside the location (notes, properties,
   topics, boards as an outline, collections, pages, Home) and the settings it offers; it has no tool
   that moves the location, runs a program or reads outside it, except the files attached to a request.
@@ -75,7 +91,7 @@ checks that neither the token nor a key appears in what the functions return.
 - **Images.** The `vault` URI scheme serves image files inside the location and nothing else, with
   `nosniff` and a sandbox policy for SVG (`cargo test path_` covers the path rules).
 - **Web content** in a note is fetched only after its button is used; a board's link card never loads
-  its page.
+  its page. A page added as a source is the one other fetch, see above.
 - **A debug build never touches the owner's shared folder or registration** (`lib.rs`,
   `a_debug_build_never_takes_the_owners_shared_folder_or_name`).
 - **Text from outside is data.** Note text, search results and source text are passed to a model
@@ -110,11 +126,31 @@ The location:
 Instructions and sources:
 - Hidden instructions in a source or a note can cause a wrong edit without a question. It shows in
   the history and can be undone.
+- Some model requests start without a click of their own: opening a briefing, and writing the questions
+  for ideas kept in mind. They send text to the provider and spend on its account.
+- The parts read of a source stay in `requests.db` when its request is never finished.
 - Words that skip the review ("just add them" and similar) are looked for in the owner's message
   without the sentences that are also in the source's text. A pasted text the Assistant does not
   take as the source is not left out.
 - A caller's `review: skip` skips the review whenever owner words come with it; Engram cannot tell
   whether those words asked for it.
+
+Web pages, capture and the notification area (2026-12-29, only on `feat/improved`; derived from the code,
+not yet told to the owner):
+- The site and the network see this computer's address and which page was opened. An address that
+  carries a private token is requested as it is and stays in the source note as `url`.
+- A page can hold hidden instructions for the model, as any source can. A page over http can be changed on
+  the way.
+- The parsers for HTML and PDF read what a stranger wrote, inside Engram's own process.
+- The clipboard's text is shown in the capture window each time it opens; a password copied by a program that sets no
+  private mark would be shown too.
+- Text not yet sent from the capture window lies in clear text in the webview storage.
+- Fetched pages wait in clear text under `attachments/` until their source is saved or discarded.
+- Kept running in the notification area, Engram also keeps the connection for agents open.
+- Any program of this user can start Engram with `--add-source` and bring its window forward with files filled in.
+- A notification shows the words of a request or the name of a source on the screen, also to others who see it.
+- The shortcut works in every program. Its default Ctrl+Alt+E is also AltGr+E, which types the euro
+  sign on many keyboards.
 
 The connection:
 - `join_ideas` moves a note to the trash on a connected agent's word that the owner accepted the pair;

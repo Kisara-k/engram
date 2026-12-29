@@ -48,6 +48,7 @@ describe("remember", () => {
     const answer = vi.spyOn(api, "rememberAnswer").mockResolvedValueOnce(recall("B")).mockResolvedValue(null);
     render(<RememberCard />);
     await screen.findByText("What does A change?");
+    await screen.findByRole("textbox", { name: "Your answer" });
     // The idea stays hidden, and an answer does not count, before it is shown.
     fireEvent.keyDown(document.body, { key: "1" });
     expect(answer).not.toHaveBeenCalled();
@@ -77,6 +78,7 @@ describe("remember", () => {
       </>,
     );
     await screen.findByText("What does A change?");
+    await screen.findByRole("textbox", { name: "Your answer" });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Other" }), { key: " " });
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Your answer" }), { key: " " });
     fireEvent.keyDown(document.body, { key: " ", ctrlKey: true });
@@ -96,6 +98,7 @@ describe("remember", () => {
     const keep = vi.spyOn(api, "rememberKeep").mockResolvedValue(doc(false));
     render(<RememberCard />);
     await screen.findByText("What does A change?");
+    await screen.findByRole("textbox", { name: "Your answer" });
     const menu = (item: string) => {
       fireEvent.click(screen.getByRole("button", { name: "More about this question" }));
       fireEvent.click(screen.getByRole("menuitem", { name: item }));

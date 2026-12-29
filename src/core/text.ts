@@ -238,3 +238,13 @@ export function contextText(context: string, self = ""): string {
   }
   return text;
 }
+
+/** An excerpt as words: the marks of the Markdown around them are left out. */
+export const plain = (snippet: string) =>
+  snippet
+    .replace(/(^|\s)\^[\w-]+\s*$/, "")
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/(^|\s)(?:#{1,6}|>|-)(?=\s)/g, "$1")
+    .replace(/\*\*|__|==|%%|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();

@@ -276,7 +276,7 @@ export function RequestCard(props: { request: AssistantRequest; newest?: boolean
         <div className="row">
           {request.files.map((path) => (
             <span key={path} className="badge" title={path}>
-              <KindDot kind="source" /> {fileName(path).replace(/\.(md|txt)$/i, "")}
+              <KindDot kind="source" /> {fileName(path).replace(/\.(md|txt|page)$/i, "")}
             </span>
           ))}
         </div>
