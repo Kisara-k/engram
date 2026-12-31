@@ -1,6 +1,6 @@
 // The instruction box: say what you want done or ask a question, and follow the requests below,
 // newest first.
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, events, subscribe } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -73,10 +73,10 @@ export function AssistantView() {
 
   return (
     <div className="main single">
-      <section className="panel glass assistant" aria-label="Assistant">
+      <section className="panel card flush assistant" aria-label="Assistant">
         <div className="assistant-head">
           <div className="assistant-inner">
-            <div className="ask-box glass">
+            <div className="ask-box card flush">
               <AttachButtons />
               <MarkdownInput
                 className="ask-input"
@@ -101,8 +101,9 @@ export function AssistantView() {
             </div>
             <AttachedFiles />
             {problem ? (
-              <div className="row">
-                <span role="status">{problem}</span>
+              <div className="notice warn" role="status">
+                <TriangleAlert aria-hidden />
+                <p>{problem}</p>
                 <button type="button" className="btn small" onClick={openModels}>
                   Open Settings on Models
                 </button>

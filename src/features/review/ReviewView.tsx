@@ -196,7 +196,7 @@ export function ReviewView() {
 
   return (
     <div className="main single">
-      <section ref={page} className="panel glass review" aria-label="Review">
+      <section ref={page} className="panel card flush review" aria-label="Review">
         <div className="page">
           <div className="page-inner">
             <div className="line">
@@ -205,9 +205,9 @@ export function ReviewView() {
               </button>
             </div>
             {error && (
-              <div className="banner error" role="alert">
+              <div className="notice danger" role="alert">
                 <TriangleAlert aria-hidden />
-                <span>{error}</span>
+                <p>{error}</p>
               </div>
             )}
             {!review && !error && (
@@ -267,12 +267,16 @@ export function ReviewView() {
                     {review.sections
                       .filter((s) => s.error)
                       .map((section) => (
-                        <div key={`${section.source}:${section.title}`} className="banner error" role="alert">
+                        <div
+                          key={`${section.source}:${section.title}`}
+                          className="notice danger"
+                          role="alert"
+                        >
                           <TriangleAlert aria-hidden />
-                          <span>
+                          <p>
                             {many && `${sourceTitle(section.source)}, `}
                             {section.title} could not be read: {section.error}
-                          </span>
+                          </p>
                         </div>
                       ))}
                     {review.notice && <p className="secondary">{review.notice}</p>}
@@ -329,7 +333,7 @@ export function ReviewView() {
                       <>
                         <h3 className="section-label">Open questions ({review.questions.length})</h3>
                         {review.questions.map((question) => (
-                          <label key={question.id} className="review-question">
+                          <label key={question.id} className="with-mark">
                             <input
                               type="checkbox"
                               checked={question.ticked}
@@ -345,7 +349,7 @@ export function ReviewView() {
                         ))}
                       </>
                     )}
-                    <div className="sticky-foot glass">
+                    <div className="sticky-foot card flush glass">
                       <span className="grow secondary" role="status">
                         {picked} of {review.ideas.length} ideas ticked
                       </span>

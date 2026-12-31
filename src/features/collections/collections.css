@@ -42,7 +42,7 @@
     text-align: left;
     vertical-align: middle;
     white-space: nowrap;
-    overflow: hidden;
+    overflow-x: clip;
     text-overflow: ellipsis;
     max-width: 320px;
   }

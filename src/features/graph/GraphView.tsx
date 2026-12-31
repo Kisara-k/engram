@@ -10,6 +10,7 @@ import { localGraph, titleOf } from "../../core/text";
 import { wordsOf } from "../../design/options";
 import { EmptyState, ErrorState, LoadingRows } from "../../design/ui";
 import { Combobox } from "../../theme-kit/ui/Combobox";
+import { SearchField } from "../../theme-kit/ui/SearchField";
 import { Slider } from "../../theme-kit/ui/Slider";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import { GraphCanvas } from "./GraphCanvas";
@@ -92,7 +93,7 @@ export function GraphView(props: { around?: string }) {
   if (error)
     return (
       <div className="main single">
-        <section className="panel glass" aria-label="Graph">
+        <section className="panel card flush" aria-label="Graph">
           <ErrorState
             title="The graph could not be loaded."
             reason={error}
@@ -104,7 +105,7 @@ export function GraphView(props: { around?: string }) {
   if (!graph || !shown)
     return (
       <div className="main single">
-        <section className="panel glass" aria-label="Graph">
+        <section className="panel card flush" aria-label="Graph">
           <LoadingRows label="Loading the graph" />
         </section>
       </div>
@@ -112,7 +113,7 @@ export function GraphView(props: { around?: string }) {
   if (graph.nodes.length === 0) {
     return (
       <div className="main single">
-        <section className="panel glass" aria-label="Graph">
+        <section className="panel card flush" aria-label="Graph">
           <EmptyState
             action={{
               label: "Add a source",
@@ -136,7 +137,7 @@ export function GraphView(props: { around?: string }) {
 
   return (
     <div className="main single">
-      <section className="graph-wrap glass" aria-label="Graph">
+      <section className="graph-wrap card flush" aria-label="Graph">
         <GraphCanvas
           graph={shown}
           colour={colour}
@@ -149,14 +150,14 @@ export function GraphView(props: { around?: string }) {
         />
         <button
           type="button"
-          className="btn graph-toggle glass"
+          className="btn graph-toggle"
           aria-expanded={panel}
           aria-controls="graph-controls"
           onClick={() => setOpen(!panel)}
         >
           <SlidersHorizontal aria-hidden /> Filters and colours
         </button>
-        <div className="graph-controls glass" id="graph-controls" hidden={!panel}>
+        <div className="graph-controls card flush glass" id="graph-controls" hidden={!panel}>
           <div className="field">
             <span>Topic</span>
             <Combobox
@@ -166,13 +167,7 @@ export function GraphView(props: { around?: string }) {
               options={[{ value: "", label: "All topics" }, ...wordsOf(topics)]}
             />
           </div>
-          <input
-            className="input"
-            placeholder="Find in graph"
-            aria-label="Find in graph"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <SearchField label="Find in graph" value={query} onChange={setQuery} />
           {current && <ToggleBar aria-label="Scope" options={SCOPES} value={scope} onChange={setScope} />}
           {current && scope === "local" && (
             <div className="field">
@@ -204,7 +199,7 @@ export function GraphView(props: { around?: string }) {
           <Groups topics={topics} />
         </div>
         {!panel && (
-          <ul className="graph-legend glass" aria-label="Legend">
+          <ul className="graph-legend card flush glass" aria-label="Legend">
             {legend
               .filter((kind) => !off.has(kind) && (counts[kind] ?? 0) > 0)
               .map((kind) => (
@@ -215,7 +210,7 @@ export function GraphView(props: { around?: string }) {
               ))}
           </ul>
         )}
-        <div className="graph-info glass" role="status">
+        <div className="graph-info card flush glass" role="status">
           {hover
             ? `${titleOf(hover.name, hover.kind)} · ${hover.missing ? "not created yet" : kindLabel(hover.kind)} · ${hover.degree} ${hover.degree === 1 ? "connection" : "connections"}`
             : shown.nodes.length === 0

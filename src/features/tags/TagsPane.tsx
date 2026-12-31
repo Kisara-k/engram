@@ -84,7 +84,7 @@ export function TagsPane(props: { topic?: string }) {
 
   return (
     <div className="main single">
-      <section className="panel glass collection" aria-label={topic ?? "Topics"}>
+      <section className="panel card flush collection" aria-label={topic ?? "Topics"}>
         <header className="view-head">
           <div className="topic-title">
             {parents.length > 0 && (

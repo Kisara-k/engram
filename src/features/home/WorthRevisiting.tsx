@@ -37,7 +37,7 @@ export function WorthRevisiting(props: { ideas: Revisit[]; onChanged: () => void
           >
             <button
               type="button"
-              className="home-link home-offer"
+              className="home-link home-offer with-mark"
               onClick={() => void useStore.getState().open(idea.path)}
             >
               <KindDot kind={idea.kind} />

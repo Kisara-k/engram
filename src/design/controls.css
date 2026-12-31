@@ -1,14 +1,5 @@
 /* Controls and small pieces used by more than one area. */
 @layer app {
-  .spin {
-    animation: spin var(--ui-duration-loop) linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
   /* Fields */
   :not(label).field {
     display: grid;
@@ -20,17 +11,6 @@
   }
 
   /* Marks and metadata */
-  .kbd {
-    white-space: nowrap;
-    font-family: var(--ui-font-mono);
-    font-size: var(--ui-text-sm);
-    line-height: var(--app-line-sm);
-    color: var(--t-text-2);
-    padding: 0 var(--ui-space-2xs);
-    border-radius: var(--ui-row-radius);
-    background: var(--ui-hover-bg-soft);
-    border: var(--ui-border-width) solid var(--t-line);
-  }
   /* A tag or alias: accent text on the accent tint, no visible border. */
   .pill {
     display: inline-flex;
@@ -146,13 +126,9 @@
     gap: var(--ui-space-3xs);
     flex: none;
   }
-  /* A control inside a row that clips draws its focus mark inwards. */
+  /* So that `with-mark` centers it on the first line. */
   .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    flex: none;
-    background: var(--app-kind-note);
+    --mark-size: var(--ui-dot-size);
   }
   .count {
     color: var(--t-text-3);
@@ -284,14 +260,9 @@
   .state p {
     max-width: 480px;
   }
-  .error-state {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--ui-space-sm);
-  }
-  .error-state > svg.lucide {
-    color: var(--ui-danger);
-    margin-top: var(--ui-space-2xs);
+  .state > .notice {
+    justify-self: stretch;
+    max-width: 640px;
   }
   .skeleton {
     display: grid;
@@ -335,24 +306,6 @@
     to {
       opacity: 0.45;
     }
-  }
-  .banner {
-    display: flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
-    margin: 0 var(--app-edge) var(--ui-space-sm);
-    padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-lg);
-    border-radius: var(--t-radius-sm);
-    background: var(--ui-warning-subtle);
-    border: var(--ui-border-width) solid color-mix(in srgb, var(--ui-warning) 30%, transparent);
-    flex: none;
-  }
-  .banner.error {
-    background: var(--ui-danger-subtle);
-    border-color: color-mix(in srgb, var(--ui-danger) 30%, transparent);
-  }
-  .page-inner > .banner {
-    margin: 0;
   }
 
   /* Pages of cards: add a source, review, health, history. */
@@ -402,7 +355,7 @@
     padding: 0;
     text-align: left;
     min-width: 0;
-    overflow: hidden;
+    overflow-x: clip;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

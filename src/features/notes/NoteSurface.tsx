@@ -313,7 +313,7 @@ export function NoteSurface(props: {
     return lines.join("\n");
   }, [front.body, kind]);
 
-  const frame = peek ? "note-peek" : "panel glass";
+  const frame = peek ? "note-peek" : "panel card flush";
   const away = peek
     ? { label: "Close", onClick: () => void useStore.getState().closePeek() }
     : { label: "Back", onClick: () => void (trail.length ? back() : go({ at: "home" })) };
@@ -421,11 +421,11 @@ export function NoteSurface(props: {
         />
       </div>
       {(state === "conflict" || state === "error") && (
-        <div className={`banner ${state === "error" ? "error" : ""}`} role="alert">
+        <div className={`notice ${state === "error" ? "danger" : "warn"}`} role="alert">
           <TriangleAlert aria-hidden />
-          <span className="grow">{problem}</span>
+          <p>{problem}</p>
           {state === "conflict" ? (
-            <>
+            <div className="notice-actions">
               <button
                 type="button"
                 className="btn small"
@@ -439,7 +439,7 @@ export function NoteSurface(props: {
               <button type="button" className="btn small" onClick={() => void save(true)}>
                 Keep mine
               </button>
-            </>
+            </div>
           ) : (
             <button type="button" className="btn small" onClick={() => void save()}>
               Try again

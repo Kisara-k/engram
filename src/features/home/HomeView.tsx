@@ -136,7 +136,7 @@ export function HomeView() {
 
   return (
     <div className="main single">
-      <section className="panel glass home" aria-label="Home">
+      <section className="panel card flush home" aria-label="Home">
         <div className="home-column">
           <header>
             <p className="secondary">{today}</p>

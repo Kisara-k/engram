@@ -81,8 +81,6 @@
     background: var(--t-raised);
   }
   .conn-title {
-    display: flex;
-    align-items: center;
     gap: var(--ui-space-2xs);
     min-width: 0;
   }
@@ -122,9 +120,6 @@
     text-align: left;
     border-radius: var(--ui-row-radius);
     color: var(--t-text-2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .outline-row:hover {
     background: var(--t-raised);

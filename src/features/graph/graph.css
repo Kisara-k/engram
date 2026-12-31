@@ -5,7 +5,7 @@
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    border-radius: var(--ui-panel-radius);
+    isolation: isolate;
   }
   .graph-canvas {
     position: absolute;
@@ -38,6 +38,9 @@
     position: absolute;
     top: var(--ui-space-lg);
     left: var(--ui-space-lg);
+    background: var(--ui-panel-bg);
+    box-shadow: var(--ui-panel-edge);
+    backdrop-filter: var(--t-blur);
   }
   .group-list {
     display: grid;

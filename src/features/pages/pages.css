@@ -111,9 +111,6 @@
     background: var(--t-raised);
   }
   .page-row-main {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
     min-width: 0;
     padding: 0;
     border: 0;

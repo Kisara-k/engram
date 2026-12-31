@@ -705,21 +705,23 @@ export function CanvasSurface(props: CanvasViewProps) {
         </ReactFlow>
 
         {(state.conflict || state.saveError) && (
-          <div className="canvas-banner" role="alert">
+          <div className="canvas-banner notice danger" role="alert">
             <AlertTriangle aria-hidden />
             {state.conflict ? (
               <>
-                <span>This board changed elsewhere while it had unsaved changes.</span>
-                <button type="button" className="btn" onClick={() => session.useFile()}>
-                  Use the other version
-                </button>
-                <button type="button" className="btn" onClick={() => session.keepMine()}>
-                  Keep my version
-                </button>
+                <p>This board changed elsewhere while it had unsaved changes.</p>
+                <div className="notice-actions">
+                  <button type="button" className="btn" onClick={() => session.useFile()}>
+                    Use the other version
+                  </button>
+                  <button type="button" className="btn" onClick={() => session.keepMine()}>
+                    Keep my version
+                  </button>
+                </div>
               </>
             ) : (
               <>
-                <span>Not saved: {state.saveError}</span>
+                <p>Not saved: {state.saveError}</p>
                 <button type="button" className="btn" onClick={() => session.retry()}>
                   Try again
                 </button>

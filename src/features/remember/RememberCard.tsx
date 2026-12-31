@@ -16,7 +16,7 @@ function Idea(props: { idea: RecallIdea }) {
   const { open } = useStore.getState();
   return (
     <div className="remember-idea">
-      <button type="button" className="remember-name" onClick={() => void open(item.path)}>
+      <button type="button" className="remember-name with-mark" onClick={() => void open(item.path)}>
         <KindDot kind={item.kind} />
         <span>{item.name}</span>
       </button>

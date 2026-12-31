@@ -43,7 +43,7 @@ export function FirstRun() {
 
   return (
     <main className="first-run">
-      <div className="first-card glass">
+      <div className="first-card card">
         <h2>{set ? "Engram cannot open your second brain" : "Where should your second brain live?"}</h2>
         <p className="secondary">
           {set

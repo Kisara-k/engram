@@ -226,7 +226,7 @@ export function HistoryView() {
         <RevealGroup className={`list-row history-row ${undone ? "undone" : ""}`}>
           <button
             type="button"
-            className="history-toggle grow"
+            className="history-toggle with-mark grow"
             aria-expanded={Boolean(rows)}
             onClick={() => void toggle(request.id)}
           >
@@ -258,7 +258,7 @@ export function HistoryView() {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="History">
+      <section className="panel card flush" aria-label="History">
         <div className="page">
           <div className="page-inner">
             <div className="page-head">

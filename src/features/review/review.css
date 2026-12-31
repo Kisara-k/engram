@@ -10,7 +10,7 @@
     border: var(--ui-border-width) solid var(--ui-panel-border-color);
   }
   .idea > input[type="checkbox"] {
-    margin-top: var(--ui-space-sm);
+    margin-top: var(--app-gap-title-check);
   }
   .idea-title {
     width: 100%;
@@ -81,10 +81,6 @@
     gap: var(--ui-space-sm);
     color: var(--t-text-2);
   }
-  .review-mark > .badge,
-  .review-topic > .badge {
-    flex: none;
-  }
   .review-words {
     flex: 1;
     min-width: 0;
@@ -142,9 +138,6 @@
     gap: var(--ui-space-sm);
   }
   .review-links label {
-    display: flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -189,11 +182,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--ui-space-sm);
-  }
-  .review-question {
-    display: flex;
-    align-items: baseline;
     gap: var(--ui-space-sm);
   }
   .review-topic-field {

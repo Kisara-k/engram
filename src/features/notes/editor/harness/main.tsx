@@ -96,7 +96,7 @@ function Harness() {
         <span role="status">{log}</span>
       </div>
       <div className="harness-columns">
-        <div className="harness-body panel glass">
+        <div className="harness-body panel card flush">
           <NoteEditor
             ref={editor}
             path="Markdown tour.md"

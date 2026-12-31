@@ -65,8 +65,6 @@
   }
   .source-sections label,
   .source-row label {
-    display: flex;
-    align-items: baseline;
     gap: var(--ui-space-2xs);
     min-width: 0;
   }

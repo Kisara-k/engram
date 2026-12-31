@@ -110,13 +110,8 @@
     color: var(--t-text);
   }
   .read-note-name {
-    display: flex;
-    align-items: baseline;
     gap: var(--ui-space-2xs);
     overflow-wrap: anywhere;
-  }
-  .read-note-name .dot {
-    flex: none;
   }
   .read-note > .faint {
     padding-left: var(--ui-space-lg);

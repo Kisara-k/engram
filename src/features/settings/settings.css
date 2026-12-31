@@ -41,23 +41,8 @@
     overflow-wrap: anywhere;
     user-select: text;
   }
-  /* The kit has no progress bar. */
-  .move-progress {
-    appearance: none;
-    display: block;
-    width: 100%;
-    height: var(--ui-slider-track-height);
-    margin-bottom: var(--ui-space-2xs);
-    overflow: hidden;
-    border: 0;
-    border-radius: var(--ui-pill-radius);
-    background: var(--ui-line-color);
-  }
-  .move-progress::-webkit-progress-bar {
-    background: transparent;
-  }
-  .move-progress::-webkit-progress-value {
-    background: var(--t-accent);
-    transition: width var(--ui-duration-lg) var(--ui-ease);
+  .move-state {
+    display: grid;
+    gap: var(--ui-space-2xs);
   }
 }

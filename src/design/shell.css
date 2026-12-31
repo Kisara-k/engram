@@ -8,11 +8,8 @@
     padding: var(--ui-space-lg);
   }
 
-  /* A pane: the kit's panel surface, seen through only where the owner allows it. */
+  /* A card that lies over content, which is blurred behind it where the owner allows seeing through. */
   .glass {
-    background: var(--ui-panel-bg);
-    border-radius: var(--ui-panel-radius);
-    box-shadow: var(--ui-panel-edge);
     backdrop-filter: var(--t-blur);
   }
 
@@ -28,18 +25,9 @@
   .topbar-drag {
     align-self: stretch;
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
-    min-width: 0;
-  }
   .brand-icon {
-    display: grid;
-    place-items: center;
     width: var(--ui-control-height);
     height: var(--ui-control-height);
-    flex: none;
     border-radius: var(--ui-control-radius);
     background: var(--t-accent-subtle);
     color: var(--t-accent-text);
@@ -65,29 +53,9 @@
     color: var(--t-text-2);
   }
   .jump span {
-    white-space: nowrap;
-  }
-  .jump span:not(.kbd) {
     flex: 1;
+    white-space: nowrap;
     text-align: left;
-  }
-  .window-controls {
-    display: flex;
-    margin-left: var(--ui-space-3xs);
-  }
-  .window-controls button {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: var(--ui-control-height);
-    border: 0;
-    background: transparent;
-    color: var(--t-text-2);
-    border-radius: var(--ui-button-radius);
-  }
-  .window-controls button:hover {
-    background: var(--t-raised);
-    color: var(--t-text);
   }
   /* Narrow windows, down to the 860px minimum: the top bar keeps its controls on screen. */
   @media (max-width: 1000px) {
@@ -95,7 +63,7 @@
       gap: var(--ui-space-sm);
       padding-left: var(--ui-space-2xs);
     }
-    .jump span {
+    .jump :is(span, kbd) {
       display: none;
     }
     .jump {
@@ -250,6 +218,12 @@
     min-height: 0;
     min-width: 0;
     overflow: hidden;
+    /* What is stacked inside stays under what lies over the panel. */
+    isolation: isolate;
+  }
+  /* What is wrong with the note, between its bar and its text. */
+  :is(.panel, .note-peek) > .notice {
+    margin: 0 var(--app-edge) var(--ui-space-sm);
   }
   .panel-head {
     display: flex;
@@ -326,12 +300,9 @@
     text-align: center;
   }
   .palette-item {
-    display: flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
     width: 100%;
     min-height: var(--ui-control-height);
-    padding: var(--ui-space-2xs) var(--ui-space-sm);
+    padding: var(--app-gap-control-line) var(--ui-space-sm);
     border: 0;
     border-radius: var(--ui-row-radius);
     background: transparent;
@@ -346,9 +317,6 @@
     min-width: 0;
   }
   .palette-why {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     color: var(--t-text-2);
     font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);
@@ -365,6 +333,11 @@
     color: var(--t-text-2);
     font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);
+  }
+  .palette-keys > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-2xs);
   }
   .shortcuts:focus-visible {
     outline: none;
@@ -388,12 +361,15 @@
   .shortcuts dl > div {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: flex-start;
     gap: var(--ui-space-sm);
   }
+  /* The keys are level with the first line of what they do. */
   .shortcuts dd {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    min-height: 1lh;
     justify-content: flex-end;
     gap: var(--ui-space-2xs);
     margin: 0;
@@ -401,13 +377,9 @@
   .palette-item .sub {
     color: var(--t-text-3);
     font-size: var(--ui-text-sm);
-    line-height: var(--app-line-sm);
     margin-left: auto;
     flex: none;
     max-width: 45%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .dialog.framed {
     display: flex;

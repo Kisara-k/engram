@@ -24,7 +24,7 @@ function Rows(props: { title: string; rows: DecisionRow[] }) {
             >
               {row.question}
             </button>
-            {row.made && row.choice && <span className="secondary ellipsis grow">{row.choice}</span>}
+            {row.made && row.choice && <span className="secondary truncate grow">{row.choice}</span>}
             {row.made && row.look_back && !row.due && (
               <span className="faint">Look back {dayName(row.look_back)}</span>
             )}
@@ -116,7 +116,7 @@ function Overview(props: { question?: string }) {
 export function DecisionsView(props: { path?: string; question?: string }) {
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Decisions">
+      <section className="panel card flush" aria-label="Decisions">
         <div className="page">
           {props.path ? <DecisionPage path={props.path} /> : <Overview question={props.question} />}
         </div>

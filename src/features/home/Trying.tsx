@@ -98,7 +98,7 @@ export function Trying(props: {
               <span>
                 <StepText text={step.text} />
               </span>
-              <span className="secondary ellipsis">{step.idea.name}</span>
+              <span className="secondary truncate">{step.idea.name}</span>
             </button>
             {step.state === "planned" && (
               <button

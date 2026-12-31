@@ -233,7 +233,7 @@ export function ReaderView(props: { path: string; onRaw: () => void }) {
 
   if (error && !doc)
     return (
-      <section className="panel glass" aria-label="Reading">
+      <section className="panel card flush" aria-label="Reading">
         <ErrorState
           title="This text cannot be shown."
           reason={error}
@@ -243,7 +243,7 @@ export function ReaderView(props: { path: string; onRaw: () => void }) {
     );
 
   return (
-    <section className="panel glass reading" aria-label="Reading">
+    <section className="panel card flush reading" aria-label="Reading">
       <div className="note-head">
         <IconButton
           className="note-back"

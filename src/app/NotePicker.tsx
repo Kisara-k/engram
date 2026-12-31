@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useStore } from "../core/store";
 import { Dialog, Highlight, KindDot } from "../design/ui";
+import { SearchField } from "../theme-kit/ui/SearchField";
 import { matchItem, noteItems } from "./find";
 
 export function NotePicker(props: { onPick: (path: string | null) => void }) {
@@ -27,19 +28,17 @@ export function NotePicker(props: { onPick: (path: string | null) => void }) {
           if (found[0]) onPick(found[0].n.path);
         }}
       >
-        <input
-          className="input"
-          aria-label="Name of the note"
+        <SearchField
+          label="Name of the note"
           placeholder="Find a note by name"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          spellCheck={false}
+          onChange={setQuery}
         />
         <div className="stack">
           {found.map(({ n, alias }) => (
             <button key={n.path} type="button" className="menu-row" onClick={() => onPick(n.path)}>
               <KindDot kind={n.kind} />
-              <span className="ellipsis">{n.title}</span>
+              <span className="truncate">{n.title}</span>
               {alias && (
                 <span className="secondary">
                   also <Highlight snippet={alias} />

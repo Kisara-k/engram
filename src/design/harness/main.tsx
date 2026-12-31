@@ -93,7 +93,7 @@ function Gallery() {
   useEffect(forceStates, []);
   return (
     <div className="workspace">
-      <main className="gallery glass">
+      <main className="gallery card flush">
         <Section title="Pill">
           {(["rest", "hover", "focus"] as const).map((state) => (
             <Cell key={state} state={state}>
@@ -235,7 +235,7 @@ function Gallery() {
                   </>
                 }
               >
-                <span className="grow ellipsis">A row with a long topic name in it</span>
+                <span className="grow truncate">A row with a long topic name in it</span>
               </RevealGroup>
             </Cell>
           ))}

@@ -31,7 +31,7 @@ export function ItemRow(props: {
     <RevealGroup className={props.titled ? "page-row titled" : "page-row"} controls={props.controls}>
       <button
         type="button"
-        className="page-row-main"
+        className="page-row-main with-mark"
         onClick={(e) => void (e.ctrlKey || e.metaKey ? openPeek(item.path) : open(item.path))}
       >
         <KindDot kind={item.kind} />

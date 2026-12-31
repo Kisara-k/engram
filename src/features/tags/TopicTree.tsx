@@ -118,7 +118,7 @@ export function TopicTree(props: { nodes: TagNode[]; sort: TopicSort; onChange: 
             >
               {expandable && <ChevronRight />}
             </span>
-            <span className="ellipsis">{node.name}</span>
+            <span className="truncate">{node.name}</span>
             <span className="faint">{node.count}</span>
             <span className="grow" />
             {/* The menu is drawn elsewhere, but its clicks and keys would reach the row. */}

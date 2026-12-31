@@ -245,7 +245,7 @@ export function CollectionView(props: {
     );
   return (
     <div className="main single">
-      <section ref={root} className="panel glass collection" aria-label={title}>
+      <section ref={root} className="panel card flush collection" aria-label={title}>
         <header className="view-head">
           <h2 className="view-title">
             {title} {result && <span className="faint">{total}</span>}

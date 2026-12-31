@@ -120,7 +120,7 @@ export function Menu(props: MenuProps) {
       {stack.length > 0 && (
         <button type="button" role="menuitem" tabIndex={-1} className="menu-item" onClick={back}>
           <ChevronLeft aria-hidden />
-          <span>{under.label}</span>
+          <span className="grow truncate">{under.label}</span>
         </button>
       )}
       {items.map((item, i) => {
@@ -142,8 +142,12 @@ export function Menu(props: MenuProps) {
             {item.swatch && (
               <span className="canvas-swatch" style={{ background: item.swatch }} aria-hidden />
             )}
-            <span>{item.label}</span>
-            {item.keys && <kbd aria-hidden>{item.keys}</kbd>}
+            <span className="grow truncate">{item.label}</span>
+            {item.keys && (
+              <span className="canvas-keys" aria-hidden>
+                {item.keys}
+              </span>
+            )}
             {item.checked && <Check aria-hidden />}
             {item.more && <ChevronRight aria-hidden />}
           </button>

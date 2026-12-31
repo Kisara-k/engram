@@ -109,9 +109,9 @@ export function BoardView(props: { path: string }) {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Board">
+      <section className="panel card flush" aria-label="Board">
         <header className="panel-head board-head">
-          <h2 className="view-title ellipsis">{nameOf(path)}</h2>
+          <h2 className="view-title truncate">{nameOf(path)}</h2>
         </header>
         <div className="board-body">
           <CanvasView

@@ -17,7 +17,7 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { fault: s
     return (
       <div className="workspace">
         <div className="first-run">
-          <div className="first-card glass">
+          <div className="first-card card">
             <h2>Something went wrong</h2>
             <p className="secondary">Your notes are safe on disk. Reloading brings the window back.</p>
             <p className="hint">{this.state.fault}</p>

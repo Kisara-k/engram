@@ -158,7 +158,7 @@ export function TopicDialog(props: {
               {preview.items.slice(0, LISTED).map((item) => (
                 <li key={item.path}>
                   <KindDot kind={item.kind} />
-                  <span className="ellipsis">{titleOf(item.name, item.kind)}</span>
+                  <span className="truncate">{titleOf(item.name, item.kind)}</span>
                 </li>
               ))}
               {preview.items.length > LISTED && (

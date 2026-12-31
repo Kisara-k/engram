@@ -83,6 +83,11 @@
     padding: 0 var(--ui-space-3xs);
   }
 
+  /* Two keys pressed together stay on one line. */
+  kbd {
+    white-space: nowrap;
+  }
+
   /* Layout helpers beside the kit's `row` and `stack`. */
   .line {
     display: flex;
@@ -94,11 +99,6 @@
     flex: 1;
     min-width: 0;
   }
-  .ellipsis {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   /* A count or a time beside a title or in a row: it recedes whatever it stands in. */
   .faint {
     color: var(--t-text-3);
@@ -106,9 +106,8 @@
     line-height: var(--app-line-sm);
     font-weight: var(--app-weight-regular);
   }
+  /* The kit's note takes the line of its text; Engram's lines are lengths, which do not follow a size. */
   .hint {
-    color: var(--t-text-3);
-    font-size: var(--ui-text-sm);
     line-height: var(--app-line-sm);
   }
   .error-text {

@@ -337,7 +337,7 @@ export function BriefingView(props: { topic?: string; question?: string; source?
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Briefing">
+      <section className="panel card flush" aria-label="Briefing">
         <div className="page">
           <div className="page-inner brief">
             <div className="page-head">

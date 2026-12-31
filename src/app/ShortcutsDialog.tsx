@@ -24,9 +24,7 @@ export function ShortcutsDialog() {
                   <dt>{one.does}</dt>
                   <dd>
                     {one.keys.map((keys) => (
-                      <kbd key={keys} className="kbd">
-                        {keys.replace(/\+(?=.)/g, " ")}
-                      </kbd>
+                      <kbd key={keys}>{keys.replace(/\+(?=.)/g, " ")}</kbd>
                     ))}
                   </dd>
                 </div>

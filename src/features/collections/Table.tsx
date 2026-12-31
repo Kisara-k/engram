@@ -289,7 +289,7 @@ export function Table(props: Props) {
                     chosen={selection.chosen.has(path)}
                     onPick={(range) => selection.pick(r, { range, add: true })}
                   />
-                  <span className="ellipsis">{title}</span>
+                  <span className="truncate">{title}</span>
                 </span>
               ) : (
                 <Value column={column.id} value={value} />

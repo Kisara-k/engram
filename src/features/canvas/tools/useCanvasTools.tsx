@@ -1,5 +1,6 @@
 // The tools of the board: the toolbar, the menus, the keys and the two small dialogs.
 import {
+  AlertTriangle,
   AlignStartVertical,
   FileText,
   Focus,
@@ -585,11 +586,12 @@ export function useCanvasTools(api: CanvasApi): CanvasTools {
         />
       )}
       {problem && (
-        <div className="canvas-notice" role="alert">
-          <span>{problem}</span>
+        <div className="canvas-notice notice danger" role="alert">
+          <AlertTriangle aria-hidden />
+          <p>{problem}</p>
           <button
             type="button"
-            className="btn ghost icon"
+            className="btn ghost icon small"
             aria-label="Dismiss"
             onClick={() => {
               setProblem(null);

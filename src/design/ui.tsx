@@ -23,6 +23,7 @@ export function KindDot(props: { kind: string }) {
   return (
     <span
       className="dot"
+      data-mark
       style={{ background: kindColor(props.kind) }}
       title={kindLabel(props.kind)}
       aria-hidden
@@ -399,7 +400,7 @@ export function SidePanel(props: {
   return (
     <aside
       ref={box}
-      className={`panel glass ui-side-panel${overlay ? " overlay" : ""}`}
+      className={`panel card flush ui-side-panel${overlay ? " overlay" : ""}`}
       aria-label={props.label ?? props.title}
       tabIndex={-1}
       onKeyDown={(e) => {
@@ -409,7 +410,7 @@ export function SidePanel(props: {
       }}
     >
       <div className="panel-head">
-        <h2 className="panel-title ellipsis">{props.title}</h2>
+        <h2 className="panel-title truncate">{props.title}</h2>
         {props.actions}
         {onClose && (
           <IconButton tiny label="Close panel" icon={<X aria-hidden />} data-close onClick={onClose} />
@@ -475,12 +476,14 @@ export function ErrorState(props: {
   actions: [StateAction, ...StateAction[]];
 }) {
   return (
-    <div className="state error-state" role="alert">
-      <AlertCircle aria-hidden />
-      <div className="stack">
-        <p>{props.title}</p>
-        {props.reason && <p className="secondary">{props.reason}</p>}
-        <div className="row">
+    <div className="state">
+      <div className="notice danger" role="alert">
+        <AlertCircle aria-hidden />
+        <div>
+          <p>{props.title}</p>
+          {props.reason && <p className="secondary">{props.reason}</p>}
+        </div>
+        <div className="notice-actions">
           {props.actions.map((action) => (
             <ActionButton key={action.label} action={action} className="btn" />
           ))}
@@ -545,7 +548,7 @@ export function Dialog(props: {
       opener?.focus?.();
     };
   }, [onClose]);
-  // On the page itself: inside a panel with a blurred background it would cover only that panel.
+  // On the page itself, so that it covers every panel and not only the one it is opened from.
   return createPortal(
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div

@@ -33,6 +33,13 @@
     --app-gap-heading-small: calc(1.25 * var(--app-text-note));
     /* Room for the numbers of a list: it follows the text, not the density. */
     --app-gap-list: calc(1.5 * var(--app-text-note));
+    /* Above a line of text beside a control, and above a checkbox beside a title field, around a
+       small button beside a line: level with it. */
+    --app-gap-control-line: max(0px, calc((var(--ui-control-height) - var(--app-line-md)) / 2));
+    --app-gap-notice-button: calc((var(--app-line-md) - var(--ui-control-height-sm)) / 2);
+    --app-gap-title-check: calc(
+      var(--ui-space-2xs) + var(--ui-border-width) + (var(--app-line-lg) - var(--ui-check-size)) / 2
+    );
     --app-measure: 700px;
     /* How far below the top of the window the quick switcher opens. */
     --app-palette-top: 12vh;

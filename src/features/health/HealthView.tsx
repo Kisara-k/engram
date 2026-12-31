@@ -75,7 +75,7 @@ export function HealthView() {
   if (!health || problem)
     return (
       <div className="main single">
-        <section className="panel glass" aria-label="Health">
+        <section className="panel card flush" aria-label="Health">
           <div className="page">
             <div className="page-inner">
               <div className="page-head">
@@ -100,7 +100,7 @@ export function HealthView() {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Health">
+      <section className="panel card flush" aria-label="Health">
         <div className="page">
           <div className="page-inner">
             <div className="page-head">
@@ -129,7 +129,7 @@ export function HealthView() {
                 return (
                   <div key={u.target} className="list-row">
                     <KindDot kind="missing" />
-                    <span className="grow ellipsis">
+                    <span className="grow truncate">
                       {u.target}
                       <span className="count"> linked from </span>
                       {sources.slice(0, 3).map((s, i) => (

@@ -22,7 +22,7 @@
     min-height: var(--ui-control-height);
   }
   .entry-kind {
-    padding-top: var(--ui-space-3xs);
+    padding-top: var(--app-gap-control-line);
   }
   .entry-body {
     display: flex;
@@ -31,7 +31,7 @@
     min-width: 0;
   }
   .entry-text {
-    padding: var(--ui-space-3xs) 0;
+    padding: var(--app-gap-control-line) 0 var(--ui-space-3xs);
     border: 0;
     background: transparent;
     color: inherit;

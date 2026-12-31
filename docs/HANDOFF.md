@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-29
+updated: 2027-01-01
 branch: main
-history: [2026-12-29-improved-version-into-main, 2026-12-29-exploratory-improved-version, 2026-12-29-any-source-one-form, 2026-12-29-pasted-chat-answers, 2026-12-29-kinds-and-types-are-the-owners, 2026-12-27-density-text-size-and-zoom, 2026-12-25-saved-answer-in-history, 2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
+history: [2027-01-01-kit-parts-replace-own, 2026-12-29-improved-version-into-main, 2026-12-29-exploratory-improved-version, 2026-12-29-any-source-one-form, 2026-12-29-pasted-chat-answers, 2026-12-29-kinds-and-types-are-the-owners, 2026-12-27-density-text-size-and-zoom, 2026-12-25-saved-answer-in-history, 2026-12-24-library-values, 2026-12-24-shared-look, 2026-12-23-extraction-on-real-chapters, 2026-12-23-m6-second-part-choices, 2026-12-23-m6-first-part-choices, 2026-12-23-knowledge-from-sources-direction, 2026-12-23-four-scenarios-against-the-code, 2026-12-23-what-makes-a-second-brain-useful, 2026-12-22-visual-review-fixes, 2026-12-22-m5-built, 2026-12-22-debug-builds-are-dev-profiles, 2026-12-22-second-brain-not-vault-management, 2026-12-22-one-tracked-location, 2026-12-22-knowledge-kinds-and-navigation]
 plan: docs/plans/m8-improved.md
 ---
 
@@ -65,6 +65,9 @@ layout are not). The owner decides on it.
 
 Density, font, text size and zoom came with theme-kit 5.2.2 on 2026-12-27
 ([record](history/records/2026-12-27-density-text-size-and-zoom.md)).
+
+theme-kit 5.13.0 since 2027-01-01: window buttons, notices, search fields, keys, dots and one-line text are the kit's
+([record](history/records/2027-01-01-kit-parts-replace-own.md)).
 
 ## Next steps
 1. Decide what of `design/look-and-feel` to take over, and rebase `feat/writing-style`.

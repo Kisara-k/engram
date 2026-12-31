@@ -13,7 +13,8 @@ not a file manager, and no screen is organised around folders or files (the inte
 (history: `2026-12-22-references-are-a-quarry`), none a template:
 
 - The owner's standalone `image-translate` page: dark, tinted glass. One deep green-charcoal backdrop
-  with soft radial light, and frosted panels (`.glass`: translucent fill, 16px blur, hairline border,
+  with soft radial light, and frosted panels (the kit's `card flush`: translucent fill, hairline border,
+  and `.glass`, a 16px blur, on those that lie over content;
   soft shadow, faint top sheen) floating on it. This is the look Engram starts with
   (`theme-kit.json`); the owner can change all of it, light mode included, in Settings, Appearance.
 - Obsidian and Notion, for how a second brain stays calm (values in
@@ -113,7 +114,7 @@ Every colour in a style sheet is a token; raw colour values exist only in `src/d
 
 **One accent.** The accent marks exactly four things: links, tags, the selected or open item, and the
 primary action. Status colours appear only on a status. Kind, callout and canvas colours are the
-author's content, not UI emphasis: a type is a 7px dot, a callout a 3px bar with its icon and a 6%
+author's content, not UI emphasis: a type is an 8px dot (the kit's `.dot`), a callout a 3px bar with its icon and a 6%
 tint, a canvas colour a card's border and a 10% tint. A tag is never coloured per tag.
 
 Text roles: `--t-text` for content and the current item; `--t-text-2` for labels, unselected
@@ -134,8 +135,13 @@ app, and no rule restyles a kit class everywhere (history: `2026-12-24-library-v
 `DateField`, `TimeField`, the colour picker, checkbox, switch, tooltips and toasts. Nothing drawn by
 the browser is left. Engram's own, where the kit has no counterpart, on the kit's tokens: `Menu`
 (anchored) and the board's menu at a point, `Dialog`, `SuggestInput` (free text with known words to
-choose from), the number field of a property (any precision, saved once), the date and time pair, the progress bar of a move, and
-toasts with an action.
+choose from), the number field of a property (any precision, saved once), the date and time pair, and
+toasts with an action by any name ("Open"); an action that can be taken back is called Undo.
+
+- **From the kit, used as it is**: `<WindowControls>`, `<SearchField>`, `kbd`, `.brand`, `.dot` (coloured by kind),
+  `.truncate`, `.with-mark` (a dot, icon or checkbox before text that may wrap), `.notice`, `.progress-bar`, `.spin`, `.hint`.
+- **Own on purpose**: the empty state (`.state`: on the pane's left edge, no illustration), skeletons, `.pill`, the rail,
+  quiet key names in the board's menus.
 
 - **Buttons**: `btn primary` (at most one per view, accent fill), `btn` (secondary, control fill),
   `btn ghost` (text only until hover), `btn ghost icon` (a tooltip and an accessible name). Hover and
@@ -224,7 +230,7 @@ Every view that loads data has all four, built from the shared components in `sr
 |---|---|
 | Loading | Skeleton rows or blocks in the shape of the content after 150ms (nothing before, so fast loads do not flash); never a blank pane, never a spinner alone |
 | Empty | One sentence saying what belongs here and one action that makes the first item; `--t-text-2`, on the pane's left edge, near the top, no illustration |
-| Error | What failed in the user's words, the reason from the app, and a way on (retry, open in source mode, undo); `--ui-danger` only on the icon |
+| Error | What failed in the user's words, the reason from the app, and a way on (retry, open in source mode, undo), as the kit's `notice danger` |
 | Filled | The content |
 
 ## Information architecture

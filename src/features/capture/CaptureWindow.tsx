@@ -148,7 +148,7 @@ export function CaptureWindow() {
           }}
         >
           <ClipboardPaste aria-hidden />
-          <span className="ellipsis">
+          <span className="truncate">
             {asAddress(offered) ? "Use the copied address" : "Use the copied text"}: {offered.slice(0, 200)}
           </span>
         </button>
@@ -162,7 +162,7 @@ export function CaptureWindow() {
           {note?.text}
         </span>
         <button type="button" className="btn small" disabled={busy || empty} onClick={toSource}>
-          Add as a source <span className="kbd">Ctrl Enter</span>
+          Add as a source <kbd>Ctrl Enter</kbd>
         </button>
         <button
           type="button"

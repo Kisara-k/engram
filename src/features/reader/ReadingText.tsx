@@ -25,7 +25,7 @@ function Notes(props: { notes: Beside[]; onLeave: () => void }) {
             void open(idea.path);
           }}
         >
-          <span className="read-note-name">
+          <span className="read-note-name with-mark">
             <KindDot kind={idea.kind} />
             <span>{idea.name}</span>
           </span>

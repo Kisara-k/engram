@@ -109,7 +109,7 @@ export function Rail() {
   const entry = (e: Entry) => row(e.label, e.icon, current === e.label, () => void go(e.place));
 
   return (
-    <nav className="rail glass" aria-label="Second brain">
+    <nav className="rail card flush" aria-label="Second brain">
       {row(
         "Add a source",
         <BookPlus aria-hidden />,

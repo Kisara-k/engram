@@ -48,11 +48,11 @@ export function ContinueReading(props: {
           <RevealGroup className="home-row">
             <button
               type="button"
-              className="home-link home-offer"
+              className="home-link home-offer line"
               onClick={() => void useStore.getState().open(text.path, { anchor: `^${text.block}` })}
             >
               <KindDot kind="source" />
-              <span className="ellipsis">{text.title}</span>
+              <span className="truncate">{text.title}</span>
               <span className="faint">{Math.round(text.part * 100)}% read</span>
             </button>
             <IconButton

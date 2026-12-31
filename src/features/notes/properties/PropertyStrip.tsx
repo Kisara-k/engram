@@ -103,7 +103,7 @@ export function PropertyStrip(props: { doc: NoteDoc }) {
     <RevealGroup className="prop-strip" role="group" aria-label="Properties">
       {doc.properties.map((p) => (
         <RevealGroup key={p.key} className="prop-row">
-          <span className="prop-name ellipsis" title={p.key}>
+          <span className="prop-name truncate" title={p.key}>
             {p.key}
           </span>
           <span className="prop-value">

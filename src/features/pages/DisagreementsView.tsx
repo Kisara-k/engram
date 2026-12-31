@@ -171,7 +171,7 @@ export function DisagreementsView(props: { path?: string }) {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Disagreements">
+      <section className="panel card flush" aria-label="Disagreements">
         <div className="page">
           <div className="page-inner">
             <div className="page-head">

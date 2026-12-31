@@ -1,29 +1,18 @@
 // Title bar: the app's own window chrome, Find or ask and the two panel switches.
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { BrainCircuit, Copy, Minus, PanelLeft, PanelRight, Search, Square, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BrainCircuit, PanelLeft, PanelRight, Search } from "lucide-react";
+import { useState } from "react";
 import { isBoard, useStore } from "../core/store";
 import { IconButton } from "../design/ui";
+import { WindowControls } from "../theme-kit/ui/WindowControls";
 
 export function TopBar() {
   const ready = useStore((s) => Boolean(s.info?.brain));
   const panels = useStore((s) => s.panels);
   const hasRight = useStore((s) => s.place.at === "item" && !isBoard(s.place.path));
   const { set, togglePanel } = useStore.getState();
-  const [maximized, setMaximized] = useState(false);
-  const win = getCurrentWindow();
-
-  useEffect(() => {
-    let stop: (() => void) | undefined;
-    let live = true;
-    const sync = () => void win.isMaximized().then((m) => live && setMaximized(m));
-    sync();
-    void win.onResized(sync).then((unlisten) => (live ? (stop = unlisten) : unlisten()));
-    return () => {
-      live = false;
-      stop?.();
-    };
-  }, [win]);
+  // One object for as long as the bar is there; each call makes a new one.
+  const [win] = useState(getCurrentWindow);
 
   return (
     <header className="topbar" data-tauri-drag-region>
@@ -53,7 +42,7 @@ export function TopBar() {
           >
             <Search aria-hidden />
             <span>Find or ask</span>
-            <span className="kbd">Ctrl K</span>
+            <kbd>Ctrl K</kbd>
           </button>
           <span className="grow topbar-drag" data-tauri-drag-region />
           <IconButton
@@ -65,21 +54,7 @@ export function TopBar() {
           />
         </>
       )}
-      <div className="window-controls">
-        <button type="button" aria-label="Minimize" onClick={() => void win.minimize()}>
-          <Minus aria-hidden />
-        </button>
-        <button
-          type="button"
-          aria-label={maximized ? "Restore" : "Maximize"}
-          onClick={() => void win.toggleMaximize()}
-        >
-          {maximized ? <Copy aria-hidden /> : <Square aria-hidden />}
-        </button>
-        <button type="button" aria-label="Close" onClick={() => void win.close()}>
-          <X aria-hidden />
-        </button>
-      </div>
+      <WindowControls win={win} />
     </header>
   );
 }

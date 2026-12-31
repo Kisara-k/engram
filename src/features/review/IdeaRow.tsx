@@ -415,7 +415,7 @@ export const IdeaRow = memo(function IdeaRow(props: {
               const name = noteName(link.note);
               return (
                 <li key={link.note}>
-                  <label title={link.note}>
+                  <label className="with-mark" title={link.note}>
                     <input
                       type="checkbox"
                       checked={link.ticked}

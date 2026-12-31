@@ -91,7 +91,7 @@ export function AtHand(props: { path: string }) {
             className="conn"
             onClick={() => void useStore.getState().openPeek(a.idea.path)}
           >
-            <span className="conn-title">
+            <span className="conn-title with-mark">
               <KindDot kind={a.idea.kind} />
               <span className="conn-name">{a.idea.name}</span>
             </span>

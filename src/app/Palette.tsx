@@ -140,7 +140,7 @@ export function Palette() {
             }}
             onKeyDown={onKeyDown}
           />
-          <span className="kbd">Esc</span>
+          <kbd>Esc</kbd>
         </div>
         {filters.length > 1 && (
           // Pressing a chip leaves the keyboard in the field.
@@ -177,39 +177,39 @@ export function Palette() {
                 role="option"
                 id={`find-${i}`}
                 tabIndex={-1}
-                className="palette-item"
+                className="palette-item with-mark"
                 aria-selected={i === active}
                 onMouseMove={() => i !== active && setAt(i)}
                 onClick={(e) => run(row, e.ctrlKey || e.metaKey)}
               >
                 <RowIcon row={row} />
                 <span className="palette-found">
-                  <span className="ellipsis">
+                  <span className="truncate">
                     <Highlight snippet={row.marked ?? row.label} />
                   </span>
                   {row.why && (
-                    <span className="palette-why">
+                    <span className="palette-why truncate">
                       {row.within && <span className="palette-within">{row.within} </span>}
                       <Highlight snippet={row.why} />
                     </span>
                   )}
                 </span>
                 {row.replaced && <Chip>Replaced</Chip>}
-                {row.hint && <span className="sub">{row.hint}</span>}
+                {row.hint && <span className="sub truncate">{row.hint}</span>}
               </button>
             </div>
           ))}
         </div>
         <div className="palette-keys" aria-hidden>
           <span>
-            <kbd className="kbd">Enter</kbd> open
+            <kbd>Enter</kbd> open
           </span>
           <span>
-            <kbd className="kbd">Ctrl Enter</kbd> open beside
+            <kbd>Ctrl Enter</kbd> open beside
           </span>
           {filters.length > 1 && (
             <span>
-              <kbd className="kbd">Tab</kbd> one kind
+              <kbd>Tab</kbd> one kind
             </span>
           )}
         </div>

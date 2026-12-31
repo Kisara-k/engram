@@ -62,7 +62,7 @@ function BoardChooser(props: { path: string; onClose: () => void }) {
                 }
               >
                 <KindDot kind="board" />
-                <span className="ellipsis">{board.name}</span>
+                <span className="truncate">{board.name}</span>
               </button>
             </li>
           ))}

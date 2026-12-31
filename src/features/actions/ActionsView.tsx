@@ -66,7 +66,7 @@ export function ActionsView(props: { topic?: string }) {
 
   return (
     <div className="main single">
-      <section className="panel glass" aria-label="Action steps">
+      <section className="panel card flush" aria-label="Action steps">
         <div className="page">
           <div className="page-inner">
             <div className="page-head">

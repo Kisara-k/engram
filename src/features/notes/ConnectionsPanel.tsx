@@ -82,7 +82,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
   };
 
   return (
-    <aside className="panel glass side-panel" aria-label="Connections">
+    <aside className="panel card flush side-panel" aria-label="Connections">
       <div className="panel-head">
         <span className="panel-title">Connections</span>
       </div>
@@ -107,7 +107,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                     className="conn"
                     onClick={() => void open(b.path)}
                   >
-                    <span className="conn-title">
+                    <span className="conn-title with-mark">
                       <KindDot kind={b.kind} />
                       <span className="conn-name">{titleOf(b.name, b.kind)}</span>
                     </span>
@@ -126,7 +126,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                 {c.mentions.map((m) => (
                   <div key={m.path} className="conn-row">
                     <button type="button" className="conn" onClick={() => void open(m.path)}>
-                      <span className="conn-title">
+                      <span className="conn-title with-mark">
                         <KindDot kind={m.kind} />
                         <span className="conn-name">{titleOf(m.name, m.kind)}</span>
                       </span>
@@ -153,7 +153,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                   <button
                     key={`${h.line}:${i}`}
                     type="button"
-                    className="outline-row"
+                    className="outline-row truncate"
                     style={{ "--depth": h.level - 1 } as CSSProperties}
                     onClick={() =>
                       window.dispatchEvent(new CustomEvent("engram:goto-line", { detail: h.line }))
@@ -169,7 +169,7 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
                 <div className="section-label">On boards</div>
                 {boards.map((b) => (
                   <button key={b.path} type="button" className="conn" onClick={() => void open(b.path)}>
-                    <span className="conn-title">
+                    <span className="conn-title with-mark">
                       <KindDot kind="board" />
                       <span className="conn-name">{b.name}</span>
                     </span>

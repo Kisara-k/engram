@@ -53,12 +53,16 @@ export function Location() {
         </button>
       </div>
       {move.at === "moving" && (
-        <div role="status">
-          <progress
-            className="move-progress"
-            max={move.total || undefined}
-            value={move.total ? move.done : undefined}
-          />
+        <div role="status" className="move-state">
+          <span
+            className="progress-bar"
+            role="progressbar"
+            aria-label="Copying"
+            aria-valuemax={move.total || undefined}
+            aria-valuenow={move.total ? move.done : undefined}
+          >
+            <span style={{ width: `${move.total ? (100 * move.done) / move.total : 0}%` }} />
+          </span>
           <p className="hint">
             {move.total ? `Copying ${move.done} of ${move.total} files.` : "Preparing to copy."}
           </p>

@@ -20,9 +20,6 @@
     gap: var(--ui-space-2xs);
   }
   .remember-name {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
     padding: 0;
     border: 0;
     background: none;

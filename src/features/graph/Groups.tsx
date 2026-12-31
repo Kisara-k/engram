@@ -37,7 +37,7 @@ export function Groups({ topics }: { topics: string[] }) {
             selection={group.color}
             onSelect={(color) => void save(groups.map((g, j) => (j === i ? { ...g, color } : g)))}
           />
-          <span className="grow ellipsis">{nameOf(group)}</span>
+          <span className="grow truncate">{nameOf(group)}</span>
           <IconButton
             tiny
             label={`Remove the group ${nameOf(group)}`}

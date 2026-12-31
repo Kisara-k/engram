@@ -6,6 +6,7 @@ import type { FoundSource } from "../../core/api";
 import { capitalised } from "../../core/kinds";
 import { useStore } from "../../core/store";
 import { Select } from "../../theme-kit/ui/Combobox";
+import { SearchField } from "../../theme-kit/ui/SearchField";
 import { CHOOSE_ALL_UP_TO, type Edit, type Reading, UNCHANGED } from "./draft";
 
 /** Built-in types whose name alone says too little. */
@@ -79,7 +80,7 @@ function Options(props: {
           <ul className="source-sections">
             {sections.map((section, at) => (
               <li key={at}>
-                <label>
+                <label className="with-mark">
                   <input
                     type="checkbox"
                     checked={!edit.skipped.includes(at)}
@@ -119,11 +120,11 @@ export function Found(props: {
     );
   if (found.error)
     return (
-      <div className="banner error" role="alert">
+      <div className="notice danger" role="alert">
         <TriangleAlert aria-hidden />
-        <span>
+        <p>
           {name} could not be read: {found.error}
-        </span>
+        </p>
       </div>
     );
 
@@ -186,13 +187,11 @@ export function Found(props: {
         </button>
       </div>
       {found.sources.length > CHOOSE_ALL_UP_TO && (
-        <input
-          className="input"
-          type="search"
-          aria-label={`Filter the conversations of ${name}`}
+        <SearchField
+          label={`Filter the conversations of ${name}`}
           placeholder="Filter by title"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={setFilter}
         />
       )}
       <ul className="source-list" aria-label={`Conversations in ${name}`}>
@@ -203,7 +202,7 @@ export function Found(props: {
           return (
             <li key={source.at}>
               <div className="source-row">
-                <label>
+                <label className="with-mark">
                   <input
                     type="checkbox"
                     checked={on}

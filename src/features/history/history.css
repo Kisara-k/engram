@@ -16,8 +16,6 @@
     text-decoration: line-through;
   }
   .history-toggle {
-    display: flex;
-    align-items: center;
     gap: var(--ui-space-2xs);
     min-width: 0;
     padding: 0;
@@ -26,9 +24,7 @@
     cursor: pointer;
   }
   .history-toggle .chevron {
-    flex: none;
     width: var(--ui-icon-sm);
-    height: var(--ui-icon-sm);
   }
   .history-toggle[aria-expanded="true"] .chevron {
     transform: rotate(90deg);

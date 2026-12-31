@@ -163,7 +163,7 @@ export function AddSourceView() {
 
   return (
     <div className="main single">
-      <section className="panel glass add-source" aria-label="Add a source">
+      <section className="panel card flush add-source" aria-label="Add a source">
         <div className="page">
           <div className="page-inner">
             <div className="page-head">
@@ -175,9 +175,9 @@ export function AddSourceView() {
             </div>
 
             {problem && (
-              <div className="banner" role="status">
+              <div className="notice warn" role="status">
                 <TriangleAlert aria-hidden />
-                <span className="grow">{problem}</span>
+                <p>{problem}</p>
                 <button type="button" className="btn small" onClick={openModels}>
                   Open Settings on Models
                 </button>
@@ -331,7 +331,7 @@ export function AddSourceView() {
               </div>
             </div>
 
-            <div className="sticky-foot glass">
+            <div className="sticky-foot card flush glass">
               <span className="hint grow">
                 {parts > 1 && `About ${parts.toLocaleString()} parts will be read, several at a time. `}
                 {added > 1 ? "The texts are" : "The text is"} sent to the model chosen for Add a source. Say

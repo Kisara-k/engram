@@ -98,8 +98,9 @@
     font-size: var(--ui-text-md);
     font-weight: var(--ui-weight-medium);
   }
-  .canvas-title span {
-    overflow: hidden;
+  .canvas-title span:not(.dot) {
+    min-width: 0;
+    overflow-x: clip;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -165,7 +166,7 @@
     bottom: calc(100% + var(--ui-space-2xs));
     max-width: 100%;
     padding: var(--ui-space-3xs) var(--ui-space-sm);
-    overflow: hidden;
+    overflow-x: clip;
     white-space: nowrap;
     text-overflow: ellipsis;
     border-radius: var(--ui-row-radius);
@@ -304,19 +305,12 @@
     overflow-y: auto;
     position-try-fallbacks: none;
   }
-  .canvas-menu .menu-item span:not(.canvas-swatch) {
-    flex: 1;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
   .canvas-menu button:disabled {
     opacity: var(--ui-disabled-opacity);
     pointer-events: none;
   }
-  .canvas-menu kbd {
+  .canvas-keys {
     color: var(--t-text-3);
-    font: inherit;
     font-size: var(--ui-text-sm);
   }
   .canvas-menu hr {
@@ -339,48 +333,29 @@
     border-radius: 50%;
   }
 
-  .canvas-notice {
+  /* The kit's notice over the board, so on a ground that hides the cards. */
+  .canvas-notice,
+  .canvas-banner {
     position: absolute;
+    z-index: 5;
+    background: color-mix(in srgb, var(--notice-color) var(--ui-status-fill), var(--t-overlay-solid));
+  }
+  .canvas-notice {
     z-index: 6;
     top: var(--ui-space-lg);
     left: 50%;
     transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
+    width: max-content;
     max-width: calc(100% - var(--ui-space-3xl));
-    padding: var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-2xs) var(--ui-space-lg);
-    border: var(--ui-border-width) solid var(--ui-panel-border-color);
-    border-radius: var(--t-radius-sm);
-    background: var(--t-overlay-solid);
-    font-size: var(--ui-text-md);
-    white-space: nowrap;
   }
-  .canvas-notice span {
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .canvas-notice > .btn {
+    align-self: flex-start;
+    margin-block: var(--app-gap-notice-button);
   }
-
   .canvas-banner {
-    position: absolute;
-    z-index: 5;
     left: var(--ui-space-xl);
     right: var(--ui-space-xl);
     bottom: calc(var(--app-space-4xl) + var(--ui-space-xl));
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ui-space-sm);
-    padding: var(--ui-space-lg);
-    border: var(--ui-border-width) solid var(--ui-panel-border-color);
-    border-radius: var(--t-radius-sm);
-    background: var(--t-overlay-solid);
-    font-size: var(--ui-text-md);
-  }
-  .canvas-banner svg {
-    width: var(--ui-icon-lg);
-    height: var(--ui-icon-lg);
-    color: var(--ui-danger);
   }
   .canvas-empty {
     position: absolute;

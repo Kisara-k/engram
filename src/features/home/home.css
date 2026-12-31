@@ -62,10 +62,7 @@
   }
   /* The link of a row that has controls beside it. */
   .home-offer {
-    display: flex;
     flex: 1;
-    align-items: center;
-    gap: var(--ui-space-sm);
     min-width: 0;
     margin-right: 0;
   }
