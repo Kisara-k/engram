@@ -481,7 +481,6 @@ export const useStore = create<Store>((set, get) => {
     toast: (text, tone = "info", action) => {
       const id = toastId++;
       set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone, action }] }));
-      window.setTimeout(() => get().dismiss(id), action ? 12000 : tone === "error" ? 9000 : 4200);
     },
     fail: (e) => get().toast(errorMessage(e), "error"),
     dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
