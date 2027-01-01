@@ -651,6 +651,13 @@ impl Regard {
         self.seen.insert(path.to_string(), today);
     }
 
+    /// As if the offer of `path` had not been answered. What was offered had no earlier answer that
+    /// still counted.
+    pub fn unanswer(&mut self, path: &str) {
+        self.seen.remove(path);
+        self.less.retain(|less| less.path != path);
+    }
+
     /// Forgets what no longer counts.
     pub fn tidy(&mut self, index: &Index, today: Day) {
         self.opened.retain(|path, _| index.get(path).is_some());
@@ -1248,6 +1255,15 @@ mod tests {
         assert_eq!(first(&regard), ["Naps", "Identity", "Cues"]);
         regard.less.extend([less("Ideas/a.md"), less("Ideas/b.md")]);
         assert_eq!(first(&regard), ["Naps", "Identity"]);
+
+        // An answer taken back leaves the other answers.
+        let before = regard.clone();
+        regard.seen("Ideas/Naps.md", today());
+        regard.less.push(less("Ideas/Naps.md"));
+        assert_eq!(first(&regard), ["Identity"]);
+        regard.unanswer("Ideas/Naps.md");
+        regard.unanswer("Ideas/Naps.md");
+        assert_eq!(regard, before);
     }
 
     #[test]

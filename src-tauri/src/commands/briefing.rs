@@ -52,7 +52,7 @@ pub fn briefing_since(engine: State<'_, Engine>, path: String) -> Result<Since> 
 }
 
 #[tauri::command]
-pub fn briefing_update(engine: State<'_, Engine>, path: String) -> Result<()> {
+pub fn briefing_update(engine: State<'_, Engine>, path: String) -> Result<Option<i64>> {
     engine.briefing_update(&ChangeCtx::user("Update a briefing"), &path)
 }
 

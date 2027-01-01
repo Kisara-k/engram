@@ -63,8 +63,21 @@ pub fn note_rename(engine: State<'_, Engine>, from: String, to: String) -> Resul
     engine.note_rename(&ChangeCtx::user("Rename note"), &from, &to)
 }
 
+/// Changes a note's text outside its editor, as a request of its own. Returns its number, to undo it.
 #[tauri::command]
-pub fn note_delete(engine: State<'_, Engine>, path: String) -> Result<String> {
+pub fn note_change(
+    engine: State<'_, Engine>,
+    path: String,
+    content: String,
+    base_hash: String,
+    text: String,
+) -> Result<Option<i64>> {
+    engine.note_change(&ChangeCtx::user(&text), &path, &content, &base_hash, &text)
+}
+
+/// Returns the number of the request, to undo it.
+#[tauri::command]
+pub fn note_delete(engine: State<'_, Engine>, path: String) -> Result<Option<i64>> {
     engine.note_delete(&ChangeCtx::user("Delete note"), &path)
 }
 

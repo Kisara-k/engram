@@ -496,14 +496,15 @@ impl Engine {
     }
 
     /// Adds what is new to a kept briefing, marked with the day. What stands in it is not changed.
-    pub fn briefing_update(&self, ctx: &ChangeCtx, path: &str) -> Result<()> {
+    /// Gives the number of the request, `None` when nothing was new.
+    pub fn briefing_update(&self, ctx: &ChangeCtx, path: &str) -> Result<Option<i64>> {
         let name = crate::vault::stem_of(path).to_string();
         self.grouped(ctx, &format!("Updated \"{name}\""), |ctx| {
             self.write(|ws| {
                 let (about, content) = kept(ws, path)?;
                 let found = since(ws, path, &about, &content);
                 if found.is_empty() {
-                    return Ok(());
+                    return Ok(None);
                 }
                 let rests = rests_of(&ws.index, path, &content);
                 let held: HashSet<&str> = rests.iter().filter_map(|r| r.path.as_deref()).collect();
@@ -512,7 +513,7 @@ impl Engine {
                 let text = props::set(&text, "as_of", Some(PropValue::DateTime(now())))?;
                 ws.replace_file(ctx, path, &text)?;
                 ws.index.update_file(&ws.vault, path)?;
-                Ok(())
+                Ok(ctx.request)
             })
         })
     }
@@ -783,7 +784,7 @@ mod tests {
             .with_ws(|ws| ws.index.update_file(&ws.vault, "Ideas/Naps help.md"))
             .unwrap();
         assert_eq!(b.engine.briefing_since(&path).unwrap().gone, ["Naps help"]);
-        b.engine.briefing_update(&user, &path).unwrap();
+        let added = b.engine.briefing_update(&user, &path).unwrap();
         let again = b.read(&path);
         assert_eq!(again.matches("## Added").count(), 1, "{again}");
         assert!(
@@ -793,6 +794,8 @@ mod tests {
 
         // Each is one request that can be taken back.
         let last = b.engine.history_requests(1).unwrap().remove(0);
+        assert_eq!(added, Some(last.id.0));
+        assert_eq!(b.engine.briefing_update(&user, &path).unwrap(), None);
         assert_eq!(last.text, "Updated \"Briefing on learning\"");
         b.engine
             .history_undo_request(&ChangeCtx::user("Undo"), last.id.0)

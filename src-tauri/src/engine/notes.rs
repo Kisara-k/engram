@@ -79,8 +79,29 @@ impl Engine {
         Ok(report)
     }
 
-    pub fn note_delete(&self, ctx: &ChangeCtx, path: &str) -> Result<String> {
-        self.write(|ws| ws.delete(ctx, path))
+    /// Replaces a note's text as one request of its own, which the editor's next save does not extend,
+    /// and gives its number. `text` names the change in the history.
+    pub fn note_change(
+        &self,
+        ctx: &ChangeCtx,
+        path: &str,
+        content: &str,
+        base_hash: &str,
+        text: &str,
+    ) -> Result<Option<i64>> {
+        self.grouped(ctx, text, |ctx| {
+            self.write(|ws| ws.save(ctx, path, content, Some(base_hash)))?;
+            Ok(ctx.request)
+        })
+    }
+
+    /// Moves a note to the trash folder, and gives the number of the request it is in the history.
+    pub fn note_delete(&self, ctx: &ChangeCtx, path: &str) -> Result<Option<i64>> {
+        let text = format!("Moved {} to the trash", stem_of(path));
+        self.grouped(ctx, &text, |ctx| {
+            self.write(|ws| ws.delete(ctx, path))?;
+            Ok(ctx.request)
+        })
     }
 
     pub fn note_append(&self, ctx: &ChangeCtx, path: &str, text: &str) -> Result<()> {

@@ -88,6 +88,11 @@ pub fn revisit_answer(engine: State<'_, Engine>, path: String, less: Option<Why>
     engine.revisit_answer(&path, less)
 }
 
+#[tauri::command]
+pub fn revisit_unanswer(engine: State<'_, Engine>, path: String) -> Result<()> {
+    engine.revisit_unanswer(&path)
+}
+
 /// Appends a line to today's journal entry, creating it. Returns the entry's path.
 #[tauri::command]
 pub fn journal_add(engine: State<'_, Engine>, text: String) -> Result<String> {

@@ -308,6 +308,14 @@ fn origin_of(request: &Request) -> Origin {
     }
 }
 
+fn waiting_text(ideas: usize, title: &str) -> String {
+    format!(
+        "{ideas} {} from \"{title}\" {} waiting for your review. Nothing is saved yet.",
+        if ideas == 1 { "idea" } else { "ideas" },
+        if ideas == 1 { "is" } else { "are" }
+    )
+}
+
 fn summary_of(title: &str, report: &Report) -> String {
     let count = |n: usize| format!("{n} new {}", if n == 1 { "note" } else { "notes" });
     let mut text = format!("Added {title}: {}", count(report.new_notes.len()));
@@ -683,12 +691,12 @@ impl Engine {
             self.review_write(id, State::Running)?;
             return Ok(());
         }
-        let summary = format!(
-            "{ideas} {} from \"{title}\" {} waiting for your review. Nothing is saved yet.",
-            if ideas == 1 { "idea" } else { "ideas" },
-            if ideas == 1 { "is" } else { "are" }
-        );
-        self.source_settle(id, State::NeedsReview, Some(summary), None)
+        self.source_settle(
+            id,
+            State::NeedsReview,
+            Some(waiting_text(ideas, &title)),
+            None,
+        )
     }
 
     pub fn review_get(&self, id: i64) -> Result<ReviewView> {
@@ -903,6 +911,24 @@ impl Engine {
         let summary = "Discarded. Nothing was added.".to_string();
         self.source_settle(id, State::Cancelled, Some(summary), None)?;
         Ok(view(id, State::Cancelled, review))
+    }
+
+    /// Brings a discarded review back, with every idea as it was left.
+    pub fn review_reopen(&self, id: i64) -> Result<ReviewView> {
+        let review = self.with_ws(|ws| {
+            let (request, mut job, mut review) = self.saved_review(id)?;
+            open_in(ws, &request.vault)?;
+            if request.state != State::Cancelled || review.status != Status::Discarded {
+                return Err(AppError::invalid("This review is not discarded."));
+            }
+            review.status = Status::Open;
+            job.review = Some(review.clone());
+            self.save_source_job(id, &job)?;
+            Ok(review)
+        })?;
+        let summary = waiting_text(review.ideas.len(), &review.title);
+        self.source_settle(id, State::NeedsReview, Some(summary), None)?;
+        Ok(view(id, State::NeedsReview, review))
     }
 
     /// Keeps pasted text as a file that a request can attach, and gives its path.
@@ -1844,6 +1870,25 @@ mod tests {
         assert!(f.engine.review_apply(first).is_err());
         assert_eq!(f.all(), before);
         assert!(f.engine.history_requests(10).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn source_discarded_review_comes_back_as_it_was() {
+        let f = Fixture::new(script("auto")).await;
+        let waiting = f.reviewed().await;
+        let id = waiting.id;
+        let asked = f.engine.request_get(id).unwrap();
+        assert!(f.engine.review_reopen(id).is_err(), "still waiting");
+
+        f.engine.review_discard(id).unwrap();
+        let back = f.engine.review_reopen(id).unwrap();
+        assert_eq!(json!(back.review.ideas), json!(waiting.review.ideas));
+        let again = f.engine.request_get(id).unwrap();
+        assert_eq!((again.state, &again.summary), (asked.state, &asked.summary));
+        assert!(f.engine.review_reopen(id).is_err(), "once only");
+
+        f.engine.review_apply(id).unwrap();
+        assert!(f.engine.review_reopen(id).is_err(), "saved meanwhile");
     }
 
     #[tokio::test]

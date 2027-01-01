@@ -74,3 +74,9 @@ pub fn review_apply(engine: State<'_, Engine>, id: i64) -> Result<ReviewView> {
 pub fn review_discard(engine: State<'_, Engine>, id: i64) -> Result<ReviewView> {
     engine.review_discard(id)
 }
+
+/// Brings a discarded review back.
+#[tauri::command]
+pub fn review_reopen(engine: State<'_, Engine>, id: i64) -> Result<ReviewView> {
+    engine.review_reopen(id)
+}

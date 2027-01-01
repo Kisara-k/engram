@@ -733,6 +733,72 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn history_a_deleted_note_comes_back_by_its_request() {
+        let text = "---\ntags: [x]\n---\nsee [[B]]\n";
+        let f = Fixture::new(&[("In/A.md", text), ("B.md", "b"), ("C.md", "to [[A]]")]).await;
+        let e = &f.engine;
+        f.edit("In/A.md", &format!("{text}typed\n"));
+        let request = e.note_delete(&user(), "In/A.md").unwrap().unwrap();
+        assert!(e.note_read("In/A.md").is_err());
+
+        e.history_undo_request(&user(), request).unwrap();
+        // What was typed just before stays: it is a change of its own.
+        let back = format!("{text}typed\n");
+        assert_eq!(f.read("In/A.md").as_deref(), Some(back.as_str()));
+        assert_eq!(e.note_read("In/A.md").unwrap().content, back);
+        // A second time does nothing.
+        let again = e.history_undo_request(&user(), request);
+        assert!(again.is_err() || again.unwrap().undone.is_empty());
+        assert_eq!(f.read("In/A.md").as_deref(), Some(back.as_str()));
+
+        // Another note has the name by now: it is not written over.
+        let request = e.note_delete(&user(), "B.md").unwrap().unwrap();
+        e.note_create(&user(), "", "B", None, Some("new".into()))
+            .unwrap();
+        let outcome = e.history_undo_request(&user(), request).unwrap();
+        assert!(outcome.undone.is_empty() && outcome.conflicts.len() == 1);
+        assert_eq!(f.read("B.md").as_deref(), Some("new"));
+    }
+
+    #[tokio::test]
+    async fn history_a_change_of_its_own_is_taken_back_without_what_was_typed() {
+        let f = Fixture::new(&[("A.md", "start\n")]).await;
+        let e = &f.engine;
+        e.note_save(&user(), "A.md", "Typed about B\n", None)
+            .unwrap();
+        let hash = e.note_read("A.md").unwrap().hash;
+        let linked = |hash: &str| {
+            e.note_change(
+                &user(),
+                "A.md",
+                "Typed about [[B]]\n",
+                hash,
+                "Linked B in A",
+            )
+        };
+        let request = linked(&hash).unwrap().unwrap();
+        assert!(linked(&hash).is_err(), "the text is another by now");
+        e.note_save(&user(), "A.md", "Typed about [[B]]\nmore\n", None)
+            .unwrap();
+
+        let outcome = e.history_undo_request(&user(), request).unwrap();
+        assert!(outcome.conflicts.is_empty());
+        assert_eq!(f.read("A.md").as_deref(), Some("Typed about B\nmore\n"));
+    }
+
+    #[tokio::test]
+    async fn history_a_restored_version_is_taken_back() {
+        let f = Fixture::new(&[("A.md", "first\n")]).await;
+        let e = &f.engine;
+        f.edit("A.md", "second\n");
+        let first = e.history_versions("A.md").unwrap()[1].change;
+        let request = e.history_restore(&user(), "A.md", first).unwrap().request;
+        assert_eq!(f.read("A.md").as_deref(), Some("first\n"));
+        e.history_undo_request(&user(), request.0).unwrap();
+        assert_eq!(f.read("A.md").as_deref(), Some("second\n"));
+    }
+
+    #[tokio::test]
     async fn history_undo_of_an_undo_restores_the_request() {
         let f = Fixture::new(&[("A.md", "see [[B]]"), ("B.md", "self [[B]]")]).await;
         let e = &f.engine;

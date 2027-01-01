@@ -89,6 +89,8 @@ pub struct Decided {
     pub added: usize,
     /// What the owner should know about how it was put together.
     pub said: Option<String>,
+    /// The number of the request that added the lines, to undo it.
+    pub request: Option<i64>,
 }
 
 /// The question and the options written on the lines after it.
@@ -683,6 +685,7 @@ impl Engine {
             path,
             added: 0,
             said,
+            request: None,
         })
     }
 
@@ -727,6 +730,7 @@ impl Engine {
             path: path.to_string(),
             added: 0,
             said,
+            request: None,
         };
         if !news {
             return Ok(nothing(None));
@@ -753,7 +757,7 @@ impl Engine {
             .sort(question, &decision.options, &found, &written)
             .await;
         let label = format!("Looked again at \"{}\"", crate::vault::stem_of(path));
-        let added = self.grouped(ctx, &label, |ctx| {
+        let (added, request) = self.grouped(ctx, &label, |ctx| {
             self.write(|ws| {
                 if ws.vault.root().display().to_string() != vault {
                     return Err(open_vault_error());
@@ -787,13 +791,14 @@ impl Engine {
                     ws.replace_file(ctx, path, &new)?;
                     ws.index.update_file(&ws.vault, path)?;
                 }
-                Ok(added)
+                Ok((added, ctx.request))
             })
         })?;
         Ok(Decided {
             path: path.to_string(),
             added,
             said,
+            request,
         })
     }
 
@@ -823,10 +828,17 @@ impl Engine {
             let day = look_back.map(|day| PropValue::Date(day.to_string()));
             props::set(&content, "look_back", day)
         })
+        .map(|_| ())
     }
 
     /// Writes how a decision turned out under today's date; its look-back day is done with.
-    pub fn decision_turned_out(&self, ctx: &ChangeCtx, path: &str, text: &str) -> Result<()> {
+    /// Gives the number of the request.
+    pub fn decision_turned_out(
+        &self,
+        ctx: &ChangeCtx,
+        path: &str,
+        text: &str,
+    ) -> Result<Option<i64>> {
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if text.is_empty() {
             return Err(AppError::invalid("Write how it turned out."));
@@ -838,13 +850,23 @@ impl Engine {
         })
     }
 
+    /// Puts off the day to look back. Gives the number of the request.
+    pub fn decision_later(&self, ctx: &ChangeCtx, path: &str, day: &str) -> Result<Option<i64>> {
+        if !is_date(day) {
+            return Err(AppError::invalid("Choose a day to look back."));
+        }
+        self.change(ctx, path, "Look back later:", |content| {
+            props::set(content, "look_back", Some(PropValue::Date(day.to_string())))
+        })
+    }
+
     fn change(
         &self,
         ctx: &ChangeCtx,
         path: &str,
         label: &str,
         edit: impl FnOnce(&str) -> Result<String>,
-    ) -> Result<()> {
+    ) -> Result<Option<i64>> {
         let label = format!("{label} \"{}\"", crate::vault::stem_of(path));
         self.grouped(ctx, &label, |ctx| {
             self.write(|ws| {
@@ -854,7 +876,7 @@ impl Engine {
                     ws.replace_file(ctx, path, &new)?;
                     ws.index.update_file(&ws.vault, path)?;
                 }
-                Ok(())
+                Ok(ctx.request)
             })
         })
     }
@@ -1168,8 +1190,17 @@ mod tests {
             None,
         )
         .unwrap();
-        assert_eq!(e.decision_look_again(&ctx(), NOTE).await.unwrap().added, 1);
+        let before = f.read(NOTE);
+        let again = e.decision_look_again(&ctx(), NOTE).await.unwrap();
+        assert_eq!(again.added, 1);
         let note = f.read(NOTE);
+        // The lines go and come back as one.
+        let undone = e
+            .history_undo_request(&ctx(), again.request.unwrap())
+            .unwrap();
+        assert_eq!(f.read(NOTE), before);
+        e.history_undo_request(&ctx(), undone.request.0).unwrap();
+        assert_eq!(f.read(NOTE), note);
         assert!(
             note.contains("- **Share**: Sharing keeps you as free. [[Renting keeps you free]]")
         );
@@ -1221,12 +1252,34 @@ mod tests {
         assert!(due.contains(&("Notes/Home.md".into(), true)));
         assert!(due.contains(&("Notes/A.md".into(), false)));
 
+        // Each answer gives its request, which takes back that answer alone.
+        let before = f.read("Notes/Home.md");
+        let later = e
+            .decision_later(&ctx(), "Notes/Home.md", "2099-01-31")
+            .unwrap();
+        let put_off = e.decision("Notes/Home.md").unwrap().row;
+        assert_eq!(
+            (put_off.look_back.as_deref(), put_off.due),
+            (Some("2099-01-31"), false)
+        );
+        e.history_undo_request(&ctx(), later.unwrap()).unwrap();
+        assert_eq!(f.read("Notes/Home.md"), before);
+        let wrote = e
+            .decision_turned_out(&ctx(), "Notes/Home.md", "Too soon")
+            .unwrap();
+        e.history_undo_request(&ctx(), wrote.unwrap()).unwrap();
+        assert_eq!(f.read("Notes/Home.md"), before);
+
         e.decision_turned_out(&ctx(), "Notes/Home.md", "Good so far")
             .unwrap();
         let found = e.decision("Notes/Home.md").unwrap();
         assert_eq!(found.outcome, [format!("{}: Good so far", notes::today())]);
         assert!(!found.row.due && found.row.look_back.is_none());
-        for (id, _, _) in f.requests() {
+        for (id, _, _) in f
+            .requests()
+            .into_iter()
+            .filter(|r| !r.1.starts_with("Undo"))
+        {
             e.history_undo_request(&ctx(), id).unwrap();
         }
         assert_eq!(f.read("Notes/Home.md"), body);

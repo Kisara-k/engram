@@ -49,6 +49,15 @@ pub fn decision_choose(
 }
 
 #[tauri::command]
-pub fn decision_turned_out(engine: State<'_, Engine>, path: String, text: String) -> Result<()> {
+pub fn decision_turned_out(
+    engine: State<'_, Engine>,
+    path: String,
+    text: String,
+) -> Result<Option<i64>> {
     engine.decision_turned_out(&ChangeCtx::user("How it turned out"), &path, &text)
+}
+
+#[tauri::command]
+pub fn decision_later(engine: State<'_, Engine>, path: String, day: String) -> Result<Option<i64>> {
+    engine.decision_later(&ChangeCtx::user("Look back later"), &path, &day)
 }

@@ -272,6 +272,14 @@ impl Engine {
             Ok(())
         })
     }
+
+    /// Takes the answer to an offer back: the idea may be offered again.
+    pub fn revisit_unanswer(&self, path: &str) -> Result<()> {
+        self.with_ws(|ws| {
+            self.attention(ws, |kept| kept.regard.unanswer(path));
+            Ok(())
+        })
+    }
 }
 
 #[cfg(test)]
