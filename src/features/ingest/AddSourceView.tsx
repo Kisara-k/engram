@@ -2,7 +2,7 @@
 // shows in the Assistant with its progress and, unless told otherwise, a review.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { FileUp, Globe, LoaderCircle, Sparkles, TriangleAlert, X } from "lucide-react";
+import { FileUp, Globe, LoaderCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Depth } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -30,6 +30,7 @@ import {
 } from "./draft";
 import { fileName } from "./files";
 import { Found } from "./Found";
+import { Notice } from "../../theme-kit/ui/Notice";
 import "./ingest.css";
 
 const DEPTHS: { value: Depth; label: string }[] = [
@@ -175,13 +176,16 @@ export function AddSourceView() {
             </div>
 
             {problem && (
-              <div className="notice warn" role="status">
-                <TriangleAlert aria-hidden />
-                <p>{problem}</p>
-                <button type="button" className="btn small" onClick={openModels}>
-                  Open Settings on Models
-                </button>
-              </div>
+              <Notice
+                kind="warn"
+                action={
+                  <button type="button" className="btn small" onClick={openModels}>
+                    Open Settings on Models
+                  </button>
+                }
+              >
+                {problem}
+              </Notice>
             )}
 
             <div className={`drop ${over ? "over" : ""}`}>

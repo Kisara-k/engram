@@ -83,11 +83,6 @@
     padding: 0 var(--ui-space-3xs);
   }
 
-  /* Two keys pressed together stay on one line. */
-  kbd {
-    white-space: nowrap;
-  }
-
   /* Layout helpers beside the kit's `row` and `stack`. */
   .line {
     display: flex;

@@ -1,6 +1,6 @@
 // What was found in one file or in the pasted text: the source it holds, or the conversations to
 // choose from, each with its title, kind and sections.
-import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import type { FoundSource } from "../../core/api";
 import { capitalised } from "../../core/kinds";
@@ -8,6 +8,7 @@ import { useStore } from "../../core/store";
 import { Select } from "../../theme-kit/ui/Combobox";
 import { SearchField } from "../../theme-kit/ui/SearchField";
 import { CHOOSE_ALL_UP_TO, type Edit, type Reading, UNCHANGED } from "./draft";
+import { Notice } from "../../theme-kit/ui/Notice";
 
 /** Built-in types whose name alone says too little. */
 const LABELS: Record<string, string> = { book: "Book or chapter", journal: "Journal entry" };
@@ -120,12 +121,9 @@ export function Found(props: {
     );
   if (found.error)
     return (
-      <div className="notice danger" role="alert">
-        <TriangleAlert aria-hidden />
-        <p>
-          {name} could not be read: {found.error}
-        </p>
-      </div>
+      <Notice kind="danger">
+        {name} could not be read: {found.error}
+      </Notice>
     );
 
   const options = (source: FoundSource) => (

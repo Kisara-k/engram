@@ -126,10 +126,6 @@
     gap: var(--ui-space-3xs);
     flex: none;
   }
-  /* So that `with-mark` centers it on the first line. */
-  .dot {
-    --mark-size: var(--ui-dot-size);
-  }
   .count {
     color: var(--t-text-3);
     font-size: var(--ui-text-sm);

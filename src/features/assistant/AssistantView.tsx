@@ -1,6 +1,6 @@
 // The instruction box: say what you want done or ask a question, and follow the requests below,
 // newest first.
-import { ArrowUp, TriangleAlert } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, events, subscribe } from "../../core/api";
 import { useStore } from "../../core/store";
@@ -10,6 +10,7 @@ import { MarkdownInput } from "../notes/editor";
 import { AttachButtons, AttachedFiles } from "./Attach";
 import { RequestCard } from "./RequestCard";
 import { loadRequests, showOlder, showWriting, useAssistant } from "./state";
+import { Notice } from "../../theme-kit/ui/Notice";
 
 export function AssistantView() {
   const draft = useAssistant((s) => s.draft);
@@ -101,13 +102,16 @@ export function AssistantView() {
             </div>
             <AttachedFiles />
             {problem ? (
-              <div className="notice warn" role="status">
-                <TriangleAlert aria-hidden />
-                <p>{problem}</p>
-                <button type="button" className="btn small" onClick={openModels}>
-                  Open Settings on Models
-                </button>
-              </div>
+              <Notice
+                kind="warn"
+                action={
+                  <button type="button" className="btn small" onClick={openModels}>
+                    Open Settings on Models
+                  </button>
+                }
+              >
+                {problem}
+              </Notice>
             ) : (
               <p className="hint">Enter sends, Shift+Enter starts a new line. Every change can be undone.</p>
             )}

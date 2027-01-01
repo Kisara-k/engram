@@ -31,6 +31,7 @@ import {
   reportText,
 } from "./text";
 import { focusIdea, useReviewKeys } from "./useReviewKeys";
+import { Notice } from "../../theme-kit/ui/Notice";
 import "./review.css";
 
 function Saved(props: { review: Review; request: AssistantRequest | null; reload: () => void }) {
@@ -204,12 +205,7 @@ export function ReviewView() {
                 <ArrowLeft aria-hidden /> Back to requests
               </button>
             </div>
-            {error && (
-              <div className="notice danger" role="alert">
-                <TriangleAlert aria-hidden />
-                <p>{error}</p>
-              </div>
-            )}
+            {error && <Notice kind="danger">{error}</Notice>}
             {!review && !error && (
               <p className="secondary line" role="status">
                 <LoaderCircle className="spin" aria-hidden /> Opening the review

@@ -23,7 +23,6 @@ export function KindDot(props: { kind: string }) {
   return (
     <span
       className="dot"
-      data-mark
       style={{ background: kindColor(props.kind) }}
       title={kindLabel(props.kind)}
       aria-hidden
