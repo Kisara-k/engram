@@ -216,6 +216,7 @@ export const aiApi = {
   reviewPassage: (id: number, idea: number) => invoke<ReviewPassage>("review_passage", { id, idea }),
   reviewApply: (id: number) => invoke<Review>("review_apply", { id }),
   reviewDiscard: (id: number) => invoke<Review>("review_discard", { id }),
+  reviewReopen: (id: number) => invoke<Review>("review_reopen", { id }),
   /** Keeps an answer of a request as a question note with the notes it cites: the latest, or that of an
    * earlier turn. Answers with its path. */
   answerSave: (id: number, turn: number) => invoke<string>("answer_save", { id, turn }),

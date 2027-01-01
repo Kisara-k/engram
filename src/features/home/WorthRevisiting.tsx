@@ -3,6 +3,8 @@ import { api, type Revisit } from "../../core/api";
 import { useStore } from "../../core/store";
 import { KindDot, RevealGroup } from "../../design/ui";
 import { focusSection, HomeSection } from "./HomeSection";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoWith } from "../history/undo";
 
 export function WorthRevisiting(props: { ideas: Revisit[]; onChanged: () => void; first?: boolean }) {
   const { ideas, onChanged, first } = props;
@@ -10,6 +12,15 @@ export function WorthRevisiting(props: { ideas: Revisit[]; onChanged: () => void
     try {
       await api.revisitAnswer(idea.path, less ? idea.why : null);
       onChanged();
+      const said = less
+        ? `Ideas like "${idea.name}" will be shown less often.`
+        : `"${idea.name}" marked as seen`;
+      toast(said, "success", {
+        undo: undoWith(async () => {
+          await api.revisitUnanswer(idea.path);
+          onChanged();
+        }),
+      });
     } catch (e) {
       useStore.getState().fail(e);
     }

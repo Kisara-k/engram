@@ -13,7 +13,7 @@ import { Palette } from "./Palette";
 import { Rail } from "./Rail";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { Stage } from "./Stage";
-import { Toasts } from "./Toasts";
+import { Toasts } from "../theme-kit/ui/Toasts";
 import { TopBar } from "./TopBar";
 
 /** Below this width the rail shows icons only and the right panel lies over the content; the same

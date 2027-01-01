@@ -33,6 +33,8 @@ import {
 import { focusIdea, useReviewKeys } from "./useReviewKeys";
 import { Notice } from "../../theme-kit/ui/Notice";
 import "./review.css";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoWith } from "../history/undo";
 
 function Saved(props: { review: Review; request: AssistantRequest | null; reload: () => void }) {
   const { review, request } = props;
@@ -158,6 +160,18 @@ export function ReviewView() {
     }
     setBusy(false);
   };
+
+  const discard = (review: number) =>
+    finish(async () => {
+      const gone = await api.reviewDiscard(review);
+      toast("Ideas discarded", "success", {
+        undo: undoWith(async () => {
+          await api.reviewReopen(review);
+          await loader.current();
+        }),
+      });
+      return gone;
+    });
 
   const tick = (which: (idea: ReviewIdea) => boolean) => {
     const ideas = (now.current?.ideas ?? []).filter((i) => !i.ticked && which(i));
@@ -362,7 +376,7 @@ export function ReviewView() {
                         type="button"
                         className="btn ghost"
                         disabled={busy}
-                        onClick={() => void finish(() => api.reviewDiscard(review.id))}
+                        onClick={() => void discard(review.id)}
                       >
                         Discard
                       </button>

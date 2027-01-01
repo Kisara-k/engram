@@ -5,6 +5,8 @@ import { api, type KindDef, type Settings, type SourceType } from "../../core/ap
 import { capitalised, pluralOf, REMOVABLE } from "../../core/kinds";
 import { useStore } from "../../core/store";
 import { IconButton } from "../../design/ui";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoWith } from "../history/undo";
 
 /** What Engram already does with a built-in entry. */
 const KIND_NOTES: Record<string, string> = {
@@ -100,6 +102,20 @@ function List(props: {
 }
 
 const without = <T extends { name: string }>(list: T[], name: string) => list.filter((e) => e.name !== name);
+/** Takes an entry out. Undo puts that one back in its place and leaves the rest of the list as it is then. */
+async function removeFrom(list: "kinds" | "source_types", name: string) {
+  const now = (): (KindDef | SourceType)[] => useStore.getState().info!.settings[list];
+  const at = now().findIndex((e) => e.name === name);
+  const entry = now()[at];
+  if (!(await save({ [list]: without(now(), name) }))) return;
+  toast(`"${capitalised(name)}" removed`, "success", {
+    undo: undoWith(async () => {
+      const rest = now();
+      if (rest.some((e) => e.name === name)) return true;
+      return save({ [list]: [...rest.slice(0, at), entry, ...rest.slice(at)] });
+    }),
+  });
+}
 const worded = <T extends { name: string; about: string }>(list: T[], name: string, about: string) =>
   list.map((e) => (e.name === name ? { ...e, about } : e));
 
@@ -127,7 +143,7 @@ export function Kinds() {
                 ? undefined
                 : (about) => void save({ kinds: worded(kinds, k.name, about) })
             }
-            onRemove={() => void save({ kinds: without(kinds, k.name) })}
+            onRemove={() => void removeFrom("kinds", k.name)}
           />
         ))}
       </List>
@@ -144,9 +160,7 @@ export function Kinds() {
             note={TYPE_NOTES[t.name]}
             about={t.about}
             onAbout={(about) => void save({ source_types: worded(types, t.name, about) })}
-            onRemove={
-              t.name === "article" ? undefined : () => void save({ source_types: without(types, t.name) })
-            }
+            onRemove={t.name === "article" ? undefined : () => void removeFrom("source_types", t.name)}
           />
         ))}
       </List>

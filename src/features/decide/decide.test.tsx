@@ -6,6 +6,7 @@ import { useStore } from "../../core/store";
 import { DecisionsDue } from "./DecisionsDue";
 import { DecisionsView } from "./DecisionsView";
 import { dayIn, toAsk, useDeciding } from "./state";
+import { currentToasts } from "../../theme-kit/ui/toast";
 
 const row: DecisionRow = {
   path: "Notes/Rent or buy.md",
@@ -30,11 +31,10 @@ const decision: Decision = {
 
 const go = vi.fn(async () => {});
 const openTarget = vi.fn(async () => {});
-const toast = vi.fn();
 beforeEach(() => {
   localStorage.clear();
   useDeciding.setState({ question: "", starting: false, again: [], drafts: {} });
-  useStore.setState({ go, openTarget, toast, refresh: async () => {}, place: { at: "decisions" } });
+  useStore.setState({ go, openTarget, refresh: async () => {}, place: { at: "decisions" } });
 });
 afterEach(() => {
   cleanup();
@@ -48,7 +48,9 @@ describe("decisions", () => {
       row,
       { ...row, path: "Notes/B.md", question: "Move?", made: true, choice: "Stay" },
     ]);
-    const start = vi.spyOn(api, "decisionStart").mockResolvedValue({ path: row.path, added: 0, said: null });
+    const start = vi
+      .spyOn(api, "decisionStart")
+      .mockResolvedValue({ path: row.path, added: 0, said: null, request: null });
     render(<DecisionsView question="Rent or buy?" />);
     expect(await screen.findByText("Stay")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Gather what I know" }));
@@ -60,11 +62,11 @@ describe("decisions", () => {
     vi.spyOn(api, "decisionsList").mockResolvedValue([]);
     vi.spyOn(api, "decisionStart").mockImplementation(async () => {
       useStore.setState({ place: { at: "home" } });
-      return { path: row.path, added: 0, said: null };
+      return { path: row.path, added: 0, said: null, request: null };
     });
     render(<DecisionsView question="Rent or buy?" />);
     fireEvent.click(await screen.findByRole("button", { name: "Gather what I know" }));
-    await waitFor(() => expect(toast).toHaveBeenCalled());
+    await waitFor(() => expect(currentToasts().at(-1)?.action?.label).toBe("Open"));
     expect(go).not.toHaveBeenCalled();
   });
 
@@ -78,6 +80,24 @@ describe("decisions", () => {
     const buy = within(screen.getByRole("region", { name: "Buy" }));
     expect(buy.getAllByText("Nothing noted.")).toHaveLength(2);
     expect(screen.getByText("What a loan costs.")).toBeTruthy();
+  });
+
+  it("offers Undo for the lines it added, and not when nothing is new", async () => {
+    vi.spyOn(api, "decisionGet").mockResolvedValue(decision);
+    const look = vi.spyOn(api, "decisionLookAgain");
+    look.mockResolvedValueOnce({ path: row.path, added: 0, said: null, request: 6 });
+    look.mockResolvedValueOnce({ path: row.path, added: 2, said: null, request: 7 });
+    render(<DecisionsView path={row.path} />);
+    const again = await screen.findByRole("button", { name: "Look again" });
+    fireEvent.click(again);
+    await waitFor(() => expect(currentToasts().at(-1)?.text).toMatch(/nothing new/));
+    expect(currentToasts().at(-1)?.undo).toBeUndefined();
+    await waitFor(() => expect(again).toHaveProperty("disabled", false));
+    fireEvent.click(again);
+    await waitFor(() => expect(currentToasts().at(-1)?.text).toBe("Added 2 lines from your notes."));
+    const rows = vi.spyOn(api, "historyChanges").mockResolvedValue([]);
+    await currentToasts().at(-1)!.undo!();
+    expect(rows).toHaveBeenCalledWith({ request: 7 });
   });
 
   it("saves the owner's choice and keeps what is typed when the view is left", async () => {
@@ -100,7 +120,7 @@ describe("decisions", () => {
       { ...due, path: "Notes/B.md", question: "Newer?", look_back: "2026-02-01" },
       due,
     ]);
-    const write = vi.spyOn(api, "decisionTurnedOut").mockResolvedValue();
+    const write = vi.spyOn(api, "decisionTurnedOut").mockResolvedValue(7);
     render(<DecisionsDue />);
     fireEvent.change(await screen.findByRole("textbox", { name: "How it turned out" }), {
       target: { value: "Well" },

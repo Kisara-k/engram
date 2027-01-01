@@ -4,11 +4,12 @@ import { useState } from "react";
 import { api, type UndoConflict } from "../../core/api";
 import { useStore } from "../../core/store";
 import { settle, takeBack } from "./actions";
+import { toast } from "../../theme-kit/ui/toast";
 
-export function useUndoRequests(onDone: () => void) {
+export function useUndoRequests(onDone: (ok: boolean) => void) {
   const [conflicts, setConflicts] = useState<UndoConflict[]>([]);
   const [busy, setBusy] = useState(false);
-  const { toast, fail } = useStore.getState();
+  const { fail } = useStore.getState();
 
   const undo = async (ids: number[]) => {
     setBusy(true);
@@ -35,8 +36,8 @@ export function useUndoRequests(onDone: () => void) {
     }
     setBusy(false);
     setConflicts(found);
-    if (ok && found.length === 0) toast("Undone.", "ok");
-    onDone();
+    if (ok && found.length === 0) toast("Undone", "success");
+    onDone(ok && found.length === 0);
   };
 
   const keep = async (choice: "current" | "wanted") => {
@@ -44,7 +45,7 @@ export function useUndoRequests(onDone: () => void) {
       await api.historyResolve(conflicts[0], choice);
       await settle();
       setConflicts((all) => all.slice(1));
-      onDone();
+      onDone(true);
     } catch (e) {
       setConflicts([]);
       fail(e);

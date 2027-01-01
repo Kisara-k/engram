@@ -23,6 +23,7 @@ import { fileName } from "../ingest/files";
 import { UndoRequest } from "./Changes";
 import { loadRequests, typeReply, useAssistant } from "./state";
 import { canReply, changesText, ownWords, searchedText, stateText } from "./text";
+import { toast } from "../../theme-kit/ui/toast";
 
 /** Where links in an answer are read from. */
 const FROM = "Questions/answer.md";
@@ -111,7 +112,7 @@ function AnswerBlock(props: { id: number; turn: number; said: Exchange }) {
   const { id, turn, said } = props;
   const notes = useStore((s) => s.listing.notes);
   const saved = said.saved_as;
-  const { open, refresh, toast, fail } = useStore.getState();
+  const { open, refresh, fail } = useStore.getState();
   const used = said.notes_used.map((path) => {
     const note = notes.find((n) => n.path === path);
     const kind = note?.kind ?? "note";
@@ -129,7 +130,7 @@ function AnswerBlock(props: { id: number; turn: number; said: Exchange }) {
     try {
       const path = await api.answerSave(id, turn);
       await Promise.all([refresh(), loadRequests()]);
-      toast(`Saved in Questions as "${nameOf(path)}".`, "ok");
+      toast(`Saved in Questions as "${nameOf(path)}".`, "success");
     } catch (e) {
       fail(e);
     }

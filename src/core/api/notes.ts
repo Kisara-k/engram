@@ -58,7 +58,11 @@ export const notesApi = {
     invoke<string>("note_create", { folder, name, template: opts.template, content: opts.content }),
   rename: (from: string, to: string) =>
     invoke<{ path: string; updated: string[] }>("note_rename", { from, to }),
-  remove: (path: string) => invoke<string>("note_delete", { path }),
+  /** Changes a note's text outside its editor; `text` says it in the history. Like `remove`, gives the
+   * number of the request, to undo it. */
+  change: (path: string, content: string, baseHash: string, text: string) =>
+    invoke<number | null>("note_change", { path, content, baseHash, text }),
+  remove: (path: string) => invoke<number | null>("note_delete", { path }),
   append: (path: string, text: string) => invoke<void>("note_append", { path, text }),
   folderCreate: (path: string) => invoke<void>("folder_create", { path }),
   folderRename: (from: string, to: string) => invoke<void>("folder_rename", { from, to }),

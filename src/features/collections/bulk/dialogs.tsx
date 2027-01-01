@@ -14,6 +14,7 @@ import type { Field } from "../Toolbar";
 import { ValueField } from "../ValueField";
 import { boardAction } from "./board";
 import { countOf, type RunBulk } from "./useBulk";
+import { toast } from "../../../theme-kit/ui/toast";
 
 interface Props {
   paths: string[];
@@ -286,7 +287,7 @@ export function BoardDialog(props: Props) {
     await useStore.getState().flushAll();
     const { action, added } = await boardAction(board?.path ?? null, board?.name ?? name, paths);
     const shown = board?.name ?? name;
-    if (added.length === 0) return useStore.getState().toast(`"${shown}" shows the selected items already.`);
+    if (added.length === 0) return void toast(`"${shown}" shows the selected items already.`, "info");
     await run(added, action, (items) => `Put ${items} on "${shown}".`);
   };
   return (

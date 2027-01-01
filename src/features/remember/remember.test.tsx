@@ -5,6 +5,7 @@ import { api, type NoteDoc, type Recall } from "../../core/api";
 import { useStore } from "../../core/store";
 import { KeepInMind } from "./KeepInMind";
 import { RememberCard } from "./RememberCard";
+import { currentToasts } from "../../theme-kit/ui/toast";
 
 const recall = (name: string, question = `What does ${name} change?`): Recall => ({
   question,
@@ -29,17 +30,15 @@ const doc = (kept: boolean) =>
   }) as unknown as NoteDoc;
 
 const open = vi.fn(async () => {});
-const toast = vi.fn();
 
 beforeEach(() => {
-  useStore.setState({ open, toast, refresh: async () => {}, flushPath: async () => {}, saved: vi.fn() });
+  useStore.setState({ open, refresh: async () => {}, flushPath: async () => {}, saved: vi.fn() });
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   open.mockClear();
-  toast.mockClear();
 });
 
 describe("remember", () => {
@@ -114,9 +113,9 @@ describe("remember", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     menu("Stop asking");
-    await waitFor(() => expect(toast).toHaveBeenCalled());
+    await waitFor(() => expect(currentToasts().at(-1)?.text).toMatch(/no longer asked about/));
     expect(keep).toHaveBeenCalledWith("Ideas/A.md", false);
-    toast.mock.calls[0][2].run();
+    void currentToasts().at(-1)!.undo!();
     await waitFor(() => expect(keep).toHaveBeenLastCalledWith("Ideas/A.md", true));
   });
 
@@ -126,13 +125,13 @@ describe("remember", () => {
     const button = () => screen.getByRole("button", { name: "Keep in mind" });
     expect(button().getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(button());
-    await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(currentToasts().at(-1)?.text).toMatch(/^Home will ask/));
     expect(keep).toHaveBeenCalledWith("Ideas/A.md", true);
     rerender(<KeepInMind doc={doc(true)} />);
     expect(button().getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect((button() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(button());
     await waitFor(() => expect(keep).toHaveBeenLastCalledWith("Ideas/A.md", false));
-    expect(toast).toHaveBeenCalledTimes(1);
+    expect(currentToasts().filter((t) => t.text.startsWith("Home will ask"))).toHaveLength(1);
   });
 });

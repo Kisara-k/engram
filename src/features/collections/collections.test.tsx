@@ -9,6 +9,7 @@ import { CollectionView } from "./CollectionView";
 import { conditionsOf } from "./quick";
 import { linesFor } from "./rows";
 import { defaults } from "./state";
+import { currentToasts } from "../../theme-kit/ui/toast";
 
 const spec: CollectionSpec = {
   kind: "idea",
@@ -88,7 +89,7 @@ async function shown(n: number) {
   vi.spyOn(api, "propertiesCatalogue").mockResolvedValue([]);
   const openPeek = vi.fn(async () => {});
   const open = vi.fn(async () => {});
-  useStore.setState({ flushAll: async () => {}, refresh: async () => {}, openPeek, open, toasts: [] });
+  useStore.setState({ flushAll: async () => {}, refresh: async () => {}, openPeek, open });
   render(<CollectionView spec={spec} title="Ideas" />);
   await screen.findByText("I0");
   return { openPeek, open };
@@ -154,11 +155,9 @@ describe("a selection", () => {
         value: { type: "text", value: "high" },
       }),
     );
-    await vi.waitFor(() => expect(useStore.getState().toasts).toHaveLength(1));
-    const [toast] = useStore.getState().toasts;
-    expect([toast.text, toast.action?.label]).toEqual(["Importance is now High for 2 items.", "Undo"]);
+    await vi.waitFor(() => expect(currentToasts().at(-1)?.text).toBe("Importance is now High for 2 items."));
     const rows = vi.spyOn(api, "historyChanges").mockResolvedValue([]);
-    toast.action!.run();
+    void currentToasts().at(-1)!.undo!();
     await vi.waitFor(() => expect(rows).toHaveBeenCalledWith({ request: 9 }));
 
     fireEvent.click(screen.getByRole("button", { name: "Topic" }));

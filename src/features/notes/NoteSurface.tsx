@@ -8,11 +8,13 @@ import { drawnLines } from "../../core/markdown";
 import { kindLabel, useStore } from "../../core/store";
 import { parseFrontmatter } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
-import { ConfirmDialog, ErrorState, IconButton, KindDot, LoadingRows } from "../../design/ui";
+import { ErrorState, IconButton, KindDot, LoadingRows } from "../../design/ui";
 import { EarlierVersions } from "../history/EarlierVersions";
 import { type EditorMode, NoteEditor, type NoteEditorHandle } from "./editor";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import "./notes.css";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoing } from "../history/undo";
 
 type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 export type NoteMode = EditorMode | "read";
@@ -56,7 +58,7 @@ export function NoteSurface(props: {
   const trail = useStore((s) => s.trail);
   const place = useStore((s) => s.place);
   const brainRoot = useStore((s) => s.info?.brain?.root ?? "");
-  const { back, go, refresh, toast, fail, set } = useStore.getState();
+  const { back, go, refresh, fail, set } = useStore.getState();
 
   const [doc, setDoc] = useState<NoteDoc | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,7 +67,6 @@ export function NoteSurface(props: {
   const [state, setState] = useState<SaveState>("saved");
   const [problem, setProblem] = useState("");
   const [title, setTitle] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [versionsOf, setVersionsOf] = useState<string | null>(null);
   const closeVersions = useCallback(() => setVersionsOf(null), []);
 
@@ -347,7 +348,7 @@ export function NoteSurface(props: {
       if (report.updated.length > 0)
         toast(
           `Renamed. Links updated in ${report.updated.length} ${report.updated.length === 1 ? "note" : "notes"}.`,
-          "ok",
+          "success",
         );
     } catch (e) {
       setTitle(doc.meta.name);
@@ -358,9 +359,9 @@ export function NoteSurface(props: {
   const remove = async () => {
     try {
       await useStore.getState().flushAll();
-      await api.remove(path);
+      const request = await api.remove(path);
       live.current.dirty = false;
-      toast(`Moved "${doc.meta.name}" to the trash folder.`, "ok");
+      toast(`"${doc.meta.name}" moved to the trash folder`, "success", { undo: undoing(request) });
       await refresh();
       if (peek) return void set({ peek: null });
       await back();
@@ -414,11 +415,7 @@ export function NoteSurface(props: {
             void revealItemInDir(`${brainRoot}\\${doc.meta.path.replace(/\//g, "\\")}`).catch(fail)
           }
         />
-        <IconButton
-          label="Delete note"
-          icon={<Trash2 aria-hidden />}
-          onClick={() => setConfirmDelete(true)}
-        />
+        <IconButton label="Delete note" icon={<Trash2 aria-hidden />} onClick={() => void remove()} />
       </div>
       {(state === "conflict" || state === "error") && (
         <div className={`notice ${state === "error" ? "danger" : "warn"}`} role="alert">
@@ -504,16 +501,6 @@ export function NoteSurface(props: {
       </div>
       {versionsOf === doc.meta.path && (
         <EarlierVersions path={versionsOf} current={text} onClose={closeVersions} />
-      )}
-      {confirmDelete && (
-        <ConfirmDialog
-          title="Delete this note?"
-          action="Move to trash"
-          onConfirm={remove}
-          onClose={() => setConfirmDelete(false)}
-        >
-          "{doc.meta.name}" moves to the trash folder, where it can be recovered. Links to it stay as written.
-        </ConfirmDialog>
       )}
     </section>
   );

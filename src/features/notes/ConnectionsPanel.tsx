@@ -9,6 +9,8 @@ import { contextText, linkMention, titleOf } from "../../core/text";
 import { KindDot, LoadingRows } from "../../design/ui";
 import { AtHand } from "../athand/AtHand";
 import { LocalGraph } from "../graph/LocalGraph";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoing } from "../history/undo";
 
 /** The paths a page of this kind already lists, which the panel leaves to it. */
 export function listedOnPage(page: PageContext | null, kind: string): Set<string> {
@@ -31,7 +33,7 @@ export function listedOnPage(page: PageContext | null, kind: string): Set<string
 export function ConnectionsPanel(props: { path: string; connections: Connections | null }) {
   const current = props.path;
   const revision = useStore((s) => s.revision);
-  const { open, refresh, toast, fail, flushPath } = useStore.getState();
+  const { open, refresh, fail, flushPath } = useStore.getState();
   const c = props.connections;
   // The sections the page draws itself are not in its text, so the outline leaves them out.
   const kind = useStore((s) => kindAt(s.listing, current));
@@ -72,10 +74,10 @@ export function ConnectionsPanel(props: { path: string; connections: Connections
       const doc = await api.read(path);
       const mine = current.split("/").pop()!.replace(/\.md$/, "");
       const next = linkMention(doc.content, mine);
-      if (!next) return toast(`No plain mention of "${mine}" was found in ${name}.`);
-      await api.save(path, next, doc.hash);
+      if (!next) return void toast(`No plain mention of "${mine}" was found in ${name}.`, "info");
+      const request = await api.change(path, next, doc.hash, `Linked ${mine} in ${name}`);
       await refresh();
-      toast(`Linked the mention in "${name}".`, "ok");
+      toast(`Mention linked in "${name}"`, "success", { undo: undoing(request) });
     } catch (e) {
       fail(e);
     }

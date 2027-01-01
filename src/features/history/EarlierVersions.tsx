@@ -6,6 +6,8 @@ import { Dialog } from "../../design/ui";
 import { takeBack } from "./actions";
 import { when, who } from "./text";
 import "./history.css";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoing } from "./undo";
 
 export function EarlierVersions(props: { path: string; current: string; onClose: () => void }) {
   const { path, current, onClose } = props;
@@ -30,8 +32,9 @@ export function EarlierVersions(props: { path: string; current: string; onClose:
   const version = versions?.find((v) => v.change === picked);
   const restore = async () => {
     if (!version) return;
-    if (await takeBack(() => api.historyRestore(path, version.change), [])) {
-      useStore.getState().toast("Restored the earlier version.", "ok");
+    const outcome = await takeBack(() => api.historyRestore(path, version.change), []);
+    if (outcome) {
+      toast("Earlier version restored", "success", { undo: undoing(outcome.request) });
       onClose();
     }
   };

@@ -6,6 +6,8 @@ import { useStore } from "../../core/store";
 import { changeStep } from "../actions/EntryRows";
 import { StepText } from "../actions/PlanForm";
 import { HomeSection } from "./HomeSection";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoWith } from "../history/undo";
 
 const SHOWN = 3;
 
@@ -28,14 +30,24 @@ function Outcome(props: { step: Entry; onAnswered: () => void }) {
   };
   const keep = (worked: boolean) =>
     answer(async () => {
-      const { flushAll, toast } = useStore.getState();
+      const { flushAll } = useStore.getState();
       await flushAll();
       await api.stepOutcome(step, worked, said);
-      toast("Kept under the idea as your experience.", "ok", { label: "Open", run: () => open(step.path) });
+      toast("Kept under the idea as your experience.", "success", {
+        action: { label: "Open", run: () => open(step.path) },
+      });
       return true;
     });
   const notYet = () => answer(() => api.stepAsked(step, true).then(() => true));
-  const drop = () => answer(async () => (await changeStep(step, { state: "dropped" })) !== null);
+  const drop = () =>
+    answer(async () => {
+      const now = await changeStep(step, { state: "dropped" });
+      if (!now) return false;
+      toast("Step dropped", "success", {
+        undo: undoWith(() => changeStep(now, { state: "planned" })),
+      });
+      return true;
+    });
   return (
     <div className="home-ask" role="group" aria-label={`Did it work? ${step.text}`}>
       <span>Did it work?</span>
@@ -83,9 +95,8 @@ export function Trying(props: {
     const now = await changeStep(step, { state: "done" });
     if (!now) return;
     if (asked && same(asked, step)) onAnswered();
-    useStore.getState().toast("Marked done.", "ok", {
-      label: "Undo",
-      run: () => void changeStep(now, { state: "planned" }),
+    toast("Marked done", "success", {
+      undo: undoWith(() => changeStep(now, { state: "planned" })),
     });
   };
 

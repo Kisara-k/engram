@@ -6,6 +6,7 @@ import { finishReading, keepReadingPlace, readingPlace } from "../../core/readin
 import { useStore } from "../../core/store";
 import { ReadingSection } from "../pages/source/ReadingSection";
 import { ReaderView } from "./ReaderView";
+import { currentToasts } from "../../theme-kit/ui/toast";
 
 const PATH = "Library/Book/02 Sleep.md";
 const count = 60;
@@ -178,7 +179,7 @@ describe("selected text", () => {
     fireEvent.click(screen.getByText("this part"));
     fireEvent.click(await screen.findByRole("button", { name: "Remove highlight" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(PATH, "p1", 28));
-    await waitFor(() => expect(useStore.getState().toasts[0].action?.label).toBe("Undo"));
+    await waitFor(() => expect(currentToasts().at(-1)?.undo).toBeDefined());
   });
 
   it("becomes an idea without a model, and a question for the Assistant", async () => {

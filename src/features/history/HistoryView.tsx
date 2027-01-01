@@ -1,6 +1,6 @@
 // Recent activity, newest first: a request (one action that changed several things) is one row that
 // opens to its changes, every other change is a row of its own. Each can be undone, and redone.
-import { ChevronRight, Redo2, Trash2, Undo2 } from "lucide-react";
+import { ChevronRight, Redo2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
@@ -18,12 +18,26 @@ import { settle, takeBack } from "./actions";
 import { ConflictDialog } from "./ConflictDialog";
 import { describe, describeRow, rowsOf, shortName, subject, when, who } from "./text";
 import "./history.css";
+import { toast } from "../../theme-kit/ui/toast";
+import { UndoButton } from "../../theme-kit/ui/UndoButton";
 
 const PAGE = 100;
 /** Enough to hold the requests a view is narrowed to, however old. */
 const ALL = 100_000;
 
 type Item = { at: string } & ({ request: RequestRow } | { row: ChangeRow });
+
+/** Undo of a change, or Redo once it is undone. Beside the newest it always shows. */
+function TakeBack(props: { undone: boolean; newest: boolean; disabled: boolean; onClick: () => void }) {
+  const { undone, newest, ...button } = props;
+  const look = newest ? "ghost" : "ghost reveal";
+  if (!undone) return <UndoButton className={look} {...button} />;
+  return (
+    <button type="button" className={`btn small ${look}`} {...button}>
+      <Redo2 aria-hidden /> Redo
+    </button>
+  );
+}
 
 export function HistoryView() {
   const go = useStore((s) => s.go);
@@ -81,7 +95,7 @@ export function HistoryView() {
     setBusy(false);
     if (!outcome) return;
     if (outcome.conflicts.length > 0) setConflicts(outcome.conflicts);
-    else useStore.getState().toast("Done.", "ok");
+    else toast("Done", "success");
     await load();
   };
 
@@ -135,7 +149,7 @@ export function HistoryView() {
   const erase = async (row: ChangeRow) => {
     try {
       await api.historyErase(row.id, true);
-      useStore.getState().toast("Erased from the history.", "ok");
+      toast("Erased from the history", "success");
       await load();
     } catch (e) {
       useStore.getState().fail(e);
@@ -175,9 +189,9 @@ export function HistoryView() {
         </span>
         {!row.erased && (
           <>
-            <button
-              type="button"
-              className={newest ? "btn ghost small" : "btn ghost small reveal"}
+            <TakeBack
+              undone={undone}
+              newest={newest}
               disabled={busy}
               onClick={() =>
                 guard(
@@ -192,9 +206,7 @@ export function HistoryView() {
                       ),
                 )
               }
-            >
-              {undone ? <Redo2 aria-hidden /> : <Undo2 aria-hidden />} {undone ? "Redo" : "Undo"}
-            </button>
+            />
             {!several && (
               <button
                 type="button"
@@ -240,16 +252,14 @@ export function HistoryView() {
               </span>
             </span>
           </button>
-          <button
-            type="button"
-            className={newest ? "btn ghost small" : "btn ghost small reveal"}
+          <TakeBack
+            undone={undone}
+            newest={newest}
             disabled={busy}
             onClick={() =>
               guard(undone ? api.historyChanges({ request: request.id }).then(redo) : undoRequest(request))
             }
-          >
-            {undone ? <Redo2 aria-hidden /> : <Undo2 aria-hidden />} {undone ? "Redo" : "Undo"}
-          </button>
+          />
         </RevealGroup>
         {rows && <div className="history-changes">{rowsOf(rows).map((r) => changeRow(r))}</div>}
       </div>

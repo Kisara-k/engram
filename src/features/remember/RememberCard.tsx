@@ -8,6 +8,8 @@ import { ErrorState, KindDot, Menu, PromptDialog } from "../../design/ui";
 import { MarkdownInput } from "../notes/editor";
 import { keepInMind } from "./keep";
 import "./remember.css";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoWith } from "../history/undo";
 
 const TITLE = "Keep in mind";
 
@@ -119,9 +121,8 @@ export function RememberCard() {
     if (!path || !recall || busy) return;
     const { name } = recall.ideas[0].item;
     if (await keepInMind(path, false))
-      useStore.getState().toast(`"${name}" is no longer asked about.`, "ok", {
-        label: "Undo",
-        run: () => void keepInMind(path, true),
+      toast(`"${name}" is no longer asked about.`, "success", {
+        undo: undoWith(() => keepInMind(path, true)),
       });
   };
 

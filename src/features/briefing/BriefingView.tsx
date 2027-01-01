@@ -21,6 +21,7 @@ import { plain } from "../../core/text";
 import { askedFor, basis, keepAsked } from "./state";
 import "../pages/pages.css";
 import "./briefing.css";
+import { toast } from "../../theme-kit/ui/toast";
 
 const open = (path: string, anchor?: string) => void useStore.getState().open(path, { anchor });
 
@@ -319,11 +320,11 @@ export function BriefingView(props: { topic?: string; question?: string; source?
 
   const keep = async () => {
     if (!briefing) return;
-    const { refresh, toast, fail } = useStore.getState();
+    const { refresh, fail } = useStore.getState();
     setKeeping(true);
     try {
       const path = await api.briefingKeep(about(), briefing.paths, text);
-      toast("Kept as a note.", "ok", { label: "Open", run: () => open(path) });
+      toast("Kept as a note.", "success", { action: { label: "Open", run: () => open(path) } });
       await refresh();
     } catch (e) {
       fail(e);

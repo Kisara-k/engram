@@ -18,6 +18,8 @@ import { IconButton, StrengthBars } from "../../design/ui";
 import { Select } from "../../theme-kit/ui/Combobox";
 import { connect, RELATION_WORDS, written } from "./connect";
 import { ItemRow } from "./sections";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoWith } from "../history/undo";
 
 const GROUPS: [TieRelation, string][] = [
   ["supports", "Supports"],
@@ -136,13 +138,12 @@ function Suggested(props: { path: string; suggestion: TieSuggestion; onGone: () 
     else setBusy(false);
   };
   const decline = async () => {
-    const { toast, fail } = useStore.getState();
+    const { fail } = useStore.getState();
     try {
       await api.suggestionDecline(path, item.path, true);
       onGone();
       toast(`"${item.name}" will not be suggested here again.`, "info", {
-        label: "Undo",
-        run: () => void api.suggestionDecline(path, item.path, false).catch(fail),
+        undo: undoWith(() => api.suggestionDecline(path, item.path, false)),
       });
     } catch (e) {
       fail(e);

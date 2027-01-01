@@ -13,6 +13,7 @@ import { type Change, TopicDialog, topicMenu } from "./TopicDialog";
 import { type TopicSort, TopicTree } from "./TopicTree";
 import { ToggleBar } from "../../theme-kit/ui/ToggleBar";
 import "./tags.css";
+import { toast } from "../../theme-kit/ui/toast";
 
 function find(nodes: TagNode[], tag: string): TagNode | null {
   const wanted = tag.toLowerCase();
@@ -75,10 +76,9 @@ export function TagsPane(props: { topic?: string }) {
   const title = topic ? topic.slice(topic.lastIndexOf("/") + 1) : "Topics";
 
   const renamed = (from: string, to: string, result: { notes: number; request: number }) => {
-    const { toast } = useStore.getState();
     const text = `#${from} is now #${to} in ${result.notes === 1 ? "1 item" : `${result.notes} items`}.`;
-    if (result.notes === 0) toast("No item carried this topic.");
-    else toast(text, "ok", { label: "Undo", run: () => void undo.undo([result.request]) });
+    if (result.notes === 0) toast("No item carried this topic.", "info");
+    else toast(text, "success", { undo: () => undo.undo([result.request]) });
     if (topic && (topic === from || topic.startsWith(`${from}/`))) openTopic(to + topic.slice(from.length));
   };
 

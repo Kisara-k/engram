@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { isBoard, useStore } from "../../../core/store";
 import { Dialog, IconButton, KindDot } from "../../../design/ui";
 import { putOn, putOnNew } from "./board";
+import { toast } from "../../../theme-kit/ui/toast";
 
 export function PutOnBoard(props: { path: string }) {
   const [open, setOpen] = useState(false);
@@ -27,15 +28,14 @@ function BoardChooser(props: { path: string; onClose: () => void }) {
   const form = useId();
 
   const run = async (work: () => Promise<{ board: string; label: string; added: boolean }>) => {
-    const { toast, fail, refresh, open } = useStore.getState();
+    const { fail, refresh, open } = useStore.getState();
     setBusy(true);
     try {
       const done = await work();
       await refresh();
       props.onClose();
-      toast(done.added ? `Put on "${done.label}".` : `"${done.label}" shows it already.`, "ok", {
-        label: "Open the board",
-        run: () => void open(done.board),
+      toast(done.added ? `Put on "${done.label}".` : `"${done.label}" shows it already.`, "success", {
+        action: { label: "Open the board", run: () => void open(done.board) },
       });
     } catch (e) {
       setBusy(false);

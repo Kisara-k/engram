@@ -35,6 +35,8 @@ export interface Decided {
   /** Lines added to a decision that was looked at again. */
   added: number;
   said: string | null;
+  /** The request that added the lines, to undo it. */
+  request: number | null;
 }
 
 export const decideApi = {
@@ -46,5 +48,8 @@ export const decideApi = {
   decisionLookAgain: (path: string) => invoke<Decided>("decision_look_again", { path }),
   decisionChoose: (path: string, choice: string, why: string, lookBack: string | null) =>
     invoke<void>("decision_choose", { path, choice, why, lookBack }),
-  decisionTurnedOut: (path: string, text: string) => invoke<void>("decision_turned_out", { path, text }),
+  /** These two give the number of the request, to undo it. */
+  decisionTurnedOut: (path: string, text: string) =>
+    invoke<number | null>("decision_turned_out", { path, text }),
+  decisionLater: (path: string, day: string) => invoke<number | null>("decision_later", { path, day }),
 };

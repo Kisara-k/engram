@@ -92,7 +92,7 @@ export const briefingApi = {
       text: text.map((s) => ({ text: s.text, ideas: s.ideas.map((i) => i.path) })),
     }),
   briefingSince: (path: string) => invoke<Since>("briefing_since", { path }),
-  briefingUpdate: (path: string) => invoke<void>("briefing_update", { path }),
+  briefingUpdate: (path: string) => invoke<number | null>("briefing_update", { path }),
   /** At most two ideas that bear on a paragraph of the note at `path`; usually none. */
   atHand: (path: string, text: string, linked: string[], hidden: string[]) =>
     invoke<AtHandIdea[]>("at_hand", { path, text, linked, hidden }),

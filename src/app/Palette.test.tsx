@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type ChangeRow, type NoteMeta } from "../core/api";
 import { useStore } from "../core/store";
 import { Palette } from "./Palette";
+import { currentToasts } from "../theme-kit/ui/toast";
 
 const note = (name: string, kind: string): NoteMeta => ({
   path: `${name}.md`,
@@ -114,7 +115,7 @@ describe("Find or ask", () => {
     key("Enter");
     await waitFor(() => expect(undo).toHaveBeenCalledWith(8));
     await waitFor(() =>
-      expect(useStore.getState().toasts.map((t) => t.text)).toContain("Undone: 2 changes made together."),
+      expect(currentToasts().map((t) => t.text)).toContain("Undone: 2 changes made together."),
     );
   });
 });

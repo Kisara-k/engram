@@ -8,6 +8,7 @@ import { kindAt, NOTES_FOLDER, useStore } from "../core/store";
 import { titleOf } from "../core/text";
 import { CanvasView, type CanvasHandle, type NotePreview } from "../features/canvas/CanvasView";
 import { NotePicker } from "./NotePicker";
+import { toast } from "../theme-kit/ui/toast";
 
 const IMAGES = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 const EXCERPT = 400;
@@ -76,7 +77,7 @@ export function BoardView(props: { path: string }) {
     [],
   );
   const pickImage = useCallback(async () => {
-    const { info, toast } = useStore.getState();
+    const { info } = useStore.getState();
     const root = info?.brain?.root ?? "";
     const chosen = await pickFile({
       defaultPath: root,

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type AppInfo, type Listing } from "./api";
 import { lastItem, type Surface, useStore } from "./store";
+import { currentToasts } from "../theme-kit/ui/toast";
 
 const note = (path: string) => ({
   path,
@@ -30,7 +31,7 @@ const surface = (path: string, over: Partial<Surface> = {}): Surface => ({
 const initial = useStore.getState();
 beforeEach(() => {
   localStorage.clear();
-  useStore.setState({ ...initial, listing: LISTING, surfaces: new Map(), toasts: [] }, true);
+  useStore.setState({ ...initial, listing: LISTING, surfaces: new Map() }, true);
 });
 
 describe("store: places", () => {
@@ -106,7 +107,7 @@ describe("store: the last place", () => {
     vi.spyOn(api, "list").mockResolvedValue(LISTING);
     useStore.getState().setInfo(info("C:\\B"));
     await leave();
-    useStore.setState({ ...initial, surfaces: new Map(), toasts: [] }, true);
+    useStore.setState({ ...initial, surfaces: new Map() }, true);
     useStore.getState().setInfo(info(root));
     await vi.waitFor(() => expect(useStore.getState().listing).toBe(LISTING));
   };
@@ -140,7 +141,7 @@ describe("store: surfaces", () => {
     await s.go({ at: "history" });
     await s.back();
     expect(useStore.getState().place).toEqual({ at: "graph" });
-    expect(useStore.getState().toasts[0].text).toBe("Not saved.");
+    expect(currentToasts().at(-1)!.text).toBe("Not saved.");
   });
 
   it("flushes one path only", async () => {

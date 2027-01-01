@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { api, errorMessage, type AppInfo, type Listing } from "./api";
 import type { Kind } from "./api/knowledge";
+import { toast } from "../theme-kit/ui/toast";
 
 /** What the main area shows. */
 export type Place =
@@ -38,14 +39,6 @@ export interface Panels {
   right: boolean;
 }
 
-export interface Toast {
-  id: number;
-  text: string;
-  tone: "info" | "ok" | "error";
-  /** One thing to do about it, such as taking it back; such a message stays longer. */
-  action?: { label: string; run: () => void };
-}
-
 interface Store {
   info: AppInfo | null;
   booted: boolean;
@@ -70,7 +63,6 @@ interface Store {
   settingsOpen: boolean;
   newNoteOpen: boolean;
   shortcutsOpen: boolean;
-  toasts: Toast[];
   /** Items opened lately, the latest first. */
   recent: string[];
   /** Words handed to the Assistant's input, which takes them when it is shown. */
@@ -107,9 +99,7 @@ interface Store {
   flushPath: (path: string) => Promise<void>;
   saved: (path: string, content: string, hash: string, from: symbol) => void;
 
-  toast: (text: string, tone?: Toast["tone"], action?: Toast["action"]) => void;
   fail: (e: unknown) => void;
-  dismiss: (id: number) => void;
   set: (patch: Partial<Store>) => void;
 }
 
@@ -121,7 +111,6 @@ const PANELS_KEY = "engram.panels";
 const RECENT_KEY = "engram.recent";
 const RECENT_KEPT = 40;
 const PLACE_KEY = "engram.place";
-let toastId = 1;
 /** Only the latest navigation takes effect when several are waiting on a save. */
 let navigation = 0;
 
@@ -278,7 +267,6 @@ export const useStore = create<Store>((set, get) => {
     settingsOpen: false,
     newNoteOpen: false,
     shortcutsOpen: false,
-    toasts: [],
     handed: null,
     recent: storedRecent(),
     surfaces: new Map(),
@@ -392,7 +380,7 @@ export const useStore = create<Store>((set, get) => {
             return path === wanted || path.endsWith(`/${wanted}`);
           });
           if (board) return await get().open(board.path);
-          return get().toast(`There is no board "${name}".`, "error");
+          return void toast(`There is no board "${name}".`, "error");
         }
         const path = name ? await api.resolve(name, from) : from;
         if (path) return await get().open(path, { anchor });
@@ -478,12 +466,7 @@ export const useStore = create<Store>((set, get) => {
         if (surface.path === path && surface.id !== from) surface.apply?.(content, hash);
     },
 
-    toast: (text, tone = "info", action) => {
-      const id = toastId++;
-      set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone, action }] }));
-    },
-    fail: (e) => get().toast(errorMessage(e), "error"),
-    dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+    fail: (e) => void toast(errorMessage(e), "error"),
     set: (patch) => set(patch),
   };
 });

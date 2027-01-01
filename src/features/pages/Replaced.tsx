@@ -2,7 +2,9 @@
 import { api, type PageContext, type Replacement } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Chip } from "../../design/ui";
-import { doneWithUndo, written } from "./connect";
+import { undoing } from "../history/undo";
+import { written } from "./connect";
+import { toast } from "../../theme-kit/ui/toast";
 
 function when(on: string | null): string {
   if (!on) return "";
@@ -20,7 +22,7 @@ export function Replaced(props: { page: PageContext }) {
   const { item, superseded, replaces = [] } = props.page;
   const restore = async () => {
     const id = await written(() => api.ideaSupersede(item.path, null));
-    if (id !== null) doneWithUndo(`"${item.name}" stands again.`, id);
+    if (id !== null) toast(`"${item.name}" stands again.`, "success", { undo: undoing(id) });
   };
   return (
     <>

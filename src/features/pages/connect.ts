@@ -1,7 +1,6 @@
-// Writes connections with their reasons, and takes back what was settled.
+// Writes connections with their reasons, and runs what may fail.
 import { api, type Relation, type Strength } from "../../core/api";
 import { useStore } from "../../core/store";
-import { takeBack } from "../history/actions";
 
 export const RELATION_WORDS: Record<Relation, string> = {
   supports: "Supports",
@@ -34,21 +33,3 @@ export const connect = async (
     await api.tieAdd(from, to, relation, strength, reason);
     return true;
   })) ?? false;
-
-/** Says what was done, with a way to take it back. */
-export function doneWithUndo(text: string, request: number) {
-  const { toast, fail, showChanges } = useStore.getState();
-  const undo = async () => {
-    try {
-      const rows = await api.historyChanges({ request });
-      const outcome = await takeBack(() => api.historyUndoRequest(request), rows);
-      if (!outcome) return;
-      if (outcome.conflicts.length === 0) return toast("Undone.", "ok");
-      toast("The note has changed since. Choose in History what to keep.");
-      await showChanges([request]);
-    } catch (e) {
-      fail(e);
-    }
-  };
-  toast(text, "ok", { label: "Undo", run: () => void undo() });
-}

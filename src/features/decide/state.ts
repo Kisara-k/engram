@@ -3,6 +3,8 @@
 import { create } from "zustand";
 import { api, type Decided } from "../../core/api";
 import { useStore } from "../../core/store";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoing } from "../history/undo";
 
 /** When to look back at a choice. */
 export type LookBack = "none" | "month" | "quarter" | "date";
@@ -25,7 +27,7 @@ export const useDeciding = create<Deciding>(() => ({ question: "", starting: fal
 
 /** Makes the note, then shows it, or says it is ready when the owner went elsewhere. */
 export async function start(text: string) {
-  const { toast, fail, refresh, go } = useStore.getState();
+  const { fail, refresh, go } = useStore.getState();
   useDeciding.setState({ starting: true });
   let done: Decided;
   try {
@@ -40,20 +42,26 @@ export async function start(text: string) {
   const { place } = useStore.getState();
   const show = () => void go({ at: "decisions", path: done.path });
   if (place.at === "decisions" && !place.path) show();
-  else toast("What your notes say about your decision is ready.", "ok", { label: "Open", run: show });
-  if (done.said) toast(done.said);
+  else
+    toast("What your notes say about your decision is ready.", "success", {
+      action: { label: "Open", run: show },
+    });
+  if (done.said) toast(done.said, "info");
 }
 
 export async function lookAgain(path: string) {
-  const { toast, fail, refresh, flushAll } = useStore.getState();
+  const { fail, refresh, flushAll } = useStore.getState();
   useDeciding.setState((s) => ({ again: [...s.again, path] }));
   try {
     await flushAll();
-    const { added, said } = await api.decisionLookAgain(path);
+    const { added, said, request } = await api.decisionLookAgain(path);
     await refresh();
-    if (added > 0) toast(`Added ${added} ${added === 1 ? "line" : "lines"} from your notes.`, "ok");
-    else if (!said) toast("Your notes say nothing new on this.");
-    if (said) toast(said);
+    if (added > 0)
+      toast(`Added ${added} ${added === 1 ? "line" : "lines"} from your notes.`, "success", {
+        undo: undoing(request),
+      });
+    else if (!said) toast("Your notes say nothing new on this.", "info");
+    if (said) toast(said, "info");
   } catch (e) {
     fail(e);
   } finally {

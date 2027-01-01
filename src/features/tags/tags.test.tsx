@@ -5,6 +5,7 @@ import { api, type ItemRef, type TagNode } from "../../core/api";
 import { useStore } from "../../core/store";
 import { type Alike, alikeTopics } from "./alike";
 import { TagsPane } from "./TagsPane";
+import { currentToasts } from "../../theme-kit/ui/toast";
 
 const tree: TagNode[] = [
   {
@@ -34,7 +35,7 @@ const names = (pairs: Alike[]) => pairs.map((p) => `${p.node.tag} > ${p.into.tag
 
 function shown(nodes = tree) {
   vi.spyOn(api, "tagsTree").mockResolvedValue(nodes);
-  useStore.setState({ flushAll: async () => {}, refresh: async () => {}, toasts: [] });
+  useStore.setState({ flushAll: async () => {}, refresh: async () => {} });
   const preview = vi
     .spyOn(api, "tagRenamePreview")
     .mockResolvedValue({ items: [item("One"), item("Two")], joins: false });
@@ -59,7 +60,7 @@ describe("topics", () => {
     await screen.findByText(/2 items will change and carry #c/);
     expect(screen.getByText("Two")).toBeTruthy();
     await press("Rename");
-    await vi.waitFor(() => expect(useStore.getState().toasts[0]?.action?.label).toBe("Undo"));
+    await vi.waitFor(() => expect(currentToasts().at(-1)?.undo).toBeDefined());
     expect(rename).toHaveBeenCalledWith("a/b", "c");
   });
 

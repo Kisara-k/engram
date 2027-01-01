@@ -5,6 +5,7 @@ import { Rail } from "../../app/Rail";
 import { api, type AppInfo, type Settings } from "../../core/api";
 import { pluralOf } from "../../core/kinds";
 import { kindColor, useStore } from "../../core/store";
+import { currentToasts } from "../../theme-kit/ui/toast";
 import { Kinds } from "./Kinds";
 
 const start: Settings = {
@@ -59,6 +60,24 @@ describe("kinds of notes and types of source", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Remove recipe" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Recipes" })).toBeNull());
+  });
+
+  it("puts a removed kind back in its place, beside what was added since", async () => {
+    const named = (...names: string[]) => names.map((name) => ({ name, plural: name, about: `${name}?` }));
+    const kinds = () => useStore.getState().info!.settings.kinds.map((k) => k.name);
+    const first = named("question", "recipe", "essay");
+    useStore.setState({ info: info({ ...start, kinds: first }) });
+    render(<Kinds />);
+    fireEvent.click(screen.getByRole("button", { name: "Remove recipe" }));
+    await waitFor(() => expect(currentToasts().at(-1)?.text).toBe('"Recipe" removed'));
+    const { undo } = currentToasts().at(-1)!;
+    useStore.setState({
+      info: info({ ...start, kinds: [...useStore.getState().info!.settings.kinds, ...named("trip")] }),
+    });
+    await undo!();
+    await undo!();
+    expect(kinds()).toEqual(["question", "recipe", "essay", "trip"]);
+    expect(useStore.getState().info!.settings.kinds[1]).toEqual(first[1]);
   });
 
   it("keeps the type every other source falls back to", () => {

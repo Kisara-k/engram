@@ -6,6 +6,7 @@ import { keepReadingPlace, readingPlace } from "../../core/reading";
 import { useStore } from "../../core/store";
 import { readingTitle } from "./ContinueReading";
 import { HomeView } from "./HomeView";
+import { currentToasts } from "../../theme-kit/ui/toast";
 
 const home: Home = {
   waiting: [{ request: 1, title: "Why breaks help", what: "review", review: 4, ideas: 3 }],
@@ -104,10 +105,23 @@ describe("home", () => {
     const set = vi.spyOn(api, "stepSet").mockResolvedValue("- Walk (done)");
     render(<HomeView />);
     fireEvent.click(await screen.findByRole("button", { name: "Done: Walk" }));
-    await waitFor(() => expect(useStore.getState().toasts.at(-1)?.text).toBe("Marked done."));
-    useStore.getState().toasts.at(-1)?.action?.run();
+    await waitFor(() => expect(currentToasts().at(-1)?.text).toBe("Marked done"));
+    currentToasts().at(-1)?.undo?.();
     await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
     expect(set.mock.calls[1]).toMatchObject([{ written: "- Walk (done)" }, { state: "planned" }]);
+  });
+
+  it("drops the step it asks about, and takes that back", async () => {
+    listening();
+    vi.spyOn(api, "knowledgeHome").mockResolvedValue({ ...bare, trying: [step("Nap")], ask: step("Nap") });
+    vi.spyOn(api, "stepAsked").mockResolvedValue();
+    const set = vi.spyOn(api, "stepSet").mockResolvedValue("- Nap (dropped)");
+    render(<HomeView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
+    await waitFor(() => expect(currentToasts().at(-1)?.text).toBe("Step dropped"));
+    await currentToasts().at(-1)!.undo!();
+    expect(set.mock.calls[1]).toMatchObject([{ written: "- Nap (dropped)" }, { state: "planned" }]);
+    expect(currentToasts().at(-1)?.text).toBe("Undone");
   });
 
   it("goes on reading where the reader stopped, and forgets a place on request", async () => {

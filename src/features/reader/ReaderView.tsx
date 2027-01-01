@@ -22,6 +22,7 @@ import { SelectionBar, useMarked } from "./SelectionBar";
 import { quoteOf } from "./selection";
 import { groupPieces, splitText } from "./split";
 import "./reader.css";
+import { toast } from "../../theme-kit/ui/toast";
 
 /** How often the place is written while scrolling, and how long a landing stays lit. */
 const KEEP_EVERY = 400;
@@ -40,7 +41,7 @@ export function ReaderView(props: { path: string; onRaw: () => void }) {
   const revision = useStore((s) => s.revision);
   const place = useStore((s) => s.place);
   const trail = useStore((s) => s.trail);
-  const { open, back, go, fail, toast, ask, flushPath } = useStore.getState();
+  const { open, back, go, fail, ask, flushPath } = useStore.getState();
   const [doc, setDoc] = useState<NoteDoc | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -202,11 +203,7 @@ export function ReaderView(props: { path: string; onRaw: () => void }) {
       await flushPath(path);
       if (!highlighted) return void (await api.highlightAdd(path, selected));
       const request = await api.highlightRemove(path, selected[0].block, selected[0].near);
-      toast(
-        "The highlight is removed.",
-        "ok",
-        request === null ? undefined : { label: "Undo", run: () => void undo.undo([request]) },
-      );
+      toast("Highlight removed", "success", { undo: request === null ? null : () => undo.undo([request]) });
     } catch (e) {
       fail(e);
     }

@@ -16,6 +16,8 @@ import { HomeSection } from "./HomeSection";
 import { Trying } from "./Trying";
 import { WorthRevisiting } from "./WorthRevisiting";
 import "./home.css";
+import { toast } from "../../theme-kit/ui/toast";
+import { UndoButton } from "../../theme-kit/ui/UndoButton";
 
 /** How many entries of a list Home shows before the rest is asked for. */
 const KEEP = 3;
@@ -26,7 +28,7 @@ function Capture() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const add = async (value: string) => {
-    const { flushAll, refresh, toast, fail } = useStore.getState();
+    const { flushAll, refresh, fail } = useStore.getState();
     setBusy(true);
     try {
       // Today's entry may be open beside Home; what is typed there is written first.
@@ -34,7 +36,7 @@ function Capture() {
       const path = await api.journalAdd(value);
       setText("");
       await refresh();
-      toast("Added to today's journal.", "ok", { label: "Open", run: () => open(path) });
+      toast("Added to today's journal.", "success", { action: { label: "Open", run: () => open(path) } });
     } catch (e) {
       fail(e);
     } finally {
@@ -107,15 +109,12 @@ export function HomeView() {
           <span className="secondary">{learnedParts(entry)}</span>
         </div>
         <span className="faint">{when(new Date(entry.when).toISOString())}</span>
-        <button
-          type="button"
-          className={`btn ghost small${i === 0 ? "" : " reveal"}`}
+        <UndoButton
+          className={i === 0 ? "ghost" : "ghost reveal"}
           disabled={undo.busy}
           aria-label={`Undo ${entry.source?.name ?? entry.title}`}
           onClick={() => void undo.undo([entry.request])}
-        >
-          Undo
-        </button>
+        />
       </RevealGroup>
     </li>
   );

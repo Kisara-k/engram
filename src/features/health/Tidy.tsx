@@ -5,10 +5,14 @@ import { type ReactNode, useState } from "react";
 import { api, type Upkeep, type UpkeepAction } from "../../core/api";
 import { useStore } from "../../core/store";
 import { Chip } from "../../design/ui";
+import { ConflictDialog } from "../history/ConflictDialog";
+import { useUndoRequests } from "../history/useUndoRequests";
+import { UndoButton } from "../../theme-kit/ui/UndoButton";
 
 function Proposal(props: { children: ReactNode; action: string; apply: UpkeepAction }) {
   const [done, setDone] = useState<number | "left" | null>(null);
   const [busy, setBusy] = useState(false);
+  const undo = useUndoRequests((ok) => ok && setDone(null));
   const { fail, showChanges, flushAll, refresh } = useStore.getState();
 
   const accept = async () => {
@@ -42,8 +46,16 @@ function Proposal(props: { children: ReactNode; action: string; apply: UpkeepAct
             Done
           </span>
           <button type="button" className="btn ghost small" onClick={() => void showChanges([done])}>
-            Show and undo
+            Show
           </button>
+          <UndoButton className="ghost" disabled={undo.busy} onClick={() => void undo.undo([done])} />
+          {undo.conflict && (
+            <ConflictDialog
+              conflict={undo.conflict}
+              onKeep={(choice) => void undo.keep(choice)}
+              onClose={undo.close}
+            />
+          )}
         </div>
       )}
     </div>

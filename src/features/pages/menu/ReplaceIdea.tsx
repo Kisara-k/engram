@@ -6,7 +6,9 @@ import { useOwnKinds } from "../../../core/kinds";
 import { useStore } from "../../../core/store";
 import { Dialog, IconButton } from "../../../design/ui";
 import { Combobox } from "../../../theme-kit/ui/Combobox";
-import { doneWithUndo, written } from "../connect";
+import { toast } from "../../../theme-kit/ui/toast";
+import { undoing } from "../../history/undo";
+import { written } from "../connect";
 
 export function ReplaceIdea(props: { path: string }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +40,9 @@ function Chooser(props: { path: string; onClose: () => void }) {
     setBusy(false);
     if (id === null) return;
     props.onClose();
-    doneWithUndo(`Replaced by "${options.find((o) => o.value === newer)?.label ?? newer}".`, id);
+    toast(`Replaced by "${options.find((o) => o.value === newer)?.label ?? newer}"`, "success", {
+      undo: undoing(id),
+    });
   };
 
   return (

@@ -137,7 +137,10 @@ describe("a kept briefing", () => {
     vi.spyOn(api, "briefingSince").mockResolvedValue({ new: [item("a")], changed: [], gone: [] });
     const order: string[] = [];
     useStore.setState({ flushPath: async () => void order.push("saved") });
-    vi.spyOn(api, "briefingUpdate").mockImplementation(async () => void order.push("updated"));
+    vi.spyOn(api, "briefingUpdate").mockImplementation(async () => {
+      order.push("updated");
+      return 7;
+    });
     render(<KeptBriefing path="Notes/B.md" />);
     await settle();
     fireEvent.click(screen.getByRole("button", { name: "Update" }));

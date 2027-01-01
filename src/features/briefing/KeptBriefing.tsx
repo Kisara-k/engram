@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { api, type NoteDoc, type Since } from "../../core/api";
 import { useStore } from "../../core/store";
 import "./briefing.css";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoing } from "../history/undo";
 
 const text = (doc: NoteDoc, key: string) => doc.properties.find((p) => p.key === key)?.value.value;
 
@@ -46,12 +48,12 @@ export function KeptBriefing(props: { path: string }) {
   if (!said) return null;
 
   const update = async () => {
-    const { flushPath, toast, fail } = useStore.getState();
+    const { flushPath, fail } = useStore.getState();
     setBusy(true);
     try {
       await flushPath(path);
-      await api.briefingUpdate(path);
-      toast("Added what is new, under today's date.", "ok");
+      const request = await api.briefingUpdate(path);
+      toast("What is new was added, under today's date.", "success", { undo: undoing(request) });
     } catch (e) {
       fail(e);
     }

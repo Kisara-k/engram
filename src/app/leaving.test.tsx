@@ -7,6 +7,7 @@ import { initialDraft, useDraft } from "../features/ingest/draft";
 import { keysOf } from "../features/settings/keys";
 import { HandedOver } from "./HandedOver";
 import { Leaving } from "./Leaving";
+import { currentToasts } from "../theme-kit/ui/toast";
 
 const initial = useStore.getState();
 let ask: (way: Way) => void;
@@ -79,7 +80,7 @@ it("puts handed files into Add a source and submits nothing", async () => {
   render(<HandedOver />);
   await waitFor(() => expect(place).toHaveBeenCalledWith({ at: "add_source" }));
   expect(useDraft.getState().files.map((f) => f.path)).toEqual(["C:\\a.pdf"]);
-  expect(useStore.getState().toasts[0].text).toBe("1 item was left out. Only files can be added.");
+  expect(currentToasts().at(-1)!.text).toBe("1 item was left out. Only files can be added.");
   expect(submit).not.toHaveBeenCalled();
 });
 

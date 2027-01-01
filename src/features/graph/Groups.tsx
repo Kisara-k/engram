@@ -7,13 +7,17 @@ import { IconButton } from "../../design/ui";
 import { SavedColorMenu } from "../../theme-kit/ui/ColorPicker";
 import { Combobox } from "../../theme-kit/ui/Combobox";
 import { useAppearance } from "../../theme-kit/ui/useAppearance";
+import { toast } from "../../theme-kit/ui/toast";
+import { undoWith } from "../history/undo";
 
 async function save(groups: GraphGroup[]) {
   try {
     const info = await api.settingsSet({ graph_groups: groups });
     useStore.getState().set({ info });
+    return true;
   } catch (e) {
     useStore.getState().fail(e);
+    return false;
   }
 }
 
@@ -25,6 +29,16 @@ export function Groups({ topics }: { topics: string[] }) {
   const add = (chosen: string) => {
     const [kind, value] = chosen.split(":") as [GraphGroup["kind"], string];
     if (value && accent) void save([...groups, { kind, value, color: accent }]);
+  };
+  const remove = async (group: GraphGroup, at: number) => {
+    const same = (g: GraphGroup) => g.kind === group.kind && g.value === group.value;
+    if (!(await save(groups.filter((g) => !same(g))))) return;
+    toast(`Colour group ${nameOf(group)} removed`, "success", {
+      undo: undoWith(async () => {
+        const now = useStore.getState().info?.settings.graph_groups ?? [];
+        return now.some(same) || save([...now.slice(0, at), group, ...now.slice(at)]);
+      }),
+    });
   };
   return (
     <div className="group-list" role="group" aria-label="Colour groups">
@@ -42,7 +56,7 @@ export function Groups({ topics }: { topics: string[] }) {
             tiny
             label={`Remove the group ${nameOf(group)}`}
             icon={<X aria-hidden />}
-            onClick={() => void save(groups.filter((_, j) => j !== i))}
+            onClick={() => void remove(group, i)}
           />
         </div>
       ))}

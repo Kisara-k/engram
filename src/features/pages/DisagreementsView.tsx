@@ -5,8 +5,10 @@ import { useStore } from "../../core/store";
 import { contextText } from "../../core/text";
 import { Markdown } from "../../design/Markdown";
 import { Chip, EmptyState, ErrorState, LoadingRows } from "../../design/ui";
-import { doneWithUndo, written } from "./connect";
+import { undoing } from "../history/undo";
+import { written } from "./connect";
 import "./pages.css";
+import { toast } from "../../theme-kit/ui/toast";
 
 const open = (path: string, anchor?: string) => void useStore.getState().open(path, { anchor });
 
@@ -69,7 +71,7 @@ function Pair(props: { pair: Disagreement; onSettled: () => void }) {
     setBusy(false);
     if (id === null) return;
     setWhen(null);
-    doneWithUndo(said, id);
+    toast(said, "success", { undo: undoing(id) });
     props.onSettled();
   };
   const replaces = (newer: Claim, older: Claim) =>

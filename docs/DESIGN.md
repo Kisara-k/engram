@@ -135,8 +135,10 @@ app, and no rule restyles a kit class everywhere (history: `2026-12-24-library-v
 `DateField`, `TimeField`, the colour picker, checkbox, switch, tooltips and toasts. Nothing drawn by
 the browser is left. Engram's own, where the kit has no counterpart, on the kit's tokens: `Menu`
 (anchored) and the board's menu at a point, `Dialog`, `SuggestInput` (free text with known words to
-choose from), the number field of a property (any precision, saved once), the date and time pair, and
-toasts with an action by any name ("Open"); an action that can be taken back is called Undo.
+choose from), the number field of a property (any precision, saved once), and the date and time pair.
+
+A change made with one click says so in a notification with Undo (`undoing(request)` or `undoWith(...)` in
+`features/history/undo.ts`) instead of asking first; lists of changes use the kit's `<UndoButton>`.
 
 - **From the kit, used as it is**: `<WindowControls>`, `<SearchField>`, `kbd`, `.brand`, `.dot` (coloured by kind),
   `.truncate`, `.with-mark` (a dot, icon or checkbox before text that may wrap), `.notice`, `.progress-bar`, `.spin`, `.hint`.
@@ -347,7 +349,7 @@ over the content.
   with their keys, "Add as a source" (Ctrl+Enter) and the primary one for the journal (Enter). Escape hides it and keeps
   the text.
 - **Tidy up** (on Health). One card: a button that looks, then one row per proposal with its reason,
-  an accept button and "Leave as it is"; an accepted row says "Done" with "Show and undo".
+  an accept button and "Leave as it is"; an accepted row says "Done" with "Show" and Undo.
 - **Note and journal entry as a source.** Under the text: "Ideas from this" when there are any, and
   a quiet "Extract ideas".
 - **Add a source.** One column: the drop area (any files, several at once, "Choose files"; it says

@@ -6,6 +6,7 @@ import { api } from "../../core/api";
 import { useStore } from "../../core/store";
 import { SuggestInput } from "../../design/SuggestInput";
 import { Dialog } from "../../design/ui";
+import { toast } from "../../theme-kit/ui/toast";
 
 export function MakeIdea(props: { path: string; block: string; quote: string; onClose: () => void }) {
   const { path, block, quote, onClose } = props;
@@ -16,7 +17,7 @@ export function MakeIdea(props: { path: string; block: string; quote: string; on
   const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState<"title" | "saving" | null>(null);
   const form = useId();
-  const { fail, toast, open, flushAll } = useStore.getState();
+  const { fail, open, flushAll } = useStore.getState();
 
   const suggest = async () => {
     setBusy("title");
@@ -33,7 +34,7 @@ export function MakeIdea(props: { path: string; block: string; quote: string; on
     try {
       await flushAll();
       const made = await api.ideaFromPassage(path, { title: title.trim(), words, topic, quote, block });
-      toast("The idea is saved.", "ok", { label: "Open", run: () => void open(made) });
+      toast("The idea is saved.", "success", { action: { label: "Open", run: () => void open(made) } });
       onClose();
     } catch (e) {
       fail(e);
