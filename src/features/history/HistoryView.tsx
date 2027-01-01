@@ -1,6 +1,6 @@
 // Recent activity, newest first: a request (one action that changed several things) is one row that
 // opens to its changes, every other change is a row of its own. Each can be undone, and redone.
-import { ChevronRight, Redo2, Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
@@ -31,12 +31,7 @@ type Item = { at: string } & ({ request: RequestRow } | { row: ChangeRow });
 function TakeBack(props: { undone: boolean; newest: boolean; disabled: boolean; onClick: () => void }) {
   const { undone, newest, ...button } = props;
   const look = newest ? "ghost" : "ghost reveal";
-  if (!undone) return <UndoButton className={look} {...button} />;
-  return (
-    <button type="button" className={`btn small ${look}`} {...button}>
-      <Redo2 aria-hidden /> Redo
-    </button>
-  );
+  return <UndoButton redo={undone} className={look} {...button} />;
 }
 
 export function HistoryView() {

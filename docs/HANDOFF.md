@@ -66,7 +66,7 @@ layout are not). The owner decides on it.
 Density, font, text size and zoom came with theme-kit 5.2.2 on 2026-12-27
 ([record](history/records/2026-12-27-density-text-size-and-zoom.md)).
 
-theme-kit 5.15.0 since 2027-01-02: notifications and Undo are the kit's, and more actions offer Undo
+theme-kit 5.16.0 since 2027-01-02: notifications and Undo are the kit's, and more actions offer Undo
 ([record](history/records/2027-01-02-undo-in-notifications.md)). Since 2027-01-01 window buttons, notices, search fields, keys, dots and one-line text are the kit's
 ([record](history/records/2027-01-01-kit-parts-replace-own.md)).
 
